@@ -23,6 +23,7 @@ import { CustomDropdown } from "@/components/common/CustomDropdown";
 import { StaffPayoutCredentialsCard } from "@/components/common/StaffPayoutCredentialsCard";
 import { HomeStopSettings } from "@/components/portal/HomeStopSettings";
 import { SeatPreferencesSettings } from "@/components/portal/SeatPreferencesSettings";
+import { ShiftPreferencesSettings } from "@/components/portal/ShiftPreferencesSettings";
 import { TeacherBusSettings } from "@/components/teacher/TeacherBusSettings";
 import { BiometricPrivacyCard } from "@/components/common/BiometricPrivacyCard";
 
@@ -1035,6 +1036,7 @@ export function SettingsView() {
 
             {isStudent && <BiometricPrivacyCard />}
             {isStudent && <SeatPreferencesSettings />}
+            {isStudent && <ShiftPreferencesSettings />}
             {isTeacherRole && <TeacherBusSettings />}
           </>
         )}

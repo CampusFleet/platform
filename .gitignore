@@ -53,3 +53,4 @@ scratch/
 *.traineddata
 *.pptx
 *.pdf
+.kiro/

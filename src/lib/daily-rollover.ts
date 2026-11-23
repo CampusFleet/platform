@@ -299,8 +299,16 @@ async function loadRouteShiftDemand(date: string): Promise<Map<string, Set<strin
 
   const { data: students } = await supabaseAdmin
     .from("students_full")
-    .select("class_id, primary_route_id, primary_stop_id, auto_assigned_stop_id, has_active_subscription, payment_status, transport_access_suspended")
+    .select("id, class_id, primary_route_id, primary_stop_id, auto_assigned_stop_id, has_active_subscription, payment_status, transport_access_suspended")
     .not("class_id", "is", null);
+  const { data: prefRows } = await supabaseAdmin
+    .from("students")
+    .select("id, preferred_incoming_shift_id, preferred_outgoing_shift_id")
+    .or("preferred_incoming_shift_id.not.is.null,preferred_outgoing_shift_id.not.is.null");
+  const prefById = new Map<string, { incoming: string | null; outgoing: string | null }>();
+  for (const p of prefRows || []) {
+    prefById.set(p.id, { incoming: p.preferred_incoming_shift_id, outgoing: p.preferred_outgoing_shift_id });
+  }
   const { data: rs } = await supabaseAdmin.from("route_stops").select("route_id, stop_id");
   const routeOfStop = new Map<string, string>();
   for (const r of rs || []) if (r.stop_id && r.route_id && !routeOfStop.has(r.stop_id)) routeOfStop.set(r.stop_id, r.route_id);
@@ -317,6 +325,10 @@ async function loadRouteShiftDemand(date: string): Promise<Map<string, Set<strin
     const set = demand.get(route) || new Set<string>();
     if (sched.incoming_shift_id) set.add(sched.incoming_shift_id);
     if (sched.outgoing_shift_id) set.add(sched.outgoing_shift_id);
+    // Also demand trips for student's preferred shifts (they ride a different bus time)
+    const pref = prefById.get(s.id as string);
+    if (pref?.incoming) set.add(pref.incoming);
+    if (pref?.outgoing) set.add(pref.outgoing);
     demand.set(route, set);
   }
   for (const t of riding) {

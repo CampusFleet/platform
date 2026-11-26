@@ -1,20 +1,11 @@
 /**
- * Door decision rules (design doc pages 6–7). Pure function: no I/O, fully table-tested.
+ * Single-camera (student-facing cabin camera) decision rules. Pure function: no I/O, fully unit-tested.
  *
- * IN camera
- *   matched rider, reserved on THIS bus          → BOARDED
- *   matched rider, not reserved on this bus      → WRONG_BUS        (incident WRONG_BUS_BOARDING, MEDIUM)
- *   unknown face                                 → UNAUTHORIZED     (incident UNAUTHORIZED_INTRUDER, CRITICAL, evidence)
- * OUT camera, bus at the trip's start stop (not departed yet)
- *   matched rider                                → ROAMING          (rider stepped out before departure → conductor alert)
- *   unknown face matching an open intruder       → INTRUDER_LEFT    (resolve that incident)
- *   unknown face otherwise                       → UNKNOWN_LEFT_AT_START (logged only)
- * OUT camera elsewhere
- *   matched rider, bus inside a stop geofence    → ALIGHTED
- *   matched rider, bus outside every geofence    → ALIGHTED + UNEXPECTED_EXIT alert (HIGH; not when GPS is missing)
- *   unknown face matching an open intruder       → INTRUDER_LEFT    (resolve) — plus UNEXPECTED_EXIT if off-stop
- *   unknown face otherwise                       → UNKNOWN_DEBOARDER (incident MEDIUM, evidence)
- * Any door: same student + same door within DUPLICATE_WINDOW_S of a decided capture → DUPLICATE (no side effects).
+ * - First sighting (not yet BOARDED, before terminus) → BOARDED (or WRONG_BUS / UNAUTHORIZED)
+ * - Repeat sightings while BOARDED & seated / moving  → PRESENCE heartbeat (updates last_seen)
+ * - Stopped EXITING motion at start stop              → ROAMING (conductor alert)
+ * - Stopped EXITING motion downstream                 → ALIGHTED (+ UNEXPECTED_EXIT if off-stop)
+ * - Back-to-camera exits without EXITING motion       → CIBO reconciler (cibo.ts)
  */
 export const DUPLICATE_WINDOW_S = 120;
 
@@ -33,24 +24,6 @@ export type Outcome =
   | "UNKNOWN_LEFT_AT_START"
   | "UNKNOWN_DEBOARDER"
   | "DUPLICATE";
-
-export interface DecisionInput {
-  door: "IN" | "OUT";
-  /** Matched student (any scope) or null when no template is within threshold. */
-  matchedStudentId: string | null;
-  /** Student has an active reservation today on this bus. */
-  reservedOnThisBus: boolean;
-  /** Bus is still at its start stop / trip not yet departed at capture time. */
-  atStartStop: boolean;
-  /** Stop whose geofence contains the capture position, or null. */
-  stopIdAtPosition: string | null;
-  /** False when the capture had no GPS fix: position is unknown, so no off-stop alerts. Default true. */
-  gpsKnown?: boolean;
-  /** Open intruder incident on this bus whose stored face matches this capture. */
-  matchingOpenIncidentId: string | null;
-  /** Seconds since the last decided capture of the same student at the same door on this bus. */
-  secondsSinceSameStudentSameDoor: number | null;
-}
 
 export interface SingleCameraDecisionInput {
   matchedStudentId: string | null;
@@ -99,81 +72,6 @@ const base = (outcome: Outcome): Decision => ({
   resolveIncidentId: null,
 });
 
-export function decide(i: DecisionInput): Decision {
-  if (
-    i.matchedStudentId &&
-    i.secondsSinceSameStudentSameDoor !== null &&
-    i.secondsSinceSameStudentSameDoor >= 0 &&
-    i.secondsSinceSameStudentSameDoor < DUPLICATE_WINDOW_S
-  ) {
-    return base("DUPLICATE");
-  }
-
-  // Without a GPS fix the position is unknown: never call it an off-stop exit.
-  const offStop = i.gpsKnown !== false && !i.atStartStop && i.stopIdAtPosition === null;
-  const unexpectedExit: IncidentAction = { type: "UNEXPECTED_EXIT", severity: "HIGH", withEvidence: true, storeFaceForExitMatching: false };
-
-  if (i.door === "IN") {
-    if (!i.matchedStudentId) {
-      return {
-        ...base("UNAUTHORIZED"),
-        notifyConductor: true,
-        incidents: [{ type: "UNAUTHORIZED_INTRUDER", severity: "CRITICAL", withEvidence: true, storeFaceForExitMatching: true }],
-      };
-    }
-    if (!i.reservedOnThisBus) {
-      return {
-        ...base("WRONG_BUS"),
-        attendance: "WRONG_BUS_TAP",
-        notifyConductor: true,
-        incidents: [{ type: "WRONG_BUS_BOARDING", severity: "MEDIUM", withEvidence: true, storeFaceForExitMatching: false }],
-      };
-    }
-    return { ...base("BOARDED"), attendance: "BOARDED", reservationStatus: "BOARDED" };
-  }
-
-  // OUT door
-  if (i.atStartStop) {
-    if (i.matchedStudentId) return { ...base("ROAMING"), roaming: true, notifyConductor: true };
-    if (i.matchingOpenIncidentId) return { ...base("INTRUDER_LEFT"), resolveIncidentId: i.matchingOpenIncidentId };
-    return base("UNKNOWN_LEFT_AT_START");
-  }
-
-  if (i.matchedStudentId) {
-    return {
-      ...base("ALIGHTED"),
-      reservationStatus: i.reservedOnThisBus ? "ALIGHTED" : null,
-      notifyConductor: offStop,
-      incidents: offStop ? [unexpectedExit] : [],
-    };
-  }
-  if (i.matchingOpenIncidentId) {
-    return {
-      ...base("INTRUDER_LEFT"),
-      resolveIncidentId: i.matchingOpenIncidentId,
-      notifyConductor: offStop,
-      incidents: offStop ? [unexpectedExit] : [],
-    };
-  }
-  return {
-    ...base("UNKNOWN_DEBOARDER"),
-    notifyConductor: true,
-    incidents: [
-      { type: "UNKNOWN_DEBOARDER", severity: "MEDIUM", withEvidence: true, storeFaceForExitMatching: false },
-      ...(offStop ? [unexpectedExit] : []),
-    ],
-  };
-}
-
-/**
- * Single-camera (student-facing cabin camera) state machine.
- * Pure function: no I/O.
- *
- * - First sighting of an unboarded rider (before terminus) → BOARDED (or WRONG_BUS).
- * - Repeat sightings while already BOARDED and moving / seated → PRESENCE heartbeat (updates last_seen).
- * - Explicit EXITING motion while stopped → ROAMING (at start before departure) or ALIGHTED (downstream).
- * - Back-to-camera exits without EXITING motion are handled by CIBO reconciliation (cibo.ts).
- */
 export function decideSingleCamera(i: SingleCameraDecisionInput): Decision {
   const isStopped = i.speedKmh === null || i.speedKmh <= 5;
   const offStop = i.gpsKnown !== false && !i.atStartStop && i.stopIdAtPosition === null;

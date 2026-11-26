@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isBoardingMethodOn } from "@/lib/attendance/server-policy";
 import { createFaceTemplate, FaceServiceError, toVectorLiteral, cosineDistance } from "@/lib/face/client";
 import { readEvidence } from "@/lib/gate/evidence";
-import { decide, decideSingleCamera, stopAtPosition, type Decision, type Door, type MotionHint, type StopGeo } from "@/lib/gate/decision";
+import { decideSingleCamera, stopAtPosition, type Decision, type Door, type MotionHint, type StopGeo } from "@/lib/gate/decision";
 import { publishOpsEvent } from "@/lib/gate/ops-events";
 
 /**
@@ -164,7 +164,7 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
   // 2. Rejected crops: no face / poor quality / presentation attack
   if (!tpl.accepted || !tpl.template) {
     const spoof = tpl.rejection_reasons.includes("PRESENTATION_ATTACK_SUSPECTED") && tpl.quality?.passed;
-    if (spoof && c.door === "IN") {
+    if (spoof && c.motion_hint !== "EXITING") {
       const { data: inc } = await supabaseAdmin
         .from("bus_security_incidents")
         .insert({
@@ -268,8 +268,8 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
   }
 
   let matchingOpenIncidentId: string | null = null;
-  const checkIntruderExit = !matched && (c.door === "OUT" || (c.door === "CABIN" && c.motion_hint === "EXITING"));
-  if (checkIntruderExit) {
+  const effectiveMotionHint: MotionHint | null = c.motion_hint ?? (c.door === "OUT" ? "EXITING" : null);
+  if (!matched && effectiveMotionHint === "EXITING") {
     const { data: open } = await supabaseAdmin
       .from("bus_security_incidents")
       .select("id, face_embedding")
@@ -288,10 +288,10 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
     matchingOpenIncidentId = best?.id || null;
   }
 
-  // For single-camera CABIN captures, resolve whether this student already boarded/alighted on this trip.
+  // Resolve whether this student already boarded/alighted on this trip for single-camera state transitions.
   let alreadyBoardedOnTrip = reservation?.status === "BOARDED";
   const alreadyAlightedOnTrip = reservation?.status === "ALIGHTED";
-  if (c.door === "CABIN" && matched && !alreadyBoardedOnTrip && !alreadyAlightedOnTrip && trip?.id) {
+  if (matched && !alreadyBoardedOnTrip && !alreadyAlightedOnTrip && trip?.id) {
     const { data: att } = await supabaseAdmin
       .from("attendance_records")
       .select("id")
@@ -303,32 +303,20 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
     if (att) alreadyBoardedOnTrip = true;
   }
 
-  const decision: Decision =
-    c.door === "CABIN"
-      ? decideSingleCamera({
-          matchedStudentId: matched?.student_id || null,
-          reservedOnThisBus: Boolean(reservation),
-          alreadyBoardedOnTrip,
-          alreadyAlightedOnTrip,
-          atStartStop,
-          atTerminalStop,
-          stopIdAtPosition: stopId,
-          gpsKnown: c.latitude !== null && c.longitude !== null,
-          motionHint: c.motion_hint ?? null,
-          speedKmh: c.speed_kmh ?? null,
-          matchingOpenIncidentId,
-          secondsSinceLastCapture: secondsSince,
-        })
-      : decide({
-          door: c.door,
-          matchedStudentId: matched?.student_id || null,
-          reservedOnThisBus: Boolean(reservation),
-          atStartStop,
-          stopIdAtPosition: stopId,
-          gpsKnown: c.latitude !== null && c.longitude !== null,
-          matchingOpenIncidentId,
-          secondsSinceSameStudentSameDoor: secondsSince,
-        });
+  const decision: Decision = decideSingleCamera({
+    matchedStudentId: matched?.student_id || null,
+    reservedOnThisBus: Boolean(reservation),
+    alreadyBoardedOnTrip,
+    alreadyAlightedOnTrip,
+    atStartStop,
+    atTerminalStop,
+    stopIdAtPosition: stopId,
+    gpsKnown: c.latitude !== null && c.longitude !== null,
+    motionHint: effectiveMotionHint,
+    speedKmh: c.speed_kmh ?? null,
+    matchingOpenIncidentId,
+    secondsSinceLastCapture: secondsSince,
+  });
 
   // 5. Side effects
   await applyDecision({ c, decision, matched, reservation, trip, stopId, busLabel, template: tpl.template, threshold });
@@ -472,14 +460,7 @@ async function applyDecision(args: {
 
   // Event log (feeds conductor views). Presence heartbeats are skipped to avoid noisy rows.
   if (decision.outcome !== "PRESENCE") {
-    const semanticGateType =
-      c.door === "IN"
-        ? "GATE_IN"
-        : c.door === "OUT"
-        ? "GATE_OUT"
-        : ["BOARDED", "WRONG_BUS", "UNAUTHORIZED"].includes(decision.outcome)
-        ? "GATE_IN"
-        : "GATE_OUT";
+    const semanticGateType = ["BOARDED", "WRONG_BUS", "UNAUTHORIZED"].includes(decision.outcome) ? "GATE_IN" : "GATE_OUT";
     const { error: evErr } = await supabaseAdmin.from("bus_gate_events").insert({
       bus_id: c.bus_id,
       trip_id: tripId,

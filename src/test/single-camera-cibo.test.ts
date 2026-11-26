@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decideSingleCamera, DUPLICATE_WINDOW_S, type SingleCameraDecisionInput } from "@/lib/gate/decision";
+import { decideSingleCamera, stopAtPosition, DUPLICATE_WINDOW_S, type SingleCameraDecisionInput } from "@/lib/gate/decision";
 import { evaluateCiboForStopAdvance, evaluateCiboForTripEnd, type CiboReservation } from "@/lib/gate/cibo";
 
 const baseSingle: SingleCameraDecisionInput = {
@@ -219,5 +219,16 @@ describe("CIBO reconciler (Phase 2)", () => {
       { reservationId: "r1", studentId: "s1", alightedStopId: "campus", confidence: "TRIP_END" },
     ]);
   });
+});
+
+describe("stopAtPosition geofence", () => {
+  const stops = [
+    { id: "a", latitude: 29.35, longitude: 79.55, geofence_radius: 100 },
+    { id: "b", latitude: 29.36, longitude: 79.56, geofence_radius: null },
+  ];
+  it("inside the radius", () => expect(stopAtPosition(stops, 29.3502, 79.5501)).toBe("a"));
+  it("outside every radius", () => expect(stopAtPosition(stops, 29.4, 79.6)).toBeNull());
+  it("missing GPS counts as no stop", () => expect(stopAtPosition(stops, null, null)).toBeNull());
+  it("default radius 120 m when unset", () => expect(stopAtPosition(stops, 29.3609, 79.56)).toBe("b"));
 });
 

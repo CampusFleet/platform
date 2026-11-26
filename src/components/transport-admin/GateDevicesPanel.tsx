@@ -104,9 +104,6 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
           className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm">
           <option value="MDVR_STREAM:CABIN">Cabin MDVR (1 camera)</option>
           <option value="PI_GATE:CABIN">Pi Camera — Cabin (1 camera)</option>
-          <option value="PI_GATE:IN">Camera — In door</option>
-          <option value="PI_GATE:OUT">Camera — Out door</option>
-          <option value="PI_GATE:BOTH">Camera — both doors</option>
           <option value="ESP32_RFID:BOTH">ESP32 RFID reader</option>
         </select>
         <button type="button" disabled={busy || !mac || !busId} onClick={() => pair()}

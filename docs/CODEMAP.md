@@ -481,7 +481,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 **Pages:**
 - `src/app/privacy/biometrics/page.tsx` (`BiometricPrivacyCard`)
 - `src/components/portal/onboarding/LiveFaceCapture.tsx`: camera only, no upload, two separate steps. `photo`: student presses the shutter (enabled only when framed and looking straight), 3 frames, sharpest kept (Laplacian variance), review Use/Retake → `/api/students/portrait`. `faceid` (consent only, after the photo): look straight → turn to the challenge side → straight, auto-captured frames → enroll-v2 (no portrait). Pose from MediaPipe landmarks with the face-service yaw ratio (`lib/face/pose.ts`).
-- `src/components/driver/DriverGateCameraConsole.tsx`: defaults to `GATE_CABIN` (1-camera auto mode posting to `/api/gate/cabin` with `speedKmh` + optional `EXITING` toggle, handling `PRESENCE` heartbeats, and syncing live occupancy via `/api/gate/occupancy` + SSE), with `In Door` / `Out Door` tabs kept for 2-camera buses.
+- `src/components/driver/DriverGateCameraConsole.tsx`: single-camera `CABIN` auto mode posting to `/api/gate/cabin` with `speedKmh` + optional `EXITING` toggle, handling `PRESENCE` heartbeats, and syncing live occupancy via `/api/gate/occupancy` + SSE (dual `IN`/`OUT` door camera UI removed).
 - `DriverConsole.tsx` and `ManifestTab.tsx` / `/conductor` surface CIBO `pastStopAlerts` when a student is still detected onboard past their scheduled drop-off stop.
 - `/api/gate/occupancy`: reconciles `gate_captures` with CIBO-alighted `bus_reservations` for accurate live onboard counts.
 - Transport manager: `src/app/transport-manager/face-metrics` (`FaceIdMetricsView`), `src/app/transport-manager/security` (`SecurityIncidentsCenterView`, `SecurityThreatAlertBanner`).
@@ -524,7 +524,7 @@ Handler helpers in `src/lib/security/actor.ts`:
   - auth: `authenticateDevice` (nonce `gate:nonce:{device}:{nonce}`, NX, L107), `touchDevice`.
 - `src/lib/gate/ingest.ts`: `MAX_BATCH`, `ingestCaptures`, `resolvePhoneDevice`, `resolveMdvrDevice` (accepts `door: IN | OUT | CABIN`, `motionHint`, `speedKmh`).
 - `src/lib/gate/processor.ts`: `getMatchThreshold`, `parseVector`, `processCapture`, `processPending` (routes `CABIN` captures to `decideSingleCamera`, updates `last_seen_at` / `last_seen_stop_id` on presence heartbeats).
-- `src/lib/gate/decision.ts`: `DUPLICATE_WINDOW_S`, `decide`, `decideSingleCamera`, `distanceMeters`, `stopAtPosition`.
+- `src/lib/gate/decision.ts`: `DUPLICATE_WINDOW_S`, `decideSingleCamera`, `distanceMeters`, `stopAtPosition` (old dual-door `decide()` removed).
 - `src/lib/gate/cibo.ts`: `evaluateCiboForStopAdvance`, `evaluateCiboForTripEnd`, `reconcileCiboOnStopAdvance`, `reconcileCiboOnTripEnd`, `getPastStopAlertsForTrip` (single-camera Check-In / Be-Out auto-alighting + past-stop conductor warnings surfaced on `GET /api/crew/duty`).
 - `src/lib/gate/evidence.ts`: `isJpeg`, `decodeImagePayload`, `storeEvidence` (private Blob, EVIDENCE_READ_WRITE_TOKEN), `readEvidence`, `deleteEvidence`.
 - `src/lib/gate/ops-events.ts`: `publishOpsEvent` (INCR `ops:events:seq`, LPUSH and LTRIM `ops:events`), `readOpsEvents`, `latestOpsSeq`.

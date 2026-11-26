@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/gate/devices — pair a device MAC to a bus (same flow as RFID readers).
  * Returns the device key ONCE. Re-pairing an existing MAC rotates the key (old one stops working).
- * Body: { mac, busId, door: "IN"|"OUT"|"BOTH", kind?: "PI_GATE"|"ESP32_RFID", label? }
+ * Body: { mac, busId, door: "CABIN"|"BOTH", kind?: "MDVR_STREAM"|"PI_GATE"|"ESP32_RFID", label? }
  */
 export async function POST(req: NextRequest) {
   const session = await guard(req);
@@ -43,8 +43,8 @@ export async function POST(req: NextRequest) {
   if (!isValidMac(mac) || mac.startsWith("PHONE:") || mac.startsWith("MDVR:")) {
     return NextResponse.json({ error: "Enter a valid MAC address (AA:BB:CC:DD:EE:FF)." }, { status: 400 });
   }
-  const door = ["IN", "OUT", "BOTH", "CABIN"].includes(body.door) ? body.door : "BOTH";
-  const kind = ["PI_GATE", "ESP32_RFID", "MDVR_STREAM"].includes(body.kind) ? body.kind : "PI_GATE";
+  const kind = ["PI_GATE", "ESP32_RFID", "MDVR_STREAM"].includes(body.kind) ? body.kind : "MDVR_STREAM";
+  const door = kind === "ESP32_RFID" ? "BOTH" : "CABIN";
   const busId = Number(body.busId);
   const { data: bus } = await supabaseAdmin.from("buses").select("id, bus_number").eq("id", busId).maybeSingle();
   if (!bus) return NextResponse.json({ error: "Bus not found." }, { status: 404 });

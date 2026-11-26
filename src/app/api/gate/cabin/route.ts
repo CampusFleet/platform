@@ -22,7 +22,7 @@ const CabinPayload = z.object({
     .array(
       z.object({
         idempotencyKey: z.string().min(8).max(80),
-        door: z.enum(["IN", "OUT", "CABIN"]).optional(),
+        door: z.literal("CABIN").optional(),
         capturedAt: z.string(),
         latitude: z.number().nullable().optional(),
         longitude: z.number().nullable().optional(),

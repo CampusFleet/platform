@@ -3,21 +3,14 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   ScanFace,
-  DoorOpen,
   Camera,
   CameraOff,
   SwitchCamera,
   CheckCircle2,
-  AlertTriangle,
   Users,
-  ShieldCheck,
   ShieldAlert,
   Sparkles,
   RefreshCw,
-  Zap,
-  ZapOff,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import type { BusGateType, BusGateEvent } from "@/lib/types";
 import { useAttendancePolicy } from "@/lib/attendance";
@@ -65,7 +58,6 @@ export function DriverGateCameraConsole({
   onboardCount,
   onGateDecision,
 }: DriverGateCameraConsoleProps) {
-  const [activeGate, setActiveGate] = useState<BusGateType>("GATE_CABIN");
   const [cabinExiting, setCabinExiting] = useState<boolean>(false);
   const [isCameraActive, setIsCameraActive] = useState<boolean>(false);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("user");
@@ -277,14 +269,14 @@ export function DriverGateCameraConsole({
     return null;
   };
 
-  const showDecision = (gate: BusGateType, d: any) => {
+  const showDecision = (d: any) => {
     const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const known = Boolean(d?.student);
     const outcome: string = d?.outcome || "PENDING";
     if (outcome === "DUPLICATE" || outcome === "LOW_QUALITY") return; // silent: already counted / unusable frame
     const ok = ["BOARDED", "ALIGHTED", "ROAMING", "PRESENCE"].includes(outcome);
     if (outcome !== "PRESENCE") {
-      playSound(ok ? (outcome === "ALIGHTED" || gate === "GATE_OUT" ? "ALIGHTED" : "BOARDED") : "INTRUDER");
+      playSound(ok ? (outcome === "ALIGHTED" ? "ALIGHTED" : "BOARDED") : "INTRUDER");
       triggerHaptic(ok ? "success" : "alert");
     }
     if (outcome === "BOARDED") setOccupancyCount((p) => Math.min(capacity, p + 1));
@@ -312,7 +304,7 @@ export function DriverGateCameraConsole({
     setRecentEvents((prev) => [
       {
         id: d?.id || String(Date.now()),
-        gateType: gate,
+        gateType: "GATE_CABIN",
         outcome,
         studentName: d?.student?.name || "Unregistered person",
         studentIdCode: d?.student?.studentIdCode || "UNKNOWN",
@@ -334,26 +326,21 @@ export function DriverGateCameraConsole({
       inFlightRef.current = true;
       setIsScanning(true);
       setLastError(null);
-      const gate = activeGate;
-      const isCabin = gate === "GATE_CABIN";
       try {
-        const endpoint = isCabin
-          ? `/api/gate/cabin${tripId ? `?tripId=${encodeURIComponent(tripId)}` : ""}`
-          : `/api/gate/captures${tripId ? `?tripId=${encodeURIComponent(tripId)}` : ""}`;
-        const res = await fetch(endpoint, {
+        const res = await fetch(`/api/gate/cabin${tripId ? `?tripId=${encodeURIComponent(tripId)}` : ""}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            ...(isCabin ? { busId } : {}),
+            busId,
             captures: [
               {
                 idempotencyKey: `ph-${crypto.randomUUID()}`,
-                door: isCabin ? "CABIN" : gate === "GATE_IN" ? "IN" : "OUT",
+                door: "CABIN",
                 capturedAt: new Date().toISOString(),
                 latitude: Number.isFinite(latitude) ? latitude : null,
                 longitude: Number.isFinite(longitude) ? longitude : null,
-                ...(isCabin && cabinExiting ? { motionHint: "EXITING" as const } : {}),
-                ...(isCabin && typeof speedKmh === "number" ? { speedKmh } : {}),
+                ...(cabinExiting ? { motionHint: "EXITING" as const } : {}),
+                ...(typeof speedKmh === "number" ? { speedKmh } : {}),
                 image,
               },
             ],
@@ -364,7 +351,7 @@ export function DriverGateCameraConsole({
         const accepted = data.accepted?.[0];
         if (!accepted) throw new Error(data.rejected?.[0]?.error || "Capture rejected");
         const decision = await pollDecision(accepted.captureId);
-        if (decision) showDecision(gate, decision);
+        if (decision) showDecision(decision);
         else setLastError("Decision pending — it will appear in the manifest when the server finishes.");
       } catch (err: any) {
         setLastError(err?.message || "Scan failed");
@@ -374,7 +361,7 @@ export function DriverGateCameraConsole({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeGate, busId, cabinExiting, latitude, longitude, speedKmh, currentStopName, capacity, tripId]
+    [busId, cabinExiting, latitude, longitude, speedKmh, currentStopName, capacity, tripId]
   );
 
   // Automatic scanning: detect a steady, large-enough face, then capture once per person (cooldown).
@@ -444,7 +431,7 @@ export function DriverGateCameraConsole({
                 </span>
               </div>
               <h3 className="text-base font-black text-slate-900 dark:text-white mt-1">
-                Cabin &amp; Gate Camera Idle
+                Cabin Camera Idle
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {policyRules.driverCameraStandbyReason}
@@ -478,16 +465,14 @@ export function DriverGateCameraConsole({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                Cabin &amp; Gate Camera Telematics
+                Cabin Camera Telematics
               </h3>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                ACTIVE
+                1-CAM AUTO
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {activeGate === "GATE_CABIN"
-                ? "Single-Camera Auto (CIBO) • Auto-Attendance, Seated Presence & Intruder Shield"
-                : "Dual-Gate Mode • Front Entry & Exit Door Face ID"}
+              Single-Camera Face ID Boarding &amp; Presence (CIBO) • Auto-Attendance &amp; Intruder Shield
             </p>
           </div>
         </div>
@@ -515,66 +500,29 @@ export function DriverGateCameraConsole({
         </div>
       </div>
 
-      {/* ── GATE SELECTION & CAMERA TOOLBAR ── */}
+      {/* ── CAMERA TOOLBAR (1-CAMERA CABIN MODE) ── */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 flex-wrap">
-        {/* Cabin (1-Cam Auto) vs Gate In vs Gate Out Switcher */}
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => setActiveGate("GATE_CABIN")}
-            className={`flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              activeGate === "GATE_CABIN"
-                ? "bg-emerald-600 text-white shadow-md"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Cabin (1-Cam)</span>
-          </button>
-
+            <span>Cabin Camera (CIBO)</span>
+          </span>
           <button
             type="button"
-            onClick={() => setActiveGate("GATE_IN")}
-            className={`flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              activeGate === "GATE_IN"
-                ? "bg-blue-600 text-white shadow-md"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            onClick={() => setCabinExiting((v) => !v)}
+            className={`px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${
+              cabinExiting
+                ? "bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 text-purple-700 dark:text-purple-300"
+                : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
             }`}
+            title="Toggle when manually scanning a passenger exiting the bus"
           >
-            <ScanFace className="w-3.5 h-3.5" />
-            <span>In Door</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveGate("GATE_OUT")}
-            className={`flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              activeGate === "GATE_OUT"
-                ? "bg-purple-600 text-white shadow-md"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <DoorOpen className="w-3.5 h-3.5" />
-            <span>Out Door</span>
+            {cabinExiting ? "Mode: Exiting" : "Mode: Auto"}
           </button>
         </div>
 
         {/* Camera Quick Toggles */}
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-          {activeGate === "GATE_CABIN" && (
-            <button
-              type="button"
-              onClick={() => setCabinExiting((v) => !v)}
-              className={`px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${
-                cabinExiting
-                  ? "bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 text-purple-700 dark:text-purple-300"
-                  : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-              }`}
-              title="Toggle when manually scanning a passenger exiting the bus"
-            >
-              {cabinExiting ? "Mode: Exiting" : "Mode: Auto"}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => (isCameraActive ? stopCamera() : startCamera())}
@@ -615,13 +563,7 @@ export function DriverGateCameraConsole({
             onClick={handleTriggerGateScan}
             disabled={isScanning}
             className={`px-4 py-2 rounded-xl text-xs font-bold text-white shadow-md flex items-center gap-1.5 transition-transform active:scale-95 ${
-              activeGate === "GATE_CABIN"
-                ? cabinExiting
-                  ? "bg-purple-600 hover:bg-purple-500"
-                  : "bg-emerald-600 hover:bg-emerald-500"
-                : activeGate === "GATE_IN"
-                ? "bg-blue-600 hover:bg-blue-500"
-                : "bg-purple-600 hover:bg-purple-500"
+              cabinExiting ? "bg-purple-600 hover:bg-purple-500" : "bg-emerald-600 hover:bg-emerald-500"
             }`}
           >
             {isScanning ? (
@@ -681,13 +623,7 @@ export function DriverGateCameraConsole({
             <div className="absolute inset-6 border border-white/20 rounded-2xl pointer-events-none flex flex-col justify-between p-3 z-10">
               <div className="flex justify-between items-start">
                 <span className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-black/60 text-white border border-white/10 backdrop-blur-md">
-                  {activeGate === "GATE_CABIN"
-                    ? cabinExiting
-                      ? "● CAM: CABIN EXITING"
-                      : "● CAM: CABIN AUTO (1-CAMERA)"
-                    : activeGate === "GATE_IN"
-                    ? "● CAM 1: FRONT DOOR ENTRY"
-                    : "● CAM 2: REAR AISLE EXIT"}
+                  {cabinExiting ? "● CABIN EXITING" : "● CABIN CAMERA (AUTO)"}
                 </span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono text-emerald-400 bg-black/60 border border-emerald-500/30">
                   AI GATE TELEMATICS
@@ -751,7 +687,7 @@ export function DriverGateCameraConsole({
                   const evtLabel =
                     evt.outcome === "PRESENCE"
                       ? "Onboard (Presence)"
-                      : evt.outcome === "ALIGHTED" || evt.gateType === "GATE_OUT"
+                      : evt.outcome === "ALIGHTED"
                       ? "Exited (Alighted)"
                       : evt.outcome === "ROAMING"
                       ? "Stepped out (Roaming)"
@@ -771,7 +707,7 @@ export function DriverGateCameraConsole({
                             evt.isAuthorized
                               ? evt.outcome === "PRESENCE"
                                 ? "bg-emerald-500"
-                                : evt.outcome === "ALIGHTED" || evt.gateType === "GATE_OUT"
+                                : evt.outcome === "ALIGHTED"
                                 ? "bg-purple-500"
                                 : "bg-blue-500"
                               : "bg-rose-500 animate-ping"
@@ -805,7 +741,7 @@ export function DriverGateCameraConsole({
           </div>
 
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-[10px] font-mono text-slate-500 flex items-center justify-between">
-            <span>Bus {busNumber} • {activeGate === "GATE_CABIN" ? "Single-Camera Auto (CIBO)" : "Dual-Gate Mode"}</span>
+            <span>Bus {busNumber} • Single-Camera Auto (CIBO)</span>
             <span className="text-emerald-500 font-bold">● ONLINE</span>
           </div>
         </div>

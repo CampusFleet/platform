@@ -503,7 +503,7 @@ export function SecurityIncidentsCenterView({
                                   />
                                   <figcaption className="text-[10px] text-slate-500 mt-1">
                                     {new Date(x.capturedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
-                                    {x.door ? ` · ${x.door === "IN" ? "boarding" : "leaving"}` : ""}
+                                    {x.door ? ` · ${x.door === "CABIN" ? "cabin camera" : x.door === "IN" ? "boarding" : "leaving"}` : ""}
                                   </figcaption>
                                 </figure>
                               ))}

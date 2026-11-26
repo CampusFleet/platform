@@ -1,29 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabaseClient", () => ({ supabaseAdmin: {}, db: {} }));
-import { decide } from "@/lib/gate/decision";
+import { decideSingleCamera } from "@/lib/gate/decision";
 import { pickReservation } from "@/lib/gate/processor";
 import { checkEnrollmentPoses } from "@/lib/face/pose";
 
 const base = {
-  door: "OUT" as const,
   matchedStudentId: "s1",
   reservedOnThisBus: true,
+  alreadyBoardedOnTrip: true,
+  alreadyAlightedOnTrip: false,
   atStartStop: false,
+  atTerminalStop: false,
   stopIdAtPosition: null,
+  motionHint: "EXITING" as const,
+  speedKmh: 0,
   matchingOpenIncidentId: null,
-  secondsSinceSameStudentSameDoor: null,
+  secondsSinceLastCapture: null,
 };
 
 describe("decide without GPS", () => {
   it("treats a missing fix as unknown position, not an off-stop exit", () => {
-    const d = decide({ ...base, gpsKnown: false });
+    const d = decideSingleCamera({ ...base, gpsKnown: false });
     expect(d.outcome).toBe("ALIGHTED");
     expect(d.incidents).toEqual([]);
     expect(d.notifyConductor).toBe(false);
   });
   it("still flags a real off-stop exit when GPS is known", () => {
-    const d = decide({ ...base, gpsKnown: true });
+    const d = decideSingleCamera({ ...base, gpsKnown: true });
     expect(d.incidents.map((i) => i.type)).toContain("UNEXPECTED_EXIT");
   });
 });

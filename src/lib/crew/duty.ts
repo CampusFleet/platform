@@ -3,6 +3,7 @@ import { assignTripSeats } from "@/lib/students/seating";
 import type { SessionPayload } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { getTodayIST, getCurrentMinutesIST, timeStringToMinutes } from "@/lib/time-manager";
+import { getPastStopAlertsForTrip } from "@/lib/gate/cibo";
 
 /**
  * Crew duty: which trip a driver / conductor works today and who is on it.
@@ -77,6 +78,8 @@ export interface CrewDuty {
   haltRequests: DutyHalt[];
   /** Last bus GPS fix (Redis telematics:bus:{busId}); null when none in the last 3 minutes. */
   busLocation: { latitude: number; longitude: number; ageSeconds: number } | null;
+  /** Riders still detected in the cabin past their scheduled drop-off stop (single-camera CIBO). */
+  pastStopAlerts: { studentId: string; fullName: string; expectedStopName: string; currentStopName: string }[];
 }
 
 export interface DutyHalt {
@@ -296,7 +299,7 @@ export async function getCrewDuty(session: SessionPayload, requestedTripId?: str
   const trip = (manager && requestedTripId && trips.find((t) => t.id === requestedTripId)) || pickCurrentTrip(trips);
 
   const empty = { manifest: [] as DutyPassenger[], attendance: [] as DutyAttendance[] };
-  const [{ manifest, attendance }, alert, haltRequests, busLocation] = await Promise.all([
+  const [{ manifest, attendance }, alert, haltRequests, busLocation, pastStopAlerts] = await Promise.all([
     trip ? loadManifest(trip) : Promise.resolve(empty),
     trip
       ? supabaseAdmin
@@ -310,6 +313,7 @@ export async function getCrewDuty(session: SessionPayload, requestedTripId?: str
       : Promise.resolve({ data: null }),
     trip ? loadHalts(trip.id) : Promise.resolve([] as DutyHalt[]),
     trip ? loadBusLocation(trip.bus.id) : Promise.resolve(null),
+    trip ? getPastStopAlertsForTrip(trip) : Promise.resolve([]),
   ]);
 
   return {
@@ -322,6 +326,7 @@ export async function getCrewDuty(session: SessionPayload, requestedTripId?: str
     pendingHaltRequests: haltRequests.filter((h) => h.status === "PENDING").length,
     haltRequests,
     busLocation,
+    pastStopAlerts,
   };
 }
 

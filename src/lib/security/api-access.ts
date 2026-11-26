@@ -26,6 +26,7 @@ const PUBLIC_PREFIXES = [
   "/api/cron/", // CRON_SECRET verified in handler
   "/api/photo-proxy", // allow-listed public image hosts only
   "/api/gate/captures", // per-device HMAC signature OR crew session, verified in handler
+  "/api/gate/cabin", // single-camera cabin/MDVR ingest: x-device-key, HMAC signature, or crew session
   "/api/gate/heartbeat", // per-device HMAC signature, verified in handler
 ];
 

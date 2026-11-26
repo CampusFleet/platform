@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { canActOnTrip } from "@/lib/crew/duty";
+import { reconcileCiboOnStopAdvance, reconcileCiboOnTripEnd } from "@/lib/gate/cibo";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,13 @@ export async function POST(req: NextRequest) {
   const { data, error } = await q.select("id, status, current_stop_index, started_at, completed_at").maybeSingle();
   if (error) return NextResponse.json({ success: false, error: "Could not update the trip." }, { status: 500 });
   if (!data) return NextResponse.json({ success: false, error: "The trip is not in a state that allows this." }, { status: 409 });
+
+  if (action === "SET_STOP") {
+    await reconcileCiboOnStopAdvance(tripId, data.current_stop_index ?? stopIndex ?? 0);
+  }
+  if (action === "END") {
+    await reconcileCiboOnTripEnd(tripId, { userId: session.userId, role: session.role });
+  }
 
   if (action !== "SET_STOP") {
     await supabaseAdmin.from("audit_logs").insert({

@@ -80,7 +80,28 @@ describe("gate capture ingest", () => {
       cap("wrong-door-01", { door: "IN" }),
     ]);
     expect(r.accepted).toHaveLength(0);
-    expect(r.rejected.map((x) => x.error)).toEqual(["image must be a JPEG", "door must be IN or OUT", "device is paired to the OUT door"]);
+    expect(r.rejected.map((x) => x.error)).toEqual(["image must be a JPEG", "door must be IN, OUT, or CABIN", "device is paired to the OUT door"]);
+  });
+
+  it("accepts CABIN captures with motionHint and speedKmh on BOTH/CABIN devices", async () => {
+    const cabinDev = { ...device, kind: "MDVR_STREAM", door: "CABIN" };
+    const r = await ingestCaptures(cabinDev, [
+      cap("cabin-key-001", { door: "CABIN", motionHint: "PRESENCE", speedKmh: 38.5 }),
+    ]);
+    expect(r.accepted).toEqual([{ idempotencyKey: "cabin-key-001", captureId: "cap-1", duplicate: false }]);
+    expect(blobs).toEqual([expect.stringMatching(/\/cabin\.jpg$/)]);
+  });
+
+  it("rejects invalid motionHint or out-of-range speedKmh", async () => {
+    const r = await ingestCaptures(device, [
+      cap("bad-hint-0001", { door: "CABIN", motionHint: "JUMPING" }),
+      cap("bad-speed-001", { door: "CABIN", speedKmh: 450 }),
+    ]);
+    expect(r.accepted).toHaveLength(0);
+    expect(r.rejected.map((x) => x.error)).toEqual([
+      "motionHint must be ENTERING, EXITING, or PRESENCE",
+      "invalid GPS or speed fields",
+    ]);
   });
 
   it("refuses captures from a device without a bus", async () => {

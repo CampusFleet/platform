@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isBoardingMethodOn } from "@/lib/attendance/server-policy";
 import { createFaceTemplate, FaceServiceError, toVectorLiteral, cosineDistance } from "@/lib/face/client";
 import { readEvidence } from "@/lib/gate/evidence";
-import { decide, stopAtPosition, type Decision, type StopGeo } from "@/lib/gate/decision";
+import { decide, decideSingleCamera, stopAtPosition, type Decision, type Door, type MotionHint, type StopGeo } from "@/lib/gate/decision";
 import { publishOpsEvent } from "@/lib/gate/ops-events";
 
 /**
@@ -21,13 +21,15 @@ type CaptureRow = {
   device_id: string;
   bus_id: number;
   trip_id: string | null;
-  door: "IN" | "OUT";
+  door: Door;
   captured_at: string;
   latitude: number | null;
   longitude: number | null;
   gps_accuracy_m: number | null;
   evidence_blob_key: string;
   attempts: number;
+  motion_hint?: MotionHint | null;
+  speed_kmh?: number | null;
 };
 
 const thresholdCache = new Map<string, { value: number; at: number }>();
@@ -66,15 +68,25 @@ async function claimCaptures(opts: { busId?: number; captureId?: string; limit: 
   const { data: candidates } = await q;
   const claimed: CaptureRow[] = [];
   for (const c of candidates || []) {
-    // Optimistic claim: only succeeds if nobody locked it in between
-    const { data } = await supabaseAdmin
+    // Optimistic claim: only succeeds if nobody locked it in between.
+    // Selects new single-cam columns when migration 20261126 is applied, falling back otherwise.
+    let claimRes = await supabaseAdmin
       .from("gate_captures")
       .update({ status: "PROCESSING", locked_until: new Date(Date.now() + LOCK_SECONDS * 1000).toISOString() })
       .eq("id", c.id)
       .or(`locked_until.is.null,locked_until.lt.${nowIso}`)
-      .select("id, device_id, bus_id, trip_id, door, captured_at, latitude, longitude, gps_accuracy_m, evidence_blob_key, attempts")
+      .select("id, device_id, bus_id, trip_id, door, captured_at, latitude, longitude, gps_accuracy_m, evidence_blob_key, attempts, motion_hint, speed_kmh")
       .maybeSingle();
-    if (data) claimed.push(data as CaptureRow);
+    if (claimRes.error?.code === "42703") {
+      claimRes = await supabaseAdmin
+        .from("gate_captures")
+        .update({ status: "PROCESSING", locked_until: new Date(Date.now() + LOCK_SECONDS * 1000).toISOString() })
+        .eq("id", c.id)
+        .or(`locked_until.is.null,locked_until.lt.${nowIso}`)
+        .select("id, device_id, bus_id, trip_id, door, captured_at, latitude, longitude, gps_accuracy_m, evidence_blob_key, attempts")
+        .maybeSingle() as any;
+    }
+    if (claimRes.data) claimed.push(claimRes.data as CaptureRow);
   }
   return claimed;
 }
@@ -231,9 +243,11 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
   const stops: StopGeo[] = (routeStops || []).map((rs: any) => rs.stops).filter(Boolean);
   const stopId = stopAtPosition(stops, c.latitude, c.longitude, c.gps_accuracy_m || 0);
   const firstStopId = stops[0]?.id || null;
+  const lastStopId = stops.length > 1 ? stops[stops.length - 1]?.id || null : null;
   const capturedMs = new Date(c.captured_at).getTime();
   const departed = Boolean(trip?.started_at && new Date(trip.started_at).getTime() <= capturedMs);
   const atStartStop = Boolean(trip) && ((!departed && trip!.status !== "COMPLETED") || (firstStopId !== null && stopId === firstStopId));
+  const atTerminalStop = Boolean(trip) && departed && lastStopId !== null && stopId === lastStopId;
 
   let secondsSince: number | null = null;
   if (matched) {
@@ -254,7 +268,8 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
   }
 
   let matchingOpenIncidentId: string | null = null;
-  if (!matched && c.door === "OUT") {
+  const checkIntruderExit = !matched && (c.door === "OUT" || (c.door === "CABIN" && c.motion_hint === "EXITING"));
+  if (checkIntruderExit) {
     const { data: open } = await supabaseAdmin
       .from("bus_security_incidents")
       .select("id, face_embedding")
@@ -273,16 +288,47 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
     matchingOpenIncidentId = best?.id || null;
   }
 
-  const decision: Decision = decide({
-    door: c.door,
-    matchedStudentId: matched?.student_id || null,
-    reservedOnThisBus: Boolean(reservation),
-    atStartStop,
-    stopIdAtPosition: stopId,
-    gpsKnown: c.latitude !== null && c.longitude !== null,
-    matchingOpenIncidentId,
-    secondsSinceSameStudentSameDoor: secondsSince,
-  });
+  // For single-camera CABIN captures, resolve whether this student already boarded/alighted on this trip.
+  let alreadyBoardedOnTrip = reservation?.status === "BOARDED";
+  const alreadyAlightedOnTrip = reservation?.status === "ALIGHTED";
+  if (c.door === "CABIN" && matched && !alreadyBoardedOnTrip && !alreadyAlightedOnTrip && trip?.id) {
+    const { data: att } = await supabaseAdmin
+      .from("attendance_records")
+      .select("id")
+      .eq("student_id", matched.student_id)
+      .eq("trip_id", trip.id)
+      .eq("status", "BOARDED")
+      .limit(1)
+      .maybeSingle();
+    if (att) alreadyBoardedOnTrip = true;
+  }
+
+  const decision: Decision =
+    c.door === "CABIN"
+      ? decideSingleCamera({
+          matchedStudentId: matched?.student_id || null,
+          reservedOnThisBus: Boolean(reservation),
+          alreadyBoardedOnTrip,
+          alreadyAlightedOnTrip,
+          atStartStop,
+          atTerminalStop,
+          stopIdAtPosition: stopId,
+          gpsKnown: c.latitude !== null && c.longitude !== null,
+          motionHint: c.motion_hint ?? null,
+          speedKmh: c.speed_kmh ?? null,
+          matchingOpenIncidentId,
+          secondsSinceLastCapture: secondsSince,
+        })
+      : decide({
+          door: c.door,
+          matchedStudentId: matched?.student_id || null,
+          reservedOnThisBus: Boolean(reservation),
+          atStartStop,
+          stopIdAtPosition: stopId,
+          gpsKnown: c.latitude !== null && c.longitude !== null,
+          matchingOpenIncidentId,
+          secondsSinceSameStudentSameDoor: secondsSince,
+        });
 
   // 5. Side effects
   await applyDecision({ c, decision, matched, reservation, trip, stopId, busLabel, template: tpl.template, threshold });
@@ -381,14 +427,42 @@ async function applyDecision(args: {
   if (reservation && faceIdOn) {
     if (decision.reservationStatus === "BOARDED") {
       // Only fill a missing trip_id; never move a reservation to another trip.
-      const { error } = await supabaseAdmin
+      const basePatch = {
+        status: "BOARDED",
+        boarded_at: at,
+        lock_status: "UNLOCKED",
+        unlocked_by: "FACE_ID",
+        unlock_timestamp: at,
+        roaming_status: null,
+        ...(tripId && !reservation.trip_id ? { trip_id: tripId } : {}),
+      };
+      let { error } = await supabaseAdmin
         .from("bus_reservations")
-        .update({ status: "BOARDED", boarded_at: at, lock_status: "UNLOCKED", unlocked_by: "FACE_ID", unlock_timestamp: at, roaming_status: null, ...(tripId && !reservation.trip_id ? { trip_id: tripId } : {}) })
+        .update({ ...basePatch, last_seen_at: at, ...(stopId ? { last_seen_stop_id: stopId } : {}) } as any)
         .eq("id", reservation.id);
+      if (error?.code === "42703") {
+        ({ error } = await supabaseAdmin.from("bus_reservations").update(basePatch).eq("id", reservation.id));
+      }
       must(error, "reservation boarded");
     } else if (decision.reservationStatus === "ALIGHTED") {
-      const { error } = await supabaseAdmin.from("bus_reservations").update({ status: "ALIGHTED", alighted_at: at, alighted_stop_id: stopId, roaming_status: null }).eq("id", reservation.id);
+      const basePatch = { status: "ALIGHTED", alighted_at: at, alighted_stop_id: stopId, roaming_status: null };
+      let { error } = await supabaseAdmin
+        .from("bus_reservations")
+        .update({
+          ...basePatch,
+          ...(decision.alightingConfidence ? { alighting_confidence: decision.alightingConfidence } : {}),
+        } as any)
+        .eq("id", reservation.id);
+      if (error?.code === "42703") {
+        ({ error } = await supabaseAdmin.from("bus_reservations").update(basePatch).eq("id", reservation.id));
+      }
       must(error, "reservation alighted");
+    } else if (decision.presenceHeartbeat) {
+      const { error } = await supabaseAdmin
+        .from("bus_reservations")
+        .update({ last_seen_at: at, ...(stopId ? { last_seen_stop_id: stopId } : {}) } as any)
+        .eq("id", reservation.id);
+      if (error && error.code !== "42703") must(error, "reservation presence");
     }
     if (decision.roaming) {
       const { error } = await supabaseAdmin.from("bus_reservations").update({ roaming_status: "ROAMING" }).eq("id", reservation.id);
@@ -396,23 +470,32 @@ async function applyDecision(args: {
     }
   }
 
-  // Event log (feeds conductor views). Written after attendance so a retry cannot duplicate it
-  // before the important writes succeed.
-  const { error: evErr } = await supabaseAdmin.from("bus_gate_events").insert({
-    bus_id: c.bus_id,
-    trip_id: tripId,
-    gate_type: c.door === "IN" ? "GATE_IN" : "GATE_OUT",
-    student_id: studentId,
-    matched_distance: matched?.distance ?? null,
-    confidence_score: matched ? Math.max(0, Math.min(100, Math.round((1 - matched.distance) * 1000) / 10)) : 0,
-    is_authorized: Boolean(studentId) && decision.outcome !== "WRONG_BUS",
-    latitude: c.latitude ?? 0, // column is NOT NULL; gps_missing in metadata says when this is not real
-    longitude: c.longitude ?? 0,
-    stop_name: null,
-    created_at: at,
-    metadata: { capture_id: c.id, outcome: decision.outcome, gps_missing: c.latitude === null, pipeline: "v2" },
-  });
-  if (evErr) console.error("[gate] gate event log:", evErr.message);
+  // Event log (feeds conductor views). Presence heartbeats are skipped to avoid noisy rows.
+  if (decision.outcome !== "PRESENCE") {
+    const semanticGateType =
+      c.door === "IN"
+        ? "GATE_IN"
+        : c.door === "OUT"
+        ? "GATE_OUT"
+        : ["BOARDED", "WRONG_BUS", "UNAUTHORIZED"].includes(decision.outcome)
+        ? "GATE_IN"
+        : "GATE_OUT";
+    const { error: evErr } = await supabaseAdmin.from("bus_gate_events").insert({
+      bus_id: c.bus_id,
+      trip_id: tripId,
+      gate_type: semanticGateType,
+      student_id: studentId,
+      matched_distance: matched?.distance ?? null,
+      confidence_score: matched ? Math.max(0, Math.min(100, Math.round((1 - matched.distance) * 1000) / 10)) : 0,
+      is_authorized: Boolean(studentId) && decision.outcome !== "WRONG_BUS",
+      latitude: c.latitude ?? 0, // column is NOT NULL; gps_missing in metadata says when this is not real
+      longitude: c.longitude ?? 0,
+      stop_name: null,
+      created_at: at,
+      metadata: { capture_id: c.id, door: c.door, outcome: decision.outcome, gps_missing: c.latitude === null, pipeline: "v2" },
+    });
+    if (evErr) console.error("[gate] gate event log:", evErr.message);
+  }
 
   // Unknown face boarding: one incident per person. The same face seen again on this bus (open
   // incident, within the match threshold) is added as a sighting with its own photo, and nobody is

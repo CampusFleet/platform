@@ -33,11 +33,18 @@ interface DriverGateCameraConsoleProps {
   /** null when the phone has no GPS fix (never a made-up position). */
   latitude: number | null;
   longitude: number | null;
+  /** Live speed from driver GPS (used by single-camera CABIN state machine). */
+  speedKmh?: number | null;
+  /** Live onboard headcount from the trip manifest. */
+  onboardCount?: number;
+  /** Callback when a capture decision lands so DriverConsole can refresh duty/alerts. */
+  onGateDecision?: () => void;
 }
 
 interface GateStreamEvent {
   id: string;
   gateType: BusGateType;
+  outcome?: string;
   studentName?: string;
   studentIdCode?: string;
   isAuthorized: boolean;
@@ -54,12 +61,16 @@ export function DriverGateCameraConsole({
   currentStopName = "Current Stop",
   latitude,
   longitude,
+  speedKmh = null,
+  onboardCount,
+  onGateDecision,
 }: DriverGateCameraConsoleProps) {
-  const [activeGate, setActiveGate] = useState<BusGateType>("GATE_IN");
+  const [activeGate, setActiveGate] = useState<BusGateType>("GATE_CABIN");
+  const [cabinExiting, setCabinExiting] = useState<boolean>(false);
   const [isCameraActive, setIsCameraActive] = useState<boolean>(false);
-  const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
+  const [facingMode, setFacingMode] = useState<"environment" | "user">("user");
   const [isScanning, setIsScanning] = useState<boolean>(false);
-  const [occupancyCount, setOccupancyCount] = useState<number>(0);
+  const [occupancyCount, setOccupancyCount] = useState<number>(onboardCount ?? 0);
   const [recentEvents, setRecentEvents] = useState<GateStreamEvent[]>([]);
   const [activeAlert, setActiveAlert] = useState<{
     type: "SUCCESS" | "INTRUDER";
@@ -208,6 +219,38 @@ export function DriverGateCameraConsole({
     };
   }, [busId, playSound, stopCamera]);
 
+  // Keep live occupancy synced with manifest prop + SSE gate events (including external MDVR hardware)
+  useEffect(() => {
+    if (typeof onboardCount === "number") setOccupancyCount(onboardCount);
+  }, [onboardCount]);
+
+  useEffect(() => {
+    let active = true;
+    const loadOccupancy = async () => {
+      try {
+        const res = await fetch(`/api/gate/occupancy?busId=${busId}`, { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const d = await res.json();
+        if (typeof d.onboard === "number") {
+          setOccupancyCount(typeof onboardCount === "number" ? Math.max(onboardCount, d.onboard) : d.onboard);
+        }
+      } catch {}
+    };
+    void loadOccupancy();
+    let source: EventSource | null = null;
+    if (typeof window !== "undefined" && "EventSource" in window) {
+      source = new EventSource(`/api/ops/stream?busId=${busId}`);
+      source.addEventListener("GATE", () => {
+        void loadOccupancy();
+        onGateDecision?.();
+      });
+    }
+    return () => {
+      active = false;
+      source?.close();
+    };
+  }, [busId, onboardCount, onGateDecision]);
+
   const toggleCameraFacing = async () => {
     const nextFacing = facingMode === "environment" ? "user" : "environment";
     setFacingMode(nextFacing);
@@ -239,13 +282,17 @@ export function DriverGateCameraConsole({
     const known = Boolean(d?.student);
     const outcome: string = d?.outcome || "PENDING";
     if (outcome === "DUPLICATE" || outcome === "LOW_QUALITY") return; // silent: already counted / unusable frame
-    const ok = ["BOARDED", "ALIGHTED", "ROAMING"].includes(outcome);
-    playSound(ok ? (gate === "GATE_IN" ? "BOARDED" : "ALIGHTED") : "INTRUDER");
-    triggerHaptic(ok ? "success" : "alert");
+    const ok = ["BOARDED", "ALIGHTED", "ROAMING", "PRESENCE"].includes(outcome);
+    if (outcome !== "PRESENCE") {
+      playSound(ok ? (outcome === "ALIGHTED" || gate === "GATE_OUT" ? "ALIGHTED" : "BOARDED") : "INTRUDER");
+      triggerHaptic(ok ? "success" : "alert");
+    }
     if (outcome === "BOARDED") setOccupancyCount((p) => Math.min(capacity, p + 1));
     if (outcome === "ALIGHTED") setOccupancyCount((p) => Math.max(0, p - 1));
+    onGateDecision?.();
     const titles: Record<string, string> = {
       BOARDED: `✓ ${d.student?.name} BOARDED`,
+      PRESENCE: `✓ ${d.student?.name} ONBOARD`,
       ALIGHTED: `✓ ${d.student?.name} ALIGHTED`,
       ROAMING: `⚠ ${d.student?.name} stepped out before departure`,
       WRONG_BUS: `⚠ ${d.student?.name} is booked on another bus`,
@@ -266,6 +313,7 @@ export function DriverGateCameraConsole({
       {
         id: d?.id || String(Date.now()),
         gateType: gate,
+        outcome,
         studentName: d?.student?.name || "Unregistered person",
         studentIdCode: d?.student?.studentIdCode || "UNKNOWN",
         isAuthorized: ok,
@@ -287,18 +335,25 @@ export function DriverGateCameraConsole({
       setIsScanning(true);
       setLastError(null);
       const gate = activeGate;
+      const isCabin = gate === "GATE_CABIN";
       try {
-        const res = await fetch(`/api/gate/captures${tripId ? `?tripId=${encodeURIComponent(tripId)}` : ""}`, {
+        const endpoint = isCabin
+          ? `/api/gate/cabin${tripId ? `?tripId=${encodeURIComponent(tripId)}` : ""}`
+          : `/api/gate/captures${tripId ? `?tripId=${encodeURIComponent(tripId)}` : ""}`;
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            ...(isCabin ? { busId } : {}),
             captures: [
               {
                 idempotencyKey: `ph-${crypto.randomUUID()}`,
-                door: gate === "GATE_IN" ? "IN" : "OUT",
+                door: isCabin ? "CABIN" : gate === "GATE_IN" ? "IN" : "OUT",
                 capturedAt: new Date().toISOString(),
                 latitude: Number.isFinite(latitude) ? latitude : null,
                 longitude: Number.isFinite(longitude) ? longitude : null,
+                ...(isCabin && cabinExiting ? { motionHint: "EXITING" as const } : {}),
+                ...(isCabin && typeof speedKmh === "number" ? { speedKmh } : {}),
                 image,
               },
             ],
@@ -319,7 +374,7 @@ export function DriverGateCameraConsole({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeGate, latitude, longitude, currentStopName, capacity, tripId]
+    [activeGate, busId, cabinExiting, latitude, longitude, speedKmh, currentStopName, capacity, tripId]
   );
 
   // Automatic scanning: detect a steady, large-enough face, then capture once per person (cooldown).
@@ -389,7 +444,7 @@ export function DriverGateCameraConsole({
                 </span>
               </div>
               <h3 className="text-base font-black text-slate-900 dark:text-white mt-1">
-                Dual-Gate Telematics Idle
+                Cabin &amp; Gate Camera Idle
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {policyRules.driverCameraStandbyReason}
@@ -421,16 +476,18 @@ export function DriverGateCameraConsole({
             <ScanFace className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                Autonomous Dual-Gate Camera Telematics
+                Cabin &amp; Gate Camera Telematics
               </h3>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 ACTIVE
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Zero-Touch Face ID Boarding & Alighting • Auto-Attendance & Intruder Shield
+              {activeGate === "GATE_CABIN"
+                ? "Single-Camera Auto (CIBO) • Auto-Attendance, Seated Presence & Intruder Shield"
+                : "Dual-Gate Mode • Front Entry & Exit Door Face ID"}
             </p>
           </div>
         </div>
@@ -459,38 +516,65 @@ export function DriverGateCameraConsole({
       </div>
 
       {/* ── GATE SELECTION & CAMERA TOOLBAR ── */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        {/* Gate In vs Gate Out Switcher */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 flex-wrap">
+        {/* Cabin (1-Cam Auto) vs Gate In vs Gate Out Switcher */}
         <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full sm:w-auto">
           <button
             type="button"
+            onClick={() => setActiveGate("GATE_CABIN")}
+            className={`flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              activeGate === "GATE_CABIN"
+                ? "bg-emerald-600 text-white shadow-md"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Cabin (1-Cam)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveGate("GATE_IN")}
-            className={`flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeGate === "GATE_IN"
                 ? "bg-blue-600 text-white shadow-md"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <ScanFace className="w-4 h-4" />
-            <span>Gate In (Front Entry)</span>
+            <ScanFace className="w-3.5 h-3.5" />
+            <span>In Door</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveGate("GATE_OUT")}
-            className={`flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeGate === "GATE_OUT"
                 ? "bg-purple-600 text-white shadow-md"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <DoorOpen className="w-4 h-4" />
-            <span>Gate Out (Exit Door)</span>
+            <DoorOpen className="w-3.5 h-3.5" />
+            <span>Out Door</span>
           </button>
         </div>
 
         {/* Camera Quick Toggles */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+          {activeGate === "GATE_CABIN" && (
+            <button
+              type="button"
+              onClick={() => setCabinExiting((v) => !v)}
+              className={`px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                cabinExiting
+                  ? "bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 text-purple-700 dark:text-purple-300"
+                  : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+              }`}
+              title="Toggle when manually scanning a passenger exiting the bus"
+            >
+              {cabinExiting ? "Mode: Exiting" : "Mode: Auto"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => (isCameraActive ? stopCamera() : startCamera())}
@@ -531,7 +615,11 @@ export function DriverGateCameraConsole({
             onClick={handleTriggerGateScan}
             disabled={isScanning}
             className={`px-4 py-2 rounded-xl text-xs font-bold text-white shadow-md flex items-center gap-1.5 transition-transform active:scale-95 ${
-              activeGate === "GATE_IN"
+              activeGate === "GATE_CABIN"
+                ? cabinExiting
+                  ? "bg-purple-600 hover:bg-purple-500"
+                  : "bg-emerald-600 hover:bg-emerald-500"
+                : activeGate === "GATE_IN"
                 ? "bg-blue-600 hover:bg-blue-500"
                 : "bg-purple-600 hover:bg-purple-500"
             }`}
@@ -593,7 +681,13 @@ export function DriverGateCameraConsole({
             <div className="absolute inset-6 border border-white/20 rounded-2xl pointer-events-none flex flex-col justify-between p-3 z-10">
               <div className="flex justify-between items-start">
                 <span className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-black/60 text-white border border-white/10 backdrop-blur-md">
-                  {activeGate === "GATE_IN" ? "● CAM 1: FRONT DOOR ENTRY" : "● CAM 2: REAR AISLE EXIT"}
+                  {activeGate === "GATE_CABIN"
+                    ? cabinExiting
+                      ? "● CAM: CABIN EXITING"
+                      : "● CAM: CABIN AUTO (1-CAMERA)"
+                    : activeGate === "GATE_IN"
+                    ? "● CAM 1: FRONT DOOR ENTRY"
+                    : "● CAM 2: REAR AISLE EXIT"}
                 </span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono text-emerald-400 bg-black/60 border border-emerald-500/30">
                   AI GATE TELEMATICS
@@ -649,57 +743,69 @@ export function DriverGateCameraConsole({
               <div className="py-12 text-center text-slate-400 dark:text-slate-600 text-xs font-mono space-y-1">
                 <ScanFace className="w-8 h-8 mx-auto opacity-40 mb-2" />
                 <p>Waiting for gate crossings...</p>
-                <p className="text-[10px]">Tap &quot;Test Boarding In&quot; to trigger</p>
+                <p className="text-[10px]">Tap &quot;Start Cam&quot; or use onboard MDVR stream</p>
               </div>
             ) : (
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                {recentEvents.map((evt) => (
-                  <div
-                    key={evt.id}
-                    className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all ${
-                      evt.isAuthorized
-                        ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
-                        : "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          evt.isAuthorized
-                            ? evt.gateType === "GATE_IN"
-                              ? "bg-blue-500"
-                              : "bg-purple-500"
-                            : "bg-rose-500 animate-ping"
-                        }`}
-                      />
-                      <div className="truncate">
-                        <p className="font-bold text-slate-900 dark:text-white truncate">
-                          {evt.studentName}
-                        </p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                          {evt.gateType === "GATE_IN" ? "Entered (Boarded)" : "Exited (Alighted)"} • {evt.stopName}
-                        </p>
+                {recentEvents.map((evt) => {
+                  const evtLabel =
+                    evt.outcome === "PRESENCE"
+                      ? "Onboard (Presence)"
+                      : evt.outcome === "ALIGHTED" || evt.gateType === "GATE_OUT"
+                      ? "Exited (Alighted)"
+                      : evt.outcome === "ROAMING"
+                      ? "Stepped out (Roaming)"
+                      : "Entered (Boarded)";
+                  return (
+                    <div
+                      key={evt.id}
+                      className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all ${
+                        evt.isAuthorized
+                          ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                          : "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            evt.isAuthorized
+                              ? evt.outcome === "PRESENCE"
+                                ? "bg-emerald-500"
+                                : evt.outcome === "ALIGHTED" || evt.gateType === "GATE_OUT"
+                                ? "bg-purple-500"
+                                : "bg-blue-500"
+                              : "bg-rose-500 animate-ping"
+                          }`}
+                        />
+                        <div className="truncate">
+                          <p className="font-bold text-slate-900 dark:text-white truncate">
+                            {evt.studentName}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {evtLabel} • {evt.stopName}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="text-[10px] font-mono text-slate-400 block">{evt.timestamp}</span>
+                        {evt.confidence ? (
+                          <span className="text-[10px] font-mono font-bold text-emerald-500">
+                            {evt.confidence}%
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-mono font-bold text-rose-500">ALERT</span>
+                        )}
                       </div>
                     </div>
-
-                    <div className="text-right shrink-0">
-                      <span className="text-[10px] font-mono text-slate-400 block">{evt.timestamp}</span>
-                      {evt.confidence ? (
-                        <span className="text-[10px] font-mono font-bold text-emerald-500">
-                          {evt.confidence}%
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-mono font-bold text-rose-500">ALERT</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
 
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-[10px] font-mono text-slate-500 flex items-center justify-between">
-            <span>Bus {busNumber} • Dual Telematics Active</span>
+            <span>Bus {busNumber} • {activeGate === "GATE_CABIN" ? "Single-Camera Auto (CIBO)" : "Dual-Gate Mode"}</span>
             <span className="text-emerald-500 font-bold">● ONLINE</span>
           </div>
         </div>

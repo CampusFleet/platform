@@ -1,23 +1,28 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { decodeImagePayload, storeEvidence } from "@/lib/gate/evidence";
-import type { GateDevice } from "@/lib/gate/device-auth";
+import { isValidMac, normalizeMac, type GateDevice } from "@/lib/gate/device-auth";
+import type { Door, MotionHint } from "@/lib/gate/decision";
 
 /**
- * Validates and stores a batch of door captures. Idempotent per (device, idempotencyKey):
+ * Validates and stores a batch of door / cabin captures. Idempotent per (device, idempotencyKey):
  * a device that retries after a lost response gets the original capture back, not a duplicate.
  */
 export const MAX_BATCH = 10;
 const MAX_PAST_MS = 72 * 3600_000; // offline buffer upload window (≥ 24 h required)
 const MAX_FUTURE_MS = 5 * 60_000;
+const VALID_DOORS = new Set<Door>(["IN", "OUT", "CABIN"]);
+const VALID_MOTION_HINTS = new Set<MotionHint>(["ENTERING", "EXITING", "PRESENCE"]);
 
 export interface IncomingCapture {
   idempotencyKey: string;
-  door: "IN" | "OUT";
+  door: Door;
   capturedAt: string;
   latitude?: number | null;
   longitude?: number | null;
   gpsAccuracyM?: number | null;
   trackId?: string | null;
+  motionHint?: MotionHint | null;
+  speedKmh?: number | null;
   image: string; // base64 JPEG face crop
 }
 
@@ -26,12 +31,17 @@ export interface IngestOutcome {
   rejected: { idempotencyKey: string | null; error: string }[];
 }
 
+function isDoorAllowedForDevice(deviceDoor: GateDevice["door"], captureDoor: Door): boolean {
+  if (deviceDoor === "BOTH") return true;
+  return deviceDoor === captureDoor;
+}
+
 function validate(raw: any, device: GateDevice, now: number): { ok: true; c: IncomingCapture; image: Buffer } | { ok: false; error: string } {
   if (!raw || typeof raw !== "object") return { ok: false, error: "capture must be an object" };
   const key = raw.idempotencyKey;
   if (typeof key !== "string" || !/^[A-Za-z0-9_.:-]{8,80}$/.test(key)) return { ok: false, error: "idempotencyKey must be 8–80 safe characters" };
-  if (raw.door !== "IN" && raw.door !== "OUT") return { ok: false, error: "door must be IN or OUT" };
-  if (device.door !== "BOTH" && device.door !== raw.door) return { ok: false, error: `device is paired to the ${device.door} door` };
+  if (!VALID_DOORS.has(raw.door)) return { ok: false, error: "door must be IN, OUT, or CABIN" };
+  if (!isDoorAllowedForDevice(device.door, raw.door)) return { ok: false, error: `device is paired to the ${device.door} door` };
   const t = Date.parse(raw.capturedAt);
   if (!Number.isFinite(t)) return { ok: false, error: "capturedAt must be an ISO timestamp" };
   if (t > now + MAX_FUTURE_MS || t < now - MAX_PAST_MS) return { ok: false, error: "capturedAt outside the accepted window" };
@@ -39,7 +49,14 @@ function validate(raw: any, device: GateDevice, now: number): { ok: true; c: Inc
   const lat = num(raw.latitude, -90, 90);
   const lon = num(raw.longitude, -180, 180);
   const acc = num(raw.gpsAccuracyM, 0, 10000);
-  if (Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(acc)) return { ok: false, error: "invalid GPS fields" };
+  const speedKmh = num(raw.speedKmh, 0, 200);
+  if (Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(acc) || Number.isNaN(speedKmh)) {
+    return { ok: false, error: "invalid GPS or speed fields" };
+  }
+  const rawHint = raw.motionHint;
+  if (rawHint !== undefined && rawHint !== null && !VALID_MOTION_HINTS.has(rawHint)) {
+    return { ok: false, error: "motionHint must be ENTERING, EXITING, or PRESENCE" };
+  }
   let image: Buffer;
   try {
     image = decodeImagePayload(raw.image);
@@ -50,7 +67,18 @@ function validate(raw: any, device: GateDevice, now: number): { ok: true; c: Inc
   return {
     ok: true,
     image,
-    c: { idempotencyKey: key, door: raw.door, capturedAt: new Date(t).toISOString(), latitude: lat, longitude: lon, gpsAccuracyM: acc, trackId, image: "" },
+    c: {
+      idempotencyKey: key,
+      door: raw.door,
+      capturedAt: new Date(t).toISOString(),
+      latitude: lat,
+      longitude: lon,
+      gpsAccuracyM: acc,
+      trackId,
+      motionHint: rawHint ?? null,
+      speedKmh,
+      image: "",
+    },
   };
 }
 
@@ -94,9 +122,11 @@ export async function ingestCaptures(device: GateDevice, captures: unknown[], tr
           longitude: v.c.longitude,
           gps_accuracy_m: v.c.gpsAccuracyM,
           track_id: v.c.trackId,
+          ...(v.c.motionHint ? { motion_hint: v.c.motionHint } : {}),
+          ...(v.c.speedKmh !== null && v.c.speedKmh !== undefined ? { speed_kmh: v.c.speedKmh } : {}),
           evidence_blob_key: blobKey,
           status: "PENDING",
-        })
+        } as any)
         .select("id")
         .single();
       if (error) {
@@ -149,6 +179,27 @@ export async function resolvePhoneDevice(userId: string, preferredTripId?: strin
     .single();
   if (!dev || dev.revoked_at) return { error: "Phone gate is disabled for this bus." };
   return { device: dev as GateDevice, tripId: trip.id };
+}
+
+/**
+ * Resolves (or auto-provisions) an MDVR / existing cabin camera device for shared-key stream pushes.
+ */
+export async function resolveMdvrDevice(busId: number, deviceMac?: string | null): Promise<{ device: GateDevice } | { error: string; status: number }> {
+  const { data: bus } = await supabaseAdmin.from("buses").select("id, bus_number").eq("id", busId).maybeSingle();
+  if (!bus) return { error: "Bus not found.", status: 404 };
+
+  const mac = deviceMac && isValidMac(deviceMac) ? normalizeMac(deviceMac) : `MDVR:BUS-${bus.id}`;
+  const { data: dev, error } = await supabaseAdmin
+    .from("gate_devices")
+    .upsert(
+      { device_mac: mac, kind: "MDVR_STREAM", bus_id: bus.id, door: "CABIN", label: `Cabin MDVR (Bus ${bus.bus_number})` } as any,
+      { onConflict: "device_mac" }
+    )
+    .select("id, device_mac, kind, bus_id, door, key_version, revoked_at")
+    .single();
+  if (error || !dev) return { error: error?.message || "Failed to resolve MDVR device.", status: 500 };
+  if (dev.revoked_at) return { error: "MDVR stream device is revoked for this bus.", status: 403 };
+  return { device: dev as GateDevice };
 }
 
 /** True when this staff user drives or conducts a trip on this bus today (crew may only see their own bus). */

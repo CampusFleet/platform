@@ -48,6 +48,9 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
   const idx = Math.min(trip?.currentStopIndex || 0, Math.max(0, stops.length - 1));
   const nextStop = stops[idx];
   const running = trip?.status === "IN_PROGRESS";
+  const onboardCount = duty?.manifest.filter((p) => p.status === "BOARDED").length ?? 0;
+  const alightedCount = duty?.manifest.filter((p) => p.status === "ALIGHTED").length ?? 0;
+  const pastStopAlerts = duty?.pastStopAlerts ?? [];
 
   const say = (msg: string) => {
     setToast(msg);
@@ -231,7 +234,8 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                 </div>
                 <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
                   <div className="text-[10px] font-bold uppercase text-slate-500">On board</div>
-                  <div className="text-xl font-black">{duty?.manifest.filter((p) => p.status === "BOARDED").length ?? 0}<span className="text-xs font-bold">/{trip.bus.capacity}</span></div>
+                  <div className="text-xl font-black">{onboardCount}<span className="text-xs font-bold">/{trip.bus.capacity}</span></div>
+                  {alightedCount > 0 && <div className="text-[10px] font-semibold text-slate-500">{alightedCount} alighted</div>}
                 </div>
                 <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
                   <div className="text-[10px] font-bold uppercase text-slate-500">GPS</div>
@@ -239,6 +243,22 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                 </div>
               </div>
               {gpsError && <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">{gpsError}</p>}
+
+              {pastStopAlerts.length > 0 && (
+                <div className="p-3.5 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 space-y-1.5">
+                  <p className="text-xs font-black text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>{pastStopAlerts.length} student(s) still detected onboard past scheduled stop</span>
+                  </p>
+                  <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-300">
+                    {pastStopAlerts.map((a) => (
+                      <li key={a.studentId} className="truncate">
+                        <strong>{a.fullName}</strong> · expected drop: {a.expectedStopName} (now at {a.currentStopName})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {trip.status === "COMPLETED" ? (
                 <div className="flex items-center gap-2 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
@@ -309,7 +329,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
               </section>
             )}
 
-            {/* Door camera (Face ID boarding) */}
+            {/* Cabin / Gate camera (Face ID boarding) */}
             {locks.faceId && (
               <DriverGateCameraConsole
                 busId={trip.bus.id}
@@ -319,6 +339,9 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                 currentStopName={nextStop?.name || ""}
                 latitude={fix?.latitude ?? null}
                 longitude={fix?.longitude ?? null}
+                speedKmh={fix?.speedKmh ?? null}
+                onboardCount={onboardCount}
+                onGateDecision={refresh}
               />
             )}
 

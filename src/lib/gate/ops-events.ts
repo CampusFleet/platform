@@ -9,7 +9,7 @@ const KEY = "ops:events";
 const MAX_EVENTS = 500;
 
 export type OpsEvent =
-  | { type: "GATE"; busId: number; door: "IN" | "OUT"; outcome: string; captureId: string }
+  | { type: "GATE"; busId: number; door: "IN" | "OUT" | "CABIN"; outcome: string; captureId: string }
   | { type: "INCIDENT"; busId: number; incidentId: string; incidentType: string }
   | { type: "INCIDENT_RESOLVED"; busId: number; incidentId: string }
   /** Same unknown person seen again: the incident gained a sighting (no new alert). */

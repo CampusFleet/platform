@@ -135,6 +135,22 @@ export function ManifestTab({
     <div className="space-y-4">
       {bus?.id ? <GateOccupancyCard busId={Number(bus.id)} capacity={capacity || undefined} /> : null}
 
+      {(duty?.pastStopAlerts?.length ?? 0) > 0 && (
+        <div className="p-3.5 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 space-y-1.5">
+          <p className="text-xs font-black text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{duty!.pastStopAlerts.length} student(s) still detected onboard past scheduled stop</span>
+          </p>
+          <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-300">
+            {duty!.pastStopAlerts.map((a) => (
+              <li key={a.studentId} className="truncate">
+                <strong>{a.fullName}</strong> · expected drop: {a.expectedStopName} (now at {a.currentStopName})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <Card className="space-y-3">
         <CardHeader
           icon={<BusFront className="w-5 h-5" />}
@@ -297,6 +313,7 @@ export function ManifestTab({
                       <div className="flex items-center gap-1.5 min-w-0">
                         <p className="text-sm font-black truncate">{name}</p>
                         {isTeacher && <Badge tone="blue" className="shrink-0">Teacher</Badge>}
+                        {b.status === "ALIGHTED" && <Badge tone="green" className="shrink-0">Alighted</Badge>}
                         {b.roamingStatus === "ONBOARD_CONFIRMED" ? (
                           <Badge tone="green" className="shrink-0">In bus</Badge>
                         ) : b.roamingStatus === "RUNNING_TO_BUS" ? (

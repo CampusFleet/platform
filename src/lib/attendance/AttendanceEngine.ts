@@ -80,7 +80,7 @@ export class AttendanceEngine {
     payload: T,
     context: ValidationContext
   ): Promise<UnifiedAttendanceExecutionResult> {
-    const gateType = context.gateType || "GATE_IN";
+    const gateType: "GATE_IN" | "GATE_OUT" = context.gateType === "GATE_OUT" ? "GATE_OUT" : "GATE_IN";
 
     // 1. Run Strategy Validation
     const outcome = await this.validate(modality, payload, context);

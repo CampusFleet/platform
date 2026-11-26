@@ -40,9 +40,11 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const mac = typeof body.mac === "string" ? normalizeMac(body.mac) : "";
-  if (!isValidMac(mac) || mac.startsWith("PHONE:")) return NextResponse.json({ error: "Enter a valid MAC address (AA:BB:CC:DD:EE:FF)." }, { status: 400 });
-  const door = ["IN", "OUT", "BOTH"].includes(body.door) ? body.door : "BOTH";
-  const kind = ["PI_GATE", "ESP32_RFID"].includes(body.kind) ? body.kind : "PI_GATE";
+  if (!isValidMac(mac) || mac.startsWith("PHONE:") || mac.startsWith("MDVR:")) {
+    return NextResponse.json({ error: "Enter a valid MAC address (AA:BB:CC:DD:EE:FF)." }, { status: 400 });
+  }
+  const door = ["IN", "OUT", "BOTH", "CABIN"].includes(body.door) ? body.door : "BOTH";
+  const kind = ["PI_GATE", "ESP32_RFID", "MDVR_STREAM"].includes(body.kind) ? body.kind : "PI_GATE";
   const busId = Number(body.busId);
   const { data: bus } = await supabaseAdmin.from("buses").select("id, bus_number").eq("id", busId).maybeSingle();
   if (!bus) return NextResponse.json({ error: "Bus not found." }, { status: 404 });

@@ -22,7 +22,11 @@ export function normalizeMac(mac: string): string {
 }
 
 export function isValidMac(mac: string): boolean {
-  return /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(normalizeMac(mac)) || /^PHONE:BUS-\d+$/.test(normalizeMac(mac));
+  return (
+    /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(normalizeMac(mac)) ||
+    /^PHONE:BUS-\d+$/.test(normalizeMac(mac)) ||
+    /^MDVR:BUS-\d+$/.test(normalizeMac(mac))
+  );
 }
 
 function masterKey(): string {
@@ -43,9 +47,9 @@ export function signDeviceRequest(deviceKey: string, ts: string, nonce: string, 
 export interface GateDevice {
   id: string;
   device_mac: string;
-  kind: "PI_GATE" | "ESP32_RFID" | "PHONE";
+  kind: "PI_GATE" | "ESP32_RFID" | "PHONE" | "MDVR_STREAM";
   bus_id: number | null;
-  door: "IN" | "OUT" | "BOTH";
+  door: "IN" | "OUT" | "BOTH" | "CABIN";
   key_version: number;
   revoked_at: string | null;
 }

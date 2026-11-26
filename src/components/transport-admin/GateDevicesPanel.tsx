@@ -6,10 +6,10 @@ import { Camera, KeyRound, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react
 interface DeviceRow {
   id: string;
   device_mac: string;
-  kind: "PI_GATE" | "ESP32_RFID" | "PHONE";
+  kind: "PI_GATE" | "ESP32_RFID" | "PHONE" | "MDVR_STREAM";
   bus_id: number | null;
   busNumber: number | null;
-  door: "IN" | "OUT" | "BOTH";
+  door: "IN" | "OUT" | "BOTH" | "CABIN";
   label: string | null;
   key_version: number;
   last_seen_at: string | null;
@@ -32,8 +32,8 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [mac, setMac] = useState("");
   const [busId, setBusId] = useState<string>("");
-  const [door, setDoor] = useState<"IN" | "OUT" | "BOTH">("IN");
-  const [kind, setKind] = useState<"PI_GATE" | "ESP32_RFID">("PI_GATE");
+  const [door, setDoor] = useState<"IN" | "OUT" | "BOTH" | "CABIN">("CABIN");
+  const [kind, setKind] = useState<"PI_GATE" | "ESP32_RFID" | "MDVR_STREAM">("MDVR_STREAM");
   const [issued, setIssued] = useState<{ mac: string; key: string; busNumber: number; keyVersion: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,6 +102,8 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
         </select>
         <select value={`${kind}:${door}`} onChange={(e) => { const [k, d] = e.target.value.split(":"); setKind(k as any); setDoor(d as any); }}
           className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm">
+          <option value="MDVR_STREAM:CABIN">Cabin MDVR (1 camera)</option>
+          <option value="PI_GATE:CABIN">Pi Camera — Cabin (1 camera)</option>
           <option value="PI_GATE:IN">Camera — In door</option>
           <option value="PI_GATE:OUT">Camera — Out door</option>
           <option value="PI_GATE:BOTH">Camera — both doors</option>

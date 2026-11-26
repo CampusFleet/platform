@@ -481,7 +481,9 @@ Handler helpers in `src/lib/security/actor.ts`:
 **Pages:**
 - `src/app/privacy/biometrics/page.tsx` (`BiometricPrivacyCard`)
 - `src/components/portal/onboarding/LiveFaceCapture.tsx`: camera only, no upload, two separate steps. `photo`: student presses the shutter (enabled only when framed and looking straight), 3 frames, sharpest kept (Laplacian variance), review Use/Retake → `/api/students/portrait`. `faceid` (consent only, after the photo): look straight → turn to the challenge side → straight, auto-captured frames → enroll-v2 (no portrait). Pose from MediaPipe landmarks with the face-service yaw ratio (`lib/face/pose.ts`).
-- `src/components/driver/DriverGateCameraConsole.tsx`
+- `src/components/driver/DriverGateCameraConsole.tsx`: defaults to `GATE_CABIN` (1-camera auto mode posting to `/api/gate/cabin` with `speedKmh` + optional `EXITING` toggle, handling `PRESENCE` heartbeats, and syncing live occupancy via `/api/gate/occupancy` + SSE), with `In Door` / `Out Door` tabs kept for 2-camera buses.
+- `DriverConsole.tsx` and `ManifestTab.tsx` / `/conductor` surface CIBO `pastStopAlerts` when a student is still detected onboard past their scheduled drop-off stop.
+- `/api/gate/occupancy`: reconciles `gate_captures` with CIBO-alighted `bus_reservations` for accurate live onboard counts.
 - Transport manager: `src/app/transport-manager/face-metrics` (`FaceIdMetricsView`), `src/app/transport-manager/security` (`SecurityIncidentsCenterView`, `SecurityThreatAlertBanner`).
 - `src/components/transport-admin/GateDevicesPanel.tsx`
 - `src/components/conductor/GateOccupancyCard.tsx`
@@ -496,7 +498,8 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /api/biometrics/evidence/[incidentId] | GET | Streams private evidence | MW MANAGE | biometric_access_log, bus_security_incidents |
 | /api/biometrics/metrics | GET | `computeFaceMetrics` and go/no-go | MW MANAGE | none |
 | /api/biometrics/portrait/[studentId] | GET | Student portrait | H | students |
-| /api/gate/captures | POST | Device-signed or crew-session capture ingest | public + H (`authenticateDevice`) | via lib |
+| /api/gate/captures | POST | Device-signed or crew-session capture ingest (supports IN, OUT, CABIN) | public + H (`authenticateDevice`) | via lib |
+| /api/gate/cabin | POST | Single-camera / MDVR cabin capture ingest (`x-device-key` + `busId`, HMAC, or crew session; defaults `door: "CABIN"`) | public + H | via lib |
 | /api/gate/captures/[id] | GET | Capture detail | public at MW (prefix), H | gate_captures, staff, students, trips |
 | /api/gate/heartbeat | POST | Device heartbeat | public + `authenticateDevice` | transport_settings |
 | /api/gate/devices | GET, POST, DELETE | Register gate devices | MW MANAGE | gate_devices, buses, audit_logs |
@@ -519,15 +522,16 @@ Handler helpers in `src/lib/security/actor.ts`:
   - MAC helpers: `normalizeMac`, `isValidMac`;
   - signing: `deriveDeviceKey` (GATE_DEVICE_MASTER_KEY), `signDeviceRequest`, `hasDeviceSignature`, `MAX_SKEW_SECONDS`;
   - auth: `authenticateDevice` (nonce `gate:nonce:{device}:{nonce}`, NX, L107), `touchDevice`.
-- `src/lib/gate/ingest.ts`: `MAX_BATCH`, `ingestCaptures`, `resolvePhoneDevice`.
-- `src/lib/gate/processor.ts`: `getMatchThreshold`, `parseVector`, `processCapture`, `processPending`.
-- `src/lib/gate/decision.ts`: `DUPLICATE_WINDOW_S`, `decide`, `distanceMeters`, `stopAtPosition`.
+- `src/lib/gate/ingest.ts`: `MAX_BATCH`, `ingestCaptures`, `resolvePhoneDevice`, `resolveMdvrDevice` (accepts `door: IN | OUT | CABIN`, `motionHint`, `speedKmh`).
+- `src/lib/gate/processor.ts`: `getMatchThreshold`, `parseVector`, `processCapture`, `processPending` (routes `CABIN` captures to `decideSingleCamera`, updates `last_seen_at` / `last_seen_stop_id` on presence heartbeats).
+- `src/lib/gate/decision.ts`: `DUPLICATE_WINDOW_S`, `decide`, `decideSingleCamera`, `distanceMeters`, `stopAtPosition`.
+- `src/lib/gate/cibo.ts`: `evaluateCiboForStopAdvance`, `evaluateCiboForTripEnd`, `reconcileCiboOnStopAdvance`, `reconcileCiboOnTripEnd`, `getPastStopAlertsForTrip` (single-camera Check-In / Be-Out auto-alighting + past-stop conductor warnings surfaced on `GET /api/crew/duty`).
 - `src/lib/gate/evidence.ts`: `isJpeg`, `decodeImagePayload`, `storeEvidence` (private Blob, EVIDENCE_READ_WRITE_TOKEN), `readEvidence`, `deleteEvidence`.
 - `src/lib/gate/ops-events.ts`: `publishOpsEvent` (INCR `ops:events:seq`, LPUSH and LTRIM `ops:events`), `readOpsEvents`, `latestOpsSeq`.
 - `src/lib/gate/phone-capture.ts`: `boxFromLandmarks`, `cropFaceJpeg`, `SteadyFaceTrigger`.
 - `src/lib/face-landmarker-loader.ts`: `getFaceLandmarker` (MediaPipe on the client).
 
-**DB:** face_templates, biometric_consents, biometric_access_log, bus_security_incidents, gate_captures, gate_devices. Migrations: `20261109_biometric_face_id_and_gate_telematics.sql`, `20261111_face_id_v2_schema.sql`, `20261120_face_enroll_atomic.sql` (rpc `enroll_face_templates`: consent + revoke + insert in one transaction; enroll-v2 falls back to the old three writes until it is applied).
+**DB:** face_templates, biometric_consents, biometric_access_log, bus_security_incidents, gate_captures, gate_devices. Migrations: `20261109_biometric_face_id_and_gate_telematics.sql`, `20261111_face_id_v2_schema.sql`, `20261120_face_enroll_atomic.sql` (rpc `enroll_face_templates`: consent + revoke + insert in one transaction; enroll-v2 falls back to the old three writes until it is applied), `20261126_single_camera_cibo.sql` (adds `CABIN` door, `motion_hint`, `speed_kmh`, `MDVR_STREAM` device kind, and `bus_reservations.last_seen_at` / `last_seen_stop_id` / `alighting_confidence`).
 
 **Model (migration `20261124_face_model_auraface.sql`):** face-service uses AuraFace v1 (Apache-2.0, ResNet100, 512-d; model_version `yunet2023mar+auraface-v1+minifasnet-v2v1se/1`, provisional threshold 0.55). `face_templates.embedding` and `bus_security_incidents.face_embedding` are `vector(512)`; the migration deletes old 128-d templates (demo data), so everyone re-enrolls.
 **Multi-angle scan:** `LiveFaceCapture` faceid mode takes 6 frames: straight, challenge side, other side, chin up, chin down, straight (`pitchRatio` vs the student's own straight value; up/down only need opposite directions). enroll-v2 accepts up to 6 frames and, for 6, checks the side order (`checkTurnOrder`). Every accepted angle is stored, so door cameras match turned or tilted faces.

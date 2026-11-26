@@ -70,6 +70,15 @@ export default function ConductorHubPage() {
             <Stat key={s.label} label={s.label} value={s.value} />
           ))}
         </div>
+        {(duty?.pastStopAlerts?.length ?? 0) > 0 && (
+          <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span className="truncate">
+              <strong>{duty!.pastStopAlerts.length} student(s)</strong> still onboard past drop-off stop:{" "}
+              {duty!.pastStopAlerts.map((a) => a.fullName).join(", ")}
+            </span>
+          </div>
+        )}
       </section>
 
       <HubDashboardView title="Conductor Hub" subtitle={shift ? `${shift.name}` : ""} modules={modules} />

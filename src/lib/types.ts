@@ -1,6 +1,6 @@
 export type UserRole = "admin" | "student" | "driver" | "conductor" | "transport_manager" | "teacher" | "transport_admin";
 
-export type BookingStatus = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "BOARDED" | "ABSENT" | "NO_SHOW";
+export type BookingStatus = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "BOARDED" | "ALIGHTED" | "ABSENT" | "NO_SHOW";
 
 export type RoamingStatus = "CONFIRMED" | "ROAMING" | "ONBOARD_CONFIRMED" | "RUNNING_TO_BUS";
 
@@ -877,7 +877,7 @@ export interface StudentFaceProfile {
   metadata?: Record<string, any>;
 }
 
-export type BusGateType = "GATE_IN" | "GATE_OUT";
+export type BusGateType = "GATE_IN" | "GATE_OUT" | "GATE_CABIN";
 
 export interface BusGateEvent {
   id: string;

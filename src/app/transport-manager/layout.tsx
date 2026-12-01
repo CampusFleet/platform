@@ -15,6 +15,7 @@ import {
   GitBranch,
   Radio,
   ShieldAlert,
+  Video,
 } from "lucide-react";
 import { SecurityThreatAlertBanner } from "@/components/transport-manager/SecurityThreatAlertBanner";
 
@@ -37,6 +38,17 @@ export default function TransportManagerLayout({ children }: { children: React.R
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-manager/live", label: "Live Fleet Radar", shortLabel: "Live", icon: Radio },
+        { href: "/transport-manager/buses", label: "Bus Monitor", shortLabel: "Buses", icon: Video },
+      ],
+    },
+    buses: {
+      title: "Bus Monitor & CCTV",
+      subtitle: "MDVR Live 720p Feed, 1080p Clips, Alerts & Boarding Roster",
+      items: [
+        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-manager/buses", label: "Bus Monitor", shortLabel: "Buses", icon: Video },
+        { href: "/transport-manager/live", label: "Live Radar", shortLabel: "Live", icon: Radio },
+        { href: "/transport-manager/security", label: "Security", shortLabel: "Security", icon: ShieldAlert },
       ],
     },
     trips: {
@@ -96,6 +108,10 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.live.items;
     currentTitle = subPortals.live.title;
     currentSubtitle = subPortals.live.subtitle;
+  } else if (pathname.startsWith("/transport-manager/buses")) {
+    currentNavLinks = subPortals.buses.items;
+    currentTitle = subPortals.buses.title;
+    currentSubtitle = subPortals.buses.subtitle;
   } else if (pathname.startsWith("/transport-manager/security") || pathname.startsWith("/transport-manager/face-metrics")) {
     currentNavLinks = subPortals.security.items;
     currentTitle = subPortals.security.title;

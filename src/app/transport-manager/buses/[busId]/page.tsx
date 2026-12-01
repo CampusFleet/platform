@@ -1,0 +1,45 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { getSession } from "@/lib/jwt";
+import { isManageRole } from "@/lib/security/actor";
+import { getBusMonitorDetail } from "@/lib/manager/bus-monitor";
+import BusCommandCenterView, {
+  type MonitorTab,
+} from "@/components/transport-manager/bus-monitor/BusCommandCenterView";
+
+export const metadata: Metadata = {
+  title: "Bus Command Center | Transport Manager",
+};
+export const dynamic = "force-dynamic";
+
+const VALID_TABS = new Set<MonitorTab>(["overview", "live", "alerts", "clips", "roster"]);
+
+export default async function TransportManagerBusDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ busId: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { busId: rawBusId } = await params;
+  const session = await getSession();
+  if (!session || !isManageRole(session.role)) {
+    redirect(`/login?redirect=/transport-manager/buses/${encodeURIComponent(rawBusId)}`);
+  }
+
+  const busId = Number(rawBusId);
+  if (!Number.isInteger(busId) || busId <= 0) {
+    notFound();
+  }
+
+  const detail = await getBusMonitorDetail(busId);
+  if (!detail) {
+    notFound();
+  }
+
+  const sp = await searchParams;
+  const initialTab: MonitorTab = sp?.tab && VALID_TABS.has(sp.tab as MonitorTab) ? (sp.tab as MonitorTab) : "overview";
+
+  return <BusCommandCenterView initialDetail={detail} initialTab={initialTab} />;
+}
+

@@ -15,6 +15,7 @@ import {
   QrCode,
   ScanLine,
   Layers,
+  Video,
 } from "lucide-react";
 import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
 import { useAttendancePolicy } from "@/lib/attendance";
@@ -45,6 +46,14 @@ export default function TransportManagerHubView() {
         description: "Multi-bus god-view GPS telematics, live vehicle cards, and remote conductor console mirroring.",
         icon: Radio,
         href: "/transport-manager/live",
+      },
+      {
+        title: "Bus Monitor & CCTV",
+        description: "Per-bus MDVR hardware status, live 720p cabin stream, 1080p SD clip downloads, alerts & roster.",
+        icon: Video,
+        href: "/transport-manager/buses",
+        badge: "MDVR",
+        badgeColor: "bg-blue-500/10 text-blue-600 border border-blue-500/20",
       },
     ];
 

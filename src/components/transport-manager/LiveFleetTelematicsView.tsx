@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { BusFront, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { BusFront, RefreshCw, Video } from "lucide-react";
 import type { FleetBusMarkerData } from "@/lib/types";
 import type { FleetRun } from "@/lib/manager/fleet-live";
 import type { CrewDuty } from "@/lib/crew/duty";
@@ -158,11 +159,18 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {shown.map((r) => (
-            <button
+            <div
               key={r.tripId}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => void openRun(r.tripId)}
-              className="text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-blue-500 min-w-0 space-y-2"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  void openRun(r.tripId);
+                }
+              }}
+              className="text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-blue-500 min-w-0 space-y-2 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <span className="text-base font-black truncate">{r.bus ? `Bus ${r.bus.number}` : "No bus assigned"}</span>
@@ -183,8 +191,19 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
                   {r.gps && r.gps.ageSeconds <= 180 ? "GPS live" : "No GPS"}
                 </span>
               </div>
+              {r.bus && (
+                <div className="pt-1 flex justify-end">
+                  <Link
+                    href={`/transport-manager/buses/${r.bus.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    <Video className="w-3.5 h-3.5" /> Monitor & Video →
+                  </Link>
+                </div>
+              )}
               {opening === r.tripId && <p className="text-xs text-blue-600">Opening…</p>}
-            </button>
+            </div>
           ))}
         </div>
       )}

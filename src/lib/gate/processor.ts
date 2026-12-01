@@ -150,14 +150,23 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
   // 1. Image → template (server-side, never trusts the device)
   const image = await readEvidence(c.evidence_blob_key).catch(() => null);
   if (!image) return fail("Evidence image missing", false);
+
+  const [{ data: bus }, { data: dev }] = await Promise.all([
+    supabaseAdmin.from("buses").select("id, bus_number").eq("id", c.bus_id).maybeSingle(),
+    supabaseAdmin.from("gate_devices").select("kind").eq("id", c.device_id).maybeSingle(),
+  ]);
+  const isMdvr = dev?.kind === "MDVR_STREAM";
+
   let tpl;
   try {
-    tpl = await createFaceTemplate(image, { requestId: c.id });
+    tpl = await createFaceTemplate(image, {
+      requestId: c.id,
+      ...(isMdvr ? { pad: false } : {}),
+    });
   } catch (err: any) {
     return fail(err?.message || "Face service error", err instanceof FaceServiceError ? err.retryable : true);
   }
 
-  const { data: bus } = await supabaseAdmin.from("buses").select("id, bus_number").eq("id", c.bus_id).maybeSingle();
   const busLabel = bus ? `Bus ${bus.bus_number}` : `Bus ${c.bus_id}`;
   const trip = await resolveTrip(c);
 

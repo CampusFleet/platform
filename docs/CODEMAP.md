@@ -484,7 +484,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 - `src/components/driver/DriverGateCameraConsole.tsx`: single-camera `CABIN` auto mode posting to `/api/gate/cabin` with `speedKmh` + optional `EXITING` toggle, handling `PRESENCE` heartbeats, and syncing live occupancy via `/api/gate/occupancy` + SSE (dual `IN`/`OUT` door camera UI removed).
 - `DriverConsole.tsx` and `ManifestTab.tsx` / `/conductor` surface CIBO `pastStopAlerts` when a student is still detected onboard past their scheduled drop-off stop.
 - `/api/gate/occupancy`: reconciles `gate_captures` with CIBO-alighted `bus_reservations` for accurate live onboard counts.
-- Transport manager: `src/app/transport-manager/face-metrics` (`FaceIdMetricsView`), `src/app/transport-manager/security` (`SecurityIncidentsCenterView`, `SecurityThreatAlertBanner`).
+- Transport manager: `src/app/transport-manager/face-metrics` (`FaceIdMetricsView`), `src/app/transport-manager/security` (`SecurityIncidentsCenterView`, `SecurityThreatAlertBanner`), `src/app/transport-manager/buses` (`BusFleetDirectoryView`), `src/app/transport-manager/buses/[busId]` (`BusCommandCenterView`, `bus-monitor/*` tabs including `hls.js` 720p HLS player, MDVR config, alerts, 1080p clip requests, and today's roster). External bridge repo: `github.com/CampusFleet/mdvr-bridge` (CMSV6 Open API docs archived in `docs/cmsv6-web-api.html`).
 - `src/components/transport-admin/GateDevicesPanel.tsx`
 - `src/components/conductor/GateOccupancyCard.tsx`
 
@@ -508,6 +508,9 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /api/ops/stream | GET | SSE of ops events (Redis list) | MW STAFF | none |
 | /api/transport-manager/incidents | GET | List incidents | MW MANAGE | via lib |
 | /api/transport-manager/incidents/[id] | PATCH | Update incident status | MW MANAGE | via lib |
+| /api/transport-manager/buses | GET | Fleet directory with GPS, MDVR, alerts & captures | MW MANAGE + H | buses, mdvr_device_config, trips, gate_captures |
+| /api/transport-manager/buses/[busId]/mdvr-status | GET, PUT | Per-bus monitor detail; upsert MDVR config | MW MANAGE + H | mdvr_device_config, bus_reservations, gate_captures |
+| /api/transport-manager/buses/[busId]/clips | POST | Queue 1080p/720p SD card clip download | MW MANAGE + H | mdvr_video_clips, buses |
 | /api/cron/biometric-retention | GET | `runBiometricRetention`, scheduled at 30 20 * * * UTC | CRON_SECRET | via lib |
 
 **Lib:**
@@ -523,7 +526,8 @@ Handler helpers in `src/lib/security/actor.ts`:
   - signing: `deriveDeviceKey` (GATE_DEVICE_MASTER_KEY), `signDeviceRequest`, `hasDeviceSignature`, `MAX_SKEW_SECONDS`;
   - auth: `authenticateDevice` (nonce `gate:nonce:{device}:{nonce}`, NX, L107), `touchDevice`.
 - `src/lib/gate/ingest.ts`: `MAX_BATCH`, `ingestCaptures`, `resolvePhoneDevice`, `resolveMdvrDevice` (accepts `door: IN | OUT | CABIN`, `motionHint`, `speedKmh`).
-- `src/lib/gate/processor.ts`: `getMatchThreshold`, `parseVector`, `processCapture`, `processPending` (routes `CABIN` captures to `decideSingleCamera`, updates `last_seen_at` / `last_seen_stop_id` on presence heartbeats).
+- `src/lib/gate/processor.ts`: `getMatchThreshold`, `parseVector`, `processCapture`, `processPending` (routes `CABIN` captures to `decideSingleCamera`, skips PAD `pad=false` for `MDVR_STREAM` devices, updates `last_seen_at` / `last_seen_stop_id` on presence heartbeats).
+- `src/lib/manager/bus-monitor.ts`: `getBusDirectory`, `getBusMonitorDetail`, `saveMdvrConfig`, `requestVideoClip`, `MdvrConfigInputSchema`, `ClipRequestInputSchema`.
 - `src/lib/gate/decision.ts`: `DUPLICATE_WINDOW_S`, `decideSingleCamera`, `distanceMeters`, `stopAtPosition` (old dual-door `decide()` removed).
 - `src/lib/gate/cibo.ts`: `evaluateCiboForStopAdvance`, `evaluateCiboForTripEnd`, `reconcileCiboOnStopAdvance`, `reconcileCiboOnTripEnd`, `getPastStopAlertsForTrip` (single-camera Check-In / Be-Out auto-alighting + past-stop conductor warnings surfaced on `GET /api/crew/duty`).
 - `src/lib/gate/evidence.ts`: `isJpeg`, `decodeImagePayload`, `storeEvidence` (private Blob, EVIDENCE_READ_WRITE_TOKEN), `readEvidence`, `deleteEvidence`.
@@ -531,7 +535,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 - `src/lib/gate/phone-capture.ts`: `boxFromLandmarks`, `cropFaceJpeg`, `SteadyFaceTrigger`.
 - `src/lib/face-landmarker-loader.ts`: `getFaceLandmarker` (MediaPipe on the client).
 
-**DB:** face_templates, biometric_consents, biometric_access_log, bus_security_incidents, gate_captures, gate_devices. Migrations: `20261109_biometric_face_id_and_gate_telematics.sql`, `20261111_face_id_v2_schema.sql`, `20261120_face_enroll_atomic.sql` (rpc `enroll_face_templates`: consent + revoke + insert in one transaction; enroll-v2 falls back to the old three writes until it is applied), `20261126_single_camera_cibo.sql` (adds `CABIN` door, `motion_hint`, `speed_kmh`, `MDVR_STREAM` device kind, and `bus_reservations.last_seen_at` / `last_seen_stop_id` / `alighting_confidence`).
+**DB:** face_templates, biometric_consents, biometric_access_log, bus_security_incidents, gate_captures, gate_devices, mdvr_device_config, mdvr_video_clips. Migrations: `20261109_biometric_face_id_and_gate_telematics.sql`, `20261111_face_id_v2_schema.sql`, `20261120_face_enroll_atomic.sql` (rpc `enroll_face_templates`: consent + revoke + insert in one transaction; enroll-v2 falls back to the old three writes until it is applied), `20261126_single_camera_cibo.sql` (adds `CABIN` door, `motion_hint`, `speed_kmh`, `MDVR_STREAM` device kind, and `bus_reservations.last_seen_at` / `last_seen_stop_id` / `alighting_confidence`), `20261130_mdvr_device_config.sql` (adds `mdvr_device_config` and `mdvr_video_clips` with RLS).
 
 **Model (migration `20261124_face_model_auraface.sql`):** face-service uses AuraFace v1 (Apache-2.0, ResNet100, 512-d; model_version `yunet2023mar+auraface-v1+minifasnet-v2v1se/1`, provisional threshold 0.55). `face_templates.embedding` and `bus_security_incidents.face_embedding` are `vector(512)`; the migration deletes old 128-d templates (demo data), so everyone re-enrolls.
 **Multi-angle scan:** `LiveFaceCapture` faceid mode takes 6 frames: straight, challenge side, other side, chin up, chin down, straight (`pitchRatio` vs the student's own straight value; up/down only need opposite directions). enroll-v2 accepts up to 6 frames and, for 6, checks the side order (`checkTurnOrder`). Every accepted angle is stored, so door cameras match turned or tilted faces.

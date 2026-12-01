@@ -458,11 +458,14 @@ export function SecurityIncidentsCenterView({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 text-sm font-black text-slate-900 dark:text-white pt-1">
-                        <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                      <div className="flex items-center gap-3 text-sm font-black text-slate-900 dark:text-white pt-1 flex-wrap">
+                        <Link
+                          href={`/transport-manager/buses/${incident.busId}?tab=alerts`}
+                          className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:underline"
+                        >
                           <BusFront className="w-4 h-4" />
                           <span>Bus {incident.busNumber || incident.busId}</span>
-                        </span>
+                        </Link>
                         {incident.busRegistrationNo && (
                           <span className="text-xs font-mono font-normal text-slate-400">
                             ({incident.busRegistrationNo})

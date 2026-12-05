@@ -59,11 +59,14 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
   const startedRuns = editing ? editing.today.filter((r) => r.status === "IN_PROGRESS") : [];
   const unchanged = editing ? (editing.driverId || "") === driverId && (editing.conductorId || "") === conductorId : true;
 
-  const option = (s: { id: string; name: string }) => {
+  // Several records can share a name (e.g. four "Aditya Pandey"): show whose login each one is.
+  const sameName = (name: string) => plan.staff.filter((x) => x.name === name).length > 1;
+  const option = (s: { id: string; name: string; loginEmail: string | null }) => {
     const on = editing ? busOf(s.id, editing.id) : null;
+    const who = s.loginEmail ? ` · ${s.loginEmail}` : " · no login";
     return (
       <option key={s.id} value={s.id}>
-        {s.name}{on ? ` (now on Bus ${on.number})` : " (free)"}
+        {s.name}{sameName(s.name) || !s.loginEmail ? who : ""}{on ? ` (now on Bus ${on.number})` : " (free)"}
       </option>
     );
   };
@@ -117,10 +120,12 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
                     <div className="min-w-0">
                       <dt className="text-[11px] text-gray-500">Driver</dt>
                       <dd className={d ? "font-semibold truncate" : "text-rose-600 font-semibold"}>{d?.name || "Not assigned"}</dd>
+                      {d && <dd className={d.loginEmail ? "text-[11px] text-gray-500 truncate" : "text-[11px] text-amber-600 font-semibold"}>{d.loginEmail || "No login linked"}</dd>}
                     </div>
                     <div className="min-w-0">
                       <dt className="text-[11px] text-gray-500">Conductor</dt>
                       <dd className={c ? "font-semibold truncate" : "text-rose-600 font-semibold"}>{c?.name || "Not assigned"}</dd>
+                      {c && <dd className={c.loginEmail ? "text-[11px] text-gray-500 truncate" : "text-[11px] text-amber-600 font-semibold"}>{c.loginEmail || "No login linked"}</dd>}
                     </div>
                   </dl>
                 </button>

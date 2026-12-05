@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
 import { authenticateDevice, hasDeviceSignature, touchDevice } from "@/lib/gate/device-auth";
-import { ingestCaptures, resolveMdvrDevice, resolvePhoneDevice, MAX_BATCH } from "@/lib/gate/ingest";
+import { ingestCaptures, resolvePhoneDevice, MAX_BATCH } from "@/lib/gate/ingest";
 import { processPending } from "@/lib/gate/processor";
 import { getSessionFromRequest } from "@/lib/jwt";
-import { safeEqual } from "@/lib/security/api-access";
 import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-policy";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +40,9 @@ const CabinPayload = z.object({
  * POST /api/gate/cabin — single-camera (existing cabin CCTV / MDVR / phone) ingest endpoint.
  * Authenticates via:
  *   1. Per-device HMAC (`X-CF-Device` + `X-CF-Signature`), OR
- *   2. Shared `x-device-key` (`TELEMATICS_DEVICE_KEY`) + `busId`, OR
- *   3. Signed-in bus crew session (phone fallback).
+ *   2. Signed-in bus crew session (phone fallback; bus comes from their trip today).
+ * The shared x-device-key path was removed: one key could post faces as any bus. MDVR snapshots are
+ * fetched by our own server (lib/mdvr) and ingested directly, so they need no public endpoint.
  * Captures default to `door: "CABIN"` when omitted so single-camera callers need not guess IN/OUT.
  */
 export async function POST(req: NextRequest) {
@@ -72,16 +72,6 @@ export async function POST(req: NextRequest) {
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
     device = auth.device;
   } else {
-    const deviceKey = process.env.TELEMATICS_DEVICE_KEY || "";
-    const presented = req.headers.get("x-device-key") || "";
-    if (deviceKey.length >= 32 && presented && safeEqual(presented, deviceKey)) {
-      if (!parsedBody.busId) {
-        return NextResponse.json({ error: "busId is required with x-device-key." }, { status: 400 });
-      }
-      const mdvr = await resolveMdvrDevice(parsedBody.busId, parsedBody.deviceMac);
-      if ("error" in mdvr) return NextResponse.json({ error: mdvr.error }, { status: mdvr.status });
-      device = mdvr.device;
-    } else {
       const session = await getSessionFromRequest(req);
       if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
       if (!CREW_ROLES.includes(session.role)) {
@@ -91,7 +81,6 @@ export async function POST(req: NextRequest) {
       if ("error" in phone) return NextResponse.json({ error: phone.error }, { status: 409 });
       device = phone.device;
       tripId = phone.tripId;
-    }
   }
 
   const normalizedCaptures = parsedBody.captures.map((c) => ({

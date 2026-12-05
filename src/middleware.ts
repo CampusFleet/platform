@@ -22,6 +22,7 @@ const PROTECTED_PREFIXES = [
   "/driver",
   "/conductor",
   "/teacher",
+  "/chat",
 ];
 
 // Allowed origins for CSRF checks — configured from environment

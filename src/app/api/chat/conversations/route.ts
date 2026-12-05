@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, getSessionFromRequest } from "@/lib/jwt";
-import { getUserConversations, getInitials, updateConversation, deleteConversation } from "@/lib/chat-mongodb";
-import { getMongoDb } from "@/lib/mongodb";
-import { createConversationId } from "@/lib/id";
+import { getSessionFromRequest } from "@/lib/jwt";
+import { getUserConversations } from "@/lib/chat-mongodb";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = (await getSessionFromRequest(req)) || (await getSession());
-    const userId = session?.userId || "guest";
-    const userRole = session?.role || "student";
+    const session = await getSessionFromRequest(req);
+    if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+    const userId = session.userId;
+    const userRole = session.role;
 
     const conversations = await getUserConversations(userId, userRole);
     return NextResponse.json(

@@ -28,6 +28,7 @@ export default function GoogleTransitMap({
   tripStatus,
   fleetBuses,
   focusedBusId,
+  onBusClick,
   stops = [],
   campuses = [],
   primaryCampus,
@@ -633,6 +634,49 @@ export default function GoogleTransitMap({
       updateTraveledAndUpcoming(posObj);
     }
   }, [mapLoaded, busLocation, busName, tripStatus, focusedBusId, fleetBuses, isPinDrop, updateTraveledAndUpcoming]);
+
+  // ── 8b. Whole fleet (manager live map): one marker per bus, colour by state, click → onBusClick ──
+  const fleetMarkersRef = useRef<Map<number, google.maps.Marker>>(new Map());
+  const onBusClickRef = useRef(onBusClick);
+  onBusClickRef.current = onBusClick;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded || !window.google) return;
+    const seen = new Set<number>();
+    for (const b of fleetBuses || []) {
+      if (!Number.isFinite(b.latitude) || !Number.isFinite(b.longitude)) continue;
+      seen.add(b.busId);
+      const focused = focusedBusId === b.busId;
+      const size = focused ? 54 : 42;
+      const icon = {
+        url: createBusMarkerSvgUri(String(b.busNumber ?? b.shortLabel ?? ""), b.headingDeg || 0),
+        scaledSize: new google.maps.Size(size, size),
+        anchor: new google.maps.Point(size / 2, size / 2),
+      };
+      const title = `Bus ${b.busNumber}${b.routeName ? ` · ${b.routeName}` : ""} · ${b.statusText || b.state}${b.speedKmh > 2 ? ` · ${Math.round(b.speedKmh)} km/h` : ""}`;
+      let m = fleetMarkersRef.current.get(b.busId);
+      if (!m) {
+        m = new google.maps.Marker({ map, position: { lat: b.latitude, lng: b.longitude }, icon, title, zIndex: focused ? 900 : 600 });
+        m.addListener("click", () => {
+          const cur = (fleetBuses || []).find((x) => x.busId === b.busId) || b;
+          onBusClickRef.current?.(cur);
+        });
+        fleetMarkersRef.current.set(b.busId, m);
+      } else {
+        m.setPosition({ lat: b.latitude, lng: b.longitude });
+        m.setIcon(icon);
+        m.setTitle(title);
+        m.setZIndex(focused ? 900 : 600);
+      }
+    }
+    fleetMarkersRef.current.forEach((m, id) => {
+      if (!seen.has(id)) {
+        m.setMap(null);
+        fleetMarkersRef.current.delete(id);
+      }
+    });
+  }, [mapLoaded, fleetBuses, focusedBusId]);
+  useEffect(() => () => fleetMarkersRef.current.forEach((m) => m.setMap(null)), []);
 
   // ── 9. Draft Home Location Pin (Student & Admin Pin-Drop Mode) ──
   useEffect(() => {

@@ -26,8 +26,8 @@ Steps:
 - ✅ API `/api/students/outgoing-seat` + popup in My Commute.
 - ✅ Daily trip creation by Vercel cron (00:05 IST) instead of the first browser that opens the app.
 - ✅ Page-open auto-assign is race-safe (upsert ignoreDuplicates); the chart is the main source.
-- ⬜ Rollover gives each bus only one outgoing shift (rotation); students whose class uses the other outgoing shift on that route get no seat. Decide: one trip per route per active outgoing shift.
-- ⬜ Notifications when the chart is ready / seat released.
+- ✅ One trip per route per needed outgoing shift (trip-planner).
+- ✅ Notifications when the chart is ready / seat released (migration 20261117).
 
 ## Phase 1 — Foundation ✅ (remaining items move with Phase 2)
 - ✅ Tailwind: `tailwindcss-animate`; `4.5`, `13`, `shadow-xs/2xs`, `backdrop-blur-xs` defined; colour tokens wrapped in `hsl()`.
@@ -117,3 +117,12 @@ Steps:
 - ✅ Face ID: full-head framing and ID-style pass photo; extra looks (glasses on/off) and learned door-camera templates (migration `20261123_face_templates_variety.sql`, **apply in SQL Editor**). Open: newer recognition model (needs re-enrollment).
 - ✅ Face ID model → AuraFace v1 512-d (migration `20261124_face_model_auraface.sql`, **apply before deploying face-service**); 6-angle enrollment scan; Sheet portal fixes the notification panel opening inside the header.
 - ✅ One incident per unknown person: repeat door crossings become sightings with photos, no duplicate alerts (migration `20261125_intruder_sightings.sql`, **apply after 20261124**).
+## Security + maps batch (after the Gemini MDVR changes)
+- ✅ `/api/gate/cabin`: shared `TELEMATICS_DEVICE_KEY` + `busId` path removed (one key could post faces as any bus); signed device or crew session only. Anti-spoof (PAD) back on for MDVR snapshots.
+- ✅ `/api/telematics/live` POST: signature verified in the handler (fake `x-cf-*` headers used to pass the middleware); a signed device reports only its own bus; crew only the bus they crew today; managers any. Location storage moved to `lib/telematics/location.ts`.
+- ✅ Chat: identity from the session only, membership checked on every read/write/vote/reaction (`lib/chat/access.ts`), settings field whitelist, newest-60 messages bug, `/chat` behind login, fake members and hard-coded names removed.
+- ✅ Crew page shows each staff record's login email and "No login linked" (duplicate names).
+- ✅ Leaflet removed: onboarding pin map and commuter/crew radar rewritten on the Google Maps JavaScript API (`lib/maps/google-layers.ts`); CampusFleetMap no longer falls back to Leaflet; GoogleTransitMap now draws the whole fleet (`fleetBuses`, `onBusClick`). No direct Google tile URLs any more.
+- ⬜ Lagaam CMSV6 on Vercel: client, device discovery (plate "Bus4" → Bus 4), GPS/alarm poll (pg_cron + pg_net), manager-only HTTPS video (`:16604/hls`), snapshots, clips. Needs CMSV6_* env vars.
+- ⬜ Camera attendance + head count pilot; home page; coverage map; admin merges; salary; chat → Postgres.
+

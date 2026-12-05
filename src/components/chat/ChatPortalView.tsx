@@ -931,7 +931,7 @@ export function ChatPortalView() {
           <div className="flex-1 flex flex-col h-full bg-white dark:bg-gray-900 overflow-hidden">
             {(!activeSettingSection || activeSettingSection === "main") && (
               <ChatSettingsMainView
-                fullName={currentUser?.fullName || currentUser?.email?.split("@")[0] || "Aditya Pandey"}
+                fullName={currentUser?.fullName || currentUser?.email?.split("@")[0] || "Your name"}
                 about={userSettings?.about || "Hey there! I am using CampusFleet Chat."}
                 onSelectSection={(sec) => setActiveSettingSection(sec)}
                 onBack={() => setLeftView("messages")}
@@ -940,7 +940,7 @@ export function ChatPortalView() {
 
             {activeSettingSection === "profile" && (
               <ProfileSettingsView
-                fullName={currentUser?.fullName || currentUser?.email?.split("@")[0] || "Aditya Pandey"}
+                fullName={currentUser?.fullName || currentUser?.email?.split("@")[0] || "Your name"}
                 about={userSettings?.about || "Hey there! I am using CampusFleet Chat."}
                 onSave={handleSaveProfile}
                 onBack={() => setActiveSettingSection("main")}
@@ -952,7 +952,7 @@ export function ChatPortalView() {
                 settings={
                   userSettings || {
                     userId: currentUser?.id || "usr_guest",
-                    fullName: currentUser?.fullName || "Aditya Pandey",
+                    fullName: currentUser?.fullName || "Your name",
                     soundEnabled: true,
                     notificationsEnabled: false,
                     notificationTone: "Classic",

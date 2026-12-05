@@ -777,7 +777,7 @@ export async function getConversationMessages(conversationId: string, limit = 60
   // 1. Check Redis cache first (sub-2ms response)
   const cached = await cacheGet<ChatMessage[]>(cacheKey);
   if (cached && Array.isArray(cached) && cached.length > 0) {
-    return cached.slice(0, limit);
+    return cached.slice(-limit); // newest messages (the cache is oldest → newest)
   }
 
   // 2. Fall back to MongoDB Atlas system of record
@@ -787,9 +787,10 @@ export async function getConversationMessages(conversationId: string, limit = 60
   const msgCol = db.collection("chat_messages");
   const docs = await msgCol
     .find({ conversationId, isDeleted: { $ne: true } })
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: -1 })
     .limit(limit)
     .toArray();
+  docs.reverse(); // newest `limit`, shown oldest → newest
 
   const messages: ChatMessage[] = docs.map((d) => ({
     id: d.id || String(d._id),
@@ -1162,15 +1163,30 @@ export async function getChatUserSettings(userId: string, fullName: string): Pro
 /**
  * Update user chat settings in MongoDB
  */
-export async function updateChatUserSettings(userId: string, updates: Partial<ChatUserSettings>): Promise<boolean> {
+/** Fields a user may change on their own chat settings (never userId or anything else). */
+const SETTINGS_FIELDS = ["fullName", "about", "soundEnabled", "notificationsEnabled", "notificationTone", "notifications", "quickReplies", "templates", "favorites", "theme"] as const;
+
+export async function updateChatUserSettings(userId: string, updates: Record<string, unknown>): Promise<boolean> {
   const db = await getMongoDb();
   if (!db) return false;
-
+  const safe: Record<string, unknown> = {};
+  for (const k of SETTINGS_FIELDS) if (k in updates) safe[k] = updates[k];
+  if (Object.keys(safe).length === 0) return true;
   const setCol = db.collection("chat_user_settings");
-  await setCol.updateOne(
-    { userId },
-    { $set: updates },
-    { upsert: true }
-  );
+  await setCol.updateOne({ userId }, { $set: safe }, { upsert: true });
   return true;
+}
+
+/** Can this user see the conversation? Uses the same rules as the conversation list. */
+export async function canAccessConversation(userId: string, role: string, conversationId: string): Promise<boolean> {
+  const list = await getUserConversations(userId, role);
+  return list.some((c) => c.id === conversationId);
+}
+
+/** Conversation a message belongs to (null if the message does not exist). */
+export async function getMessageConversationId(messageId: string): Promise<string | null> {
+  const db = await getMongoDb();
+  if (!db) return null;
+  const doc = await db.collection("chat_messages").findOne({ id: messageId }, { projection: { conversationId: 1 } });
+  return (doc?.conversationId as string) || null;
 }

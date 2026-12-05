@@ -27,6 +27,8 @@ export interface PlanStaff {
   role: "driver" | "conductor";
   phone: string | null;
   licenseNo: string | null;
+  /** Email of the login linked to this staff record (null = nobody can sign in as this person). */
+  loginEmail: string | null;
 }
 export interface PlanRoute {
   id: string;
@@ -48,7 +50,7 @@ export async function getFleetPlan(): Promise<FleetPlan> {
   const [buses, crew, staff, routes, stops, riders, trips] = await Promise.all([
     supabaseAdmin.from("buses").select("id, bus_number, registration_no, capacity, status, current_route_id").order("bus_number"),
     db.from("bus_crew_assignments").select("bus_id, driver_id, conductor_id"),
-    supabaseAdmin.from("staff").select("id, full_name, role, phone, license_no, is_active").in("role", ["driver", "conductor"]).order("full_name"),
+    supabaseAdmin.from("staff").select("id, full_name, role, phone, license_no, is_active, user_id").in("role", ["driver", "conductor"]).order("full_name"),
     supabaseAdmin.from("routes").select("id, name, is_active").eq("is_active", true).order("name"),
     supabaseAdmin.from("route_stops").select("route_id"),
     supabaseAdmin.from("students").select("primary_route_id").not("primary_route_id", "is", null),
@@ -59,6 +61,9 @@ export async function getFleetPlan(): Promise<FleetPlan> {
       .neq("status", "CANCELLED")
       .not("bus_id", "is", null),
   ]);
+  const userIds = Array.from(new Set((staff.data || []).map((s) => s.user_id).filter(Boolean) as string[]));
+  const { data: logins } = userIds.length ? await supabaseAdmin.from("users").select("id, email").in("id", userIds) : { data: [] as { id: string; email: string | null }[] };
+  const emailBy = new Map((logins || []).map((u) => [u.id, u.email]));
   const crewBy = new Map<number, { driver_id: string | null; conductor_id: string | null }>(
     ((crew.data || []) as any[]).map((c) => [c.bus_id, c])
   );
@@ -99,7 +104,14 @@ export async function getFleetPlan(): Promise<FleetPlan> {
     })),
     staff: (staff.data || [])
       .filter((s) => s.is_active !== false)
-      .map((s) => ({ id: s.id, name: s.full_name || "Name not set", role: s.role as PlanStaff["role"], phone: s.phone, licenseNo: s.license_no })),
+      .map((s) => ({
+        id: s.id,
+        name: s.full_name || "Name not set",
+        role: s.role as PlanStaff["role"],
+        phone: s.phone,
+        licenseNo: s.license_no,
+        loginEmail: (s.user_id && emailBy.get(s.user_id)) || null,
+      })),
     routes: (routes.data || []).map((r) => ({ id: r.id, name: r.name || "Route", stops: stopCount.get(r.id) || 0, riders: riderCount.get(r.id) || 0 })),
   };
 }

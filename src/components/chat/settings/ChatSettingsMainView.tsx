@@ -26,7 +26,7 @@ export function ChatSettingsMainView({
   onSelectSection,
   onBack,
 }: ChatSettingsMainViewProps) {
-  const initials = getInitials(fullName || "Aditya Pandey");
+  const initials = getInitials(fullName || "Your name");
 
   const handleRefreshApp = () => {
     if (typeof window !== "undefined") {
@@ -65,7 +65,7 @@ export function ChatSettingsMainView({
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                {fullName || "Aditya Pandey"}
+                {fullName || "Your name"}
               </div>
               <div className="text-xs text-gray-400 dark:text-gray-400 truncate mt-0.5">
                 {about || "Hey there! I am using CampusFleet Chat."}

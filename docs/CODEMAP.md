@@ -845,3 +845,12 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Email:** GMAIL_USER, GMAIL_APP_PASSWORD, SMTP_PASS (email.ts).
 - **Accounts:** ADMIN_EMAIL (account-service.ts).
 
+## Maps (Google only)
+- All maps use the Google Maps JavaScript API with `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`. Leaflet is not installed.
+- `src/lib/maps/google-layers.ts`: `loadGoogleMaps`, `createMap`, `createCorridor`, `createWalkLine`, `pillIcon`, `fitPoints`, `fetchRoad` (`/api/geo/directions`), `routeStopsOrdered`, `showMapError`.
+- `OnboardingPinController` (onboarding home pin) and `CommuterCorridorController` (student radar, crew live map) keep their public methods; `BaseMapController` is Google-based.
+- `CampusFleetMap` → `GoogleTransitMap` only; shows "Map unavailable" when the key is missing or loading fails. `GoogleTransitMap` draws `fleetBuses` (manager live fleet) and calls `onBusClick`.
+
+## Chat access
+- `src/lib/chat/access.ts`: `chatSession`, `requireConversation`, `requireMessageAccess` (membership = the user's own conversation list). Every `/api/chat/*` route uses them; no identity from the body.
+

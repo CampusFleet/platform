@@ -62,72 +62,9 @@ export function GroupDetailsModal({
     setTimeout(() => setActionNotice(null), 2500);
   };
 
-  // Generate contextual members based on channel category
-  const membersList: MemberItem[] = useMemo(() => {
-    if (!conversation) return [];
-
-    if (conversation.id === "ops-dispatch") {
-      return [
-        { id: "m1", name: "Operations Director", role: "admin", roleBadge: "OWNER", initials: "OD", avatarBg: "bg-blue-600 text-white", lastSeen: "Online" },
-        { id: "m2", name: "Central Transport Dispatcher", role: "transport_admin", roleBadge: "DISPATCHER", initials: "CD", avatarBg: "bg-indigo-600 text-white", lastSeen: "last seen today at 09:20" },
-        { id: "m3", name: "Fleet Telematics Bot", role: "system", roleBadge: "ADMIN", initials: "TB", avatarBg: "bg-emerald-600 text-white", lastSeen: "Always active" },
-        { id: "m4", name: "Rajesh Kumar (Bus 49 Driver)", role: "driver", roleBadge: "DRIVER", initials: "RK", avatarBg: "bg-amber-600 text-white", lastSeen: "last seen today at 08:45" },
-        { id: "m5", name: "Suresh Sharma (Bus 37 Driver)", role: "driver", roleBadge: "DRIVER", initials: "SS", avatarBg: "bg-teal-600 text-white", lastSeen: "last seen yesterday at 19:30" },
-        { id: "m6", name: "Amit Bisht (Lead Conductor)", role: "conductor", roleBadge: "CONDUCTOR", initials: "AB", avatarBg: "bg-purple-600 text-white", lastSeen: "last seen today at 07:15" },
-      ];
-    }
-
-    if (conversation.id === "emergency-sos") {
-      return [
-        { id: "e1", name: "Campus Security Desk", role: "admin", roleBadge: "OWNER", initials: "CS", avatarBg: "bg-rose-600 text-white", lastSeen: "Online" },
-        { id: "e2", name: "Emergency Incident Commander", role: "transport_admin", roleBadge: "ADMIN", initials: "IC", avatarBg: "bg-red-700 text-white", lastSeen: "Online" },
-        { id: "e3", name: "Rapid Response Unit", role: "transport_manager", roleBadge: "DISPATCHER", initials: "RR", avatarBg: "bg-amber-600 text-white", lastSeen: "Standby 24/7" },
-        { id: "e4", name: "Chief Transport Warden", role: "transport_admin", roleBadge: "ADMIN", initials: "CW", avatarBg: "bg-blue-700 text-white", lastSeen: "last seen today at 09:05" },
-      ];
-    }
-
-    if (conversation.id === "fleet-maintenance") {
-      return [
-        { id: "f1", name: "Head of Fleet Engineering", role: "transport_admin", roleBadge: "OWNER", initials: "HE", avatarBg: "bg-amber-600 text-white", lastSeen: "Online" },
-        { id: "f2", name: "Depot Chief Mechanic", role: "transport_manager", roleBadge: "ADMIN", initials: "CM", avatarBg: "bg-slate-700 text-white", lastSeen: "last seen today at 08:10" },
-        { id: "f3", name: "OBD-II Telematics Health", role: "system", roleBadge: "ADMIN", initials: "TH", avatarBg: "bg-emerald-600 text-white", lastSeen: "Always active" },
-        { id: "f4", name: "Workshop Duty Officer", role: "transport_manager", roleBadge: "MEMBER", initials: "WD", avatarBg: "bg-blue-600 text-white", lastSeen: "last seen yesterday at 18:00" },
-      ];
-    }
-
-    if (conversation.category === "bus" || (conversation.name && conversation.name.startsWith("Bus "))) {
-      const busNum = conversation.busNumber || (conversation.name ? conversation.name.replace(/\D/g, "") : "") || "49";
-      return [
-        { id: "b1", name: `Bus ${busNum} Primary Driver`, role: "driver", roleBadge: "DRIVER", initials: "DR", avatarBg: "bg-indigo-600 text-white", lastSeen: "Online (Driving)" },
-        { id: "b2", name: `Bus ${busNum} Conductor`, role: "conductor", roleBadge: "CONDUCTOR", initials: "CO", avatarBg: "bg-amber-600 text-white", lastSeen: "last seen today at 09:12" },
-        { id: "b3", name: "Transport Operations Desk", role: "transport_admin", roleBadge: "ADMIN", initials: "CF", avatarBg: "bg-blue-600 text-white", lastSeen: "Online" },
-        { id: "b4", name: "Aditya Pandey (Commuter)", role: "student", roleBadge: "MEMBER", initials: "AP", avatarBg: "bg-emerald-600 text-white", lastSeen: "last seen today at 09:25" },
-        { id: "b5", name: "Priya Sharma (Commuter)", role: "student", roleBadge: "MEMBER", initials: "PS", avatarBg: "bg-rose-600 text-white", lastSeen: "last seen yesterday at 21:05" },
-        { id: "b6", name: "Rohan Verma (Commuter)", role: "student", roleBadge: "MEMBER", initials: "RV", avatarBg: "bg-purple-600 text-white", lastSeen: "last seen today at 08:30" },
-      ];
-    }
-
-    if (conversation.category === "class") {
-      return [
-        { id: "c1", name: "Dr. Rajesh Kumar Pokhriyal", role: "teacher", roleBadge: "OWNER", initials: "DR", avatarBg: "bg-rose-500 text-white", lastSeen: "last seen yesterday at 20:19" },
-        { id: "c2", name: "Prof. Ananya Sen (Coordinator)", role: "teacher", roleBadge: "ADMIN", initials: "AS", avatarBg: "bg-emerald-600 text-white", lastSeen: "last seen today at 08:43" },
-        { id: "c3", name: "Adhishree Gupta", role: "student", roleBadge: "MEMBER", initials: "AG", avatarBg: "bg-emerald-500 text-white", lastSeen: "last seen today at 08:43" },
-        { id: "c4", name: "Ria Kataria", role: "student", roleBadge: "MEMBER", initials: "RK", avatarBg: "bg-slate-500 text-white", lastSeen: "last seen yesterday at 14:57" },
-        { id: "c5", name: "Aditya Punetha", role: "student", roleBadge: "MEMBER", initials: "AP", avatarBg: "bg-amber-500 text-white", lastSeen: "last seen Friday at 23:51" },
-        { id: "c6", name: "Sidh Khurana", role: "student", roleBadge: "MEMBER", initials: "SK", avatarBg: "bg-stone-500 text-white", lastSeen: "last seen yesterday at 14:55" },
-      ];
-    }
-
-    // Default / Main community
-    return [
-      { id: "u1", name: "CampusFleet Operations Desk", role: "admin", roleBadge: "OWNER", initials: "CF", avatarBg: "bg-blue-600 text-white", lastSeen: "Online" },
-      { id: "u2", name: "Transport Admin Lead", role: "transport_admin", roleBadge: "ADMIN", initials: "TA", avatarBg: "bg-indigo-600 text-white", lastSeen: "Online" },
-      { id: "u3", name: "Fleet Dispatch Manager", role: "transport_manager", roleBadge: "DISPATCHER", initials: "DM", avatarBg: "bg-amber-600 text-white", lastSeen: "last seen today at 09:15" },
-      { id: "u4", name: "Aditya Pandey", role: "student", roleBadge: "MEMBER", initials: "AP", avatarBg: "bg-emerald-600 text-white", lastSeen: "Online" },
-      { id: "u5", name: "Nikhil Singh Bisht", role: "student", roleBadge: "MEMBER", initials: "NB", avatarBg: "bg-purple-600 text-white", lastSeen: "last seen yesterday at 18:40" },
-      { id: "u6", name: "Bhavya Agarwal", role: "student", roleBadge: "MEMBER", initials: "BA", avatarBg: "bg-rose-600 text-white", lastSeen: "last seen Thursday at 12:20" },
-    ];
-  }, [conversation]);
+  // Member lists are not stored yet (channels are computed from buses, classes and campuses).
+  // Never show made-up people as members.
+  const membersList: MemberItem[] = useMemo(() => [], []);
 
   const filteredMembers = useMemo(() => {
     if (!memberSearchQuery.trim()) return membersList;
@@ -308,7 +245,7 @@ export function GroupDetailsModal({
                   </h4>
                   <div className="flex items-center justify-center gap-2 mt-1.5">
                     <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      {membersList.length} Members
+                      Members not listed yet
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                       {memberRoleTag}
@@ -428,7 +365,7 @@ export function GroupDetailsModal({
 
               <div className="px-6 py-2">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2">
-                  {membersList.length} Members
+                  Members not listed yet
                 </div>
 
                 {/* Search Box */}

@@ -75,14 +75,11 @@ describe("MDVR processor & Bus Monitor schemas", () => {
     createFaceTemplateMock.mockClear();
   });
 
-  it("passes pad=false to face-service for MDVR_STREAM devices", async () => {
+  it("keeps anti-spoof (PAD) on for MDVR_STREAM devices too", async () => {
     state.currentDeviceKind = "MDVR_STREAM";
     await processCapture(sampleCapture);
     expect(createFaceTemplateMock).toHaveBeenCalledTimes(1);
-    expect(createFaceTemplateMock).toHaveBeenCalledWith(expect.any(Buffer), {
-      requestId: "cap-mdvr-1",
-      pad: false,
-    });
+    expect(createFaceTemplateMock).toHaveBeenCalledWith(expect.any(Buffer), { requestId: "cap-mdvr-1" });
   });
 
   it("keeps PAD enabled for non-MDVR devices such as PI_GATE", async () => {

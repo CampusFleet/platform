@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cacheGet, cacheSet } from "@/lib/redis";
 import { getSessionFromRequest } from "@/lib/jwt";
-import { isStaffRole } from "@/lib/security/actor";
+import { isManageRole, isStaffRole } from "@/lib/security/actor";
+import { safeEqual } from "@/lib/security/api-access";
+import { authenticateDevice, hasDeviceSignature } from "@/lib/gate/device-auth";
+import { crewsBusToday } from "@/lib/gate/ingest";
+import { recordBusLocation } from "@/lib/telematics/location";
 import {
-  saveLiveLocationToMongo,
   getLiveLocationFromMongo,
   getAllLiveLocationsFromMongo,
   getBusBreadcrumbsFromMongo,
@@ -153,100 +156,55 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const {
-      busId,
-      tripId,
-      driverId,
-      driverName,
-      busNumber,
-      accuracy,
-      latitude,
-      longitude,
-      speedKmh,
-      headingDeg,
-      currentStopId,
-      delayMinutes,
-      timestamp,
-      source,
-    } = body;
-
-    if (!busId || latitude === undefined || longitude === undefined) {
-      return NextResponse.json(
-        { success: false, error: "busId, latitude, and longitude are required." },
-        { status: 400 }
-      );
+    const raw = Buffer.from(await req.arrayBuffer());
+    if (raw.length > 16 * 1024) return NextResponse.json({ success: false, error: "Too large." }, { status: 413 });
+    let body: any;
+    try {
+      body = JSON.parse(raw.toString("utf8"));
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid JSON." }, { status: 400 });
     }
-
-    const locationData = {
-      busId,
-      tripId,
-      driverId: driverId || undefined,
-      driverName: driverName || undefined,
-      busNumber: busNumber || undefined,
-      accuracy: accuracy != null ? Number(accuracy) : undefined,
-      latitude: Number(latitude),
-      longitude: Number(longitude),
-      speedKmh: speedKmh != null ? Number(speedKmh) : 0,
-      headingDeg: headingDeg != null ? Number(headingDeg) : 0,
-      currentStopId,
-      delayMinutes: delayMinutes != null ? Number(delayMinutes) : 0,
-      timestamp: timestamp || new Date().toISOString(),
-      source: source || "driver_console",
-    };
-
-    // 1. Store in Redis with a 120-second TTL for live bus GPS verification
-    const strBusId = String(busId).trim();
-    const cleanNum = strBusId.replace(/[^0-9]/g, "");
-
-    const redisPromises = [
-      cacheSet(`telematics:bus:${strBusId}`, locationData, 120),
-      cacheSet(`telematics:bus:${strBusId.toLowerCase()}`, locationData, 120),
-      cacheSet(`telematics:bus:bus-${strBusId}`, locationData, 120),
-      cacheSet(`telematics:bus:Bus ${strBusId}`, locationData, 120),
-    ];
-
-    if (cleanNum) {
-      redisPromises.push(
-        cacheSet(`telematics:bus:${cleanNum}`, locationData, 120),
-        cacheSet(`telematics:bus:bus-${cleanNum}`, locationData, 120),
-        cacheSet(`telematics:bus:Bus ${cleanNum}`, locationData, 120)
-      );
+    if (!body?.busId || !Number.isFinite(Number(body.latitude)) || !Number.isFinite(Number(body.longitude))) {
+      return NextResponse.json({ success: false, error: "busId, latitude, and longitude are required." }, { status: 400 });
     }
-
-    if (busNumber) {
-      const strBusNum = String(busNumber).trim();
-      const numOnly = strBusNum.replace(/[^0-9]/g, "");
-      redisPromises.push(
-        cacheSet(`telematics:bus:${strBusNum}`, locationData, 120),
-        cacheSet(`telematics:bus:${strBusNum.toLowerCase()}`, locationData, 120),
-        cacheSet(`telematics:bus:Bus ${strBusNum}`, locationData, 120)
-      );
-      if (numOnly) {
-        redisPromises.push(cacheSet(`telematics:bus:${numOnly}`, locationData, 120));
+    // Who may report this bus's position. The middleware lets signed-looking requests through,
+    // so the signature is verified here (a fake x-cf-signature used to be enough).
+    if (hasDeviceSignature(req.headers)) {
+      const auth = await authenticateDevice(req.headers, "POST", new URL(req.url).pathname, raw);
+      if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+      if (!auth.device.bus_id) return NextResponse.json({ success: false, error: "Device is not paired to a bus." }, { status: 409 });
+      body.busId = auth.device.bus_id; // a device reports only its own bus
+    } else {
+      const deviceKey = process.env.TELEMATICS_DEVICE_KEY || "";
+      const presented = req.headers.get("x-device-key") || "";
+      const sharedKey = deviceKey.length >= 32 && presented && safeEqual(presented, deviceKey);
+      if (!sharedKey) {
+        const session = await getSessionFromRequest(req);
+        if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+        if (!isManageRole(session.role)) {
+          if (!["driver", "conductor"].includes(session.role) || !(await crewsBusToday(session.userId, Number(body.busId)))) {
+            return NextResponse.json({ success: false, error: "You can only report the bus you crew today." }, { status: 403 });
+          }
+        }
       }
     }
-    await Promise.all(redisPromises).catch(() => {});
-
-    // 2. Persist to MongoDB (both latest position and 24h breadcrumb trail)
-    saveLiveLocationToMongo({
-      busId: locationData.busId,
-      tripId: locationData.tripId,
-      driverId: locationData.driverId,
-      driverName: locationData.driverName,
-      busNumber: locationData.busNumber,
-      accuracy: locationData.accuracy,
-      latitude: locationData.latitude,
-      longitude: locationData.longitude,
-      speedKmh: locationData.speedKmh,
-      headingDeg: locationData.headingDeg,
-      currentStopId: locationData.currentStopId,
-      delayMinutes: locationData.delayMinutes,
-    }).catch((err) => {
-      console.warn("Async MongoDB telematics write warning:", err);
+    const location = await recordBusLocation({
+      busId: body.busId,
+      tripId: body.tripId,
+      driverId: body.driverId,
+      driverName: body.driverName,
+      busNumber: body.busNumber,
+      accuracy: body.accuracy != null ? Number(body.accuracy) : undefined,
+      latitude: Number(body.latitude),
+      longitude: Number(body.longitude),
+      speedKmh: body.speedKmh,
+      headingDeg: body.headingDeg,
+      currentStopId: body.currentStopId,
+      delayMinutes: body.delayMinutes,
+      timestamp: body.timestamp,
+      source: body.source,
     });
-
-    return NextResponse.json({ success: true, location: locationData });
+    return NextResponse.json({ success: true, location });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

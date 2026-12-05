@@ -1,98 +1,76 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/jwt";
+import { z } from "zod";
 import { getConversationMessages, sendChatMessage, updateChatMessage, deleteChatMessage } from "@/lib/chat-mongodb";
+import { chatSession, displayName, requireConversation, requireMessageAccess } from "@/lib/chat/access";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = await chatSession(req);
+  if ("error" in auth) return auth.error;
+  const conversationId = req.nextUrl.searchParams.get("conversationId");
+  const denied = await requireConversation(auth.session, conversationId);
+  if (denied) return denied;
   try {
-    const { searchParams } = new URL(req.url);
-    const conversationId = searchParams.get("conversationId");
-
-    if (!conversationId) {
-      return NextResponse.json({ success: false, error: "conversationId is required" }, { status: 400 });
-    }
-
-    const messages = await getConversationMessages(conversationId);
-    return NextResponse.json({ success: true, messages });
-  } catch (error: any) {
-    console.error("GET /api/chat/messages error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true, messages: await getConversationMessages(conversationId!) });
+  } catch (e) {
+    console.error("[chat] list:", (e as Error).message);
+    return NextResponse.json({ success: false, error: "Could not load messages." }, { status: 500 });
   }
 }
 
+const PollInput = z.object({
+  question: z.string().trim().min(1).max(200),
+  options: z.array(z.object({ id: z.string().max(40), text: z.string().trim().min(1).max(100), votes: z.number().optional(), voterIds: z.array(z.string()).optional() })).min(2).max(10),
+  allowMultiple: z.boolean().optional(),
+});
+const SendInput = z.object({
+  conversationId: z.string().min(1).max(128),
+  text: z.string().max(4000).optional(),
+  poll: PollInput.optional(),
+  replyTo: z.object({ id: z.string().max(128), senderName: z.string().max(100), text: z.string().max(300) }).optional(),
+});
+
 export async function POST(req: NextRequest) {
-  try {
-    const session = await getSession();
-    const body = await req.json();
-    const { conversationId, text, attachments, poll, replyTo } = body;
-
-    if (!conversationId || (!text && (!attachments || attachments.length === 0) && !poll)) {
-      return NextResponse.json({ success: false, error: "conversationId and text, poll, or attachment are required" }, { status: 400 });
-    }
-
-    const senderId = session?.userId || body.senderId || "usr_guest";
-    const senderName = session?.email?.split("@")[0] || body.senderName || "Campus Commuter";
-    const senderRole = session?.role || body.senderRole || "student";
-
-    const message = await sendChatMessage({
-      conversationId,
-      senderId,
-      senderName,
-      senderRole,
-      text: text || (poll ? `📊 ${poll.question}` : ""),
-      poll,
-      attachments,
-      replyTo,
-    });
-
-    if (!message) {
-      return NextResponse.json({ success: false, error: "Failed to save message in MongoDB" }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true, message });
-  } catch (error: any) {
-    console.error("POST /api/chat/messages error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  const auth = await chatSession(req);
+  if ("error" in auth) return auth.error;
+  const parsed = SendInput.safeParse(await req.json().catch(() => null));
+  if (!parsed.success || (!parsed.data.text?.trim() && !parsed.data.poll)) {
+    return NextResponse.json({ success: false, error: "Write a message or create a poll." }, { status: 400 });
   }
+  const denied = await requireConversation(auth.session, parsed.data.conversationId);
+  if (denied) return denied;
+  const { conversationId, text, poll, replyTo } = parsed.data;
+  const message = await sendChatMessage({
+    conversationId,
+    senderId: auth.session.userId,
+    senderName: displayName(auth.session),
+    senderRole: auth.session.role,
+    text: text?.trim() || (poll ? `📊 ${poll.question}` : ""),
+    poll: poll ? { ...poll, options: poll.options.map((o) => ({ id: o.id, text: o.text, votes: 0, voterIds: [] })), totalVotes: 0, closed: false } as any : undefined,
+    replyTo,
+  });
+  if (!message) return NextResponse.json({ success: false, error: "Could not send the message." }, { status: 500 });
+  return NextResponse.json({ success: true, message });
 }
 
 export async function PATCH(req: NextRequest) {
-  try {
-    const session = await getSession();
-    const body = await req.json();
-    const { messageId, text } = body;
-
-    if (!messageId || !text) {
-      return NextResponse.json({ success: false, error: "messageId and text are required" }, { status: 400 });
-    }
-
-    const userId = session?.userId || body.userId || "usr_guest";
-    const ok = await updateChatMessage(messageId, text, userId);
-
-    return NextResponse.json({ success: ok });
-  } catch (error: any) {
-    console.error("PATCH /api/chat/messages error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
+  const auth = await chatSession(req);
+  if ("error" in auth) return auth.error;
+  const body = await req.json().catch(() => ({}));
+  const text = typeof body.text === "string" ? body.text.trim().slice(0, 4000) : "";
+  if (!text) return NextResponse.json({ success: false, error: "text is required." }, { status: 400 });
+  const denied = await requireMessageAccess(auth.session, body.messageId);
+  if (denied) return denied;
+  // Only the sender's own message is updated (filter inside updateChatMessage).
+  return NextResponse.json({ success: await updateChatMessage(body.messageId, text, auth.session.userId) });
 }
 
 export async function DELETE(req: NextRequest) {
-  try {
-    const session = await getSession();
-    const { searchParams } = new URL(req.url);
-    const messageId = searchParams.get("messageId");
-
-    if (!messageId) {
-      return NextResponse.json({ success: false, error: "messageId is required" }, { status: 400 });
-    }
-
-    const userId = session?.userId || "usr_guest";
-    const ok = await deleteChatMessage(messageId, userId);
-
-    return NextResponse.json({ success: ok });
-  } catch (error: any) {
-    console.error("DELETE /api/chat/messages error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
+  const auth = await chatSession(req);
+  if ("error" in auth) return auth.error;
+  const messageId = req.nextUrl.searchParams.get("messageId");
+  const denied = await requireMessageAccess(auth.session, messageId);
+  if (denied) return denied;
+  return NextResponse.json({ success: await deleteChatMessage(messageId!, auth.session.userId) });
 }

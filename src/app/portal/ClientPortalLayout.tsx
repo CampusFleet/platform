@@ -15,6 +15,8 @@ import { BusFront, QrCode, CreditCard, ArrowRight, ShieldAlert, Radio, PhoneCall
 import { Button, Card, Skeleton } from "@/components/ui";
 import BusDepartureAlertModal from "@/components/portal/BusDepartureAlertModal";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
+import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
+import { studentGuide } from "@/lib/guides/student";
 
 export default function ClientPortalLayout({
   children,
@@ -139,9 +141,11 @@ export default function ClientPortalLayout({
   
   const isOnboardingPage = Boolean(pathname?.startsWith("/portal/onboarding"));
   const isPaymentPage = Boolean(pathname?.startsWith("/portal/payments"));
+  // "How it works" stays open before the pass is active (it explains activation).
+  const isHelpPage = Boolean(pathname?.startsWith("/portal/help"));
   
   // Only block access if the server definitively said they are NOT subscribed!
-  const isAccessBlocked = isStudent && !isSubscriptionActive && !isPaymentPage && !isOnboardingPage;
+  const isAccessBlocked = isStudent && !isSubscriptionActive && !isPaymentPage && !isOnboardingPage && !isHelpPage;
 
   // Unsubscribed students go to onboarding (one redirect, decided by the server's answer).
   useEffect(() => {
@@ -306,6 +310,8 @@ export default function ClientPortalLayout({
       )}
       {/* Contact the crew of the student's own bus */}
       <StudentCrewSheet open={isContactCrewOpen} onClose={() => setIsContactCrewOpen(false)} />
+      {/* One-time "How it works" welcome after the first sign-in (students only) */}
+      {isStudent && <WelcomeGuide guide={studentGuide} />}
     </div>
   );
 

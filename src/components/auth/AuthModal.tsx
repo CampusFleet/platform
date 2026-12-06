@@ -5,9 +5,10 @@ import { store } from "@/lib/client-store";
 import { replaceLocation } from "@/lib/client/auth-navigation";
 import { authService } from "@/lib/auth-service";
 import { UserRole } from "@/lib/types";
-import { Mail, CheckCircle2, ArrowRight } from "lucide-react";
+import { CheckCircle2, ArrowRight } from "lucide-react";
 import { Alert, Button, Field, Input, Sheet } from "@/components/ui";
-import { GoogleMark, OtpInput } from "./OtpInput";
+import { GoogleMark } from "./OtpInput";
+import { OtpCodeStep } from "./OtpCodeStep";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -19,9 +20,9 @@ export function AuthModal({ isOpen, onClose, initialRole = "student" }: AuthModa
   const [role, setRole] = useState<UserRole>(initialRole);
   const [authStep, setAuthStep] = useState<"SELECT" | "EMAIL_OTP" | "SUCCESS">("SELECT");
   const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
-  const [generatedCodeHint, setGeneratedCodeHint] = useState<string | null>(null);
+  const [codeSentAt, setCodeSentAt] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -44,70 +45,53 @@ export function AuthModal({ isOpen, onClose, initialRole = "student" }: AuthModa
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
-    setIsLoading(true);
+    if (!email || isSending) return;
+    setIsSending(true);
     setErrorMessage(null);
 
     try {
       const res = await authService.sendOtp(email);
       if (res.success) {
-        setGeneratedCodeHint(null);
+        setCodeSentAt(Date.now());
         setAuthStep("EMAIL_OTP");
       } else {
         setErrorMessage(res.message);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || "Failed to send passcode");
+      setErrorMessage(err.message || "Could not send the code. Try again.");
     } finally {
-      setIsLoading(false);
+      setIsSending(false);
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const enteredOtp = otp.join("");
-    if (enteredOtp.length < 6) {
-      setErrorMessage("Please enter the complete 6-digit code");
-      return;
-    }
-
-    setIsLoading(true);
+  /** Returns null on success, or the message to show under the code field. */
+  const handleVerifyOtp = async (code: string): Promise<string | null> => {
     setErrorMessage(null);
-
-    try {
-      const res = await authService.verifyOtp(email, enteredOtp);
-      if (res.success && res.user) {
-        const user = res.user;
-        store.setCurrentUser(user);
-        setAuthStep("SUCCESS");
-        setTimeout(() => {
-          onClose();
-          setAuthStep("SELECT");
-          replaceLocation(authService.getTargetRouteForRole(user.role));
-        }, 700);
-      } else {
-        setErrorMessage(res.message);
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || "Invalid passcode.");
-    } finally {
-      setIsLoading(false);
-    }
+    const res = await authService.verifyOtp(email, code);
+    if (!res.success || !res.user) return res.message || "That code did not work. Try again.";
+    const user = res.user;
+    store.setCurrentUser(user);
+    setAuthStep("SUCCESS");
+    setTimeout(() => {
+      onClose();
+      setAuthStep("SELECT");
+      replaceLocation(authService.getTargetRouteForRole(user.role));
+    }, 700);
+    return null;
   };
-
 
   return (
     <Sheet open={isOpen} onClose={onClose} title="Sign in to CampusFleet">
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">Use Google or a code sent to your email.</p>
+        {authStep === "SELECT" && <p className="text-sm text-muted-foreground">Use Google or a code sent to your email.</p>}
 
         {errorMessage && <Alert tone="danger">{errorMessage}</Alert>}
 
         {authStep === "SELECT" && (
           <div className="space-y-4">
-            <Button variant="secondary" block onClick={handleGoogleLogin} disabled={isLoading}>
-              <GoogleMark className="w-5 h-5" />
-              <span>{isLoading ? "Signing in…" : "Continue with Google"}</span>
+            <Button variant="secondary" block onClick={handleGoogleLogin} loading={isLoading} disabled={isSending}>
+              {!isLoading && <GoogleMark className="w-5 h-5" />}
+              <span>Continue with Google</span>
             </Button>
 
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -123,39 +107,36 @@ export function AuthModal({ isOpen, onClose, initialRole = "student" }: AuthModa
                   name="email"
                   autoComplete="email"
                   inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="send"
                   required
                   placeholder="name@gehu.ac.in"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                 />
               </Field>
-              <Button type="submit" block loading={isLoading} disabled={!email}>
-                <span>Send code</span>
-                <ArrowRight aria-hidden className="w-4 h-4" />
+              <Button type="submit" block loading={isSending} disabled={!email || isLoading}>
+                <span>{isSending ? "Sending code…" : "Send code"}</span>
+                {!isSending && <ArrowRight aria-hidden className="w-4 h-4" />}
               </Button>
             </form>
           </div>
         )}
 
         {authStep === "EMAIL_OTP" && (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="flex items-center gap-3 rounded-xl bg-subtle p-3 min-w-0">
-              <Mail aria-hidden className="w-5 h-5 shrink-0 text-primary" />
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Code sent to</p>
-                <p className="text-sm font-semibold text-foreground truncate">{email}</p>
-              </div>
-            </div>
-
-            <OtpInput value={otp} onChange={setOtp} autoFocus hint="Paste the code or let your phone fill it in." />
-
-            <Button type="submit" block loading={isLoading}>
-              {isLoading ? "Verifying…" : "Verify and sign in"}
-            </Button>
-            <Button variant="ghost" block onClick={() => setAuthStep("SELECT")}>
-              Use a different email
-            </Button>
-          </form>
+          <OtpCodeStep
+            email={email}
+            sentAt={codeSentAt}
+            onVerify={handleVerifyOtp}
+            onResend={() => authService.sendOtp(email)}
+            onResent={setCodeSentAt}
+            onChangeEmail={() => {
+              setErrorMessage(null);
+              setAuthStep("SELECT");
+            }}
+            submitLabel="Verify and sign in"
+          />
         )}
 
         {authStep === "SUCCESS" && (

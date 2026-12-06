@@ -6,6 +6,7 @@ import { ArrowLeft, Check, GraduationCap, X } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, IconButton, PageHeader } from "@/components/ui";
 import { TeacherScheduleDayCard } from "./TeacherScheduleDayCard";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
+import { TeacherWelcome } from "./TeacherGuide";
 
 export interface TeacherClassItem {
   id: string;
@@ -357,6 +358,7 @@ export default function TeacherScheduleShiftView({
           { href: "/teacher/commute", label: "My commute" },
         ]}
       />
+      <TeacherWelcome />
 
       <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
         <PageHeader

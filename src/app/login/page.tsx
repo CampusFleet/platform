@@ -5,25 +5,38 @@ import Link from "next/link";
 import { store } from "@/lib/client-store";
 import { redirectIfSignedIn, replaceLocation } from "@/lib/client/auth-navigation";
 
-import { UserRole, Stop, Campus } from "@/lib/types";
+import { Stop, Campus } from "@/lib/types";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
-import BusLoadingScreen from "@/components/common/BusLoadingScreen";
-import { BusFront, ShieldCheck, Mail, CheckCircle2, ArrowRight, Sparkles, Navigation, Check } from "lucide-react";
-import { Alert, Button, Field, Input, useToast } from "@/components/ui";
-import { GoogleMark, OtpInput } from "@/components/auth/OtpInput";
+import { BusFront, ShieldCheck, CheckCircle2, ArrowRight, Sparkles, Navigation, Check } from "lucide-react";
+import { Alert, Button, Field, Input, SearchableDropdown, Select, useToast } from "@/components/ui";
+import { GoogleMark } from "@/components/auth/OtpInput";
+import { OtpCodeStep } from "@/components/auth/OtpCodeStep";
 import { authService } from "@/lib/auth-service";
-import { CustomDropdown } from "@/components/common/CustomDropdown";
+
+type Step = "LOGIN_FORM" | "EMAIL_OTP" | "ONBOARDING" | "SUCCESS";
+
+const HEADINGS: Record<Step, { title: string; helper: string }> = {
+  LOGIN_FORM: { title: "Sign in", helper: "Use Google or a code sent to your email." },
+  EMAIL_OTP: { title: "Enter your code", helper: "Check your inbox for a 6-digit code." },
+  ONBOARDING: { title: "Set up your profile", helper: "Tell us where you board the bus." },
+  SUCCESS: { title: "You are signed in", helper: "Opening your dashboard…" },
+};
+
+/** Server-side placeholder name for new accounts; never shown as the user's real name. */
+const PLACEHOLDER_NAME = "Student Commuter";
 
 export default function LoginPage() {
   const toast = useToast();
-  const [authStep, setAuthStep] = useState<"LOGIN_FORM" | "EMAIL_OTP" | "ONBOARDING" | "SUCCESS">("LOGIN_FORM");
+  const [authStep, setAuthStep] = useState<Step>("LOGIN_FORM");
   const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState<string[]>(["", "", "", "", "", ""]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [codeSentAt, setCodeSentAt] = useState(0);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // New Commuter Onboarding State
-  const [stops, setStops] = useState<Stop[]>(store.getStops());
+  // New commuter onboarding state
+  const [stops, setStops] = useState<Stop[]>(() => store.getStops());
   const [campuses, setCampuses] = useState<Campus[]>(() => store.getCampuses());
   const [onboardingName, setOnboardingName] = useState("");
   const [onboardingCampusId, setOnboardingCampusId] = useState<string>(() => store.getPrimaryCampus()?.id || "");
@@ -32,6 +45,8 @@ export default function LoginPage() {
   const [detectedDistanceText, setDetectedDistanceText] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [pendingAuthUser, setPendingAuthUser] = useState<any>(null);
+  const [recommendedStops, setRecommendedStops] = useState<any[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; campus?: string; stop?: string }>({});
 
   // If already authenticated, redirect straight to assigned console
   // Also re-checked when the browser restores this page from the back/forward
@@ -50,36 +65,20 @@ export default function LoginPage() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
+  // Keep stops and campuses in sync with the store. The campus defaults to the main campus;
+  // the boarding stop is never pre-selected.
   React.useEffect(() => {
-    const initialStops = store.getStops();
-    const initialCampuses = store.getCampuses();
-    if (initialCampuses.length > 0) {
-      setCampuses(initialCampuses);
-      if (!onboardingCampusId) {
-        setOnboardingCampusId(store.getPrimaryCampus()?.id || initialCampuses[0].id);
-      }
-    }
-    if (initialStops.length > 0) {
-      setStops(initialStops);
-      const defaultStop = initialStops.find(s => s.name.includes("Laldant")) || initialStops[0];
-      if (defaultStop) setSelectedStopId(defaultStop.id);
-    }
-
-    const unsub = store.subscribe(() => {
-      const latestStops = store.getStops();
+    const sync = () => {
       const latestCampuses = store.getCampuses();
-      setStops(latestStops);
+      setStops(store.getStops());
       setCampuses(latestCampuses);
-      if (latestCampuses.length > 0 && !onboardingCampusId) {
-        setOnboardingCampusId(store.getPrimaryCampus()?.id || latestCampuses[0].id);
+      if (latestCampuses.length > 0) {
+        setOnboardingCampusId(prev => prev || store.getPrimaryCampus()?.id || latestCampuses[0].id);
       }
-      if (latestStops.length > 0 && !selectedStopId) {
-        const defaultStop = latestStops.find(s => s.name.includes("Laldant")) || latestStops[0];
-        if (defaultStop) setSelectedStopId(defaultStop.id);
-      }
-    });
-    return unsub;
-  }, [selectedStopId, onboardingCampusId]);
+    };
+    sync();
+    return store.subscribe(sync);
+  }, []);
 
   // Filter stops by selected campus
   const campusStops = React.useMemo(() => {
@@ -94,7 +93,15 @@ export default function LoginPage() {
     });
   }, [stops, onboardingCampusId, campuses]);
 
-  // Compute nearest stops based on text filter or GPS
+  // Drop a chosen stop that does not belong to the newly chosen campus.
+  React.useEffect(() => {
+    if (selectedStopId && !campusStops.some(st => st.id === selectedStopId)) {
+      setSelectedStopId("");
+      setDetectedDistanceText(null);
+    }
+  }, [campusStops, selectedStopId]);
+
+  // Stops matching the typed home area (all campus stops when nothing matches)
   const filteredNearestStops = React.useMemo(() => {
     if (!homeLocation.trim()) {
       return campusStops;
@@ -109,7 +116,21 @@ export default function LoginPage() {
     return matched.length > 0 ? matched : campusStops;
   }, [campusStops, homeLocation]);
 
-  const [recommendedStops, setRecommendedStops] = useState<any[]>([]);
+  const stopOptions = React.useMemo(() => {
+    const list = [...filteredNearestStops];
+    const selected = campusStops.find(st => st.id === selectedStopId);
+    if (selected && !list.some(st => st.id === selected.id)) list.unshift(selected);
+    return list.map(st => ({
+      value: st.id,
+      label: `${st.name} (${st.code})`,
+      sublabel: st.landmark || undefined,
+    }));
+  }, [filteredNearestStops, campusStops, selectedStopId]);
+
+  const chooseStop = (id: string) => {
+    setSelectedStopId(id);
+    setFieldErrors(prev => ({ ...prev, stop: undefined }));
+  };
 
   const handleDetectGPSLocation = () => {
     if (!navigator.geolocation) {
@@ -123,180 +144,154 @@ export default function LoginPage() {
         const { latitude, longitude } = pos.coords;
         if (campusStops.length === 0) return;
 
-        // Use Bellman-Ford + Dijkstra combined recommendation engine
-        const recs = store.recommendRoute(latitude, longitude);
+        const recs = store.recommendRoute(latitude, longitude, onboardingCampusId || undefined);
         setRecommendedStops(recs);
 
-        if (recs.length > 0) {
-          const topPickStop = stops.find(s => s.id === recs[0].stopId);
-          if (topPickStop) {
-            setSelectedStopId(topPickStop.id);
-            setHomeLocation(topPickStop.name.split("(")[0].trim());
-            setDetectedDistanceText(
-              `Algorithm Match: ~${recs[0].walkingDistanceKm} km walk (${recs[0].busCount} bus options, ${topPickStop.name})`
-            );
-          }
+        const topPickStop = recs.length > 0 ? stops.find(s => s.id === recs[0].stopId) : undefined;
+        if (topPickStop) {
+          chooseStop(topPickStop.id);
+          setHomeLocation(topPickStop.name.split("(")[0].trim());
+          setDetectedDistanceText(`About ${recs[0].walkingDistanceKm} km walk from your location`);
+        } else {
+          toast("No stops found near you. Pick your stop from the list.", { tone: "info" });
         }
       },
       err => {
         setIsLocating(false);
         console.warn("GPS error:", err);
-        const defaultStop = campusStops[0];
-        if (defaultStop) setSelectedStopId(defaultStop.id);
+        toast("Could not get your location. Type your area or pick a stop from the list.", { tone: "error" });
       },
       { timeout: 8000 }
     );
   };
 
   const handleGoogleLogin = async () => {
-    setIsLoading(true);
+    setIsGoogleLoading(true);
     setErrorMessage(null);
 
     try {
-      // Try real Google OAuth
       const result = await authService.signInWithGoogle();
       if (!result.success) {
-        setErrorMessage(result.message || "Google Sign-In is unavailable. Please sign in with Email OTP or Password.");
+        setErrorMessage(result.message || "Google sign-in is unavailable. Use an email code instead.");
       }
       // If success, browser will redirect to Google consent / callback
     } catch (err: any) {
       console.warn("Auth exception:", err);
-      setErrorMessage(err.message || "Authentication failed");
+      setErrorMessage(err.message || "Sign-in failed. Try again.");
     } finally {
-      setIsLoading(false);
+      setIsGoogleLoading(false);
     }
   };
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
-    setIsLoading(true);
+    if (!email || isSending) return;
+    setIsSending(true);
     setErrorMessage(null);
 
     try {
       const res = await authService.sendOtp(email);
       if (res.success) {
+        setCodeSentAt(Date.now());
         setAuthStep("EMAIL_OTP");
       } else {
         setErrorMessage(res.message);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || "Failed to send verification code.");
+      setErrorMessage(err.message || "Could not send the code. Try again.");
     } finally {
-      setIsLoading(false);
+      setIsSending(false);
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const enteredOtp = otp.join("");
-    if (enteredOtp.length < 6) {
-      setErrorMessage("Please enter the complete 6-digit code");
-      return;
-    }
-
-    setIsLoading(true);
+  /** Returns null on success, or the message to show under the code field. */
+  const handleVerifyOtp = async (code: string): Promise<string | null> => {
     setErrorMessage(null);
+    const res = await authService.verifyOtp(email, code);
+    if (!res.success || !res.user) return res.message || "That code did not work. Try again.";
 
-    try {
-      const res = await authService.verifyOtp(email, enteredOtp);
-      if (res.success && res.user) {
-        const authUser = res.user;
-        store.setCurrentUser(authUser);
+    const authUser = res.user;
+    store.setCurrentUser(authUser);
 
-        if (authUser.role === "admin") {
-          setAuthStep("SUCCESS");
-          setTimeout(() => replaceLocation("/admin"), 700);
-        } else if (
-          authUser.role === "driver" ||
-          authUser.role === "conductor" ||
-          authUser.role === "transport_admin" ||
-          authUser.role === "transport_manager" ||
-          authUser.role === "teacher"
-        ) {
-          setAuthStep("SUCCESS");
-          setTimeout(() => replaceLocation(authService.getTargetRouteForRole(authUser.role)), 700);
-        } else {
-          // Student role
-          if (
-            authUser.primaryStopId ||
-            (authUser.campus && authUser.fullName && authUser.fullName !== "Student Commuter")
-          ) {
-            setAuthStep("SUCCESS");
-            setTimeout(() => replaceLocation("/portal"), 700);
-          } else {
-            // First time student commuter onboarding
-            setPendingAuthUser(authUser);
-            setOnboardingName(authUser.fullName || "Student Commuter");
-            const defaultStop = stops.find(s => s.name.includes("Laldant")) || stops[0];
-            if (defaultStop) setSelectedStopId(defaultStop.id);
-            setAuthStep("ONBOARDING");
-          }
-        }
-      } else {
-        setErrorMessage(res.message);
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || "Invalid passcode.");
-    } finally {
-      setIsLoading(false);
+    if (authUser.role !== "student") {
+      setAuthStep("SUCCESS");
+      setTimeout(() => replaceLocation(authService.getTargetRouteForRole(authUser.role)), 700);
+      return null;
     }
+
+    const realName = authUser.fullName && authUser.fullName !== PLACEHOLDER_NAME ? authUser.fullName : "";
+    if (authUser.primaryStopId || (authUser.campus && realName)) {
+      setAuthStep("SUCCESS");
+      setTimeout(() => replaceLocation("/portal"), 700);
+      return null;
+    }
+
+    // First-time student: collect name, campus and boarding stop
+    setPendingAuthUser(authUser);
+    setOnboardingName(realName);
+    if (authUser.campusId) setOnboardingCampusId(authUser.campusId);
+    setSelectedStopId("");
+    setFieldErrors({});
+    setAuthStep("ONBOARDING");
+    return null;
   };
 
   const handleCompleteOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onboardingName.trim()) {
-      setErrorMessage("Please enter your full name.");
-      return;
-    }
-    if (!selectedStopId) {
-      setErrorMessage("Please select your nearest boarding stop.");
-      return;
-    }
+    if (isSaving) return;
+    const errors: typeof fieldErrors = {};
+    if (!onboardingName.trim()) errors.name = "Enter your full name.";
+    if (!onboardingCampusId) errors.campus = "Choose your campus.";
+    if (!selectedStopId) errors.stop = "Choose the stop where you board.";
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
-    setIsLoading(true);
+    setIsSaving(true);
+    setErrorMessage(null);
 
     try {
-      const chosenStop = stops.find(s => s.id === selectedStopId) || stops[0];
-      const chosenCampus = campuses.find(c => c.id === onboardingCampusId) || store.getPrimaryCampus();
-      const updatedUser = {
+      const chosenStop = stops.find(s => s.id === selectedStopId);
+      const chosenCampus = campuses.find(c => c.id === onboardingCampusId);
+
+      const res = await fetch("/api/auth/update-profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: onboardingName.trim(),
+          campusId: onboardingCampusId,
+          campus: chosenCampus?.name || "",
+          primaryStopId: selectedStopId,
+        }),
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.success === false) {
+        setErrorMessage(
+          res.status === 401
+            ? "Your sign-in has expired. Use a different email or sign in again."
+            : data?.error || "Could not save your profile. Try again."
+        );
+        return;
+      }
+
+      store.setCurrentUser({
         ...(pendingAuthUser || store.getCurrentUser()),
         fullName: onboardingName.trim(),
         campusId: onboardingCampusId,
         campus: chosenCampus?.name || "",
         primaryStopId: selectedStopId,
         primaryStopName: chosenStop?.name,
-      };
-
-      store.setCurrentUser(updatedUser);
-
-      // Persist profile to server
-      try {
-        await fetch("/api/auth/update-profile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fullName: updatedUser.fullName,
-            campusId: onboardingCampusId,
-            campus: chosenCampus?.name || "",
-            primaryStopId: selectedStopId,
-          }),
-          credentials: "include",
-        });
-      } catch (err) {
-        console.warn("Profile update notice:", err);
-      }
-
+      });
       setAuthStep("SUCCESS");
-      setTimeout(() => {
-        replaceLocation("/portal");
-      }, 700);
+      setTimeout(() => replaceLocation("/portal"), 700);
     } catch (err: any) {
-      setErrorMessage(err.message || "Failed to complete onboarding.");
+      setErrorMessage(err?.message ? `Could not save your profile: ${err.message}` : "Could not save your profile. Check your connection and try again.");
     } finally {
-      setIsLoading(false);
+      setIsSaving(false);
     }
   };
+
+  const heading = HEADINGS[authStep];
 
   return (
     <div className="min-h-dvh flex selection:bg-brand-500 selection:text-white bg-background">
@@ -339,33 +334,11 @@ export default function LoginPage() {
           <ThemeToggle />
         </header>
 
-        <main id="main" className="flex-1 flex items-start sm:items-center justify-center px-4 py-6 sm:p-6">
-          {isLoading && (
-            <BusLoadingScreen
-              fullScreen={true}
-              message={
-                authStep === "EMAIL_OTP"
-                  ? "Checking your code…"
-                  : authStep === "ONBOARDING"
-                  ? "Saving your stop…"
-                  : "Signing you in…"
-              }
-              subtitle="Graphic Era Hill University"
-            />
-          )}
-
-          <div className="w-full max-w-md space-y-6">
+        <main id="main" className="flex-1 flex items-start sm:items-center justify-center px-4 py-6 sm:p-6 min-w-0">
+          <div className="w-full max-w-md min-w-0 space-y-6">
             <div className="space-y-1">
-              <h1 className="text-xl sm:text-2xl font-bold text-foreground">
-                {authStep === "LOGIN_FORM" ? "Sign in" :
-                 authStep === "EMAIL_OTP" ? "Enter your code" :
-                 authStep === "ONBOARDING" ? "Set up your profile" : "Signed in"}
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                {authStep === "LOGIN_FORM" ? "Use Google or a code sent to your email." :
-                 authStep === "EMAIL_OTP" ? "We sent a 6-digit code to your email." :
-                 authStep === "ONBOARDING" ? "Tell us where you board the bus." : "Opening your dashboard…"}
-              </p>
+              <h1 className="text-xl sm:text-2xl font-bold text-foreground">{heading.title}</h1>
+              <p className="text-sm text-muted-foreground">{heading.helper}</p>
             </div>
 
             {errorMessage && <Alert tone="danger">{errorMessage}</Alert>}
@@ -373,8 +346,15 @@ export default function LoginPage() {
             {/* Step 1: sign-in options */}
             {authStep === "LOGIN_FORM" && (
               <div className="space-y-5">
-                <Button variant="secondary" block size="lg" onClick={handleGoogleLogin} disabled={isLoading}>
-                  <GoogleMark className="w-5 h-5" />
+                <Button
+                  variant="secondary"
+                  block
+                  size="lg"
+                  onClick={handleGoogleLogin}
+                  loading={isGoogleLoading}
+                  disabled={isSending}
+                >
+                  {!isGoogleLoading && <GoogleMark className="w-5 h-5" />}
                   <span>Continue with Google</span>
                 </Button>
 
@@ -391,15 +371,18 @@ export default function LoginPage() {
                       name="email"
                       autoComplete="email"
                       inputMode="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="send"
                       required
                       placeholder="name@gehu.ac.in"
                       value={email}
                       onChange={e => setEmail(e.target.value)}
                     />
                   </Field>
-                  <Button type="submit" block size="lg" disabled={isLoading || !email}>
-                    <span>Send sign-in code</span>
-                    <ArrowRight aria-hidden className="w-4 h-4" />
+                  <Button type="submit" block size="lg" loading={isSending} disabled={!email || isGoogleLoading}>
+                    <span>{isSending ? "Sending code…" : "Send sign-in code"}</span>
+                    {!isSending && <ArrowRight aria-hidden className="w-4 h-4" />}
                   </Button>
                 </form>
               </div>
@@ -407,64 +390,69 @@ export default function LoginPage() {
 
             {/* Step 2: email code */}
             {authStep === "EMAIL_OTP" && (
-              <form onSubmit={handleVerifyOtp} className="space-y-5">
-                <div className="flex items-center gap-3 rounded-2xl bg-card border border-border p-3 min-w-0">
-                  <span aria-hidden className="w-10 h-10 rounded-full bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center shrink-0">
-                    <Mail className="w-5 h-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground">Code sent to</p>
-                    <p className="text-sm font-semibold text-foreground truncate">{email}</p>
-                  </div>
-                </div>
-
-                <OtpInput value={otp} onChange={setOtp} autoFocus hint="Paste the code or let your phone fill it in." />
-
-                <div className="space-y-2">
-                  <Button type="submit" block size="lg" disabled={isLoading}>
-                    {isLoading ? "Verifying…" : "Verify and continue"}
-                  </Button>
-                  <Button variant="ghost" block onClick={() => setAuthStep("LOGIN_FORM")}>
-                    Use a different email
-                  </Button>
-                </div>
-              </form>
+              <OtpCodeStep
+                email={email}
+                sentAt={codeSentAt}
+                onVerify={handleVerifyOtp}
+                onResend={() => authService.sendOtp(email)}
+                onResent={setCodeSentAt}
+                onChangeEmail={() => {
+                  setErrorMessage(null);
+                  setAuthStep("LOGIN_FORM");
+                }}
+              />
             )}
 
             {/* Step 3: name, campus and boarding stop */}
             {authStep === "ONBOARDING" && (
-              <form onSubmit={handleCompleteOnboarding} className="space-y-5">
-                <Field label="Full name" required>
+              <form onSubmit={handleCompleteOnboarding} className="space-y-5" noValidate>
+                <Field label="Full name" required error={fieldErrors.name}>
                   <Input
                     type="text"
                     name="name"
                     autoComplete="name"
+                    autoCapitalize="words"
+                    enterKeyHint="next"
                     required
                     value={onboardingName}
-                    onChange={e => setOnboardingName(e.target.value)}
+                    onChange={e => {
+                      setOnboardingName(e.target.value);
+                      if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: undefined }));
+                    }}
                   />
                 </Field>
 
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-medium text-foreground">Campus</span>
-                  <CustomDropdown
+                <Field label="Campus" required error={fieldErrors.campus}>
+                  <Select
+                    name="campus"
+                    required
                     value={onboardingCampusId}
-                    onChange={val => setOnboardingCampusId(val)}
-                    placeholder="Select campus"
-                    options={campuses.map(c => ({
-                      value: c.id,
-                      label: `${c.name}${c.isPrimary ? " (main campus)" : ""}`,
-                    }))}
-                  />
-                </div>
+                    onChange={e => {
+                      setOnboardingCampusId(e.target.value);
+                      setRecommendedStops([]);
+                      setFieldErrors(prev => ({ ...prev, campus: undefined }));
+                    }}
+                  >
+                    <option value="" disabled>
+                      {campuses.length === 0 ? "No campuses available" : "Choose your campus"}
+                    </option>
+                    {campuses.map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.isPrimary ? " (main campus)" : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
                 <div className="space-y-2">
-                  <Field label="Home area" hint={detectedDistanceText ? undefined : "Type your area to filter stops, or use your location."}>
+                  <Field label="Home area" hint="Type your area to narrow the stop list, or use your location.">
                     <Input
                       type="text"
                       name="home-area"
                       autoComplete="address-level3"
-                      placeholder="e.g. Laldant, Mukhani, Lalkuan"
+                      enterKeyHint="next"
+                      placeholder="e.g. Mukhani, Lalkuan"
                       value={homeLocation}
                       onChange={e => {
                         setHomeLocation(e.target.value);
@@ -473,7 +461,7 @@ export default function LoginPage() {
                     />
                   </Field>
                   <Button variant="secondary" size="md" onClick={handleDetectGPSLocation} loading={isLocating}>
-                    <Navigation aria-hidden className="w-4 h-4" />
+                    {!isLocating && <Navigation aria-hidden className="w-4 h-4" />}
                     <span>{isLocating ? "Finding you…" : "Use my location"}</span>
                   </Button>
                   {detectedDistanceText && (
@@ -484,8 +472,6 @@ export default function LoginPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <span className="block text-xs font-medium text-foreground">Boarding stop</span>
-
                   {recommendedStops.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-primary flex items-center gap-1">
@@ -493,7 +479,7 @@ export default function LoginPage() {
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {recommendedStops.slice(0, 2).map((rec: any) => {
-                          const st = stops.find(s => s.id === rec.stopId);
+                          const st = campusStops.find(s => s.id === rec.stopId);
                           if (!st) return null;
                           const isSelected = selectedStopId === st.id;
                           return (
@@ -501,8 +487,8 @@ export default function LoginPage() {
                               type="button"
                               key={st.id}
                               aria-pressed={isSelected}
-                              onClick={() => setSelectedStopId(st.id)}
-                              className={`min-h-11 p-3 rounded-xl border text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              onClick={() => chooseStop(st.id)}
+                              className={`min-h-11 min-w-0 p-3 rounded-xl border text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                                 isSelected ? "bg-brand-50 dark:bg-brand-950 border-primary" : "bg-card border-border hover:bg-subtle"
                               }`}
                             >
@@ -511,7 +497,7 @@ export default function LoginPage() {
                                 <span className="truncate">{st.name}</span>
                               </span>
                               <span className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span>~{rec.walkingDistanceKm} km walk</span>
+                                <span>About {rec.walkingDistanceKm} km walk</span>
                                 <span>{rec.busCount} buses</span>
                               </span>
                             </button>
@@ -521,33 +507,38 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  <CustomDropdown
+                  <SearchableDropdown
+                    label="Boarding stop"
+                    required
                     value={selectedStopId}
-                    onChange={val => setSelectedStopId(val)}
-                    placeholder="Select your nearest stop"
-                    options={filteredNearestStops.map(st => ({
-                      value: st.id,
-                      label: `${st.name} (${st.code})`,
-                      sublabel: st.landmark || undefined,
-                    }))}
+                    onChange={val => chooseStop(val)}
+                    placeholder={stopOptions.length === 0 ? "No stops for this campus yet" : "Choose your stop"}
+                    searchPlaceholder="Search stops"
+                    showAvatars={false}
+                    disabled={stopOptions.length === 0}
+                    options={stopOptions}
                   />
+                  {fieldErrors.stop && (
+                    <p role="alert" className="text-xs font-medium text-danger">
+                      {fieldErrors.stop}
+                    </p>
+                  )}
                 </div>
 
-                <Button type="submit" block size="lg" disabled={isLoading}>
-                  <span>{isLoading ? "Saving…" : "Finish setup"}</span>
-                  {!isLoading && <ArrowRight aria-hidden className="w-4 h-4" />}
+                <Button type="submit" block size="lg" loading={isSaving}>
+                  <span>{isSaving ? "Saving…" : "Finish setup"}</span>
+                  {!isSaving && <ArrowRight aria-hidden className="w-4 h-4" />}
                 </Button>
               </form>
             )}
 
             {/* Step 4: done */}
             {authStep === "SUCCESS" && (
-              <div role="status" className="text-center py-10 space-y-3">
+              <div role="status" className="text-center py-10">
                 <div aria-hidden className="w-16 h-16 rounded-full bg-success-soft text-success flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <p className="text-base font-semibold text-foreground">You are signed in</p>
-                <p className="text-sm text-muted-foreground">Opening your dashboard…</p>
+                <p className="sr-only">You are signed in. Opening your dashboard…</p>
               </div>
             )}
           </div>

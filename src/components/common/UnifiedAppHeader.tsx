@@ -12,6 +12,7 @@ import { usePWAInstall } from "@/lib/usePWAInstall";
 import { InstallAppModal } from "./InstallAppModal";
 import { IconButton, cn } from "@/components/ui";
 import { AppsMenu } from "./header/AppsMenu";
+import { helpHrefFor } from "@/lib/guides/help-href";
 import { ProfileMenu } from "./header/ProfileMenu";
 import { NavDrawer } from "./header/NavDrawer";
 import { Avatar } from "./header/Avatar";
@@ -504,6 +505,7 @@ export function UnifiedAppHeader({
                   onCopyId={handleCopyId}
                   departmentLine={departmentLine}
                   settingsHref={getSettingsHref()}
+                  helpHref={helpHrefFor(portalViewRole)}
                   isUpdating={isUpdating}
                   onNavigate={() => setIsProfileOpen(false)}
                   onInstall={handleInstallClick}

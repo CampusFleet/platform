@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Users, CheckCircle2, XCircle, Search, ArrowLeft, BusFront, MapPin, RefreshCw, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, IconButton, Input, PageHeader, Segmented, Stat } from "@/components/ui";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
+import { TeacherWelcome } from "./TeacherGuide";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 
 export interface StudentArrivalItem {
@@ -128,6 +129,7 @@ export default function TeacherAttendanceView({
           { href: "/teacher/commute", label: "My commute" },
         ]}
       />
+      <TeacherWelcome />
       <main id="main" className="max-w-6xl mx-auto py-6 px-4 sm:px-6 space-y-5">
         <PageHeader
           back={

@@ -14,19 +14,29 @@ export function OtpInput({
   length = 6,
   label = "6-digit code",
   hint,
+  error,
   autoFocus,
+  readOnly,
+  inputRef,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   length?: number;
   label?: string;
   hint?: React.ReactNode;
+  error?: string | null;
   autoFocus?: boolean;
+  /** Read-only (not disabled) while verifying, so focus can return to the field right after. */
+  readOnly?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   const joined = value.join("");
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} error={error}>
       <Input
+        ref={inputRef}
+        readOnly={readOnly}
+        enterKeyHint="go"
         type="text"
         name="one-time-code"
         inputMode="numeric"

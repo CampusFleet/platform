@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BusFront, Check, CheckCircle2, Clock, Phone, ShieldCheck, X, XCircle, MinusCircle } from "lucide-react";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
+import { TeacherWelcome } from "./TeacherGuide";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select } from "@/components/ui";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import type { GatePassItem } from "@/lib/teachers/gate-passes";
@@ -100,6 +101,7 @@ export default function TeacherGatePassesView({
           { href: "/teacher/commute", label: "My commute" },
         ]}
       />
+      <TeacherWelcome />
       <main id="main" className="w-full max-w-3xl mx-auto px-4 py-4 sm:py-6 space-y-4">
         <PageHeader
           back={

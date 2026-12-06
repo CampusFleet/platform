@@ -180,6 +180,12 @@ Standard: WCAG 2.2 AA, 44 px touch targets (Apple HIG 44 pt / Material 48 dp), N
   - Other: "Merge all" has no confirm; security banner auto-plays a siren every 12 s; `/admin/users` upserts users on every page view; driver Checklist and HUD both active; teacher commute tab never active; self-scanner frame loop may stop (stale `isActive`); map controller callbacks use mount-time state; `CommuteHome.refreshLive` stale deps; fee policy "full term only" vs zones with instalments.
 - ⬜ R7 guard rails: `eslint-plugin-jsx-a11y` recommended rules as errors; lint rule or test that fails on `alert(`/`confirm(`/`text-[8-10px]`; axe checks on key pages in CI (Playwright); remove unused v1 tokens (`navy`, `transit`, slate/gray aliases) once nothing uses them.
 
+### Phase G: guides and practice mode
+- ✅ Help page per portal (7 roles), one-time welcome, account-menu entry, practice scenarios on demo data (student 6, teacher 4, driver 4, conductor 4, manager 5, transport admin 6, admin 3), feedback to audit log, consistency test.
+- ✅ Sign-in: resend + expiry countdown, auto-verify, no overlay, no default stop, profile save checked and validated.
+- ⬜ Apply migration `20261206_user_guides.sql` (until then the welcome is remembered per browser only).
+- ⬜ Found while writing guides (not fixed): `/api/admin/update-role` lets transport admins/managers grant Administrator and change their own role; transport admins get 403 changing repair status on `/admin/maintenance`; add-bus failures are silent; security "Alert driver" always says sent; student SOS has no button; new OTP students may have no `students` row, so the chosen stop may not save; login campus filter shows stops without `campusId` for every campus; teacher welcome may show for admins opening teacher pages.
+
 ### Phase E: error inbox (every error any user hits, stored for review)
 Today: `error.tsx` / `global-error.tsx` / `MapBoundary` post to `/api/client-errors`, which only writes to Vercel logs (kept a short time, not searchable by issue). Next.js is 14.2, which has no `onRequestError` hook (that arrived in 15), so server errors need a small wrapper.
 Design (follows how Sentry-style tools work, kept in our own Postgres):

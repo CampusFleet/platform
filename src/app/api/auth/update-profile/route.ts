@@ -1,10 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { isSafeId } from "@/lib/security/safe-id";
+
+const optionalId = z
+  .string()
+  .trim()
+  .max(64)
+  .optional()
+  .transform((v) => (v ? v : undefined))
+  .refine((v) => v === undefined || isSafeId(v), { message: "Invalid id" });
+
+const Body = z.object({
+  fullName: z.string().trim().max(120).optional().transform((v) => (v ? v : undefined)),
+  campusId: optionalId,
+  campus: z.string().trim().max(120).optional().transform((v) => (v ? v : undefined)),
+  primaryStopId: optionalId,
+});
 
 /**
  * POST /api/auth/update-profile
- * Updates user profile in the database. Requires authenticated session.
+ * Body: { fullName?, campusId?, campus?, primaryStopId? } → { success: true } | { error }.
+ * Updates the signed-in user's own profile (identity from the session only).
+ * A student's campus can only be set once; later changes go through the admin.
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -12,42 +31,57 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  try {
-    const { fullName, campusId, campus, primaryStopId } = await req.json();
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Check your name, campus and stop, then try again." }, { status: 400 });
+  }
+  const { fullName, campusId, campus, primaryStopId } = parsed.data;
 
-    // Check if user already has campus set
-    const { data: existingUser } = await supabaseAdmin
+  try {
+    const { data: existingUser, error: userErr } = await supabaseAdmin
       .from("users")
       .select("campus_id, role")
       .eq("id", session.userId)
       .maybeSingle();
+    if (userErr) throw userErr;
+
+    if (primaryStopId) {
+      const { data: stop, error } = await supabaseAdmin.from("stops").select("id").eq("id", primaryStopId).maybeSingle();
+      if (error) throw error;
+      if (!stop) return NextResponse.json({ error: "That stop no longer exists. Pick another stop." }, { status: 400 });
+    }
+    if (campusId) {
+      const { data: row, error } = await supabaseAdmin.from("campuses").select("id").eq("id", campusId).maybeSingle();
+      if (error) throw error;
+      if (!row) return NextResponse.json({ error: "That campus no longer exists. Pick another campus." }, { status: 400 });
+    }
 
     const isStudent = session.role === "student" || existingUser?.role === "student";
-    const hasExistingCampus = Boolean(existingUser?.campus_id);
+    const canSetCampus = !isStudent || !existingUser?.campus_id;
 
-    const updates: Record<string, any> = {};
+    const updates: Record<string, string> = {};
     if (fullName) updates.full_name = fullName;
-    if (campusId && (!isStudent || !hasExistingCampus)) updates.campus_id = campusId;
+    if (campusId && canSetCampus) updates.campus_id = campusId;
 
     if (Object.keys(updates).length > 0) {
-      await supabaseAdmin
-        .from("users")
-        .update(updates)
-        .eq("id", session.userId);
+      const { error } = await supabaseAdmin.from("users").update(updates).eq("id", session.userId);
+      if (error) throw error;
+    }
 
-      // Also sync to students table
-      const studentUpdates: Record<string, any> = {};
-      if (fullName) studentUpdates.full_name = fullName;
-      if (campusId) studentUpdates.campus_id = campusId;
-      if (campus) studentUpdates.campus = campus;
-      if (primaryStopId) studentUpdates.primary_stop_id = primaryStopId;
-      if (Object.keys(studentUpdates).length > 0) {
-        await supabaseAdmin.from("students").update(studentUpdates).eq("user_id", session.userId);
-      }
+    // Keep the students row in sync (same campus rule as the users row).
+    const studentUpdates: Record<string, string> = {};
+    if (fullName) studentUpdates.full_name = fullName;
+    if (campusId && canSetCampus) studentUpdates.campus_id = campusId;
+    if (campus && canSetCampus) studentUpdates.campus = campus;
+    if (primaryStopId) studentUpdates.primary_stop_id = primaryStopId;
+    if (Object.keys(studentUpdates).length > 0) {
+      const { error } = await supabaseAdmin.from("students").update(studentUpdates).eq("user_id", session.userId);
+      if (error) throw error;
     }
 
     return NextResponse.json({ success: true });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message || "Update failed" }, { status: 500 });
+    console.error("update-profile error:", e?.message || e);
+    return NextResponse.json({ error: "Could not save your profile. Try again." }, { status: 500 });
   }
 }

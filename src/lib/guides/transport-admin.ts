@@ -1,0 +1,184 @@
+import type { Guide } from "./types";
+import { HELP_HREF } from "./help-href";
+import { boardingWays, joinWays } from "@/lib/attendance";
+
+/** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
+export const transportAdminGuide: Guide = {
+  role: "transport_admin",
+  version: 1,
+  title: "Welcome to the transport admin desk",
+  intro: "Set up buses and routes, approve bus fees, manage student access and accounts, and choose how students board.",
+  helpHref: HELP_HREF.transport_admin,
+  welcome: [
+    {
+      title: "Bus fees",
+      body: "Check student payments, then approve to issue the pass or reject with a reason.",
+      href: "/transport-admin/billing/approvals",
+      icon: "money",
+    },
+    {
+      title: "Buses and seat layouts",
+      body: "Add each bus with its registration, GPS device and seat layout.",
+      href: "/transport-admin/buses",
+      icon: "bus",
+    },
+    {
+      title: "Routes and stops",
+      body: "Build a route by choosing its start, its end and the stops in between.",
+      href: "/transport-admin/routes",
+      icon: "route",
+    },
+    {
+      title: "Boarding checks",
+      body: (c) => {
+        const ways = boardingWays(c.locks);
+        return ways.length ? `Right now students ${joinWays(ways).replace(/\byour\b/g, "their")}. Change this in Transit settings.` : "Choose how students check in at the bus door in Transit settings.";
+      },
+      href: "/transport-admin/transit",
+      icon: "settings",
+    },
+  ],
+  tasks: [
+    {
+      id: "fee-approval",
+      title: "Approve or reject a fee payment",
+      summary: "A student's pass is issued when you approve their payment.",
+      steps: [
+        "Open Bus Fees & Reconciliation. Tap “To review” to see payments waiting for you.",
+        "Tap “Details” to see the amount, reference and receipt.",
+        "For Razorpay payments, tap “Check again with Razorpay” if unsure.",
+        "Tap “Approve”, then “Approve payment”. The pass is issued straight away.",
+        "Or tap “Reject”, pick a “Reason”, add a note if needed, and tap “Reject payment”.",
+      ],
+      tryHref: "/transport-admin/billing/approvals",
+      tryLabel: "Open payment approvals",
+      practiceId: "transport-admin-fee-approval",
+    },
+    {
+      id: "add-bus",
+      title: "Add a bus and its seat layout",
+      summary: "Each bus needs a number, registration, GPS device and seat layout.",
+      steps: [
+        "Open Bus Fleet and tap “Add bus”.",
+        "Fill in “Bus number”, “Registration number” and “GPS device IMEI / ID”.",
+        "Under “Seat layout”, set “Rows”, or tap a preset such as “2x2 standard”.",
+        "Tick the rear bench box if the back row has a middle seat.",
+        "Check “Total seats”, then tap “Add bus”.",
+      ],
+      tryHref: "/transport-admin/buses",
+      tryLabel: "Open Bus Fleet",
+      practiceId: "transport-admin-add-bus",
+    },
+    {
+      id: "build-route",
+      title: "Build a route with stops",
+      summary: "A route is an ordered list of stops from a start to an end.",
+      steps: [
+        "Open Routes & Stops and tap “Create route”.",
+        "Enter the “Route name” and “Code”, and choose the “Direction”.",
+        "Choose the start stop (or campus) and the final stop (or campus).",
+        "Tap “Insert stop” between two stops, search, and pick a stop.",
+        "Use the up and down arrows to fix the order. Check the map preview.",
+        "Tap “Create corridor”.",
+      ],
+      tryHref: "/transport-admin/routes/corridors/create",
+      tryLabel: "Create a route",
+      practiceId: "transport-admin-build-route",
+    },
+    {
+      id: "allocate-bus",
+      title: "Put a bus on a route",
+      summary: "Allocate a bus so it serves a route.",
+      steps: ["Open Bus Fleet.", "On the bus card, tap “Allocate”.", "Choose the “Route” and tap “Allocate”."],
+      tryHref: "/transport-admin/buses",
+      tryLabel: "Open Bus Fleet",
+    },
+    {
+      id: "suspend-student",
+      title: "Suspend or restore a student's transport",
+      summary: "A suspended student cannot board until you restore access.",
+      dynamicSteps: (c) => {
+        // Staff wording (boardingWays is written to the student: "show your QR pass").
+        const names = [c.locks.faceId && "Face ID", c.locks.staticQr && "bus QR", c.locks.dynamicQr && "QR pass", c.locks.rfid && "RFID card"].filter(Boolean) as string[];
+        return [
+          "Open Students & Passes and search for the student.",
+          "Tap “Suspend”, then “Suspend access”.",
+          names.length ? `The student can no longer board: ${joinWays(names)} ${names.length === 1 ? "stops" : "stop"} working for them.` : "The student can no longer board.",
+          "To undo it, find the student again and tap “Restore”.",
+        ];
+      },
+      steps: [],
+      tryHref: "/transport-admin/academics/students",
+      tryLabel: "Open students",
+      practiceId: "transport-admin-suspend-student",
+    },
+    {
+      id: "invite-user",
+      title: "Invite a user",
+      summary: "Give a new staff member, driver, conductor or teacher an account.",
+      steps: [
+        "Open Staff & Reports and tap “Add user”.",
+        "Enter the “Full name” and “Institution email”.",
+        "Choose the “Role” and the “Campus”.",
+        "Tap “Add user”. The account is created for that email.",
+        "To change a role later, use “Change role” on their row.",
+      ],
+      tryHref: "/transport-admin/system/users",
+      tryLabel: "Open user accounts",
+      practiceId: "transport-admin-invite-user",
+    },
+    {
+      id: "boarding-methods",
+      title: "Change how students board",
+      summary: "Turn boarding checks on or off for all buses.",
+      steps: [
+        "Open Smart Transit & Attendance.",
+        "Under “Boarding checks”, switch Face ID, Rotating QR pass, RFID smart card or Bus door QR on or off.",
+        "At least one check must stay on.",
+        "Tap “Save settings”. Every bus and student app uses the new checks.",
+      ],
+      tryHref: "/transport-admin/transit",
+      tryLabel: "Open Transit settings",
+      practiceId: "transport-admin-boarding-methods",
+    },
+    {
+      id: "bus-qr",
+      title: "Print the bus door QR",
+      summary: "Students scan this poster or seat sticker to check in.",
+      when: (c) => c.locks.staticQr,
+      steps: ["Open Bus Fleet.", "On the bus card, tap “QR”.", "Tap “Print bus QR”, or print the seat QR codes."],
+      tryHref: "/transport-admin/buses",
+      tryLabel: "Open Bus Fleet",
+    },
+  ],
+  faqs: [
+    {
+      q: "The payment reference is not on our bank statement.",
+      a: "Reject it with the reason “Transaction reference / UTR not found on institution bank account”. The student is asked to pay again.",
+    },
+    {
+      q: "I approved a payment. When does the student's pass work?",
+      a: "Straight away. Approving issues their transport pass.",
+    },
+    {
+      q: "A student paid only part of the fee.",
+      a: "Only full-term payments are approved. Reject it with the reason “Partial amount submitted”.",
+    },
+    {
+      q: "The seat count is wrong after picking a preset.",
+      a: "Type the right number in “Total seats”. You can override the count the layout gives.",
+    },
+    {
+      q: "The “Create corridor” button stays grey.",
+      a: "A route needs at least a start and an end stop. Choose both first.",
+    },
+    {
+      q: "I switched off a boarding check by mistake.",
+      a: "Switch it back on and tap “Save settings”. Until you save, nothing changes on the buses.",
+    },
+    {
+      q: "A student was suspended by mistake.",
+      a: "Find the student in Students & Passes and tap “Restore”. No confirm is needed.",
+    },
+  ],
+};

@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   ScanFace,
   ScanLine,
+  CircleHelp,
 } from "lucide-react";
 import { useAttendancePolicy } from "@/lib/attendance";
 import { Sheet, cn } from "@/components/ui";
@@ -140,6 +141,12 @@ export function MobileBottomNav({
             icon: SettingsIcon,
             onClick: onOpenSettings,
           },
+          {
+            id: "help",
+            href: "/teacher/help",
+            label: "How it works",
+            icon: CircleHelp,
+          },
         ];
 
       case "driver":
@@ -170,6 +177,12 @@ export function MobileBottomNav({
             label: "Settings",
             icon: SettingsIcon,
             onClick: onOpenSettings,
+          },
+          {
+            id: "help",
+            href: "/driver/help",
+            label: "How it works",
+            icon: CircleHelp,
           },
         ];
 
@@ -235,6 +248,12 @@ export function MobileBottomNav({
             label: "Settings",
             icon: SettingsIcon,
             onClick: onOpenSettings,
+          },
+          {
+            id: "help",
+            href: "/conductor/help",
+            label: "How it works",
+            icon: CircleHelp,
           },
         ];
 
@@ -309,6 +328,12 @@ export function MobileBottomNav({
             icon: SettingsIcon,
             onClick: onOpenSettings,
           },
+          {
+            id: "help",
+            href: "/transport-admin/help",
+            label: "How it works",
+            icon: CircleHelp,
+          },
         ];
 
       case "transport_manager":
@@ -364,6 +389,12 @@ export function MobileBottomNav({
             icon: SettingsIcon,
             onClick: onOpenSettings,
           },
+          {
+            id: "help",
+            href: "/transport-manager/help",
+            label: "How it works",
+            icon: CircleHelp,
+          },
         ];
 
       case "admin":
@@ -418,6 +449,12 @@ export function MobileBottomNav({
             label: "Settings",
             icon: SettingsIcon,
             onClick: onOpenSettings,
+          },
+          {
+            id: "help",
+            href: "/admin/help",
+            label: "How it works",
+            icon: CircleHelp,
           },
         ];
 
@@ -479,6 +516,12 @@ export function MobileBottomNav({
             label: "Settings",
             icon: SettingsIcon,
             onClick: onOpenSettings,
+          },
+          {
+            id: "help",
+            href: "/portal/help",
+            label: "How it works",
+            icon: CircleHelp,
           },
         ];
     }

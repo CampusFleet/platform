@@ -5,7 +5,9 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "@/components/common/LanguageProvider";
-import { BusFront, AlertTriangle, QrCode, FileText, LayoutGrid, ShieldCheck, Home, Map as MapIcon, ScanFace } from "lucide-react";
+import { BusFront, AlertTriangle, QrCode, FileText, LayoutGrid, ShieldCheck, Home, Map as MapIcon, ScanFace, CircleHelp } from "lucide-react";
+import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
+import { conductorGuide } from "@/lib/guides/conductor";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { CrewLiveMap } from "./CrewLiveMap";
@@ -37,7 +39,10 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
     { href: "/conductor/late-requests", label: t("sosHalt"), icon: AlertTriangle },
     { href: "/conductor/audit", label: t("audit"), icon: ShieldCheck },
     ...(attendanceRules.isConductorBusQrActive ? [{ href: "/conductor/bus-qr", label: "Bus QR", icon: QrCode }] : []),
+    { href: "/conductor/help", label: "How it works", icon: CircleHelp },
   ];
+  // The help page works without a trip (new conductors read it before their first run).
+  const isHelp = pathname.startsWith("/conductor/help");
   const title =
     pathname.includes("/scanner") ? "Pass Scanner"
     : pathname.includes("/manifest") ? "Passenger Manifest"
@@ -45,6 +50,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
     : pathname.includes("/late-requests") ? "SOS / Halt Requests"
     : pathname.includes("/audit") ? "Attendance Audit"
     : pathname.includes("/bus-qr") ? "Bus QR"
+    : isHelp ? "How it works"
     : "Conductor Hub";
 
   const dutyTrips = duty?.trips || [];
@@ -112,7 +118,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
         </div>
       )}
       <main id="main" className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 pb-20 sm:pb-24 min-w-0">
-        {!activeTrip ? (
+        {!activeTrip && !isHelp ? (
           <EmptyState className="mt-10" icon={<BusFront className="w-6 h-6" />} title="No trip assigned today">
             {duty?.me.staffId || isManager
               ? "The transport manager has not assigned you to a bus for today."
@@ -124,6 +130,8 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
       </main>
 
       <MobileBottomNav isPaymentApproved={true} navItems={links} />
+      {/* Not over the full-screen scanner (it sits above sheets); it shows on the next conductor page instead. */}
+      {!pathname.includes("/scanner") && <WelcomeGuide guide={conductorGuide} />}
 
       {isRadarOpen && activeTrip && duty?.trip && (
         <div className="fixed inset-0 z-50 bg-background flex flex-col" role="dialog" aria-modal="true" aria-label="Live map">

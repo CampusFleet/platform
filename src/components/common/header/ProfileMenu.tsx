@@ -2,14 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-import { Check, Copy, Download, LogOut, MessageSquare, RotateCw, Settings as SettingsIcon } from "lucide-react";
+import { Check, CircleHelp, Copy, Download, LogOut, MessageSquare, RotateCw, Settings as SettingsIcon } from "lucide-react";
 import { IconButton, cn } from "@/components/ui";
 import { menuIcon, menuPanel, menuRow } from "./menu-styles";
 import { Avatar } from "./Avatar";
 
 /**
  * Account menu. Items are in the same order for every role (WCAG 3.2.6 consistent help):
- * Settings, Messages, Install app, Get latest update, Log out.
+ * How it works, Settings, Messages, Install app, Get latest update, Log out.
  */
 export function ProfileMenu({
   id,
@@ -22,6 +22,7 @@ export function ProfileMenu({
   onCopyId,
   departmentLine,
   settingsHref,
+  helpHref,
   isUpdating,
   onNavigate,
   onInstall,
@@ -38,6 +39,7 @@ export function ProfileMenu({
   onCopyId: (e: React.MouseEvent) => void;
   departmentLine?: string | null;
   settingsHref: string;
+  helpHref: string;
   isUpdating: boolean;
   onNavigate: () => void;
   onInstall: () => void;
@@ -73,6 +75,12 @@ export function ProfileMenu({
       <div className="h-px bg-border" />
 
       <ul className="space-y-1">
+        <li>
+          <Link href={helpHref} onClick={onNavigate} className={menuRow}>
+            <CircleHelp aria-hidden className={menuIcon} />
+            <span>How it works</span>
+          </Link>
+        </li>
         <li>
           <Link href={settingsHref} onClick={onNavigate} className={menuRow}>
             <SettingsIcon aria-hidden className={menuIcon} />

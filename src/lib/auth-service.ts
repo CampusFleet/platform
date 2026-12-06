@@ -147,7 +147,7 @@ class AuthService {
   /**
    * Send a 6-digit OTP to the user's email via our custom API.
    */
-  public async sendOtp(email: string): Promise<{ success: boolean; message: string; devCode?: string }> {
+  public async sendOtp(email: string): Promise<{ success: boolean; message: string; devCode?: string; retryAfterSeconds?: number }> {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
       return { success: false, message: "Please enter a valid email address." };
@@ -164,7 +164,12 @@ class AuthService {
       const data = await res.json();
 
       if (!res.ok) {
-        return { success: false, message: data.error || "Failed to send verification email." };
+        return {
+          success: false,
+          message: data.error || "Failed to send verification email.",
+          // Set by the route on 429 (rate limited) so the UI can count down to the next allowed send.
+          retryAfterSeconds: typeof data.retryAfterSeconds === "number" ? data.retryAfterSeconds : undefined,
+        };
       }
 
       return {

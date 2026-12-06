@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, BusFront, CheckCircle2, Clock, MapPin, Navigation, Play, ShieldAlert, Square, Wrench } from "lucide-react";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
@@ -11,6 +11,9 @@ import type { CrewDuty, DutyTrip } from "@/lib/crew/duty";
 import { TodayRuns } from "@/components/conductor/TodayRuns";
 import { Alert, Badge, Button, Card, EmptyState, Sheet, Stat, cn, useConfirm, useToast } from "@/components/ui";
 import { linkButton } from "@/components/conductor/crewStyles";
+import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
+import { driverGuide } from "@/lib/guides/driver";
+import { DRIVER_NAV_ITEMS } from "./DriverShell";
 
 /**
  * Driver console. The trip (and so the bus) is whatever the transport manager assigned today;
@@ -172,13 +175,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
     setSosOpen(false);
   };
 
-  const navItems = useMemo(
-    () => [
-      { id: "hud", href: "/driver", label: "Drive", icon: BusFront, highlight: true },
-      { id: "settings", href: "/driver/settings", label: "Settings", icon: MapPin },
-    ],
-    []
-  );
+  const navItems = DRIVER_NAV_ITEMS;
 
   const mapsHref = nextStop ? `https://www.google.com/maps/dir/?api=1&destination=${nextStop.latitude},${nextStop.longitude}&travelmode=driving` : null;
 
@@ -386,6 +383,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
       </Sheet>
 
       <MobileBottomNav navItems={navItems as any} />
+      <WelcomeGuide guide={driverGuide} />
       {running && (
         <div
           role="status"

@@ -114,16 +114,6 @@ const nextConfig = {
         permanent: true,
       },
       {
-        source: "/transport-manager/buses/:path*",
-        destination: "/transport-admin/buses/:path*",
-        permanent: true,
-      },
-      {
-        source: "/transport-manager/buses",
-        destination: "/transport-admin/buses",
-        permanent: true,
-      },
-      {
         source: "/transport-manager/routes/:path*",
         destination: "/transport-admin/routes/:path*",
         permanent: true,

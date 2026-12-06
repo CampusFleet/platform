@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
   try {
     return NextResponse.json({ success: true, configured: true, devices: await discoverDevices() }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
-    const msg = isCmsv6Error(e) ? e.message : "Could not reach Lagaam.";
+    if (!isCmsv6Error(e)) console.error("[mdvr/devices]", e);
+    const msg = isCmsv6Error(e) ? e.message : `Recorder list failed: ${(e as Error).message || "unknown error"}`;
     return NextResponse.json({ success: false, configured: true, error: msg }, { status: 502 });
   }
 }

@@ -22,7 +22,12 @@ function config() {
   const user = process.env.CMSV6_USER || "";
   const password = process.env.CMSV6_PASSWORD || "";
   if (!base || !user || !password) throw cmsv6Error("Lagaam (CMSV6) is not configured: set CMSV6_BASE_URL, CMSV6_USER, CMSV6_PASSWORD.");
-  const host = new URL(base).hostname;
+  let host: string;
+  try {
+    host = new URL(base).hostname;
+  } catch {
+    throw cmsv6Error("CMSV6_BASE_URL is not a valid URL (expected https://fleet.lagaam.in).");
+  }
   return { base, user, password, host };
 }
 
@@ -32,15 +37,30 @@ async function post(action: string, params: Record<string, string | number | und
   const { base } = config();
   const body = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") body.set(k, String(v));
-  const res = await fetch(`${base}/StandardApiAction_${action}.action`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body,
-    cache: "no-store",
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) throw cmsv6Error(`CMSV6 ${action}: HTTP ${res.status}`);
-  return (await res.json()) as Record<string, any>;
+  let res: Response;
+  try {
+    res = await fetch(`${base}/StandardApiAction_${action}.action`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body,
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    // Network-level failure: name the cause (DNS, refused, TLS, timeout) so it can be fixed.
+    const err = e as Error & { cause?: { code?: string; message?: string } };
+    const why = err.name === "TimeoutError" ? `timed out after ${timeoutMs / 1000}s` : err.cause?.code || err.cause?.message || err.message;
+    console.error(`[cmsv6] ${action} network error:`, why);
+    throw cmsv6Error(`Lagaam did not answer (${why}).`);
+  }
+  if (!res.ok) throw cmsv6Error(`Lagaam ${action}: HTTP ${res.status}`);
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, any>;
+  } catch {
+    console.error(`[cmsv6] ${action} non-JSON reply (HTTP ${res.status}, ${text.length} bytes)`);
+    throw cmsv6Error(`Lagaam sent an unexpected reply to ${action} (not JSON).`);
+  }
 }
 
 const ERRORS: Record<number, string> = {

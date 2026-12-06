@@ -8,10 +8,9 @@ import { Badge, Button, Segmented, Stat } from "@/components/ui";
 import { BusOverviewTab } from "./BusOverviewTab";
 import { BusLiveFeedTab } from "./BusLiveFeedTab";
 import { BusAlertsTab } from "./BusAlertsTab";
-import { BusClipsTab } from "./BusClipsTab";
 import { BusRosterTab } from "./BusRosterTab";
 
-export type MonitorTab = "overview" | "live" | "alerts" | "clips" | "roster";
+export type MonitorTab = "overview" | "live" | "alerts" | "roster";
 
 export default function BusCommandCenterView({
   initialDetail,
@@ -139,9 +138,9 @@ export default function BusCommandCenterView({
         onChange={setTab}
         options={[
           { value: "overview", label: "Overview" },
-          { value: "live", label: "Live 720p Feed" },
+          { value: "live", label: "Live camera" },
           { value: "alerts", label: `Alerts (${openAlerts})` },
-          { value: "clips", label: `1080p Clips (${detail.clips.length})` },
+          // Clips tab stays hidden until the Lagaam download worker exists (docs/PLAN.md, Phase A clips).
           { value: "roster", label: `Roster (${detail.roster.length})` },
         ]}
       />
@@ -150,14 +149,6 @@ export default function BusCommandCenterView({
       {tab === "live" && <BusLiveFeedTab detail={detail} onJumpToOverview={() => setTab("overview")} />}
       {tab === "alerts" && (
         <BusAlertsTab busNumber={detail.bus.busNumber} incidents={detail.incidents} onRefresh={refresh} />
-      )}
-      {tab === "clips" && (
-        <BusClipsTab
-          busId={detail.bus.id}
-          migrationReady={detail.migrationReady}
-          clips={detail.clips}
-          onRefresh={refresh}
-        />
       )}
       {tab === "roster" && <BusRosterTab busNumber={detail.bus.busNumber} roster={detail.roster} />}
     </div>

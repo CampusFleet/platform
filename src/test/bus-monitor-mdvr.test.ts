@@ -96,7 +96,6 @@ describe("MDVR processor & Bus Monitor schemas", () => {
       MdvrConfigInputSchema.safeParse({
         deviceIdNo: "1001",
         snapshotIntervalS: 300,
-        channels: { CH1: "VIDEO_LOSS", CH2: "ACTIVE", CH3: "EMPTY", CH4: "VIDEO_LOSS" },
       }).success
     ).toBe(true);
 

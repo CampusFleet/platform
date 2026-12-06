@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-const VALID_TABS = new Set<MonitorTab>(["overview", "live", "alerts", "clips", "roster"]);
+const VALID_TABS = new Set<MonitorTab>(["overview", "live", "alerts", "roster"]);
 
 export default async function TransportManagerBusDetailPage({
   params,

@@ -15,15 +15,12 @@ import {
   Zap,
 } from "lucide-react";
 import type { BusDirectoryItem } from "@/lib/manager/bus-monitor";
-import { Badge, Button, Card, EmptyState, Segmented, Stat, cn } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Segmented, Stat } from "@/components/ui";
+import MdvrRecordersPanel from "./MdvrRecordersPanel";
+import { CHANNEL_STATE_META, ChannelDot } from "./bus-monitor/channel-health";
 
 type DirectoryFilter = "ALL" | "GPS_LIVE" | "MDVR_READY" | "ALERTS";
 
-function channelTone(status: "ACTIVE" | "VIDEO_LOSS" | "EMPTY") {
-  if (status === "ACTIVE") return "bg-emerald-500";
-  if (status === "VIDEO_LOSS") return "bg-amber-500";
-  return "bg-gray-300 dark:bg-zinc-700";
-}
 
 export default function BusFleetDirectoryView({
   initialBuses,
@@ -91,7 +88,7 @@ export default function BusFleetDirectoryView({
             Bus Monitor & CCTV Directory
           </h1>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Select a bus to inspect live 720p feed, 1080p clip downloads, MDVR hardware health, alerts, and boarding roster.
+            Select a bus to see its recorder health, live camera view, alerts and boarding roster.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -122,6 +119,8 @@ export default function BusFleetDirectoryView({
           hint={stats.activeAlerts > 0 ? "Needs review" : "All clear"}
         />
       </div>
+
+      {migrationReady && <MdvrRecordersPanel buses={buses.map((b) => ({ id: b.id, busNumber: b.busNumber }))} onLinked={refresh} />}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Segmented
@@ -251,12 +250,12 @@ export default function BusFleetDirectoryView({
                   )}
                 </div>
 
-                {bus.mdvr.channels && (
-                  <div className="flex items-center gap-2 text-[10px] font-bold text-gray-500">
-                    {(["CH1", "CH2", "CH3", "CH4"] as const).map((ch) => (
-                      <span key={ch} className="inline-flex items-center gap-1">
-                        <span className={cn("w-1.5 h-1.5 rounded-full", channelTone(bus.mdvr.channels![ch]))} />
-                        {ch}
+                {bus.mdvr.channels && bus.mdvr.channels.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold text-gray-500">
+                    {bus.mdvr.channels.map((c) => (
+                      <span key={c.id} className="inline-flex items-center gap-1" title={`${c.name}: ${CHANNEL_STATE_META[c.state].label}`}>
+                        <ChannelDot state={c.state} className="w-1.5 h-1.5" />
+                        {c.id}
                       </span>
                     ))}
                   </div>

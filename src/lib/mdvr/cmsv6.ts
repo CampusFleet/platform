@@ -1,0 +1,274 @@
+/**
+ * Lagaam CMSV6 Open API client (server-only). Reference: docs/cmsv6-web-api.html.
+ *
+ * Env: CMSV6_BASE_URL (https://fleet.lagaam.in), CMSV6_USER, CMSV6_PASSWORD. Use a view-only account.
+ * - Credentials are sent as a POST form body (never in a URL that may be logged).
+ * - The session (jsession) is cached in Redis for 20 min and renewed when the server reports
+ *   "session does not exist" (result 5).
+ * - Live video: the HTTPS HLS port is 16604 (6604 is plain HTTP and is blocked in an HTTPS page).
+ * - Snapshots download from the media port 6611 over HTTP, server-side only.
+ */
+import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
+
+const SESSION_KEY = "cmsv6:jsession";
+const SESSION_TTL_S = 20 * 60;
+
+export type Cmsv6Error = Error & { cmsv6: true };
+const cmsv6Error = (message: string): Cmsv6Error => Object.assign(new Error(message), { cmsv6: true as const });
+export const isCmsv6Error = (e: unknown): e is Cmsv6Error => e instanceof Error && (e as Cmsv6Error).cmsv6 === true;
+
+function config() {
+  const base = (process.env.CMSV6_BASE_URL || "").replace(/\/$/, "");
+  const user = process.env.CMSV6_USER || "";
+  const password = process.env.CMSV6_PASSWORD || "";
+  if (!base || !user || !password) throw cmsv6Error("Lagaam (CMSV6) is not configured: set CMSV6_BASE_URL, CMSV6_USER, CMSV6_PASSWORD.");
+  const host = new URL(base).hostname;
+  return { base, user, password, host };
+}
+
+export const isCmsv6Configured = () => Boolean(process.env.CMSV6_BASE_URL && process.env.CMSV6_USER && process.env.CMSV6_PASSWORD);
+
+async function post(action: string, params: Record<string, string | number | undefined>, timeoutMs = 10_000) {
+  const { base } = config();
+  const body = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") body.set(k, String(v));
+  const res = await fetch(`${base}/StandardApiAction_${action}.action`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw cmsv6Error(`CMSV6 ${action}: HTTP ${res.status}`);
+  return (await res.json()) as Record<string, any>;
+}
+
+const ERRORS: Record<number, string> = {
+  1: "Lagaam username or password is wrong",
+  2: "Lagaam username or password is wrong",
+  3: "Lagaam account is disabled",
+  4: "Lagaam account has expired",
+  5: "Lagaam session expired",
+  7: "Lagaam rejected the request parameters",
+  8: "Lagaam account has no permission for this",
+};
+
+async function login(): Promise<string> {
+  const { user, password } = config();
+  const r = await post("login", { account: user, password });
+  if (r.result !== 0 || !r.jsession) throw cmsv6Error(ERRORS[r.result] || `Lagaam login failed (${r.result})`);
+  await cacheSet(SESSION_KEY, r.jsession, SESSION_TTL_S);
+  return r.jsession as string;
+}
+
+export async function getSession(): Promise<string> {
+  return (await cacheGet<string>(SESSION_KEY)) || login();
+}
+
+/** Call an action with the cached session; log in again once if the session expired. */
+async function call(action: string, params: Record<string, string | number | undefined> = {}, timeoutMs?: number) {
+  let jsession = await getSession();
+  let r = await post(action, { jsession, ...params }, timeoutMs);
+  if (r.result === 5) {
+    await cacheDel(SESSION_KEY);
+    jsession = await login();
+    r = await post(action, { jsession, ...params }, timeoutMs);
+  }
+  if (r.result !== 0) throw cmsv6Error(ERRORS[r.result] || `CMSV6 ${action} failed (${r.result})`);
+  return { r, jsession };
+}
+
+export interface Cmsv6Vehicle {
+  vehicleId: number;
+  plate: string;
+  deviceId: string;
+  /** Channel names as set in Lagaam, in channel order (index 0 = first camera input). */
+  channels: string[];
+  supportsCapture: boolean;
+}
+/** Lagaam `cc` = channel count, `cn` = comma-separated names. A channel without a name gets "Channel N". */
+export function parseChannels(count: unknown, names: unknown): string[] {
+  const list = String(names ?? "").split(",").map((n) => n.trim());
+  const n = Math.max(Number(count) || 0, list.filter(Boolean).length);
+  return Array.from({ length: Math.min(n, 16) }, (_, i) => list[i] || `Channel ${i + 1}`);
+}
+
+/** Vehicles (and their recorders) visible to the account. */
+export async function listVehicles(): Promise<Cmsv6Vehicle[]> {
+  const { r } = await call("queryUserVehicle", { language: "en" });
+  const out: Cmsv6Vehicle[] = [];
+  for (const v of (r.vehicles || []) as any[]) {
+    for (const d of (v.dl || []) as any[]) {
+      out.push({
+        vehicleId: Number(v.id),
+        plate: String(v.nm || ""),
+        deviceId: String(d.id || ""),
+        channels: parseChannels(d.cc, d.cn),
+        supportsCapture: Boolean(Number(d.md || 0) & (1 << 5)),
+      });
+    }
+  }
+  return out.filter((v) => v.deviceId);
+}
+
+export interface Cmsv6Status {
+  deviceId: string;
+  online: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  speedKmh: number;
+  headingDeg: number;
+  satellites: number | null;
+  gpsTime: string | null;
+  network: string | null;
+}
+
+const NET = ["3G", "WiFi", "Wired", "4G", "5G"];
+
+/** Live status of the given recorders. Coordinates converted to Google Maps (toMap=1). */
+export async function getStatuses(deviceIds: string[]): Promise<Cmsv6Status[]> {
+  if (deviceIds.length === 0) return [];
+  const { r } = await call("getDeviceStatus", { devIdno: deviceIds.join(","), toMap: 1, language: "en" });
+  return ((r.status || []) as any[]).map((s) => {
+    const mlat = Number(s.mlat);
+    const mlng = Number(s.mlng);
+    const hasMap = Number.isFinite(mlat) && Number.isFinite(mlng) && (mlat !== 0 || mlng !== 0);
+    const lat = hasMap ? mlat : Number(s.lat) / 1e6;
+    const lng = hasMap ? mlng : Number(s.lng) / 1e6;
+    const valid = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+    return {
+      deviceId: String(s.id),
+      online: Number(s.ol) === 1,
+      latitude: valid ? lat : null,
+      longitude: valid ? lng : null,
+      speedKmh: Number(s.sp || 0) / 10,
+      headingDeg: Number(s.hx || 0),
+      satellites: s.sn != null ? Number(s.sn) : null,
+      gpsTime: s.gt ? String(s.gt) : null,
+      network: Number.isFinite(Number(s.net)) ? NET[Number(s.net)] ?? null : null,
+    };
+  });
+}
+
+/** Per-channel health from the recorder itself (getLoadDeviceInfo). Index 0 = CH1. */
+export interface Cmsv6DeviceInfo {
+  deviceId: string;
+  channelCount: number;
+  /** true = camera signal present (VideoLost bit is 0). */
+  signal: boolean[];
+  /** true = channel is recording to the recorder's disk (Record bit is 1). */
+  recording: boolean[];
+  diskTotalGb: number | null;
+  diskFreeGb: number | null;
+  firmware: string | null;
+}
+/** Bit i of `mask` → flag for channel i (i < count). */
+export function bitsToFlags(mask: unknown, count: number): boolean[] {
+  const m = Number(mask) || 0;
+  return Array.from({ length: count }, (_, i) => ((m >>> i) & 1) === 1);
+}
+/** Lagaam reports capacity in hundredths of a GB; DiskInfo may be an object or an array of disks. */
+function diskTotals(info: unknown): { total: number | null; free: number | null } {
+  const disks = (Array.isArray(info) ? info : info && typeof info === "object" ? [info] : []) as any[];
+  let total = 0;
+  let free = 0;
+  let seen = false;
+  for (const d of disks) {
+    const all = Number(d?.AllVolume);
+    const left = Number(d?.LeftVolume);
+    if (Number.isFinite(all) && all > 0) {
+      seen = true;
+      total += all / 100;
+      if (Number.isFinite(left) && left >= 0) free += left / 100;
+    }
+  }
+  return seen ? { total: Math.round(total * 10) / 10, free: Math.round(free * 10) / 10 } : { total: null, free: null };
+}
+/** Channel recording / video-loss state and disk of one online recorder. Returns null when it is offline. */
+export async function getDeviceInfo(deviceId: string): Promise<Cmsv6DeviceInfo | null> {
+  let r: Record<string, any>;
+  try {
+    ({ r } = await call("getLoadDeviceInfo", { devIdno: deviceId }));
+  } catch (e) {
+    // Lagaam answers with an error code for an offline recorder; treat that as "no data", not a failure.
+    if (isCmsv6Error(e) && !/password|disabled|expired|permission/i.test(e.message)) return null;
+    throw e;
+  }
+  const d = ((r.devstaus || r.devstatus || []) as any[]).find((x) => String(x.DevIDNO) === deviceId) ?? (r.devstaus || r.devstatus || [])[0];
+  if (!d) return null;
+  const count = Math.min(Math.max(Number(d.ChanNum) || 0, 0), 16);
+  const disk = diskTotals(d.DiskInfo);
+  return {
+    deviceId,
+    channelCount: count,
+    signal: bitsToFlags(d.VideoLost, count).map((lost) => !lost),
+    recording: bitsToFlags(d.Record, count),
+    diskTotalGb: disk.total,
+    diskFreeGb: disk.free,
+    firmware: d.Version ? String(d.Version) : null,
+  };
+}
+export interface Cmsv6Alarm {
+  guid: string;
+  deviceId: string;
+  type: number;
+  description: string;
+  time: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+/** Current (real-time) alarms of one recorder. */
+export async function getAlarms(deviceId: string): Promise<Cmsv6Alarm[]> {
+  const { r } = await call("vehicleAlarm", { DevIDNO: deviceId, toMap: 1 });
+  return ((r.alarmlist || r.alarms || []) as any[]).map((a) => ({
+    guid: String(a.guid || `${deviceId}-${a.type}-${a.stm || a.time || ""}`),
+    deviceId,
+    type: Number(a.type || 0),
+    description: String(a.desc || a.info || "Recorder alarm"),
+    time: a.stm || a.time || a.gt || null,
+    latitude: Number(a.lat) ? Number(a.lat) / 1e6 : null,
+    longitude: Number(a.lng) ? Number(a.lng) / 1e6 : null,
+  }));
+}
+
+/**
+ * HTTPS live stream URL for a manager's browser (channel 0 = CH1). stream 1 = sub-stream (low data).
+ * Contains the session: give it only to managers, never cache it in a page or log it.
+ */
+export async function liveHlsUrl(deviceId: string, channelIndex: number, stream: 0 | 1 = 1): Promise<string> {
+  const { host } = config();
+  const jsession = await getSession();
+  return `https://${host}:16604/hls/1_${encodeURIComponent(deviceId)}_${channelIndex}_${stream}.m3u8?jsession=${encodeURIComponent(jsession)}`;
+}
+
+/** Take a picture on the recorder (bus must be on) and download it. Resolution 4 = 1024×768 (largest). */
+export async function captureSnapshot(deviceId: string, channelIndex: number, resolution = 4): Promise<Buffer> {
+  const { host } = config();
+  const { r, jsession } = await call("capturePicture", { DevIDNO: deviceId, Chn: channelIndex, Type: 1, Resolution: resolution }, 20_000);
+  if (r.DownUrl) {
+    const res = await fetch(String(r.DownUrl), { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw cmsv6Error(`Snapshot download failed (HTTP ${res.status})`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  if (!r.FPATH || !r.FLENGTH) throw cmsv6Error("Recorder returned no picture (is the bus switched on?)");
+  const q = new URLSearchParams({
+    Type: "3",
+    FLENGTH: String(r.FLENGTH),
+    FOFFSET: String(r.FOFFSET ?? 0),
+    FPATH: String(r.FPATH),
+    MTYPE: "1",
+    SAVENAME: "snap",
+    DevIDNO: deviceId,
+    jsession,
+  });
+  const res = await fetch(`http://${host}:6611/3/5?${q}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw cmsv6Error(`Snapshot download failed (HTTP ${res.status})`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** "Bus4", "BUS 04", "GEU-4" → 4 (suggestion only; a manager confirms the link). */
+export function busNumberFromPlate(plate: string): number | null {
+  const m = plate.match(/(\d{1,4})\s*$/) || plate.match(/(\d{1,4})/);
+  return m ? Number(m[1]) : null;
+}

@@ -123,6 +123,9 @@ Steps:
 - ✅ Chat: identity from the session only, membership checked on every read/write/vote/reaction (`lib/chat/access.ts`), settings field whitelist, newest-60 messages bug, `/chat` behind login, fake members and hard-coded names removed.
 - ✅ Crew page shows each staff record's login email and "No login linked" (duplicate names).
 - ✅ Leaflet removed: onboarding pin map and commuter/crew radar rewritten on the Google Maps JavaScript API (`lib/maps/google-layers.ts`); CampusFleetMap no longer falls back to Leaflet; GoogleTransitMap now draws the whole fleet (`fleetBuses`, `onBusClick`). No direct Google tile URLs any more.
-- ⬜ Lagaam CMSV6 on Vercel: client, device discovery (plate "Bus4" → Bus 4), GPS/alarm poll (pg_cron + pg_net), manager-only HTTPS video (`:16604/hls`), snapshots, clips. Needs CMSV6_* env vars.
+- ✅ Lagaam CMSV6 on Vercel (code): client, recorder discovery + link panel (plate "Bus4" → suggests Bus 4), GPS/alarm poll every minute (pg_cron + pg_net), manager-only HTTPS live video (`:16604/hls`) and snapshots, both audit-logged.
+- ✅ Camera channels come from the recorder: names from Lagaam (`cc`/`cn`), signal and recording state from `getLoadDeviceInfo` (`VideoLost`/`Record` bits) every 5 min; reports older than 15 min or from an offline recorder show "Unknown"; managers get one notification when a camera loses signal. Gemini's hand-set channel statuses removed.
+- ⬜ Go-live: set CMSV6_* in Vercel, create Vault secrets, apply `20261201`, link Bus 4's recorder. Change the shared Lagaam password and use a view-only account.
+- ⬜ Clips: `getVideoHistoryFile` / download task → private Blob, then show the clips tab again.
 - ⬜ Camera attendance + head count pilot; home page; coverage map; admin merges; salary; chat → Postgres.
 

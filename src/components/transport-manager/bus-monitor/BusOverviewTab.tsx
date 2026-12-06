@@ -14,7 +14,8 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import type { BusMonitorDetail, MdvrChannelStatus, MdvrChannelsMap } from "@/lib/manager/bus-monitor";
+import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
+import { ChannelHealthBadge, healthAgeText } from "./channel-health";
 import type { FleetBusMarkerData } from "@/lib/types";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 import { Badge, Button, Card, CardHeader, EmptyState, cn } from "@/components/ui";
@@ -24,7 +25,6 @@ const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"),
   loading: () => <div className="w-full h-full bg-gray-100 dark:bg-zinc-900 animate-pulse" />,
 });
 
-const CHANNEL_OPTIONS: MdvrChannelStatus[] = ["ACTIVE", "VIDEO_LOSS", "EMPTY"];
 
 function formatTime(iso: string | null) {
   if (!iso) return "Not set";
@@ -50,9 +50,6 @@ export function BusOverviewTab({
   const [cmsv6BaseUrl, setCmsv6BaseUrl] = useState(mdvr?.cmsv6BaseUrl || "");
   const [streamLiveUrl, setStreamLiveUrl] = useState(mdvr?.streamLiveUrl || "");
   const [snapshotIntervalS, setSnapshotIntervalS] = useState(String(mdvr?.snapshotIntervalS || 300));
-  const [channels, setChannels] = useState<MdvrChannelsMap>(
-    mdvr?.channels || { CH1: "VIDEO_LOSS", CH2: "ACTIVE", CH3: "VIDEO_LOSS", CH4: "VIDEO_LOSS" }
-  );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +67,6 @@ export function BusOverviewTab({
           cmsv6BaseUrl: cmsv6BaseUrl || null,
           streamLiveUrl: streamLiveUrl || null,
           snapshotIntervalS: Number(snapshotIntervalS) || 300,
-          channels,
         }),
       });
       const data = await res.json();
@@ -210,27 +206,6 @@ export function BusOverviewTab({
                 />
               </label>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(["CH1", "CH2", "CH3", "CH4"] as const).map((ch) => (
-                  <label key={ch} className="block space-y-1">
-                    <span className="text-[10px] font-bold text-gray-500">{ch}</span>
-                    <select
-                      value={channels[ch]}
-                      onChange={(e) =>
-                        setChannels((prev) => ({ ...prev, [ch]: e.target.value as MdvrChannelStatus }))
-                      }
-                      className="w-full px-2 py-1.5 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs"
-                    >
-                      {CHANNEL_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt.replace("_", " ")}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-
               <div className="flex justify-end">
                 <Button type="submit" size="sm" loading={saving}>
                   <Save className="w-3.5 h-3.5" /> Save MDVR Config
@@ -267,22 +242,28 @@ export function BusOverviewTab({
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-2">
-                {(["CH1", "CH2", "CH3", "CH4"] as const).map((ch) => {
-                  const st = mdvr?.channels?.[ch] ?? "NOT_SET";
-                  const tone = st === "ACTIVE" ? "green" : st === "VIDEO_LOSS" ? "amber" : "neutral";
-                  const hint = ch === "CH1" ? "Door" : ch === "CH2" ? "Aisle" : ch === "CH3" ? "Rear" : "Aux";
-                  return (
-                    <div key={ch} className="p-2 rounded-xl border border-gray-200 dark:border-zinc-800 text-center space-y-1">
-                      <div className="text-[10px] font-bold text-gray-500">
-                        {ch} · {hint}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase text-gray-500">
+                  <span>Cameras (from the recorder)</span>
+                  <span className="normal-case font-semibold">{healthAgeText(mdvr?.channelHealthAt ?? null)}</span>
+                </div>
+                {mdvr && mdvr.channels.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {mdvr.channels.map((c) => (
+                      <div key={c.id} className="p-2 rounded-xl border border-gray-200 dark:border-zinc-800 space-y-1 min-w-0">
+                        <div className="text-[10px] font-bold text-gray-500 truncate">
+                          {c.id} · {c.name}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <ChannelHealthBadge channel={c} />
+                          {c.recording === false && c.state === "LIVE" && <Badge tone="amber">Not recording</Badge>}
+                        </div>
                       </div>
-                      <Badge tone={tone} className="text-[10px] px-1.5">
-                        {st === "NOT_SET" ? "Not set" : st === "VIDEO_LOSS" ? "Loss" : st === "ACTIVE" ? "Active" : "Empty"}
-                      </Badge>
-                    </div>
-                  );
-                })}
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-gray-500">Link this bus&apos;s recorder on the Buses page to see its cameras.</p>
+                )}
               </div>
 
               <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">

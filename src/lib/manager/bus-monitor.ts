@@ -9,14 +9,8 @@ import type { BusSecurityIncident } from "@/lib/types";
  * Powers /transport-manager/buses and /transport-manager/buses/[busId].
  */
 
-export type MdvrChannelStatus = "ACTIVE" | "VIDEO_LOSS" | "EMPTY";
-
-export interface MdvrChannelsMap {
-  CH1: MdvrChannelStatus;
-  CH2: MdvrChannelStatus;
-  CH3: MdvrChannelStatus;
-  CH4: MdvrChannelStatus;
-}
+import { buildRecorderChannels, type RecorderChannel } from "@/lib/mdvr/channels";
+export type { ChannelHealthState, RecorderChannel } from "@/lib/mdvr/channels";
 
 export interface MdvrConfigInfo {
   id: string;
@@ -27,7 +21,10 @@ export interface MdvrConfigInfo {
   server2Host: string | null;
   cmsv6BaseUrl: string | null;
   streamLiveUrl: string | null;
-  channels: MdvrChannelsMap;
+  /** Channels reported by the recorder; empty until it is linked from Lagaam. */
+  channels: RecorderChannel[];
+  channelHealthAt: string | null;
+  online: boolean | null;
   snapshotIntervalS: number;
   voltageV: number | null;
   sdUsedGb: number | null;
@@ -66,7 +63,7 @@ export interface BusDirectoryItem {
   mdvr: {
     configured: boolean;
     deviceIdNo: string | null;
-    channels: MdvrChannelsMap | null;
+    channels: RecorderChannel[] | null;
     voltageV: number | null;
     signalDbm: number | null;
     lastHeartbeat: string | null;
@@ -197,28 +194,11 @@ export interface BusMonitorDetail {
   };
 }
 
-const DEFAULT_CHANNELS: MdvrChannelsMap = {
-  CH1: "VIDEO_LOSS",
-  CH2: "ACTIVE",
-  CH3: "VIDEO_LOSS",
-  CH4: "VIDEO_LOSS",
-};
 
 const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 const istStartIso = (date: string) => `${date}T00:00:00+05:30`;
 const rawDb = db as any; // new MDVR tables are absent from database.types.ts until gen-db-types runs
 
-function normalizeChannels(raw: any): MdvrChannelsMap {
-  const valid = (v: any): MdvrChannelStatus =>
-    v === "ACTIVE" || v === "VIDEO_LOSS" || v === "EMPTY" ? v : "VIDEO_LOSS";
-  if (!raw || typeof raw !== "object") return { ...DEFAULT_CHANNELS };
-  return {
-    CH1: valid(raw.CH1),
-    CH2: valid(raw.CH2),
-    CH3: valid(raw.CH3),
-    CH4: valid(raw.CH4),
-  };
-}
 
 function mapMdvrRow(r: any): MdvrConfigInfo {
   return {
@@ -230,7 +210,9 @@ function mapMdvrRow(r: any): MdvrConfigInfo {
     server2Host: r.server2_host ?? null,
     cmsv6BaseUrl: r.cmsv6_base_url ?? null,
     streamLiveUrl: r.stream_live_url ?? null,
-    channels: normalizeChannels(r.channels),
+    channels: buildRecorderChannels(r.channel_names, r.channel_health, r.channel_health_at ?? null, r.online ?? null),
+    channelHealthAt: r.channel_health_at ?? null,
+    online: typeof r.online === "boolean" ? r.online : null,
     snapshotIntervalS: Number(r.snapshot_interval_s) || 300,
     voltageV: r.voltage_v != null ? Number(r.voltage_v) : null,
     sdUsedGb: r.sd_used_gb != null ? Number(r.sd_used_gb) : null,
@@ -613,8 +595,6 @@ export async function getBusMonitorDetail(busId: number): Promise<BusMonitorDeta
   };
 }
 
-const ChannelStatusSchema = z.enum(["ACTIVE", "VIDEO_LOSS", "EMPTY"]);
-
 export const MdvrConfigInputSchema = z.object({
   deviceIdNo: z.string().trim().min(1, "MDVR Device ID is required").max(64),
   plateNo: z.string().trim().max(32).nullable().optional(),
@@ -623,14 +603,6 @@ export const MdvrConfigInputSchema = z.object({
   cmsv6BaseUrl: z.string().trim().max(300).nullable().optional(),
   streamLiveUrl: z.string().trim().max(500).nullable().optional(),
   snapshotIntervalS: z.coerce.number().int().min(30).max(3600).default(300),
-  channels: z
-    .object({
-      CH1: ChannelStatusSchema,
-      CH2: ChannelStatusSchema,
-      CH3: ChannelStatusSchema,
-      CH4: ChannelStatusSchema,
-    })
-    .optional(),
 });
 
 export type MdvrConfigInput = z.infer<typeof MdvrConfigInputSchema>;
@@ -652,8 +624,7 @@ export async function saveMdvrConfig(
     cmsv6_base_url: input.cmsv6BaseUrl || null,
     stream_live_url: input.streamLiveUrl || null,
     snapshot_interval_s: input.snapshotIntervalS,
-    channels: input.channels || DEFAULT_CHANNELS,
-    updated_at: new Date().toISOString(),
+updated_at: new Date().toISOString(),
   };
 
   const { data, error } = await rawDb

@@ -1,78 +1,100 @@
-# CampusFleet Design System & Standards
+# CampusFleet Interface Standard (v2, December 2026)
 
-## 1. Core Philosophy
-CampusFleet aims to deliver a **professional, simple, and premium** user experience using the latest web design standards. Our interfaces should feel native, snappy, and deeply empathetic to the stress of daily campus commuting. 
+This file is the rule book for every screen. It replaces the v1 "premium aesthetics" notes, which
+produced most of the current problems (tiny labels, heavy blur and shadows, colour-only status,
+browser `alert()` pop-ups). Code lives in `src/components/ui`; the rollout plan is in `docs/PLAN.md`
+("Frontend redesign") and the component map in `docs/CODEMAP.md` ("Design system").
 
-### Key Principles
-- **Clarity over Density:** Do not overcrowd the screen. Guide the user naturally.
-- **Dynamic & Alive:** Interfaces should respond to user actions with subtle micro-animations. 
-- **Premium Aesthetics:** Move away from generic flat design towards rich colors, depth, and curated typography.
-- **Accessibility & Context:** Interfaces must adapt seamlessly to Light and Dark modes.
+## 1. Sources
+| Area | Standard we follow |
+|---|---|
+| Accessibility | WCAG 2.2 Level AA (W3C Recommendation, Oct 2023). Includes 2.4.11 Focus Not Obscured, 2.5.7 Dragging Movements, 2.5.8 Target Size 24×24 px, 3.2.6 Consistent Help, 3.3.7 Redundant Entry, 3.3.8 Accessible Authentication. |
+| Touch | Apple HIG: 44×44 pt targets. Material 3: 48×48 dp. We use **44 px** for every control on phones; 24 px is the hard floor (WCAG). |
+| Usability | Nielsen's 10 heuristics (review checklist, section 9); Shneiderman's 8 golden rules (design rules, section 2). |
+| Tokens | W3C Design Tokens Community Group format, stable version 2025.10: one named token per decision, light and dark values. |
+| HCI basics | Fitts' law (big targets near the thumb), Hick's law (few choices per screen), Miller's limits on short-term memory (no remembering codes between screens), Norman's affordances, signifiers, feedback and mapping. |
 
-## 2. Typography
-We use modern, highly legible sans-serif typefaces to ensure readability on small mobile screens while in transit.
+## 2. Principles (Shneiderman, adapted to a campus bus app)
+1. **Consistency.** One component per job. Same word, colour and position for the same thing on every portal.
+2. **Shortcuts for frequent users.** Crew and managers repeat tasks daily: put the main action first, keep last-used filters, support keyboard on desktop.
+3. **Informative feedback.** Every action answers within 100 ms (pressed state), shows progress if it takes over 1 s, and ends with a clear result (toast or inline message). Never a silent failure.
+4. **Dialogs that close.** Multi-step flows show the step ("Step 2 of 3") and end on a done screen.
+5. **Prevent errors.** Disable impossible actions and say why; pick from lists instead of typing ids; validate while typing, not after submit.
+6. **Easy reversal.** Prefer undo (toast with Undo) over "Are you sure?". Use a confirm dialog only for destructive or money actions, naming exactly what will happen.
+7. **User in control.** No surprise navigation, no auto-play sound, no forced timeouts without warning.
+8. **Low memory load.** Show names, not ids ("Bus 4 · Morning Pick-Up", never a trip id). Keep context visible; don't make people remember values from another screen.
 
-- **Primary Font:** Inter (or system-ui fallback) for all UI elements.
-- **Hierarchy:** 
-  - `font-black` (900) or `font-extrabold` (800) for primary page headers and critical status text.
-  - `font-medium` (500) for standard buttons and interactive elements.
-  - `text-xs` (12px) for secondary labels, ensuring high density without losing legibility.
+## 3. Users and context
+| Portal | Who, where | What that means |
+|---|---|---|
+| Student / teacher | Phone, one hand, walking, outdoor light, often slow 4G | 360 px first, big pass and status, works on a bad connection, plain words. |
+| Driver | Phone in a cradle, glance while stopped | Huge targets (56 px), high contrast, one primary action per screen, nothing to read while moving. |
+| Conductor | Phone in hand, crowded bus | Scan first, manifest second, thumb-reach bottom actions. |
+| Manager / admin | Laptop and phone | Dense tables on desktop become cards on phones; filters and search persist. |
 
-## 3. Color Palette & Theming
-CampusFleet fully supports both **Light Mode** (default) and **Dark Mode**. We avoid plain colors (e.g., `#FF0000`) and use Tailwind's curated, vibrant scales.
+## 4. Tokens (CSS variables in `src/app/globals.css`, Tailwind names in `tailwind.config.ts`)
+Use tokens, not raw palette classes, in new code.
 
-- **Brand Primary:** Blue (`blue-600` light / `blue-500` dark) for action buttons and primary links.
-- **Success / Go:** Green (`green-500` to `green-600`) for active passes, on-time buses, and success states.
-- **Warning / Pending:** Yellow (`yellow-500`) for processing payments or delayed buses.
-- **Danger / Stop:** Red (`red-500` to `red-600`) for locked access, missed buses, and errors.
-- **Backgrounds:**
-  - *Light Mode:* Soft off-white (`bg-gray-50`) for the canvas, pure white (`bg-white`) for cards.
-  - *Dark Mode:* Deep gray/black (`bg-gray-950`) for the canvas, slightly lighter (`bg-gray-900` or `bg-gray-800/60`) for cards.
+| Token | Tailwind | Use |
+|---|---|---|
+| `--background` | `bg-background` | Page canvas (light grey / pure black). |
+| `--card` | `bg-card` | Cards, sheets. |
+| `--subtle` | `bg-subtle` | Inset areas, table headers, read-only fields. |
+| `--foreground` | `text-foreground` | Body text. |
+| `--muted-foreground` | `text-muted-foreground` | Secondary text (≥ 4.5:1 on card). |
+| `--border` | `border-border` | All borders. |
+| `--primary` | `bg-primary`, `text-primary` | Main action, links, selection (blue-600 light, blue-500 dark). |
+| `--success` `--warning` `--danger` `--info` | `bg-success` … and `*-soft` | Status. Always with an icon or word, never colour alone (WCAG 1.4.1). |
+| `--ring` | `ring-ring` | Focus ring. |
 
-## 4. UI Components & Layouts
+Brand basics kept from v1: Inter, blue primary, pure-black dark mode, `rounded-2xl` cards, `rounded-xl` controls.
 
-### Cards & Containers
-- **Corner Radius:** Use highly rounded corners (`rounded-2xl` or `rounded-3xl`) to create a friendly, modern feel.
-- **Borders & Shadows:** Use subtle borders (`border-gray-200 dark:border-gray-800`) combined with soft drop shadows (`shadow-xl`) to lift cards off the background.
-- **Glassmorphism:** For overlays, sticky headers, or bottom navigation, use backdrop blur (`backdrop-blur-xl bg-white/80 dark:bg-gray-950/80`) to provide context behind floating elements.
+## 5. Type scale (minimum 12 px; inputs 16 px on phones so iOS does not zoom)
+| Role | Class | Size / weight |
+|---|---|---|
+| Page title | `text-xl sm:text-2xl font-bold` | 20–24 / 700 |
+| Section title | `text-base font-semibold` | 16 / 600 |
+| Body | `text-sm` | 14 / 400 |
+| Label, caption, badge | `text-xs font-medium` | 12 / 500 |
+| Big number (stats, seat, time) | `text-2xl font-bold tabular-nums` | 24 / 700 |
 
-#### Standard Card Design Snippet
-Use this foundational structure for cards across all pages to ensure UI consistency:
+Rules: no `text-[8px]`–`text-[11px]`; `font-black` (900) only for the boarding-pass bus number; line length ≤ 75 characters; numbers that update use `tabular-nums`.
 
-```tsx
-<div className="bg-white dark:bg-gray-800/60 backdrop-blur-xl border border-gray-200 dark:border-gray-800/60 rounded-3xl p-5 shadow-sm hover:shadow-md transition-all">
-  <div className="flex items-center justify-between mb-4">
-    <div className="flex items-center gap-3">
-      <div className="p-2.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl">
-        <Icon className="w-5 h-5" />
-      </div>
-      <div>
-        <h3 className="font-bold text-gray-900 dark:text-white">Card Title</h3>
-        <p className="text-xs text-gray-500 dark:text-gray-400">Card Subtitle</p>
-      </div>
-    </div>
-    <Badge className="bg-green-100 text-green-700">Status</Badge>
-  </div>
-  <div className="space-y-3">
-    {/* Card Content Here */}
-  </div>
-</div>
-```
+## 6. Layout and spacing
+- 4 px grid: spacing 1 (4), 2 (8), 3 (12), 4 (16), 6 (24), 8 (32). Card padding 16 px phone, 20 px desktop.
+- Content width: `max-w-screen-sm` for student flows, `max-w-6xl` for manager/admin.
+- Phones: single column; desktop tables collapse into stacked cards below 640 px.
+- Heights: `dvh`, never `vh`/`h-screen`. Fixed bottom elements add `env(safe-area-inset-bottom)` and sit above the bottom nav.
+- No fixed pixel widths without `max-w-[calc(100vw-2rem)]`; flex children get `min-w-0` + `truncate`.
 
-### Buttons & Interactive Elements
-- Use solid, vibrant backgrounds for primary actions with hover and active states (`hover:bg-blue-700 active:scale-95`).
-- Ensure generous padding (`px-6 py-3`) so buttons are easy to tap on mobile devices.
-- Include Lucide React icons alongside text for better visual scanning.
+## 7. Components (only these; extend them instead of hand-writing)
+`Button` (primary, secondary, ghost, danger; sizes sm 36 px desktop-only, md 44 px, lg 56 px), `IconButton` (label required),
+`Field` + `Input`/`Select`/`Textarea` (label, hint, error wired with ids), `Card`/`CardHeader`, `Badge`, `Stat`,
+`Segmented` (tabs, arrow keys), `Sheet` (dialog / bottom sheet), `ConfirmDialog` (`useConfirm`), `Toast` (`useToast`),
+`Alert` (inline banner), `Skeleton`, `EmptyState`, `PageHeader`.
 
-## 5. Animation & Motion
-Motion is a core part of the CampusFleet identity. It reassures the user that the app is working and alive.
+## 8. Interaction rules
+- **Focus:** every control shows a 2 px `ring` on `:focus-visible`; never `outline-none` without a replacement. Sticky headers must not cover the focused element (2.4.11).
+- **Targets:** ≥ 44 px on phones; ≥ 8 px gap between adjacent targets.
+- **Pop-ups:** no `alert()`, `confirm()`, `prompt()`. Use `useToast` for results and `useConfirm` for destructive actions.
+- **Loading:** skeletons shaped like the content; spinner only inside the pressed button; keep old data visible while refreshing.
+- **Empty and error states:** say what happened and what to do next, with one action button. Never show placeholder data as real.
+- **Motion:** 150–250 ms ease-out; respect `prefers-reduced-motion`. Infinite animation only for "live" indicators (one small dot).
+- **Effects:** blur only on the sticky header and bottom nav; shadows `shadow-sm` on cards, `shadow-lg` on sheets only; no decorative gradients.
+- **Dragging:** every drag (map pin, seat swap, reorder) has a tap or button alternative (2.5.7).
+- **Forms:** labels above fields, `autocomplete` and `inputMode` set, errors next to the field plus a summary, keep entered values after an error (3.3.7).
+- **Sign-in:** OTP fields accept paste and autofill (`autocomplete="one-time-code"`); no puzzles (3.3.8).
+- **Help:** the help/support entry sits in the same place on every portal (3.2.6).
 
-- **Micro-interactions:** Hover effects (`hover:scale-[1.02] hover:ring-2`) on clickable cards.
-- **Page Transitions:** Use `animate-in fade-in zoom-in-95` on page load to softly bring content into view.
-- **Status Indicators:** Use `animate-pulse` or `animate-ping` for live location tracking dots or pending statuses to convey real-time activity.
-
-## 6. Mobile-First Optimization
-Since 90% of students will use this on their phones while waiting for a bus:
-- Avoid multi-column layouts that break on small screens. Use `flex-col` or `grid-cols-1`.
-- Provide a `pb-24` padding on main content to prevent the sticky `MobileBottomNav` from obscuring data.
-- Ensure touch targets are at least `44x44px`.
+## 9. Review checklist (run per screen before merge)
+1. Visibility of status: does the user always know what is happening (loading, saved, offline, live)?
+2. Match with the real world: our words (bus, shift, stop, pass), no internal ids or codes.
+3. User control: back, cancel, undo available.
+4. Consistency: uses `@/components/ui`, tokens, the type scale.
+5. Error prevention: impossible actions disabled with a reason.
+6. Recognition over recall: options visible, previous choices remembered.
+7. Flexibility: works with keyboard, screen reader and 200% zoom.
+8. Minimal design: one primary action; nothing decorative competing with it.
+9. Errors: plain message + next step, next to the problem.
+10. Help: link to help where people get stuck.
+Plus: 360 px wide with no horizontal scroll, dark mode, axe: 0 serious issues, contrast ≥ 4.5:1 (text) / 3:1 (icons, borders of controls).

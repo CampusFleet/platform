@@ -867,3 +867,14 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 ## Chat access
 - `src/lib/chat/access.ts`: `chatSession`, `requireConversation`, `requireMessageAccess` (membership = the user's own conversation list). Every `/api/chat/*` route uses them; no identity from the body.
 
+## Design system (UI kit v2)
+Rules: `design.md` (WCAG 2.2 AA, 44 px targets, type scale with a 12 px floor, tokens, review checklist). Rollout: `docs/PLAN.md` "Phase R".
+- Tokens: `src/app/globals.css` (`:root` / `.dark` HSL variables) mapped in `tailwind.config.ts`: `background`, `card`, `subtle`, `foreground`, `muted-foreground`, `border`, `input` (control borders, ≥ 3:1), `primary`, `ring`, `success|warning|danger|info` + `-soft`. Global `:focus-visible` outline, `scroll-padding` for the sticky header/bottom nav, `prefers-reduced-motion` override.
+- `src/components/ui` (import from `@/components/ui`):
+  - `Button` (variants primary, secondary, ghost, success, danger; sizes sm 36 px, md 44 px, lg 56 px; `loading` sets `aria-busy`), `IconButton` (`label` required).
+  - `Field` (label, hint, error; gives `Input`/`Select`/`Textarea` their id, `aria-describedby`, `aria-invalid`), `Input`, `Select`, `Textarea`.
+  - `Card`, `CardHeader` (h2), `PageHeader` (the page's h1 + actions), `Badge` (tones neutral/blue/green/amber/red), `Stat`, `Alert` (info/success/warning/danger banner), `Skeleton`, `EmptyState`, `SearchableDropdown`.
+  - `Segmented`: tabs with arrow/Home/End keys, roving tab index, `label` for the tab list.
+  - `Sheet`: dialog / bottom sheet; labelled by title, Escape, focus in + Tab trap + focus return, `role="alertdialog"` option.
+  - `Feedback.tsx`: `FeedbackProvider` (in `src/app/layout.tsx`), `useToast()(message, { tone, action, durationMs })` (polite live region, above the bottom nav), `useConfirm()(opts) → Promise<boolean>` (destructive option). Use instead of `alert`/`confirm`.
+- Transport-manager helpers built on it: `transport-manager/bus-monitor/channel-health.tsx`.

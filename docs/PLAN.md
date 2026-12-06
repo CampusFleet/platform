@@ -151,6 +151,22 @@ How it works: the recorder keeps video on its own SD card / disk until it fills 
 - ⬜ Chat → Postgres; push notifications.
 - ⬜ Owner rotates the Supabase DB password.
 
+### Phase R: frontend redesign (design.md v2)
+Audit before starting (Dec 2026, 219 .tsx files, ~50k lines; only 45 use the UI kit):
+708 raw `<button>`, 189 raw `<input>`, 940 arbitrary `text-[Npx]` sizes (578 of them 8–10 px, below the 12 px floor),
+120 `alert()`/`confirm()` calls, 0 `focus-visible` styles, 143 `outline-none` (focus removed), 49 `aria-label`s,
+110 infinite pulse/bounce animations, 131 backdrop blurs, 142 heavy shadows, 714 `font-black`, 3 grey palettes mixed
+(gray 5961, slate 1490, zinc 792 uses). Largest screens: StaffSalaryManagementView 3069 lines, ChatPortalView 1812, TransportAdminTripsView 1804.
+Standard: WCAG 2.2 AA, 44 px touch targets (Apple HIG 44 pt / Material 48 dp), Nielsen + Shneiderman, DTCG-style tokens. Each step ends with: 360 px check, dark mode, keyboard pass, contrast, tsc + tests + build.
+- ✅ R0 foundations: `design.md` v2; semantic tokens (`subtle`, `success`, `warning`, `danger`, `info` + `*-soft`, `input` for control borders), every pair checked ≥ 4.5:1 text / ≥ 3:1 control borders in light and dark; global `:focus-visible` ring, scroll padding for sticky bars, `prefers-reduced-motion`. Kit v2: Button (44 px default, `aria-busy`), IconButton (label required), Field (label/hint/error wired with ids, 16 px inputs on phones), Badge 12 px, Stat, Segmented (WAI-ARIA tabs keys), Sheet (focus moves in, Tab trapped, focus returns, `alertdialog`), Alert, Skeleton, PageHeader, `FeedbackProvider` + `useToast` / `useConfirm` (mounted in the root layout).
+- ⬜ R1 app shell: `UnifiedAppHeader` (950 lines) and `MobileBottomNav` rebuilt on the kit; one help entry in the same place on every portal; skip link; one `h1` per page via `PageHeader`; 4 bottom tabs max per role.
+- ⬜ R2 student portal (10 pages): home (mock approved first), pass, booking, payments, profile, onboarding. Replace alerts/confirms; empty and error states; skeletons.
+- ⬜ R3 driver + conductor: 56 px targets, one main action per screen, high contrast, scanner and manifest thumb-reach.
+- ⬜ R4 transport manager (13 pages): bus monitor, live radar, security, crew.
+- ⬜ R5 transport admin (22 pages, ~20k lines): split the 1000+ line views into list + detail + form; tables → cards under 640 px.
+- ⬜ R6 admin, teacher, chat, settings, auth (OTP `autocomplete="one-time-code"`, paste allowed).
+- ⬜ R7 guard rails: `eslint-plugin-jsx-a11y` recommended rules as errors; lint rule or test that fails on `alert(`/`confirm(`/`text-[8-10px]`; axe checks on key pages in CI (Playwright); remove unused v1 tokens (`navy`, `transit`, slate/gray aliases) once nothing uses them.
+
 ### Phase E: error inbox (every error any user hits, stored for review)
 Today: `error.tsx` / `global-error.tsx` / `MapBoundary` post to `/api/client-errors`, which only writes to Vercel logs (kept a short time, not searchable by issue). Next.js is 14.2, which has no `onRequestError` hook (that arrived in 15), so server errors need a small wrapper.
 Design (follows how Sentry-style tools work, kept in our own Postgres):

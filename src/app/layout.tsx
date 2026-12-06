@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/common/ThemeProvider";
 import { CampusTimeProvider } from "@/components/common/CampusTimeProvider";
 import { LanguageProvider } from "@/components/common/LanguageProvider";
 import { NavigationProgressBar } from "@/components/common/NavigationProgressBar";
+import { FeedbackProvider } from "@/components/ui/Feedback";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -55,6 +56,7 @@ export default function RootLayout({
       </head>
       <body className={inter.className}>
         <ThemeProvider>
+          <FeedbackProvider>
           <LanguageProvider>
             <CampusTimeProvider>
               <Suspense fallback={null}>
@@ -63,6 +65,7 @@ export default function RootLayout({
               {children}
             </CampusTimeProvider>
           </LanguageProvider>
+          </FeedbackProvider>
         </ThemeProvider>
       </body>
     </html>

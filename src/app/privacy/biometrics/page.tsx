@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { CONSENT_POINTS, CONSENT_PURPOSE, CONSENT_VERSION } from "@/lib/biometrics-consent";
 import { EVIDENCE_RETENTION_DAYS, INACTIVE_STUDENT_DAYS } from "@/lib/biometrics-lifecycle";
 
+
+// Session/DB access: render per request.
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Face ID privacy notice | Campus Fleet",
   description: "How Campus Fleet uses face recognition for bus boarding, under the Digital Personal Data Protection Act, 2023.",

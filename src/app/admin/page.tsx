@@ -2,6 +2,9 @@ import { HubDashboardView, HubModule } from "@/components/common/HubDashboardVie
 import { Wrench, Users, Building2, Compass, Banknote } from "lucide-react";
 import { Metadata } from "next";
 
+
+// Session/DB access: render per request.
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Admin Hub | CampusFleet",
 };

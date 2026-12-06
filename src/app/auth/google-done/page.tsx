@@ -2,6 +2,9 @@
 import { useEffect } from "react";
 import { AUTH_CHANNEL, replaceLocation, safeNextPath, type AuthChannelMessage } from "@/lib/client/auth-navigation";
 
+
+// Session/DB access: render per request.
+export const dynamic = "force-dynamic";
 /**
  * Last page of the Google sign-in popup. Tells the tab that opened it where to
  * go, then closes. If it can't close (opened directly, or the browser refuses),

@@ -13,6 +13,9 @@ import { GoogleMark } from "@/components/auth/OtpInput";
 import { OtpCodeStep } from "@/components/auth/OtpCodeStep";
 import { authService } from "@/lib/auth-service";
 
+
+// Session/DB access: render per request.
+export const dynamic = "force-dynamic";
 type Step = "LOGIN_FORM" | "EMAIL_OTP" | "ONBOARDING" | "SUCCESS";
 
 const HEADINGS: Record<Step, { title: string; helper: string }> = {

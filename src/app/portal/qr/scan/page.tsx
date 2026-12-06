@@ -6,6 +6,9 @@ import { ArrowLeft } from "lucide-react";
 import { StudentSelfScanner } from "@/components/scanner/StudentSelfScanner";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 
+
+// Session/DB access: render per request.
+export const dynamic = "force-dynamic";
 export default function ScanPage() {
   const { rules } = useAttendancePolicy();
 

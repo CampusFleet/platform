@@ -8,7 +8,7 @@ import {
   primeAudioContext,
 } from "@/lib/transit-sound";
 import { CheckCircle2, Volume2, VolumeX, Footprints, BusFront, Clock } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, useToast } from "@/components/ui";
 import type { Booking, Trip, Bus } from "@/lib/types";
 
 interface BusDepartureAlertModalProps {
@@ -75,6 +75,7 @@ export default function BusDepartureAlertModal({
   };
 
   // 1. Student taps "Yes, I am already in the bus"
+  const toast = useToast();
   const handleConfirmOnboard = async () => {
     stopAlarm();
     playBoardingConfirmedChime();
@@ -82,7 +83,7 @@ export default function BusDepartureAlertModal({
 
     try {
       if (booking?.id) {
-        await fetch("/api/boarding/roaming", {
+        const res = await fetch("/api/boarding/roaming", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -91,6 +92,12 @@ export default function BusDepartureAlertModal({
             studentId: booking.studentId,
           }),
         });
+        const data = await res.json().catch(() => ({}));
+        // Only say "you're on board" when the server agreed; otherwise the conductor still sees the student missing.
+        if (!res.ok || data?.success === false) {
+          toast(data?.error || "Could not confirm you are on the bus. Show your pass to the conductor.", { tone: "error" });
+          return;
+        }
       }
       setConfirmedOnboard(true);
       if (onStatusChange) onStatusChange("ONBOARD_CONFIRMED");
@@ -99,6 +106,7 @@ export default function BusDepartureAlertModal({
       }, 2000);
     } catch (err) {
       console.error("Failed to confirm onboard:", err);
+      toast("No connection. Show your pass to the conductor.", { tone: "error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -112,7 +120,7 @@ export default function BusDepartureAlertModal({
 
     try {
       if (booking?.id) {
-        await fetch("/api/boarding/roaming", {
+        const res = await fetch("/api/boarding/roaming", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -121,10 +129,15 @@ export default function BusDepartureAlertModal({
             studentId: booking.studentId,
           }),
         });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data?.success === false) {
+          toast(data?.error || "The conductor did not get your message. Call the conductor.", { tone: "error" });
+        }
       }
       if (onStatusChange) onStatusChange("RUNNING_TO_BUS");
     } catch (err) {
       console.error("Failed to signal running:", err);
+      toast("No connection: the conductor did not get your message. Call the conductor.", { tone: "error" });
     } finally {
       setIsSubmitting(false);
     }

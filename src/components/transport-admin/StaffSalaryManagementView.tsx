@@ -104,7 +104,7 @@ export default function StaffSalaryManagementView() {
   // Modals
   const [editingStaff, setEditingStaff] = useState<StaffPayrollRecord | null>(null);
   const [editForm, setEditForm] = useState({
-    baseSalary: 20000,
+    baseSalary: 0,
     paymentFrequency: "MONTHLY" as "DAILY" | "WEEKLY" | "MONTHLY",
   });
 
@@ -113,8 +113,8 @@ export default function StaffSalaryManagementView() {
   const [payoutForm, setPayoutForm] = useState({
     payoutMethod: "BANK_ACCOUNT" as "BANK_ACCOUNT" | "UPI",
     accountHolderName: "",
-    bankName: "State Bank of India",
-    bankIfsc: "",
+    bankName: "",
+bankIfsc: "",
     bankAccount: "",
     confirmBankAccount: "",
     upiId: "",
@@ -124,15 +124,15 @@ export default function StaffSalaryManagementView() {
 
   const [bonusModalStaff, setBonusModalStaff] = useState<StaffPayrollRecord | null>(null);
   const [bonusForm, setBonusForm] = useState({
-    amount: 1000,
-    reason: "Festival allowance & mountain route endurance",
+    amount: 0,
+    reason: "",
   });
 
   // Bulk Bonus Modal for Selected Staff
   const [isBulkBonusOpen, setIsBulkBonusOpen] = useState(false);
   const [bulkBonusForm, setBulkBonusForm] = useState({
-    amount: 1500,
-    reason: "Performance & fleet on-time incentive",
+    amount: 0,
+    reason: "",
   });
 
   // Single Disburse Modal
@@ -278,7 +278,7 @@ export default function StaffSalaryManagementView() {
     setPayoutForm({
       payoutMethod: staff.payoutMethod || "BANK_ACCOUNT",
       accountHolderName: staff.accountHolderName || staff.fullName || "",
-      bankName: staff.bankName || "State Bank of India",
+      bankName: staff.bankName || "",
       bankIfsc: staff.bankIfsc || "",
       bankAccount: "",
       confirmBankAccount: "",
@@ -294,6 +294,10 @@ export default function StaffSalaryManagementView() {
 
     if (payoutForm.payoutMethod === "BANK_ACCOUNT") {
       const cleanAcct = payoutForm.bankAccount.replace(/\s+/g, "");
+      if (!payoutForm.bankName.trim()) {
+        showError("Enter the bank name.");
+        return;
+      }
       if (!cleanAcct || cleanAcct.length < 8) {
         showError("Enter a bank account number with at least 8 digits.");
         return;
@@ -399,8 +403,9 @@ export default function StaffSalaryManagementView() {
     if (selectedStaffIds.length === 0) return;
     try {
       let updatedCount = 0;
+      const failed: string[] = [];
       for (const id of selectedStaffIds) {
-        await fetch("/api/staff/salary/admin/staff-config", {
+        const res = await fetch("/api/staff/salary/admin/staff-config", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -409,7 +414,15 @@ export default function StaffSalaryManagementView() {
             bonusReason: bulkBonusForm.reason,
           }),
         });
-        updatedCount++;
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.success !== false) updatedCount++;
+        else failed.push(id);
+      }
+      if (failed.length > 0) {
+        showError(`Bonus added for ${updatedCount} of ${selectedStaffIds.length} staff. ${failed.length} failed; try them again.`);
+        setSelectedStaffIds(failed);
+        fetchData();
+        return;
       }
       showToast(`Bonus of ₹${bulkBonusForm.amount.toLocaleString("en-IN")} added for ${updatedCount} staff.`);
       setIsBulkBonusOpen(false);
@@ -432,7 +445,6 @@ export default function StaffSalaryManagementView() {
         body: JSON.stringify({
           mode: "SINGLE",
           staffId: recipient.staffId,
-          processedBy: "Transport Administrator",
         }),
       });
       const data = await res.json();
@@ -467,7 +479,6 @@ export default function StaffSalaryManagementView() {
         body: JSON.stringify({
           mode: "SELECTED",
           staffIds: selectedStaffIds,
-          processedBy: "Transport Administrator",
         }),
       });
       const data = await res.json();
@@ -495,7 +506,6 @@ export default function StaffSalaryManagementView() {
         body: JSON.stringify({
           mode: "BATCH",
           frequencyFilter: batchCycleFilter,
-          processedBy: "Transport Administrator",
         }),
       });
       const data = await res.json();
@@ -657,8 +667,8 @@ export default function StaffSalaryManagementView() {
   const openBonus = (staff: StaffPayrollRecord) => {
     setBonusModalStaff(staff);
     setBonusForm({
-      amount: staff.activeBonusAmount || 1000,
-      reason: staff.activeBonusReason || "Performance & on-time incentive",
+      amount: staff.activeBonusAmount || 0,
+      reason: staff.activeBonusReason || "",
     });
   };
 

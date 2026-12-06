@@ -29,7 +29,6 @@ import {
   Plus,
   MapPin,
   Clock,
-  ShieldAlert,
   Trash2,
   Edit3,
   BusFront,
@@ -891,11 +890,6 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     setIsAllocateBusModalOpen(false);
   };
 
-  const handleToggleEmergencyOverride = () => {
-    setIsOverrideActive(!isOverrideActive);
-    // Local flag only: no API call is made here (see report).
-    toast(!isOverrideActive ? "Emergency override turned on" : "Emergency override turned off", { tone: "info" });
-  };
 
   // Active Route Coordinates for main view
   const activeRouteCoordinates: [number, number][] = activeRoute
@@ -926,15 +920,8 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         description={mode === "create" ? "Set the stops in order and check the map." : "Pick a campus, then draw and manage its corridors on the map."}
         actions={
           <>
-            <Button
-              variant={isOverrideActive ? "danger" : "secondary"}
-              aria-pressed={isOverrideActive}
-              onClick={handleToggleEmergencyOverride}
-            >
-              <ShieldAlert aria-hidden className="w-4 h-4" />
-              {isOverrideActive ? "Override on" : "Emergency override"}
-            </Button>
-            {mode !== "create" && (
+            {/* "Emergency override" removed: it only changed this screen (no reroute, no alerts). Planned as a real feature in docs/PLAN.md R8. */}
+{mode !== "create" && (
               <Link
                 href="/transport-admin/routes/corridors/create"
                 className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"

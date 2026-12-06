@@ -333,7 +333,9 @@ export function BonusSheet({
       title={title}
       footer={
         <Footer onCancel={onClose}>
-          <Button variant="success" onClick={onSubmit}>{submitLabel}</Button>
+          <Button variant="success" onClick={onSubmit} disabled={!(form.amount > 0) || !form.reason.trim()}>
+            {submitLabel}
+          </Button>
         </Footer>
       }
     >

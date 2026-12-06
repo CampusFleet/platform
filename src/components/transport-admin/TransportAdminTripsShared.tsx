@@ -28,22 +28,27 @@ export interface TripsCtx {
 /** Same lookups (including the existing fallbacks) the original view used for each feed row. */
 export function resolveTrip(trip: Trip, ctx: TripsCtx) {
   const { buses, routes, shifts, staff, bookings } = ctx;
-  const bus: any = buses.find((b) => b.id === trip.busId) || buses[0] || { busNumber: "Campus Bus", capacity: 40, registrationNo: "" };
-  const route: any = routes.find((r) => r.id === trip.routeId) || routes[0] || { name: "University Corridor", code: "R1" };
-  const shift: any = shifts.find((sh) => sh.id === trip.shiftId) || shifts[0] || { name: "Regular Shift", startTime: "07:30", bookingCutoffMins: 30 };
+  // A trip whose bus/route/shift no longer exists shows "not set"; it must never borrow another record's data.
+  const foundBus = buses.find((b) => b.id === trip.busId);
+  const foundRoute = routes.find((r) => r.id === trip.routeId);
+  const foundShift = shifts.find((sh) => sh.id === trip.shiftId);
+  const bus: any = foundBus || { busNumber: null, capacity: 0, registrationNo: "" };
+  const route: any = foundRoute || { name: "Route not set", code: "" };
+  const shift: any = foundShift || { name: "Shift not set", startTime: null, bookingCutoffMins: 0 };
+  const missing = { bus: !foundBus, route: !foundRoute, shift: !foundShift };
   const driver = staff.find((st) => st.id === trip.driverId);
   const conductor = staff.find((st) => st.id === trip.conductorId);
   const tripBookings = bookings.filter((b) => b.tripId === trip.id);
   const confirmedCount = tripBookings.filter((b) => b.status === "CONFIRMED" || b.status === "BOARDED").length;
   const waitlistCount = tripBookings.filter((b) => b.status === "WAITLISTED").length;
   const dir = ctx.getTripDirection(trip);
-  const departureTime = shift?.startTime || "07:30";
-  const displayBusNumber = ctx.getCleanBusNumber(bus.busNumber);
+  const departureTime = shift?.startTime || "Not set";
+  const displayBusNumber = foundBus ? ctx.getCleanBusNumber(bus.busNumber) : "Bus not set";
   const endpoints = ctx.getCorridorEndpoints(route.name, dir, route);
-  const isCutoff = isTripCutoffPassed(trip, shift);
-  const capacity = bus.capacity || 40;
-  const loadPct = Math.round((confirmedCount / capacity) * 100);
-  return { bus, route, shift, driver, conductor, confirmedCount, waitlistCount, dir, departureTime, displayBusNumber, endpoints, isCutoff, capacity, loadPct };
+  const isCutoff = foundShift ? isTripCutoffPassed(trip, shift) : false;
+  const capacity = Number(bus.capacity) || 0;
+  const loadPct = capacity > 0 ? Math.round((confirmedCount / capacity) * 100) : 0;
+  return { bus, route, shift, driver, conductor, confirmedCount, waitlistCount, dir, departureTime, displayBusNumber, endpoints, isCutoff, capacity, loadPct, missing };
 }
 
 export const dirLabel = (dir: TripDirection) =>

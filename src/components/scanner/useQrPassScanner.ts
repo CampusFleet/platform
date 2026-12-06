@@ -80,7 +80,6 @@ export function useQrPassScanner({
             qrData: rawCode,
             tripId: trip.id,
             busId: trip.busId,
-            conductorName: "Conductor Terminal",
           }),
         });
         const data = await res.json();
@@ -162,7 +161,6 @@ export function useQrPassScanner({
           qrData: rawCode,
           tripId: trip.id,
           busId: trip.busId,
-          conductorName: "Conductor Terminal",
         }),
       });
       const data = await res.json();

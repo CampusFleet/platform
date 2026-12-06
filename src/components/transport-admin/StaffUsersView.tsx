@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { authService } from "@/lib/auth-service";
-import { createUserId } from "@/lib/id";
 import { UserAccount, UserRole, Campus } from "@/lib/types";
 import { BookOpen, Briefcase, BusFront, GraduationCap, Plus, Search, Shield, ShieldCheck, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Sheet, Stat, useToast } from "@/components/ui";
@@ -169,18 +168,40 @@ export default function StaffUsersView({
       return;
     }
 
+    // Saved on the server first; the list only changes when the account really exists.
+    let res: Response;
+    let data: any = {};
+    try {
+      res = await fetch("/api/transport-admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: newUser.fullName,
+          email: newUser.email,
+          phone: newUser.phone,
+          role: newUser.role,
+          campusId: (newUser as any).campusId || "",
+        }),
+      });
+      data = await res.json().catch(() => ({}));
+    } catch {
+      toast("No connection. The account was not created.", { tone: "error" });
+      return;
+    }
+    if (!res.ok || !data.success) {
+      toast(data.error || "Could not create the account.", { tone: "error" });
+      return;
+    }
     const createdUser: UserAccount = {
-      id: createUserId(),
-      fullName: newUser.fullName,
-      email: newUser.email,
+      id: data.user.id,
+      fullName: data.user.fullName,
+      email: data.user.email,
       phone: newUser.phone,
-      role: newUser.role,
+      role: data.user.role,
       campus: newUser.campus,
-      provider: newUser.provider,
+      provider: "invited",
       createdAt: new Date().toISOString(),
     };
-
-    // Update in store and supabase
     const updated = [createdUser, ...users];
     (store as any).users = updated;
     (store as any).notify();
@@ -195,7 +216,7 @@ export default function StaffUsersView({
       campusId: store.getPrimaryCampus()?.id || "",
       provider: "Institutional SSO",
     });
-    toast(`Added ${createdUser.fullName} (${ROLE_LABELS[createdUser.role] ?? createdUser.role}).`, { tone: "success" });
+    toast(`Invited ${createdUser.fullName} (${ROLE_LABELS[createdUser.role] ?? createdUser.role}).`, { tone: "success" });
   };
 
   const roleOptions = [

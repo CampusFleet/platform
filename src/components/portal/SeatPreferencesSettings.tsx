@@ -72,7 +72,9 @@ export function SeatPreferencesSettings() {
         body: JSON.stringify({ rowPreference: row, positionPreference: pos }),
       });
       const d = await r.json().catch(() => ({}));
-      setMsg({ ok: Boolean(d.success), text: d.message || (d.success ? "Saved." : "Could not save.") });
+      setMsg({ ok: r.ok && Boolean(d.success), text: d.message || d.error || (r.ok && d.success ? "Saved." : "Could not save.") });
+    } catch {
+      setMsg({ ok: false, text: "No connection. Nothing was saved; try again." });
     } finally {
       setSaving(false);
     }
@@ -93,6 +95,8 @@ export function SeatPreferencesSettings() {
         setPartnerId("");
         await loadPartners();
       }
+    } catch {
+      setPartnerMsg({ ok: false, text: "No connection. Try again." });
     } finally {
       setBusy(null);
     }

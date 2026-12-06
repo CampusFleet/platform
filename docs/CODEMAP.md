@@ -892,3 +892,9 @@ Rules: `design.md` (WCAG 2.2 AA, 44 px targets, type scale with a 12 px floor, t
 - Maps: `TransitStudioToolbar`, `TransitStudioHub`, `TransitStudioPipeline`, `TransitStudioInspectors` (adds "Move to map centre" as a drag alternative), `TransitStudioDepotManager`, `useStudioDepots.ts`, `transitStudioRestZones.ts` (`deriveRestZonesFromDatabase`, re-exported from `TransitStudioMap`), `transitStudioUi.ts`.
   - `Feedback.tsx`: `FeedbackProvider` (in `src/app/layout.tsx`), `useToast()(message, { tone, action, durationMs })` (polite live region, above the bottom nav), `useConfirm()(opts) → Promise<boolean>` (destructive option). Use instead of `alert`/`confirm`.
 - Transport-manager helpers built on it: `transport-manager/bus-monitor/channel-health.tsx`.
+
+### Account actions (admin screens)
+- `src/lib/users/admin-actions.ts`: `InviteUserSchema`, `inviteUser` (pre-registers a `users` row by email, provider `invited`; first sign-in through `findOrCreateUser` picks up that role; only an admin may create `admin` / `transport_admin`; 409 on duplicate email; audit `USER_INVITED`), `StudentAccessSchema`, `setStudentTransportAccess` (`students.transport_access_suspended`, checked by every boarding strategy; 404 if no row; audit `STUDENT_ACCESS_SUSPENDED|RESTORED`).
+- `POST /api/transport-admin/users` (admin, transport admin) and `PATCH /api/transport-admin/students/[studentId]/access` (managers; `isSafeId`). Used by `StaffUsersView`, `AdminStaffView` ("Add user") and `StaffStudentsView` (Suspend/Restore, confirm first). Screens change only after the server succeeds.
+- `POST /api/staff/salary/admin/disburse`: `processed_by` now comes from the session (body value ignored); handler also checks the admin/transport admin role.
+- `resolveTrip` (`TransportAdminTripsShared.tsx`) returns `missing: { bus, route, shift }` and "Bus not set" / "Route not set" / "Not set" instead of borrowing the first record.

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AtSign, BarChart2, Image as ImageIcon, MapPin, MessageSquare, Plus, Send, X } from "lucide-react";
+import { AtSign, BarChart2, MapPin, MessageSquare, Plus, Send, X } from "lucide-react";
 import type { ChatTemplate } from "@/types/chat";
 import { Badge, IconButton, cn } from "@/components/ui";
 import { MENTION_ROLES } from "./chatFormat";
@@ -137,23 +137,7 @@ export function ChatComposer({
         <>
           <div className="fixed inset-0 z-20" aria-hidden onClick={onCloseAttachment} />
           <div className={cn(popover, "left-3 sm:left-4 w-64 p-1.5")} role="menu" aria-label="Attach">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onCloseAttachment();
-                fileInputRef.current?.click();
-              }}
-              className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span aria-hidden className="w-10 h-10 rounded-xl bg-subtle text-muted-foreground flex items-center justify-center">
-                <ImageIcon className="w-5 h-5" />
-              </span>
-              <span>
-                <span className="block text-sm font-semibold text-foreground">Photo or file</span>
-                <span className="block text-xs text-muted-foreground">Adds the file name to your message</span>
-              </span>
-            </button>
+            {/* "Photo or file" removed until uploads exist: it only pasted the file name into the text. */}
             <button
               type="button"
               role="menuitem"

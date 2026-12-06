@@ -19,6 +19,7 @@ import {
   PageHeader,
   Select,
   Sheet,
+  useConfirm,
   useToast,
 } from "@/components/ui";
 
@@ -87,10 +88,37 @@ export default function StaffStudentsView({
     loadDbClasses();
   }, []);
 
-  const handleToggleSuspension = (student: Student) => {
-    student.transportAccessSuspended = !student.transportAccessSuspended;
+  const confirm = useConfirm();
+  const handleToggleSuspension = async (student: Student) => {
+    const suspend = !student.transportAccessSuspended;
+    if (
+      suspend &&
+      !(await confirm({
+        title: `Suspend ${student.fullName}'s transport access?`,
+        message: "Their pass, QR and RFID card stop working at the bus door until you restore access.",
+        confirmLabel: "Suspend access",
+        destructive: true,
+      }))
+    )
+      return;
+    try {
+      const res = await fetch(`/api/transport-admin/students/${encodeURIComponent(student.id)}/access`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ suspended: suspend }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        toast(data.error || "Could not change transport access.", { tone: "error" });
+        return;
+      }
+    } catch {
+      toast("No connection. Transport access was not changed.", { tone: "error" });
+      return;
+    }
+    student.transportAccessSuspended = suspend;
     store.setCurrentUser(store.getCurrentUser()); // trigger notify
-    toast(`Transport access for ${student.fullName} ${student.transportAccessSuspended ? "suspended" : "restored"}.`, { tone: "success" });
+    toast(`Transport access for ${student.fullName} ${suspend ? "suspended" : "restored"}.`, { tone: "success" });
   };
 
   const handleOpenReassignModal = (student: Student) => {

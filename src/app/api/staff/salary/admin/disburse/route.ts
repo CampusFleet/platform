@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { decryptSensitiveField } from "@/lib/payroll-crypto";
 import { executeSalaryPayout } from "@/lib/razorpay-payouts";
+import { getSessionFromRequest } from "@/lib/jwt";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,12 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
+    // Who paid comes from the session, never from the request body.
+    const session = await getSessionFromRequest(req);
+    if (!session || !["admin", "transport_admin"].includes(session.role)) {
+      return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
+    }
+    const processedBy = session.fullName || session.email || session.userId;
     const body = await req.json();
     const {
       mode = "SINGLE", // "SINGLE" | "BATCH" | "SELECTED"
@@ -18,8 +25,7 @@ export async function POST(req: NextRequest) {
       staffIds = [],   // required for SELECTED
       frequencyFilter, // "DAILY" | "WEEKLY" | "MONTHLY" | "ALL" for BATCH
       cyclePeriod = new Date().toISOString().slice(0, 7), // e.g. "2026-11"
-      processedBy = "Transport Admin",
-    } = body;
+} = body;
 
     // 1. Fetch eligible staff and their decrypted credentials
     let targetStaffList: any[] = [];

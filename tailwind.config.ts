@@ -118,7 +118,7 @@ const config: Config = {
         xs: "2px",
       },
       borderRadius: {
-        lg: "hsl(var(--radius))",
+        lg: "var(--radius)", // was hsl(var(--radius)): invalid CSS, so rounded-lg had no effect
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },

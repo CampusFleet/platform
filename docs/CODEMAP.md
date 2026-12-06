@@ -880,7 +880,8 @@ Rules: `design.md` (WCAG 2.2 AA, 44 px targets, type scale with a 12 px floor, t
   - `SearchableDropdown` (default export re-exported as `SearchableDropdown`, `DropdownOption`).
 - Layers: header z-40, fullscreen maps z-[45], sheets/dialogs z-50, toasts z-[60]. Brand: violet `brand-50…950` (CSS variables `--brand-*`); ranking in `design.md`.
 - Skip link "Skip to content" (first focusable in `UnifiedAppHeader`) targets `#main`; every portal layout's main element has `id="main"`.
-- How to rewrite a screen: `docs/REDESIGN_BRIEF.md`.
+- How to rewrite a screen: `docs/REDESIGN_BRIEF.md`. Phone check: `node tools/mobile-check.mjs <url> <out.png> [width]` (headless Chrome, mobile emulation; prints scrollWidth and elements past the screen edge).
+- `common/ThemeToggle`: compact Light/Dark/System radio group (3 × 40 px; `showLabels` writes the words). Radius tokens: `rounded-lg` = `var(--radius)` (was invalid `hsl(var(--radius))`, so `rounded-lg/md/sm` drew square corners).
 
 ### Frontend files added by the redesign (Phase R, Dec 2026; original exports kept)
 - Shell: `common/header/` (`AppsMenu`, `ProfileMenu`, `NavDrawer`, `Avatar`, `menu-styles.ts`), `common/settings/` (`ProfileSection`, `AppearanceSection`, `NotificationsSection`, `PrivacySection`, `DataSection`, `DangerZoneSection`, `SettingRow`). `MobileBottomNav` shows at most 5 slots (4 + More sheet).

@@ -327,12 +327,12 @@ export default function LoginPage() {
 
       {/* Sign-in flow */}
       <div className="flex-1 flex flex-col w-full lg:w-1/2 min-w-0">
-        <header className="flex items-center justify-between px-4 sm:px-6 h-16">
-          <Link href="/" className="flex items-center gap-2 rounded-xl lg:invisible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span aria-hidden className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
+        <header className="flex items-center justify-between gap-3 px-4 sm:px-6 h-16 min-w-0">
+          <Link href="/" className="flex min-w-0 items-center gap-2 rounded-xl lg:invisible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span aria-hidden className="w-9 h-9 shrink-0 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
               <BusFront className="w-5 h-5" />
             </span>
-            <span className="text-lg font-bold text-foreground">
+            <span className="hidden min-[340px]:block truncate text-lg font-bold text-foreground">
               Campus<span className="text-primary">Fleet</span>
             </span>
           </Link>

@@ -771,7 +771,7 @@ export function SettingsView() {
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center justify-between">
                       <span>University Student ID</span>
-                      <span className="text-[10px] text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/40 px-2 py-0.5 rounded border border-green-200 dark:border-green-800">
+                      <span className="text-xs text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/40 px-2 py-0.5 rounded border border-green-200 dark:border-green-800">
                         College ERP ID
                       </span>
                     </label>
@@ -1061,7 +1061,7 @@ export function SettingsView() {
                   onClick={() => setTheme('light')}
                   className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors ${
                     theme === 'light' 
-                      ? 'bg-white dark:bg-gray-800 text-blue-600 shadow-sm' 
+                      ? 'bg-white dark:bg-gray-800 text-brand-600 shadow-sm' 
                       : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
@@ -1071,7 +1071,7 @@ export function SettingsView() {
                   onClick={() => setTheme('dark')}
                   className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors ${
                     theme === 'dark' 
-                      ? 'bg-white dark:bg-gray-800 text-blue-600 shadow-sm' 
+                      ? 'bg-white dark:bg-gray-800 text-brand-600 shadow-sm' 
                       : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
@@ -1081,7 +1081,7 @@ export function SettingsView() {
                   onClick={() => setTheme('system')}
                   className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors ${
                     theme === 'system' 
-                      ? 'bg-white dark:bg-gray-800 text-blue-600 shadow-sm' 
+                      ? 'bg-white dark:bg-gray-800 text-brand-600 shadow-sm' 
                       : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
@@ -1230,24 +1230,24 @@ export function SettingsView() {
                           onClick={() => handleSetNavStyle("top")}
                           className={`w-full text-left flex items-center justify-between px-4 py-2.5 text-sm transition-colors ${
                             navStyle === "top"
-                              ? "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium"
+                              ? "bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 font-medium"
                               : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
                           }`}
                         >
                           <span>Top Nav</span>
-                          {navStyle === "top" && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+                          {navStyle === "top" && <Check className="w-4 h-4 text-brand-600 dark:text-brand-400" />}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleSetNavStyle("side")}
                           className={`w-full text-left flex items-center justify-between px-4 py-2.5 text-sm transition-colors ${
                             navStyle === "side"
-                              ? "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium"
+                              ? "bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 font-medium"
                               : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
                           }`}
                         >
                           <span>Side Nav</span>
-                          {navStyle === "side" && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+                          {navStyle === "side" && <Check className="w-4 h-4 text-brand-600 dark:text-brand-400" />}
                         </button>
                       </div>
                     </div>
@@ -1483,7 +1483,7 @@ export function SettingsView() {
                       To confirm, type <span className="font-bold text-rose-600 dark:text-rose-400">DELETE</span> below:
                     </label>
                     {deleteConfirmation.trim().toUpperCase() === "DELETE" && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                         <Check className="w-3.5 h-3.5" /> Confirmed
                       </span>
                     )}

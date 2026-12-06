@@ -81,7 +81,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="pt-2">
             <Link
               href={targetPortal}
-              className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-xs shadow-lg transition-all"
+              className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-500 font-bold text-xs shadow-lg transition-all"
             >
               <span>{targetLabel}</span>
               <ArrowRight className="w-4 h-4" />

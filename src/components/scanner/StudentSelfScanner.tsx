@@ -219,7 +219,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
     }>
       {!fullScreenMode && (
         <>
-          <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-black text-lg">
+          <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 font-black text-lg">
             <QrCode className="w-6 h-6" />
             Self-Boarding Attendance Scanner
           </div>
@@ -252,10 +252,10 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
           </button>
         </div>
       ) : isProcessing ? (
-        <div className={`p-10 flex flex-col items-center gap-4 text-blue-400 ${fullScreenMode ? 'absolute z-10 bg-black/75 rounded-3xl backdrop-blur-xl border border-white/10 shadow-2xl' : ''}`}>
-          <RefreshCw className="w-12 h-12 animate-spin text-blue-400" />
+        <div className={`p-10 flex flex-col items-center gap-4 text-brand-400 ${fullScreenMode ? 'absolute z-10 bg-black/75 rounded-3xl backdrop-blur-xl border border-white/10 shadow-2xl' : ''}`}>
+          <RefreshCw className="w-12 h-12 animate-spin text-brand-400" />
           <div className="text-base font-black text-white">Verifying QR Code...</div>
-          <div className="text-xs text-blue-300/80 font-medium animate-pulse">Checking cryptographic proof & marking attendance...</div>
+          <div className="text-xs text-brand-300/80 font-medium animate-pulse">Checking cryptographic proof & marking attendance...</div>
         </div>
       ) : (
         <div className={fullScreenMode ? "absolute inset-0 w-full h-full bg-black z-0" : "relative w-full aspect-[4/3] bg-black rounded-2xl overflow-hidden border-2 border-gray-200 dark:border-gray-700 shadow-inner"}>
@@ -267,7 +267,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
               <CameraOff className="w-10 h-10 text-gray-400 mb-4" />
               <button 
                 onClick={startCamera}
-                className="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-2xl shadow-lg transition-transform active:scale-95 flex items-center gap-2"
+                className="px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white font-black rounded-2xl shadow-lg transition-transform active:scale-95 flex items-center gap-2"
               >
                 <Camera className="w-4 h-4" />
                 Tap to Start Camera
@@ -276,21 +276,21 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
           )}
 
           {isActive && (
-            <div className={`absolute pointer-events-none border-2 border-blue-500/30 rounded-3xl z-10 ${fullScreenMode ? 'inset-10' : 'inset-0 m-6'}`}>
-              <div className="absolute top-0 left-0 w-10 h-10 border-t-4 border-l-4 border-blue-500 rounded-tl-2xl -m-[2px]" />
-              <div className="absolute top-0 right-0 w-10 h-10 border-t-4 border-r-4 border-blue-500 rounded-tr-2xl -m-[2px]" />
-              <div className="absolute bottom-0 left-0 w-10 h-10 border-b-4 border-l-4 border-blue-500 rounded-bl-2xl -m-[2px]" />
-              <div className="absolute bottom-0 right-0 w-10 h-10 border-b-4 border-r-4 border-blue-500 rounded-br-2xl -m-[2px]" />
+            <div className={`absolute pointer-events-none border-2 border-brand-500/30 rounded-3xl z-10 ${fullScreenMode ? 'inset-10' : 'inset-0 m-6'}`}>
+              <div className="absolute top-0 left-0 w-10 h-10 border-t-4 border-l-4 border-brand-500 rounded-tl-2xl -m-[2px]" />
+              <div className="absolute top-0 right-0 w-10 h-10 border-t-4 border-r-4 border-brand-500 rounded-tr-2xl -m-[2px]" />
+              <div className="absolute bottom-0 left-0 w-10 h-10 border-b-4 border-l-4 border-brand-500 rounded-bl-2xl -m-[2px]" />
+              <div className="absolute bottom-0 right-0 w-10 h-10 border-b-4 border-r-4 border-brand-500 rounded-br-2xl -m-[2px]" />
               
               {/* Animated laser scan line */}
-              <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-blue-400 to-transparent shadow-[0_0_8px_#3b82f6] animate-[pulse_2s_ease-in-out_infinite]" />
+              <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-brand-400 to-transparent shadow-[0_0_8px_#3b82f6] animate-[pulse_2s_ease-in-out_infinite]" />
             </div>
           )}
           
           {fullScreenMode && (
             <div className="absolute top-6 left-0 w-full flex justify-center z-20 px-6">
                <div className="flex items-center gap-2 text-white bg-black/60 backdrop-blur-xl border border-white/10 px-5 py-2.5 rounded-2xl shadow-xl font-black text-xs uppercase tracking-wider">
-                 <QrCode className="w-4 h-4 text-blue-400" />
+                 <QrCode className="w-4 h-4 text-brand-400" />
                  Scan Bus QR to Mark Attendance
                </div>
             </div>
@@ -300,7 +300,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
 
       {!fullScreenMode && (
         <div className="flex items-center gap-2 text-[10px] font-mono text-gray-400 bg-gray-50 dark:bg-gray-800 px-3 py-1.5 rounded-lg w-full justify-center">
-          <MapPin className="w-3 h-3 text-blue-400" />
+          <MapPin className="w-3 h-3 text-brand-400" />
           Zero-RFID Dynamic QR Attendance Ready
         </div>
       )}

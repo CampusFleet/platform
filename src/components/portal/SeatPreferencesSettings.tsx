@@ -145,7 +145,7 @@ export function SeatPreferencesSettings() {
             ) : (
               <>
                 {incoming.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between gap-2 min-w-0 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40">
+                  <div key={r.id} className="flex items-center justify-between gap-2 min-w-0 p-3 rounded-xl bg-brand-50 dark:bg-brand-950/40">
                     <p className="text-sm min-w-0 truncate"><strong>{r.sender_name || "A classmate"}</strong> wants to sit with you.</p>
                     <div className="flex gap-1.5 shrink-0">
                       <Button size="sm" variant="success" loading={busy === "ACCEPT_REQUEST"} onClick={() => partnerAction("ACCEPT_REQUEST", { requestId: r.id })}>Accept</Button>

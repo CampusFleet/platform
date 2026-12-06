@@ -111,8 +111,8 @@ export default function ShowQRPage() {
 
         <div className="bg-white dark:bg-gray-800/80 rounded-[2rem] p-6 sm:p-8 shadow-2xl border border-gray-200 dark:border-gray-800/60 flex flex-col items-center text-center space-y-5 w-full">
           <div className="flex items-center justify-between w-full gap-2">
-            <div className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">Your boarding pass</div>
-            <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
+            <div className="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">Your boarding pass</div>
+            <div className="flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>LIVE</span>
             </div>
@@ -123,7 +123,7 @@ export default function ShowQRPage() {
               {safePhotoUrl && !photoError ? (
                 <img src={safePhotoUrl} alt={studentName} className="w-full h-full object-cover" onError={() => setPhotoError(true)} />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black text-xl">
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-brand-600 to-brand-700 text-white font-black text-xl">
                   {studentName.slice(0, 2).toUpperCase()}
                 </div>
               )}
@@ -142,21 +142,21 @@ export default function ShowQRPage() {
                 <span>{passError}</span>
               </div>
             ) : (
-              <div className="w-7 h-7 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+              <div className="w-7 h-7 rounded-full border-2 border-brand-600 border-t-transparent animate-spin" />
             )}
           </div>
 
           {pass && (
             <div className="w-full space-y-1.5">
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                <RefreshCw className="w-3 h-3 text-blue-500" />
+              <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">
+                <RefreshCw className="w-3 h-3 text-brand-500" />
                 <span>
-                  Refreshes in <strong className="font-mono text-blue-600 dark:text-blue-400">{secondsRemaining}s</strong>
+                  Refreshes in <strong className="font-mono text-brand-600 dark:text-brand-400">{secondsRemaining}s</strong>
                 </span>
               </div>
               <div className="w-full h-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-blue-500 transition-all duration-1000 ease-linear rounded-full"
+                  className="h-full bg-brand-500 transition-all duration-1000 ease-linear rounded-full"
                   style={{ width: `${Math.min(100, (secondsRemaining / 60) * 100)}%` }}
                 />
               </div>
@@ -165,10 +165,10 @@ export default function ShowQRPage() {
 
           <div className="space-y-1 min-w-0 w-full">
             <div className="text-xl font-black tracking-tight text-gray-900 dark:text-white truncate">{studentName}</div>
-            <div className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 truncate">STUDENT ID: {studentIdCode}</div>
+            <div className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400 truncate">STUDENT ID: {studentIdCode}</div>
           </div>
 
-          <p className="text-[11px] font-bold text-gray-400 max-w-[240px] leading-relaxed">
+          <p className="text-xs font-bold text-gray-400 max-w-[240px] leading-relaxed">
             Show this screen to the conductor. The code changes every minute, so screenshots stop working.
           </p>
         </div>

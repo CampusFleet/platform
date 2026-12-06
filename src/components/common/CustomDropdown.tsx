@@ -163,7 +163,7 @@ export function CustomDropdown({
                   <div className="flex flex-col min-w-0 pr-2">
                     <span className="truncate">{optLabel}</span>
                     {optSub && (
-                      <span className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5 truncate">
+                      <span className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">
                         {optSub}
                       </span>
                     )}

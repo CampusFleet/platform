@@ -44,13 +44,13 @@ export function HubDashboardView({ title, subtitle, modules, headerRight }: HubD
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 border border-gray-100 dark:border-gray-800 rounded-md text-gray-600 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  <div className="p-2 border border-gray-100 dark:border-gray-800 rounded-md text-gray-600 dark:text-gray-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                     <Icon className="w-5 h-5" />
                   </div>
                   <div className="flex items-center gap-2">
                     {mod.badge && (
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
-                        mod.badgeColor || "bg-blue-500/10 text-blue-600 border border-blue-500/20"
+                      <span className={`px-2 py-0.5 rounded text-xs font-black uppercase tracking-wider ${
+                        mod.badgeColor || "bg-brand-500/10 text-brand-600 border border-brand-500/20"
                       }`}>
                         {mod.badge}
                       </span>

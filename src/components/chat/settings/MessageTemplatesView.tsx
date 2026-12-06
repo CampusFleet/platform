@@ -77,7 +77,7 @@ export function MessageTemplatesView({
                     <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                       {tpl.title}
                     </span>
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
                       {tpl.useIn || "All chats"}
                     </span>
                   </div>

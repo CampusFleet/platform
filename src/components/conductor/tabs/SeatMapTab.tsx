@@ -153,7 +153,7 @@ export function SeatMapTab({
           seatData.isBoarded
             ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30 ring-2 ring-emerald-500/30"
             : seatData.isConfirmed
-            ? "bg-blue-600 border-blue-500 text-white shadow-blue-600/30"
+            ? "bg-brand-600 border-brand-500 text-white shadow-brand-600/30"
             : isTeacherReserved
             ? "bg-purple-950/40 border-purple-800 text-purple-300"
             : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-white"
@@ -193,7 +193,7 @@ export function SeatMapTab({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="font-black text-lg text-white flex items-center gap-2">
-              <LayoutGrid className="w-5 h-5 text-blue-400" />
+              <LayoutGrid className="w-5 h-5 text-brand-400" />
               <span>Interactive Visual Cabin Floorplan</span>
             </h3>
             <p className="text-xs text-zinc-400 mt-0.5">
@@ -208,7 +208,7 @@ export function SeatMapTab({
               <span className="text-zinc-200">Boarded ({boardedCount})</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-md bg-blue-600 shadow-sm shadow-blue-500/40" />
+              <div className="w-3 h-3 rounded-md bg-brand-600 shadow-sm shadow-brand-500/40" />
               <span className="text-zinc-200">Awaiting ({pendingCount})</span>
             </div>
             <div className="flex items-center gap-1.5">

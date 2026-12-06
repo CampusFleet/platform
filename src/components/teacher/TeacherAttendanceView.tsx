@@ -169,15 +169,15 @@ export default function TeacherAttendanceView({
           {/* Quick Metrics */}
           <div className="flex items-center gap-2 self-start sm:self-center">
             <div className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-800 text-center">
-              <span className="text-[10px] text-slate-400 font-bold block uppercase">Total</span>
+              <span className="text-xs text-slate-400 font-bold block uppercase">Total</span>
               <span className="text-base font-black text-slate-900 dark:text-white">{stats.total}</span>
             </div>
             <div className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 text-center">
-              <span className="text-[10px] text-emerald-600 font-bold block uppercase">Present</span>
+              <span className="text-xs text-emerald-600 font-bold block uppercase">Present</span>
               <span className="text-base font-black text-emerald-700 dark:text-emerald-300">{stats.present}</span>
             </div>
             <div className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 text-center">
-              <span className="text-[10px] text-rose-600 font-bold block uppercase">Absent</span>
+              <span className="text-xs text-rose-600 font-bold block uppercase">Absent</span>
               <span className="text-base font-black text-rose-700 dark:text-rose-300">{stats.absent}</span>
             </div>
           </div>
@@ -209,7 +209,7 @@ export default function TeacherAttendanceView({
                   onClick={() => setSelectedClassId(c.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                     selectedClassId === c.id
-                      ? "bg-indigo-600 text-white"
+                      ? "bg-brand-600 text-white"
                       : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-200"
                   }`}
                 >
@@ -264,7 +264,7 @@ export default function TeacherAttendanceView({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search student or bus..."
-                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
                 />
                 {searchQuery && (
                   <button
@@ -296,7 +296,7 @@ export default function TeacherAttendanceView({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-zinc-800/50 border-b border-slate-200 dark:border-zinc-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr className="bg-slate-50 dark:bg-zinc-800/50 border-b border-slate-200 dark:border-zinc-800 text-xs font-bold text-slate-500 uppercase tracking-wider">
                     <th className="py-3 px-4">Student</th>
                     <th className="py-3 px-4">Class Section</th>
                     <th className="py-3 px-4">Assigned Stop</th>
@@ -324,7 +324,7 @@ export default function TeacherAttendanceView({
                               <div className="font-bold text-slate-900 dark:text-white">
                                 {student.name}
                               </div>
-                              <div className="text-[10px] text-slate-400 truncate max-w-[150px]">
+                              <div className="text-xs text-slate-400 truncate max-w-[150px]">
                                 {student.email || student.phone || "Student Commuter"}
                               </div>
                             </div>
@@ -344,7 +344,7 @@ export default function TeacherAttendanceView({
 
                         <td className="py-3.5 px-4">
                           {student.busNumber ? (
-                            <span className="inline-flex items-center gap-1 font-bold text-indigo-700 dark:text-indigo-300">
+                            <span className="inline-flex items-center gap-1 font-bold text-brand-700 dark:text-brand-300">
                               <BusFront className="w-3.5 h-3.5" />
                               {student.busNumber}
                             </span>
@@ -353,7 +353,7 @@ export default function TeacherAttendanceView({
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">
+                        <td className="py-3.5 px-4 text-slate-500 font-mono text-xs">
                           {student.boardedAt
                             ? new Date(student.boardedAt).toLocaleTimeString([], {
                                 hour: "2-digit",
@@ -364,12 +364,12 @@ export default function TeacherAttendanceView({
 
                         <td className="py-3.5 px-4 text-right">
                           {isBoarded ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200">
                               <CheckCircle2 className="w-3 h-3" />
                               Boarded / Present
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
                               <XCircle className="w-3 h-3" />
                               Not Boarded
                             </span>

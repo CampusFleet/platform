@@ -91,8 +91,8 @@ export function BusRosterTab({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {r.boardedAt && <span className="text-[11px] text-gray-500">Boarded {fmtTime(r.boardedAt)}</span>}
-                {r.lastSeenAt && <span className="text-[11px] text-emerald-600">Seen {fmtTime(r.lastSeenAt)}</span>}
+                {r.boardedAt && <span className="text-xs text-gray-500">Boarded {fmtTime(r.boardedAt)}</span>}
+                {r.lastSeenAt && <span className="text-xs text-emerald-600">Seen {fmtTime(r.lastSeenAt)}</span>}
                 <Badge
                   tone={
                     r.status === "BOARDED"

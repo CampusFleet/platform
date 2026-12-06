@@ -382,11 +382,11 @@ function formatTimeAgo(isoString?: string | null): string {
           <Radio className="w-4 h-4" />
           <span>RFID Smart Cards</span>
         </Link>
-        <div className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm transition-all">
+        <div className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black bg-white dark:bg-gray-900 text-brand-600 dark:text-brand-400 shadow-sm transition-all">
           <Cpu className="w-4 h-4" />
           <span>ESP32 Bus Readers</span>
           {validUnmappedDevices.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black animate-pulse">
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-black animate-pulse">
               {validUnmappedDevices.length} New
             </span>
           )}
@@ -397,7 +397,7 @@ function formatTimeAgo(isoString?: string | null): string {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-500/20">
+            <div className="p-2.5 rounded-2xl bg-brand-600 text-white shadow-md shadow-brand-500/20">
               <Cpu className="w-5 h-5" />
             </div>
             <div>
@@ -434,7 +434,7 @@ function formatTimeAgo(isoString?: string | null): string {
                       ? `Offline: Bus ${activeBusNumber}`
                       : "ESP32 Standby (Offline)")}
               </span>
-              <span className="text-[10px] text-gray-400 font-mono">
+              <span className="text-xs text-gray-400 font-mono">
                 {hardwareStatus?.deviceId
                   ? `ID: ${hardwareStatus.deviceId} • ${isHardwareActive ? "Active now" : `Last seen ${formatTimeAgo(hardwareStatus.lastSeen)}`}`
                   : "Waiting for signal..."}
@@ -457,7 +457,7 @@ function formatTimeAgo(isoString?: string | null): string {
 
           <button
             onClick={() => setManualModalOpen(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all active:scale-95"
+            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-xs font-bold shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all active:scale-95"
           >
             <Plus className="w-4 h-4" />
             <span>Enter MAC/ID</span>
@@ -512,7 +512,7 @@ function formatTimeAgo(isoString?: string | null): string {
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
               placeholder="Search MAC, bus number, reg..."
-              className="w-full text-xs pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white"
+              className="w-full text-xs pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
             />
           </div>
         </div>
@@ -521,7 +521,7 @@ function formatTimeAgo(isoString?: string | null): string {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-gray-50/70 dark:bg-gray-800/50 text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
+              <tr className="bg-gray-50/70 dark:bg-gray-800/50 text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
                 <th className="p-3.5">ESP32 Device ID / MAC</th>
                 <th className="p-3.5">Status</th>
                 <th className="p-3.5">Assigned Bus</th>
@@ -552,10 +552,10 @@ function formatTimeAgo(isoString?: string | null): string {
 
                     {/* Status */}
                     <td className="p-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 text-[10px] font-black uppercase tracking-wider">
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 text-xs font-black uppercase tracking-wider">
                         New ESP32 • Pending
                       </span>
-                      <div className="text-[10px] text-gray-400 mt-0.5 font-medium">
+                      <div className="text-xs text-gray-400 mt-0.5 font-medium">
                         <span suppressHydrationWarning>
                           {mounted && device.detectedAt
                             ? new Date(device.detectedAt).toLocaleTimeString([], {
@@ -566,7 +566,7 @@ function formatTimeAgo(isoString?: string | null): string {
                             : "--:--:--"}
                         </span>
                         {device.lastCardUid && (
-                          <span className="ml-1 text-[9px] text-gray-400 font-mono">
+                          <span className="ml-1 text-xs text-gray-400 font-mono">
                             (Card: {device.lastCardUid})
                           </span>
                         )}
@@ -586,7 +586,7 @@ function formatTimeAgo(isoString?: string | null): string {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => handleOpenAssignModal(device.deviceId)}
-                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                          className="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
                         >
                           <BusIcon className="w-3.5 h-3.5" />
                           <span>Assign Bus</span>
@@ -623,8 +623,8 @@ function formatTimeAgo(isoString?: string | null): string {
                     >
                       {/* Paired Device ID */}
                       <td className="p-3.5">
-                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-900/40 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-100 font-mono font-black text-xs">
-                          <Cpu className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-900/40 border border-brand-200 dark:border-brand-800 text-brand-900 dark:text-brand-100 font-mono font-black text-xs">
+                          <Cpu className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
                           <span>{bus.rfidDeviceId}</span>
                         </div>
                       </td>
@@ -632,18 +632,18 @@ function formatTimeAgo(isoString?: string | null): string {
                       {/* Status */}
                       <td className="p-3.5">
                         {isReportingLive ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-xs font-black uppercase tracking-wider inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                             Live Active
                           </span>
                         ) : (
                           <div className="flex flex-col">
-                            <span className="px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 w-fit">
+                            <span className="px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 w-fit">
                               <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
                               Offline / Standby
                             </span>
                             {hardwareStatus?.busId === bus.id && hardwareStatus?.lastSeen && (
-                              <span className="text-[9px] text-gray-400 mt-0.5 font-medium">
+                              <span className="text-xs text-gray-400 mt-0.5 font-medium">
                                 Last seen {formatTimeAgo(hardwareStatus.lastSeen)}
                               </span>
                             )}
@@ -656,7 +656,7 @@ function formatTimeAgo(isoString?: string | null): string {
                         <div className="font-black text-gray-900 dark:text-white text-xs">
                           Bus {bus.busNumber}
                         </div>
-                        <div className="text-[10px] text-gray-400">
+                        <div className="text-xs text-gray-400">
                           {bus.model || "Standard Bus"}
                         </div>
                       </td>
@@ -726,7 +726,7 @@ function formatTimeAgo(isoString?: string | null): string {
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400">
+                <div className="p-2 rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
                   <BusIcon className="w-5 h-5" />
                 </div>
                 <div>
@@ -758,7 +758,7 @@ function formatTimeAgo(isoString?: string | null): string {
                   value={busSearchInput}
                   onChange={(e) => setBusSearchInput(e.target.value)}
                   placeholder="Type bus number, registration, model..."
-                  className="w-full text-xs pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white"
+                  className="w-full text-xs pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
                 />
               </div>
             </div>
@@ -780,7 +780,7 @@ function formatTimeAgo(isoString?: string | null): string {
                       onClick={() => setSelectedBusForAssign(b)}
                       className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                         isSelected
-                          ? "bg-blue-50 dark:bg-blue-900/30 border-blue-500 shadow-sm"
+                          ? "bg-brand-50 dark:bg-brand-900/30 border-brand-500 shadow-sm"
                           : "bg-white dark:bg-gray-800/60 border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750"
                       }`}
                     >
@@ -788,7 +788,7 @@ function formatTimeAgo(isoString?: string | null): string {
                         <div
                           className={`p-2 rounded-xl ${
                             isSelected
-                              ? "bg-blue-600 text-white"
+                              ? "bg-brand-600 text-white"
                               : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
                           }`}
                         >
@@ -798,7 +798,7 @@ function formatTimeAgo(isoString?: string | null): string {
                           <div className="font-black text-xs text-gray-900 dark:text-white">
                             {b.busNumber}
                           </div>
-                          <div className="text-[10px] text-gray-400">
+                          <div className="text-xs text-gray-400">
                             {b.registrationNo} • {b.capacity} Seats ({b.model})
                           </div>
                         </div>
@@ -806,15 +806,15 @@ function formatTimeAgo(isoString?: string | null): string {
 
                       <div className="text-right">
                         {alreadyHasReader ? (
-                          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800">
+                          <span className="text-xs text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800">
                             Replaces [{b.rfidDeviceId}]
                           </span>
                         ) : isSelected ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-black text-blue-600 dark:text-blue-400">
+                          <span className="inline-flex items-center gap-1 text-xs font-black text-brand-600 dark:text-brand-400">
                             <Check className="w-3.5 h-3.5" /> Selected
                           </span>
                         ) : (
-                          <span className="text-[10px] text-gray-400">
+                          <span className="text-xs text-gray-400">
                             Available
                           </span>
                         )}
@@ -844,7 +844,7 @@ function formatTimeAgo(isoString?: string | null): string {
                 type="button"
                 onClick={handleConfirmAssign}
                 disabled={isSubmitting || !selectedBusForAssign}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -882,7 +882,7 @@ function formatTimeAgo(isoString?: string | null): string {
                 value={manualDeviceInput}
                 onChange={(e) => setManualDeviceInput(e.target.value)}
                 placeholder="e.g. 24:6F:28:AB:12:CD or ESP32-GATE-01"
-                className="w-full text-sm font-mono font-bold tracking-wider px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full text-sm font-mono font-bold tracking-wider px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -896,7 +896,7 @@ function formatTimeAgo(isoString?: string | null): string {
               <button
                 type="button"
                 onClick={handleConfirmManualDevice}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Next: Select Bus</span>
                 <ArrowRight className="w-3.5 h-3.5" />

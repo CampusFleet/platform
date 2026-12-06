@@ -37,8 +37,8 @@ export function GateOccupancyCard({ busId, capacity }: { busId: number; capacity
   if (!occ) return null;
   return (
     <div className="grid grid-cols-3 gap-2">
-      <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">
+      <div className="p-3 rounded-2xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900">
+        <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-brand-700 dark:text-brand-300">
           <Users className="w-3.5 h-3.5" /> Onboard (cameras)
         </div>
         <div className="text-2xl font-black font-mono text-slate-900 dark:text-white">
@@ -47,13 +47,13 @@ export function GateOccupancyCard({ busId, capacity }: { busId: number; capacity
         </div>
       </div>
       <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+        <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-amber-700 dark:text-amber-300">
           <Footprints className="w-3.5 h-3.5" /> Stepped out
         </div>
         <div className="text-2xl font-black font-mono text-slate-900 dark:text-white">{occ.roaming}</div>
       </div>
       <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
+        <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-rose-700 dark:text-rose-300">
           <ShieldAlert className="w-3.5 h-3.5" /> Unregistered
         </div>
         <div className="text-2xl font-black font-mono text-slate-900 dark:text-white">{occ.unregisteredOnboard}</div>

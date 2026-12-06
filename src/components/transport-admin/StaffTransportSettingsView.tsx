@@ -163,7 +163,7 @@ export default function StaffTransportSettingsView() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <RefreshCw className="w-6 h-6 animate-spin text-blue-500" />
+        <RefreshCw className="w-6 h-6 animate-spin text-brand-500" />
         <span className="ml-3 text-sm text-gray-500">Loading transport settings...</span>
       </div>
     );
@@ -227,7 +227,7 @@ export default function StaffTransportSettingsView() {
         {/* ─── Card 0: Multi-Lock Attendance & Gate Validation Policy ─── */}
         <div className="lg:col-span-2">
           <SettingsCard
-            icon={<ScanFace className="w-5 h-5 text-indigo-600" />}
+            icon={<ScanFace className="w-5 h-5 text-brand-600" />}
             title="Institutional Gate Validation Locks"
             description="Configure active commuter validation locks independently. All enabled locks operate in parallel across fleet vehicles with real-time biometric and NFC deduplication."
           >
@@ -235,14 +235,14 @@ export default function StaffTransportSettingsView() {
               {/* Header Status Strip */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/80 border border-gray-200 dark:border-zinc-800">
                 <div className="flex items-center gap-2.5">
-                  <div className={`w-2.5 h-2.5 rounded-full ${activeLocksCount > 1 ? "bg-emerald-500 animate-pulse" : "bg-blue-500"}`} />
+                  <div className={`w-2.5 h-2.5 rounded-full ${activeLocksCount > 1 ? "bg-emerald-500 animate-pulse" : "bg-brand-500"}`} />
                   <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-white uppercase tracking-wider">
                     {activeLocksCount} of 4 Gate Locks Active
                   </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                  <span className={`px-2 py-0.5 rounded text-xs font-black uppercase tracking-wider ${
                     activeLocksCount > 1
                       ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                      : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                      : "bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20"
                   }`}>
                     {activeLocksCount > 1 ? "Parallel Concurrency Mode" : "Single Gate Enforcement"}
                   </span>
@@ -261,7 +261,7 @@ export default function StaffTransportSettingsView() {
                   onClick={() => toggleLock("faceId")}
                   className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer select-none ${
                     currentLocks.faceId
-                      ? "border-indigo-500/40 bg-indigo-50/40 dark:bg-indigo-950/20 shadow-xs"
+                      ? "border-brand-500/40 bg-brand-50/40 dark:bg-brand-950/20 shadow-xs"
                       : "border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 opacity-70 hover:opacity-100 hover:border-gray-300 dark:hover:border-zinc-700"
                   }`}
                 >
@@ -269,7 +269,7 @@ export default function StaffTransportSettingsView() {
                     <div className="flex items-start sm:items-center gap-3.5">
                       <div className={`p-3 rounded-xl shrink-0 transition-colors ${
                         currentLocks.faceId
-                          ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30"
+                          ? "bg-brand-600 text-white shadow-sm shadow-brand-500/30"
                           : "bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-gray-500"
                       }`}>
                         <ScanFace className="w-5 h-5" />
@@ -279,10 +279,10 @@ export default function StaffTransportSettingsView() {
                           <span className="text-sm font-black text-gray-900 dark:text-white">
                             Autonomous Face ID Biometrics
                           </span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                          <span className="px-2 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
                             Recommended
                           </span>
-                          <span className="px-1.5 py-0.2 text-[10px] font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
+                          <span className="px-1.5 py-0.2 text-xs font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
                             MobileFaceNet ONNX
                           </span>
                         </div>
@@ -293,8 +293,8 @@ export default function StaffTransportSettingsView() {
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className={`text-[11px] font-black uppercase tracking-wider hidden sm:inline ${
-                        currentLocks.faceId ? "text-indigo-600 dark:text-indigo-400" : "text-gray-400 dark:text-zinc-500"
+                      <span className={`text-xs font-black uppercase tracking-wider hidden sm:inline ${
+                        currentLocks.faceId ? "text-brand-600 dark:text-brand-400" : "text-gray-400 dark:text-zinc-500"
                       }`}>
                         {currentLocks.faceId ? "Active" : "Disabled"}
                       </span>
@@ -307,7 +307,7 @@ export default function StaffTransportSettingsView() {
                           toggleLock("faceId");
                         }}
                         className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${
-                          currentLocks.faceId ? "bg-indigo-600" : "bg-gray-300 dark:bg-zinc-700"
+                          currentLocks.faceId ? "bg-brand-600" : "bg-gray-300 dark:bg-zinc-700"
                         }`}
                       >
                         <span
@@ -325,7 +325,7 @@ export default function StaffTransportSettingsView() {
                   onClick={() => toggleLock("dynamicQr")}
                   className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer select-none ${
                     currentLocks.dynamicQr
-                      ? "border-blue-500/40 bg-blue-50/40 dark:bg-blue-950/20 shadow-xs"
+                      ? "border-brand-500/40 bg-brand-50/40 dark:bg-brand-950/20 shadow-xs"
                       : "border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 opacity-70 hover:opacity-100 hover:border-gray-300 dark:hover:border-zinc-700"
                   }`}
                 >
@@ -333,7 +333,7 @@ export default function StaffTransportSettingsView() {
                     <div className="flex items-start sm:items-center gap-3.5">
                       <div className={`p-3 rounded-xl shrink-0 transition-colors ${
                         currentLocks.dynamicQr
-                          ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
+                          ? "bg-brand-600 text-white shadow-sm shadow-brand-500/30"
                           : "bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-gray-500"
                       }`}>
                         <QrCode className="w-5 h-5" />
@@ -343,7 +343,7 @@ export default function StaffTransportSettingsView() {
                           <span className="text-sm font-black text-gray-900 dark:text-white">
                             Dynamic Rotating QR Code Pass
                           </span>
-                          <span className="px-1.5 py-0.2 text-[10px] font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
+                          <span className="px-1.5 py-0.2 text-xs font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
                             HMAC-SHA256 • 60s
                           </span>
                         </div>
@@ -354,8 +354,8 @@ export default function StaffTransportSettingsView() {
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className={`text-[11px] font-black uppercase tracking-wider hidden sm:inline ${
-                        currentLocks.dynamicQr ? "text-blue-600 dark:text-blue-400" : "text-gray-400 dark:text-zinc-500"
+                      <span className={`text-xs font-black uppercase tracking-wider hidden sm:inline ${
+                        currentLocks.dynamicQr ? "text-brand-600 dark:text-brand-400" : "text-gray-400 dark:text-zinc-500"
                       }`}>
                         {currentLocks.dynamicQr ? "Active" : "Disabled"}
                       </span>
@@ -368,7 +368,7 @@ export default function StaffTransportSettingsView() {
                           toggleLock("dynamicQr");
                         }}
                         className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${
-                          currentLocks.dynamicQr ? "bg-blue-600" : "bg-gray-300 dark:bg-zinc-700"
+                          currentLocks.dynamicQr ? "bg-brand-600" : "bg-gray-300 dark:bg-zinc-700"
                         }`}
                       >
                         <span
@@ -404,7 +404,7 @@ export default function StaffTransportSettingsView() {
                           <span className="text-sm font-black text-gray-900 dark:text-white">
                             Contactless RFID Smart Cards
                           </span>
-                          <span className="px-1.5 py-0.2 text-[10px] font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
+                          <span className="px-1.5 py-0.2 text-xs font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
                             MIFARE Classic 1K / NFC
                           </span>
                         </div>
@@ -415,7 +415,7 @@ export default function StaffTransportSettingsView() {
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className={`text-[11px] font-black uppercase tracking-wider hidden sm:inline ${
+                      <span className={`text-xs font-black uppercase tracking-wider hidden sm:inline ${
                         currentLocks.rfid ? "text-purple-600 dark:text-purple-400" : "text-gray-400 dark:text-zinc-500"
                       }`}>
                         {currentLocks.rfid ? "Active" : "Disabled"}
@@ -465,7 +465,7 @@ export default function StaffTransportSettingsView() {
                           <span className="text-sm font-black text-gray-900 dark:text-white">
                             Static Bus Door QR (Self-Scan)
                           </span>
-                          <span className="px-1.5 py-0.2 text-[10px] font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
+                          <span className="px-1.5 py-0.2 text-xs font-mono text-gray-400 dark:text-zinc-500 border border-gray-200 dark:border-zinc-800 rounded">
                             GPS Geofence Verified
                           </span>
                         </div>
@@ -476,7 +476,7 @@ export default function StaffTransportSettingsView() {
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className={`text-[11px] font-black uppercase tracking-wider hidden sm:inline ${
+                      <span className={`text-xs font-black uppercase tracking-wider hidden sm:inline ${
                         currentLocks.staticQr ? "text-amber-600 dark:text-amber-400" : "text-gray-400 dark:text-zinc-500"
                       }`}>
                         {currentLocks.staticQr ? "Active" : "Disabled"}
@@ -532,19 +532,19 @@ export default function StaffTransportSettingsView() {
                   <span className="text-lg font-black text-emerald-700 dark:text-emerald-400">
                     {settings.maxWalkDistanceKm}
                   </span>
-                  <span className="text-[10px] text-emerald-600 dark:text-emerald-500 ml-0.5">km</span>
+                  <span className="text-xs text-emerald-600 dark:text-emerald-500 ml-0.5">km</span>
                 </div>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">
+              <p className="text-xs text-gray-400 mt-2">
                 Students beyond this distance will be flagged for manual review.
                 Walking time at 5 km/h: ~{Math.round((settings.maxWalkDistanceKm / 5) * 60)} minutes.
               </p>
             </div>
 
-            <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-800">
+            <div className="p-3 bg-brand-50 dark:bg-brand-950/30 rounded-xl border border-brand-200 dark:border-brand-800">
               <div className="flex items-start gap-2">
-                <Info className="w-3.5 h-3.5 text-blue-500 mt-0.5 flex-shrink-0" />
-                <p className="text-[10px] text-blue-700 dark:text-blue-300">
+                <Info className="w-3.5 h-3.5 text-brand-500 mt-0.5 flex-shrink-0" />
+                <p className="text-xs text-brand-700 dark:text-brand-300">
                   When a student saves their home location, the system auto-assigns the nearest bus stop within this radius.
                   The switch request evaluator also uses this value to approve/deny bus change requests.
                 </p>
@@ -578,10 +578,10 @@ export default function StaffTransportSettingsView() {
                   <span className="text-lg font-black text-cyan-700 dark:text-cyan-400">
                     {settings.maxRideTimeMins}
                   </span>
-                  <span className="text-[10px] text-cyan-600 dark:text-cyan-500 ml-0.5">min</span>
+                  <span className="text-xs text-cyan-600 dark:text-cyan-500 ml-0.5">min</span>
                 </div>
               </div>
-              <p className="text-[10px] text-gray-400 mt-1">
+              <p className="text-xs text-gray-400 mt-1">
                 Dynamic route generator won&apos;t create routes exceeding this duration.
                 Current: {Math.round(settings.maxRideTimeMins / 60 * 10) / 10} hours.
               </p>
@@ -615,10 +615,10 @@ export default function StaffTransportSettingsView() {
                   <span className="text-lg font-black text-rose-700 dark:text-rose-400">
                     {settings.switchAutoApproveBelowPct}
                   </span>
-                  <span className="text-[10px] text-rose-600 dark:text-rose-500 ml-0.5">%</span>
+                  <span className="text-xs text-rose-600 dark:text-rose-500 ml-0.5">%</span>
                 </div>
               </div>
-              <p className="text-[10px] text-gray-400 mt-1">
+              <p className="text-xs text-gray-400 mt-1">
                 Switch requests to buses below this fill % are auto-approved instantly.
                 Above this threshold → routed to transport manager for review.
               </p>
@@ -626,7 +626,7 @@ export default function StaffTransportSettingsView() {
 
             {/* Decision Matrix Preview */}
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3">Policy Decision Matrix</p>
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Policy Decision Matrix</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <DecisionPreview
                   icon={<CheckCircle2 className="w-4 h-4 text-green-500" />}
@@ -680,7 +680,7 @@ function SettingsCard({
         {icon}
         <h3 className="text-sm font-black text-gray-900 dark:text-white">{title}</h3>
       </div>
-      <p className="text-[10px] text-gray-400 mb-5">{description}</p>
+      <p className="text-xs text-gray-400 mb-5">{description}</p>
       {children}
     </div>
   );
@@ -707,9 +707,9 @@ function DecisionPreview({
     <div className={`p-3 rounded-lg border ${bgMap[color]}`}>
       <div className="flex items-center gap-1.5 mb-1.5">
         {icon}
-        <span className="text-[10px] font-black text-gray-800 dark:text-gray-200">{title}</span>
+        <span className="text-xs font-black text-gray-800 dark:text-gray-200">{title}</span>
       </div>
-      <p className="text-[9px] text-gray-500 leading-relaxed">{description}</p>
+      <p className="text-xs text-gray-500 leading-relaxed">{description}</p>
     </div>
   );
 }

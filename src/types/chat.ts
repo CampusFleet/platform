@@ -110,8 +110,8 @@ export interface ChatUserSettings {
 export const PASTEL_AVATARS = [
   "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300",
   "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300",
-  "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300",
-  "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300",
+  "bg-brand-100 text-brand-800 dark:bg-brand-900/60 dark:text-brand-300",
+  "bg-brand-100 text-brand-800 dark:bg-brand-900/60 dark:text-brand-300",
   "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300",
   "bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300",
   "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300",

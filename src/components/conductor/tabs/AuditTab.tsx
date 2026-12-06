@@ -134,11 +134,11 @@ export function AuditTab({ attendanceRecords, students, onRefresh, isSyncing }: 
                       <span>By {record.verifiedBy || "Not set"}</span>
                     </div>
                     {record.notes && <p className="text-xs text-gray-500 italic border-l-2 border-gray-200 dark:border-zinc-700 pl-2">{record.notes}</p>}
-                    {record.signatureToken && <p className="text-[11px] text-gray-400 font-mono truncate">Token {record.signatureToken}</p>}
+                    {record.signatureToken && <p className="text-xs text-gray-400 font-mono truncate">Token {record.signatureToken}</p>}
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-xs font-bold text-gray-900 dark:text-white">{at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
-                    <p className="text-[11px] text-gray-500">{at.toLocaleDateString()}</p>
+                    <p className="text-xs text-gray-500">{at.toLocaleDateString()}</p>
                   </div>
                 </li>
               );

@@ -140,7 +140,7 @@ export default function BusFleetDirectoryView({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search bus, reg, route, MDVR ID..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
       </div>
@@ -178,7 +178,7 @@ export default function BusFleetDirectoryView({
               <Link
                 key={bus.id}
                 href={`/transport-manager/buses/${bus.id}`}
-                className="group block rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-blue-500 p-4 space-y-3 transition-colors min-w-0"
+                className="group block rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-500 p-4 space-y-3 transition-colors min-w-0"
               >
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="min-w-0">
@@ -202,7 +202,7 @@ export default function BusFleetDirectoryView({
                         <ShieldAlert className="w-3 h-3" /> {bus.alerts.active}
                       </Badge>
                     )}
-                    <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition-colors" />
+                    <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-brand-500 transition-colors" />
                   </div>
                 </div>
 
@@ -221,7 +221,7 @@ export default function BusFleetDirectoryView({
                   )}
                 </div>
 
-                <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 flex flex-wrap items-center gap-1.5 text-xs">
                   <Badge tone={gpsLive ? "green" : "neutral"} dot={gpsLive}>
                     {gpsLive ? `${Math.round(bus.gps!.speedKmh)} km/h` : "No GPS"}
                   </Badge>
@@ -251,7 +251,7 @@ export default function BusFleetDirectoryView({
                 </div>
 
                 {bus.mdvr.channels && bus.mdvr.channels.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold text-gray-500">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-gray-500">
                     {bus.mdvr.channels.map((c) => (
                       <span key={c.id} className="inline-flex items-center gap-1" title={`${c.name}: ${CHANNEL_STATE_META[c.state].label}`}>
                         <ChannelDot state={c.state} className="w-1.5 h-1.5" />

@@ -243,7 +243,7 @@ export default function CampusLocationsManager() {
       {/* Main Header */}
       <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-2">
         <div className="flex items-center gap-2 sm:gap-3">
-          <button className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 bg-blue-600 text-white shadow-md shadow-blue-600/20`}>
+          <button className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 bg-brand-600 text-white shadow-md shadow-brand-600/20`}>
             <Building2 className="w-4 h-4" />
             <span className="hidden sm:inline">Campus Locations</span>
           </button>
@@ -263,7 +263,7 @@ export default function CampusLocationsManager() {
             </div>
             <button
               onClick={handleOpenCreateCampusLocation}
-              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-md transition-all"
+              className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-md transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>+ Add New Campus Location</span>
@@ -278,7 +278,7 @@ export default function CampusLocationsManager() {
               <p className="text-xs text-gray-400">Add your first institutional campus to anchor all transit operations.</p>
               <button
                 onClick={handleOpenCreateCampusLocation}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl mx-auto"
+                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl mx-auto"
               >
                 + Add Campus Location
               </button>
@@ -297,7 +297,7 @@ export default function CampusLocationsManager() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shadow-inner flex-shrink-0 ${campus.isPrimary
-                        ? "bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400"
+                        ? "bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 text-brand-600 dark:text-brand-400"
                         : "bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 text-green-600"
                         }`}>
                         <Building2 className="w-6 h-6" />
@@ -305,11 +305,11 @@ export default function CampusLocationsManager() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           {campus.isPrimary && (
-                            <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-bold uppercase tracking-wider border border-blue-500/30">
+                            <span className="px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 text-xs font-bold uppercase tracking-wider border border-brand-500/30">
                               ⭐ Primary Hub
                             </span>
                           )}
-                          <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold ${campus.isActive !== false
+                          <span className={`px-1.5 py-0.5 rounded-md text-xs font-mono font-bold ${campus.isActive !== false
                             ? "bg-green-500/20 text-green-400 dark:text-green-300"
                             : "bg-red-500/20 text-red-400"
                             }`}>
@@ -320,7 +320,7 @@ export default function CampusLocationsManager() {
                           }`}>
                           {campus.name}
                         </h4>
-                        <p className={`text-[11px] truncate ${"text-gray-400"
+                        <p className={`text-xs truncate ${"text-gray-400"
                           }`}>
                           {campus.address || campus.landmark || "No address set"}
                         </p>
@@ -333,27 +333,27 @@ export default function CampusLocationsManager() {
                     }`}>
                     <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
                       }`}>
-                      <span className="text-[10px] text-gray-400 block font-bold uppercase">Code</span>
-                      <span className={`font-mono font-black ${"text-blue-600 dark:text-blue-400"
+                      <span className="text-xs text-gray-400 block font-bold uppercase">Code</span>
+                      <span className={`font-mono font-black ${"text-brand-600 dark:text-brand-400"
                         }`}>{campus.code}</span>
                     </div>
                     <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
                       }`}>
-                      <span className="text-[10px] text-gray-400 block font-bold uppercase">GPS</span>
-                      <span className={`font-mono font-bold text-[11px] ${"text-gray-600 dark:text-gray-300"
+                      <span className="text-xs text-gray-400 block font-bold uppercase">GPS</span>
+                      <span className={`font-mono font-bold text-xs ${"text-gray-600 dark:text-gray-300"
                         }`}>
                         {campus.latitude.toFixed(4)}°N
                       </span>
                     </div>
                     <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
                       }`}>
-                      <span className="text-[10px] text-gray-400 block font-bold uppercase">Fleet</span>
+                      <span className="text-xs text-gray-400 block font-bold uppercase">Fleet</span>
                       <span className={`font-bold ${"text-green-600 dark:text-green-400"
                         }`}>{campus.fleetCapacity || 50} buses</span>
                     </div>
                     <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
                       }`}>
-                      <span className="text-[10px] text-gray-400 block font-bold uppercase">Bays</span>
+                      <span className="text-xs text-gray-400 block font-bold uppercase">Bays</span>
                       <span className={`font-bold ${"text-yellow-600 dark:text-yellow-400"
                         }`}>{campus.parkingBays || 20} bays</span>
                     </div>
@@ -364,13 +364,13 @@ export default function CampusLocationsManager() {
                     }`}>
                     <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
                       }`}>
-                      <span className="text-[10px] text-gray-400 block font-bold uppercase">Geofence</span>
+                      <span className="text-xs text-gray-400 block font-bold uppercase">Geofence</span>
                       <span className={`font-mono font-bold ${"text-pink-600 dark:text-pink-400"
                         }`}>{campus.geofenceRadiusMeters}m radius</span>
                     </div>
                     <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
                       }`}>
-                      <span className="text-[10px] text-gray-400 block font-bold uppercase">Landmark</span>
+                      <span className="text-xs text-gray-400 block font-bold uppercase">Landmark</span>
                       <span className={`font-medium truncate block ${"text-gray-600 dark:text-gray-300"
                         }`}>{campus.landmark || "—"}</span>
                     </div>
@@ -382,7 +382,7 @@ export default function CampusLocationsManager() {
                     {!campus.isPrimary && (
                       <button
                         onClick={() => handleSetPrimaryCampus(campus)}
-                        className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border bg-yellow-50 dark:bg-yellow-950/40 text-yellow-700 dark:text-yellow-300 border-yellow-300 dark:border-yellow-800 hover:bg-yellow-100 dark:hover:bg-yellow-900/50 transition-all flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-bold border bg-yellow-50 dark:bg-yellow-950/40 text-yellow-700 dark:text-yellow-300 border-yellow-300 dark:border-yellow-800 hover:bg-yellow-100 dark:hover:bg-yellow-900/50 transition-all flex items-center gap-1"
                         title="Set as Primary Hub"
                       >
                         ⭐ Set Primary

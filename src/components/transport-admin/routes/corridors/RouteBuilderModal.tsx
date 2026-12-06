@@ -67,7 +67,7 @@ export function RouteBuilderModal({
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-800 flex-shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+          <div className="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-md">
             <GitBranch className="w-5 h-5" />
           </div>
           <div>
@@ -87,7 +87,7 @@ export function RouteBuilderModal({
             className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors"
             title="Invert origin and destination"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+            <RotateCcw className="w-3.5 h-3.5 text-brand-600" />
             <span>Reverse Direction</span>
           </button>
 
@@ -107,7 +107,7 @@ export function RouteBuilderModal({
               {/* Route Basic Info Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-200 dark:border-gray-700/60 text-xs flex-shrink-0">
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-gray-400">Route Name</label>
+                  <label className="text-xs font-bold uppercase text-gray-400">Route Name</label>
                   <input
                     type="text"
                     required
@@ -119,7 +119,7 @@ export function RouteBuilderModal({
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-gray-400">Code</label>
+                  <label className="text-xs font-bold uppercase text-gray-400">Code</label>
                   <input
                     type="text"
                     required
@@ -131,7 +131,7 @@ export function RouteBuilderModal({
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-gray-400">Direction</label>
+                  <label className="text-xs font-bold uppercase text-gray-400">Direction</label>
                   <CustomDropdown
                     value={routeBuilderData.direction}
                     onChange={val => {
@@ -209,7 +209,7 @@ export function RouteBuilderModal({
                             {isOriginCampus ? <Building2 className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
                           </span>
                           <div>
-                            <span className="text-[10px] font-black tracking-wider uppercase text-green-700 dark:text-green-400 block">
+                            <span className="text-xs font-black tracking-wider uppercase text-green-700 dark:text-green-400 block">
                               {isOriginCampus ? "Origin Campus Terminal (Departure)" : "Start Stop (Origin Passenger Pickup)"}
                             </span>
                             <span className="text-xs font-bold text-gray-900 dark:text-white">
@@ -218,7 +218,7 @@ export function RouteBuilderModal({
                           </div>
                         </div>
 
-                        <span className="text-[11px] font-mono font-bold text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-950 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-mono font-bold text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-950 px-2 py-0.5 rounded-md">
                           0.0 km • 0 min
                         </span>
                       </div>
@@ -273,7 +273,7 @@ export function RouteBuilderModal({
                   <button
                     type="button"
                     onClick={() => setInsertingAtGapIndex(0)}
-                    className="relative z-10 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black rounded-full shadow-md flex items-center gap-1.5 transition-all hover:scale-105"
+                    className="relative z-10 px-3 py-1 bg-brand-600 hover:bg-brand-700 text-white text-xs font-black rounded-full shadow-md flex items-center gap-1.5 transition-all hover:scale-105"
                     title="Insert intermediate stop here"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -283,9 +283,9 @@ export function RouteBuilderModal({
 
                 {/* Popover to insert stop at Gap 0 */}
                 {insertingAtGapIndex === 0 && (
-                  <div className="p-3 bg-white dark:bg-gray-800 border-2 border-blue-500 rounded-2xl shadow-xl space-y-2 animate-in fade-in">
+                  <div className="p-3 bg-white dark:bg-gray-800 border-2 border-brand-500 rounded-2xl shadow-xl space-y-2 animate-in fade-in">
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-blue-600 dark:text-blue-400">Select Stop to Insert Between Origin & Next Stop:</span>
+                      <span className="text-brand-600 dark:text-brand-400">Select Stop to Insert Between Origin & Next Stop:</span>
                       <button onClick={() => setInsertingAtGapIndex(null)} className="text-gray-400 hover:text-gray-600">
                         <X className="w-4 h-4" />
                       </button>
@@ -310,10 +310,10 @@ export function RouteBuilderModal({
                             key={st.id}
                             type="button"
                             onClick={() => handleInsertIntermediateStop(st.id)}
-                            className="w-full text-left p-2 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-xl text-xs font-bold flex items-center justify-between transition-colors"
+                            className="w-full text-left p-2 hover:bg-brand-50 dark:hover:bg-brand-950/60 rounded-xl text-xs font-bold flex items-center justify-between transition-colors"
                           >
                             <span>{st.name} <span className="font-mono text-gray-400 font-normal">({st.code})</span></span>
-                            <span className="text-[10px] text-blue-600">+ Insert</span>
+                            <span className="text-xs text-brand-600">+ Insert</span>
                           </button>
                         ))
                       ) : (
@@ -335,10 +335,10 @@ export function RouteBuilderModal({
                   return (
                     <React.Fragment key={stopId}>
                       {/* Intermediate Node Card */}
-                      <div className="p-3 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 shadow-sm space-y-2">
+                      <div className="p-3 rounded-2xl bg-brand-50/50 dark:bg-brand-950/20 border border-brand-200 dark:border-brand-800 shadow-sm space-y-2">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
-                            <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
+                            <span className="w-6 h-6 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center">
                               {stopIndexInRoute + 1}
                             </span>
                             <div>
@@ -346,14 +346,14 @@ export function RouteBuilderModal({
                                 <span className="text-xs font-bold text-gray-900 dark:text-white">
                                   {stopObj?.name || "Intermediate Station"}
                                 </span>
-                                <span className="text-[10px] font-mono text-gray-400">({stopObj?.code})</span>
+                                <span className="text-xs font-mono text-gray-400">({stopObj?.code})</span>
                               </div>
-                              <span className="text-[10px] text-gray-400">{stopObj?.landmark || "Transit Point"}</span>
+                              <span className="text-xs text-gray-400">{stopObj?.landmark || "Transit Point"}</span>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">
+                            <span className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">
                               +{offset}m
                             </span>
 
@@ -392,11 +392,11 @@ export function RouteBuilderModal({
 
                       {/* CONNECTOR GAP with (+) BUTTON */}
                       <div className="relative py-1 flex items-center justify-center">
-                        <div className="absolute inset-x-12 h-0.5 bg-blue-400" />
+                        <div className="absolute inset-x-12 h-0.5 bg-brand-400" />
                         <button
                           type="button"
                           onClick={() => setInsertingAtGapIndex(gapIndexAfter)}
-                          className="relative z-10 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black rounded-full shadow-md flex items-center gap-1.5 transition-all hover:scale-105"
+                          className="relative z-10 px-3 py-1 bg-brand-600 hover:bg-brand-700 text-white text-xs font-black rounded-full shadow-md flex items-center gap-1.5 transition-all hover:scale-105"
                           title="Insert intermediate stop here"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -406,9 +406,9 @@ export function RouteBuilderModal({
 
                       {/* Popover to insert stop at this gap */}
                       {insertingAtGapIndex === gapIndexAfter && (
-                        <div className="p-3 bg-white dark:bg-gray-800 border-2 border-blue-500 rounded-2xl shadow-xl space-y-2 animate-in fade-in">
+                        <div className="p-3 bg-white dark:bg-gray-800 border-2 border-brand-500 rounded-2xl shadow-xl space-y-2 animate-in fade-in">
                           <div className="flex items-center justify-between text-xs font-bold">
-                            <span className="text-blue-600 dark:text-blue-400">Select Stop to Insert:</span>
+                            <span className="text-brand-600 dark:text-brand-400">Select Stop to Insert:</span>
                             <button onClick={() => setInsertingAtGapIndex(null)} className="text-gray-400 hover:text-gray-600">
                               <X className="w-4 h-4" />
                             </button>
@@ -433,10 +433,10 @@ export function RouteBuilderModal({
                                   key={st.id}
                                   type="button"
                                   onClick={() => handleInsertIntermediateStop(st.id)}
-                                  className="w-full text-left p-2 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-xl text-xs font-bold flex items-center justify-between transition-colors"
+                                  className="w-full text-left p-2 hover:bg-brand-50 dark:hover:bg-brand-950/60 rounded-xl text-xs font-bold flex items-center justify-between transition-colors"
                                 >
                                   <span>{st.name} <span className="font-mono text-gray-400 font-normal">({st.code})</span></span>
-                                  <span className="text-[10px] text-blue-600">+ Insert</span>
+                                  <span className="text-xs text-brand-600">+ Insert</span>
                                 </button>
                               ))
                             ) : (
@@ -461,14 +461,14 @@ export function RouteBuilderModal({
                     : destStopObj?.name || "Select Final Drop-off Station";
 
                   return (
-                    <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border-2 border-blue-500/50 shadow-sm space-y-2">
+                    <div className="p-3.5 rounded-2xl bg-brand-50 dark:bg-brand-950/30 border-2 border-brand-500/50 shadow-sm space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
+                          <span className="w-6 h-6 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center">
                             {isDestCampus ? <Building2 className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
                           </span>
                           <div>
-                            <span className="text-[10px] font-black tracking-wider uppercase text-blue-700 dark:text-blue-400 block">
+                            <span className="text-xs font-black tracking-wider uppercase text-brand-700 dark:text-brand-400 block">
                               {isDestCampus ? "Destination Campus Terminal (Arrival)" : "Final Drop-off Stop (Terminal Station)"}
                             </span>
                             <span className="text-xs font-bold text-gray-900 dark:text-white">
@@ -477,7 +477,7 @@ export function RouteBuilderModal({
                           </div>
                         </div>
 
-                        <span className="text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-950 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-100 dark:bg-brand-950 px-2 py-0.5 rounded-md">
                           {builderMetrics.totalDistanceKm} km • ~{builderMetrics.estimatedDurationMins} min
                         </span>
                       </div>
@@ -532,10 +532,10 @@ export function RouteBuilderModal({
             <div className="lg:col-span-6 flex flex-col h-full space-y-3 min-h-0">
               <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-800/50 px-4 py-2.5 rounded-2xl text-xs flex-shrink-0">
                 <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-blue-600" />
+                  <MapPin className="w-4 h-4 text-brand-600" />
                   <span className="font-bold text-gray-700 dark:text-gray-300">Live Road Geometry & Stop Numbers</span>
                 </div>
-                <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">
+                <span className="font-mono text-brand-600 dark:text-brand-400 font-bold">
                   {builderStops.length} stops linked
                 </span>
               </div>
@@ -551,20 +551,20 @@ export function RouteBuilderModal({
 
               <div className="grid grid-cols-3 gap-2 text-center text-xs p-3 bg-gray-50 dark:bg-gray-800/40 rounded-2xl border border-gray-200 dark:border-gray-800 flex-shrink-0">
                 <div>
-                  <span className="text-[10px] uppercase text-gray-400 font-bold block">Total Distance</span>
+                  <span className="text-xs uppercase text-gray-400 font-bold block">Total Distance</span>
                   <span className="font-black text-sm text-gray-900 dark:text-white font-mono">
                     {builderMetrics.totalDistanceKm} km
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-gray-400 font-bold block">Est. Trip Duration</span>
-                  <span className="font-black text-sm text-blue-600 dark:text-blue-400 font-mono">
+                  <span className="text-xs uppercase text-gray-400 font-bold block">Est. Trip Duration</span>
+                  <span className="font-black text-sm text-brand-600 dark:text-brand-400 font-mono">
                     ~{builderMetrics.estimatedDurationMins} mins
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-gray-400 font-bold block">Intermediate Stops</span>
-                  <span className="font-black text-sm text-blue-600 dark:text-blue-400 font-mono">
+                  <span className="text-xs uppercase text-gray-400 font-bold block">Intermediate Stops</span>
+                  <span className="font-black text-sm text-brand-600 dark:text-brand-400 font-mono">
                     {routeBuilderData.intermediateStopIds.length}
                   </span>
                 </div>
@@ -605,7 +605,7 @@ export function RouteBuilderModal({
                 type="button"
                 onClick={saveAction}
                 disabled={builderStops.length < 2}
-                className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-2 transition-all hover:scale-102"
+                className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow-lg shadow-brand-600/30 flex items-center gap-2 transition-all hover:scale-102"
               >
                 <Check className="w-4 h-4" />
                 <span>{editingRouteId ? "Save Corridor Changes" : "Deploy Corridor Route"}</span>

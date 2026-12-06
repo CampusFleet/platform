@@ -91,6 +91,9 @@ const config: Config = {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
         },
+        brand: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((k) => [k, `rgb(var(--brand-${k}) / <alpha-value>)`])
+        ),
         subtle: "hsl(var(--subtle))",
         success: { DEFAULT: "hsl(var(--success))", soft: "hsl(var(--success-soft))" },
         warning: { DEFAULT: "hsl(var(--warning))", soft: "hsl(var(--warning-soft))" },

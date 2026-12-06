@@ -76,7 +76,7 @@ export default function BusCommandCenterView({
         <div className="min-w-0 space-y-1">
           <Link
             href="/transport-manager/buses"
-            className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> All Buses
           </Link>

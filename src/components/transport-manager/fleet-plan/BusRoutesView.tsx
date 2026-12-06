@@ -88,7 +88,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
                 <button
                   type="button"
                   onClick={() => open(b)}
-                  className="w-full text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-blue-400 transition-colors min-w-0"
+                  className="w-full text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-400 transition-colors min-w-0"
                 >
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="min-w-0">
@@ -106,7 +106,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
                     )}
                   </div>
                   <div className="mt-3 flex items-center gap-2 text-sm min-w-0">
-                    <RouteIcon className="w-4 h-4 shrink-0 text-blue-600" />
+                    <RouteIcon className="w-4 h-4 shrink-0 text-brand-600" />
                     <span className="truncate font-semibold">{route || "Not assigned"}</span>
                     {r && (
                       <span className="ml-auto text-xs text-gray-500 shrink-0 flex items-center gap-1">

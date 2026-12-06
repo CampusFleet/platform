@@ -357,7 +357,7 @@ export default function StaffFeeApprovalsView({
           {toastMessage.type === "error" ? (
             <AlertCircle className="w-4 h-4 text-rose-400" />
           ) : toastMessage.type === "info" ? (
-            <Info className="w-4 h-4 text-blue-400" />
+            <Info className="w-4 h-4 text-brand-400" />
           ) : (
             <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
           )}
@@ -370,11 +370,11 @@ export default function StaffFeeApprovalsView({
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2.5">
-              <CreditCard className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+              <CreditCard className="w-6 h-6 text-brand-600 dark:text-brand-400" />
               <span>Payment Approvals & Gateway Reconciliation</span>
             </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-              <Sparkles className="w-3 h-3 text-indigo-500" /> Razorpay S2S
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-brand-50 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
+              <Sparkles className="w-3 h-3 text-brand-500" /> Razorpay S2S
             </span>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-3xl">
@@ -409,13 +409,13 @@ export default function StaffFeeApprovalsView({
             className="p-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl transition-colors border border-gray-200 dark:border-gray-700"
             title="Refresh database records"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSubmissions ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSubmissions ? "animate-spin text-brand-600" : ""}`} />
           </button>
         </div>
       </div>
 
       {/* Gateway & Policy Ribbon */}
-      <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50/70 via-blue-50/40 to-emerald-50/50 dark:from-indigo-950/30 dark:via-gray-900 dark:to-emerald-950/20 border border-indigo-100 dark:border-indigo-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      <div className="p-3.5 rounded-2xl bg-gradient-to-r from-brand-50/70 via-brand-50/40 to-emerald-50/50 dark:from-brand-950/30 dark:via-gray-900 dark:to-emerald-950/20 border border-brand-100 dark:border-brand-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span className="relative flex h-2.5 w-2.5">
@@ -432,8 +432,8 @@ export default function StaffFeeApprovalsView({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-[11px] font-bold text-gray-700 dark:text-gray-300">
-            <Lock className="w-3 h-3 text-indigo-500" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-700 dark:text-gray-300">
+            <Lock className="w-3 h-3 text-brand-500" />
             <span>Policy: Full Term Payment Only (Zero Installments)</span>
           </span>
         </div>
@@ -445,7 +445,7 @@ export default function StaffFeeApprovalsView({
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-bl-full pointer-events-none group-hover:scale-110 transition-transform" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 tracking-wider">
+            <span className="text-xs font-black uppercase text-emerald-600 dark:text-emerald-400 tracking-wider">
               Reconciled Revenue
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
@@ -455,7 +455,7 @@ export default function StaffFeeApprovalsView({
           <div className="text-2xl sm:text-3xl font-black font-mono mt-1 text-gray-900 dark:text-white">
             ₹{totalApprovedAmount.toLocaleString("en-IN")}
           </div>
-          <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
+          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
             <span className="font-bold text-emerald-600 dark:text-emerald-400">{approvedCount}</span>
             <span>full passes cleared</span>
           </div>
@@ -463,20 +463,20 @@ export default function StaffFeeApprovalsView({
 
         {/* Razorpay Automated Captures */}
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm relative overflow-hidden group">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-bl-full pointer-events-none group-hover:scale-110 transition-transform" />
+          <div className="absolute top-0 right-0 w-24 h-24 bg-brand-500/5 rounded-bl-full pointer-events-none group-hover:scale-110 transition-transform" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">
+            <span className="text-xs font-black uppercase text-brand-600 dark:text-brand-400 tracking-wider">
               Razorpay S2S Auto
             </span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 flex items-center justify-center">
               <Sparkles className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl sm:text-3xl font-black font-mono mt-1 text-gray-900 dark:text-white">
             {razorpayAutoCount}
           </div>
-          <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
-            <span className="font-bold text-indigo-600 dark:text-indigo-400">{autoReconciliationRate}%</span>
+          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
+            <span className="font-bold text-brand-600 dark:text-brand-400">{autoReconciliationRate}%</span>
             <span>autonomous reconciliation</span>
           </div>
         </div>
@@ -484,7 +484,7 @@ export default function StaffFeeApprovalsView({
         {/* Pending Clearance Queue */}
         <div className={`p-4 sm:p-5 rounded-2xl bg-white dark:bg-gray-900 border shadow-sm relative overflow-hidden group transition-colors ${pendingCount > 0 ? "border-amber-300 dark:border-amber-700 bg-amber-50/20 dark:bg-amber-950/10" : "border-gray-200 dark:border-gray-800"}`}>
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 tracking-wider">
+            <span className="text-xs font-black uppercase text-amber-600 dark:text-amber-400 tracking-wider">
               Pending Clearance
             </span>
             <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center">
@@ -494,7 +494,7 @@ export default function StaffFeeApprovalsView({
           <div className="text-2xl sm:text-3xl font-black font-mono mt-1 text-gray-900 dark:text-white">
             {pendingCount}
           </div>
-          <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {pendingCount === 0 ? "Queue is empty ✓" : "Requires staff verification"}
           </div>
         </div>
@@ -502,7 +502,7 @@ export default function StaffFeeApprovalsView({
         {/* Total Submissions / All-Time Audits */}
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase text-gray-600 dark:text-gray-400 tracking-wider">
+            <span className="text-xs font-black uppercase text-gray-600 dark:text-gray-400 tracking-wider">
               Total Submissions
             </span>
             <div className="w-8 h-8 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 flex items-center justify-center">
@@ -512,7 +512,7 @@ export default function StaffFeeApprovalsView({
           <div className="text-2xl sm:text-3xl font-black font-mono mt-1 text-gray-900 dark:text-white">
             {totalSubmissionsCount}
           </div>
-          <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
+          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
             <span className="text-rose-500 font-bold">{rejectedCount}</span> rejected / flagged
           </div>
         </div>
@@ -553,8 +553,8 @@ export default function StaffFeeApprovalsView({
               onClick={() => setStatusFilter("RAZORPAY_AUTO")}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
                 statusFilter === "RAZORPAY_AUTO"
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100"
+                  ? "bg-brand-600 text-white shadow-sm"
+                  : "bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-400 hover:bg-brand-100"
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -594,7 +594,7 @@ export default function StaffFeeApprovalsView({
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
                 placeholder="Search name, roll no, pay_..., UTR..."
-                className="w-full text-xs pl-8 pr-3 py-2 bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl outline-none focus:border-indigo-500 font-mono"
+                className="w-full text-xs pl-8 pr-3 py-2 bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl outline-none focus:border-brand-500 font-mono"
               />
             </div>
 
@@ -633,10 +633,10 @@ export default function StaffFeeApprovalsView({
             </div>
 
             {viewMode === "STUDENTS" && (
-              <div className="hidden sm:flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                <button onClick={expandAll} className="hover:text-indigo-600 px-1 py-0.5">Expand All</button>
+              <div className="hidden sm:flex items-center gap-1 text-xs text-gray-500 font-medium">
+                <button onClick={expandAll} className="hover:text-brand-600 px-1 py-0.5">Expand All</button>
                 <span>/</span>
-                <button onClick={collapseAll} className="hover:text-indigo-600 px-1 py-0.5">Collapse</button>
+                <button onClick={collapseAll} className="hover:text-brand-600 px-1 py-0.5">Collapse</button>
               </div>
             )}
           </div>
@@ -645,7 +645,7 @@ export default function StaffFeeApprovalsView({
         {/* Ledger List */}
         {isLoadingSubmissions ? (
           <div className="py-20 text-center text-xs text-gray-400 flex flex-col items-center gap-3">
-            <RefreshCw className="w-8 h-8 animate-spin text-indigo-500" />
+            <RefreshCw className="w-8 h-8 animate-spin text-brand-500" />
             <span className="font-mono">Syncing payment submissions from Razorpay gateway & Supabase...</span>
           </div>
         ) : filteredSubmissions.length === 0 ? (
@@ -673,7 +673,7 @@ export default function StaffFeeApprovalsView({
                   key={student.id}
                   className={`rounded-2xl border transition-all ${
                     isExpanded
-                      ? "border-indigo-300 dark:border-indigo-900 bg-white dark:bg-gray-900 shadow-md ring-1 ring-indigo-500/10"
+                      ? "border-brand-300 dark:border-brand-900 bg-white dark:bg-gray-900 shadow-md ring-1 ring-brand-500/10"
                       : "border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 hover:bg-gray-100/80 dark:hover:bg-gray-800/60"
                   }`}
                 >
@@ -703,16 +703,16 @@ export default function StaffFeeApprovalsView({
                             {student.full_name}
                           </h3>
                           {student.id_code && (
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+                            <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
                               {student.id_code}
                             </span>
                           )}
                           {hasPending ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 animate-pulse">
+                            <span className="px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 animate-pulse">
                               {pendingSubs.length} Review Needed
                             </span>
                           ) : isFullyCleared ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                            <span className="px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
                               Pass Cleared ✓
                             </span>
                           ) : null}
@@ -724,7 +724,7 @@ export default function StaffFeeApprovalsView({
                           {student.route_name && (
                             <>
                               <span>•</span>
-                              <span className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium">
+                              <span className="flex items-center gap-1 text-brand-600 dark:text-brand-400 font-medium">
                                 <Bus className="w-3 h-3" /> {student.route_name}
                               </span>
                             </>
@@ -744,7 +744,7 @@ export default function StaffFeeApprovalsView({
                     {/* Right side: Fee Clearance Status & Expand button */}
                     <div className="flex items-center justify-between sm:justify-end gap-6 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100 dark:border-gray-800">
                       <div className="text-left sm:text-right">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-gray-400">
+                        <div className="text-xs font-black uppercase tracking-wider text-gray-400">
                           Term Clearance (No Installments)
                         </div>
                         <div className="text-sm font-black font-mono">
@@ -767,8 +767,8 @@ export default function StaffFeeApprovalsView({
                   {/* Expanded Submissions Details */}
                   {isExpanded && (
                     <div className="border-t border-gray-200 dark:border-gray-800 p-4 sm:p-5 bg-gray-50/70 dark:bg-gray-950/40 rounded-b-2xl space-y-3">
-                      <div className="text-[11px] font-black uppercase text-gray-500 tracking-wider flex items-center gap-2">
-                        <FileText className="w-3.5 h-3.5 text-indigo-500" />
+                      <div className="text-xs font-black uppercase text-gray-500 tracking-wider flex items-center gap-2">
+                        <FileText className="w-3.5 h-3.5 text-brand-500" />
                         <span>Submitted Transactions ({studentSubs.length})</span>
                       </div>
 
@@ -804,7 +804,7 @@ export default function StaffFeeApprovalsView({
             {filteredSubmissions.map((sub) => (
               <div
                 key={sub.id}
-                className="p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:border-indigo-300 dark:hover:border-indigo-900 transition-colors"
+                className="p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:border-brand-300 dark:hover:border-brand-900 transition-colors"
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   {/* Left: Student + Txn Info */}
@@ -827,14 +827,14 @@ export default function StaffFeeApprovalsView({
                           {sub.full_name || sub.student_name}
                         </span>
                         {sub.student_id_code && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                          <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
                             {sub.student_id_code}
                           </span>
                         )}
                         <span className="text-xs font-black font-mono text-emerald-600 dark:text-emerald-400">
                           ₹{Number(sub.amount).toLocaleString("en-IN")}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                        <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">
                           Full Term Pass
                         </span>
                       </div>
@@ -842,7 +842,7 @@ export default function StaffFeeApprovalsView({
                       <div className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-1 flex items-center gap-2 flex-wrap">
                         <span>{sub.primary_route_name || "Zone Transport"}</span>
                         <span>•</span>
-                        <span className="text-[11px]">{new Date(sub.created_at).toLocaleString()}</span>
+                        <span className="text-xs">{new Date(sub.created_at).toLocaleString()}</span>
                       </div>
                     </div>
                   </div>
@@ -882,14 +882,14 @@ export default function StaffFeeApprovalsView({
             {/* Drawer Header */}
             <div className="p-5 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between sticky top-0 bg-white/95 dark:bg-gray-900/95 backdrop-blur z-10">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 flex items-center justify-center">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="font-black text-sm text-gray-900 dark:text-white">
                     Transaction Audit & Reconciliation
                   </h3>
-                  <p className="text-[11px] text-gray-500 font-mono">
+                  <p className="text-xs text-gray-500 font-mono">
                     ID: {inspectSubmission.id}
                   </p>
                 </div>
@@ -955,32 +955,32 @@ export default function StaffFeeApprovalsView({
               </div>
 
               {/* Financial Breakdown (No Installments Policy) */}
-              <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40 space-y-3">
+              <div className="p-4 rounded-2xl bg-brand-50/50 dark:bg-brand-950/20 border border-brand-100 dark:border-brand-900/40 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-black uppercase text-indigo-700 dark:text-indigo-400 tracking-wider">
+                  <span className="text-xs font-black uppercase text-brand-700 dark:text-brand-400 tracking-wider">
                     Full Term Fee Ledger
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white dark:bg-gray-800 text-brand-600 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
                     Zero Installments Enforced
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center pt-1">
                   <div className="p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800">
-                    <div className="text-[10px] text-gray-400">Term Fee Due</div>
+                    <div className="text-xs text-gray-400">Term Fee Due</div>
                     <div className="text-sm font-black font-mono text-gray-900 dark:text-white mt-0.5">
                       ₹{Number(inspectSubmission.total_fee_due || 0).toLocaleString("en-IN")}
                     </div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800">
-                    <div className="text-[10px] text-gray-400">Amount Paid</div>
+                    <div className="text-xs text-gray-400">Amount Paid</div>
                     <div className="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
                       ₹{Number(inspectSubmission.total_fee_paid || 0).toLocaleString("en-IN")}
                     </div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800">
-                    <div className="text-[10px] text-gray-400">This Submission</div>
-                    <div className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400 mt-0.5">
+                    <div className="text-xs text-gray-400">This Submission</div>
+                    <div className="text-sm font-black font-mono text-brand-600 dark:text-brand-400 mt-0.5">
                       ₹{Number(inspectSubmission.amount || 0).toLocaleString("en-IN")}
                     </div>
                   </div>
@@ -992,7 +992,7 @@ export default function StaffFeeApprovalsView({
                 <div className="text-xs font-black uppercase text-gray-500 tracking-wider flex items-center justify-between">
                   <span>Gateway Settlement Details</span>
                   {inspectSubmission.auto_detected && (
-                    <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                    <span className="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1">
                       <Sparkles className="w-3 h-3" /> Autonomous Webhook
                     </span>
                   )}
@@ -1006,7 +1006,7 @@ export default function StaffFeeApprovalsView({
                       {inspectSubmission.transaction_id && (
                         <button
                           onClick={() => copyToClipboard(inspectSubmission.transaction_id, "drawer-txn")}
-                          className="text-gray-400 hover:text-indigo-600"
+                          className="text-gray-400 hover:text-brand-600"
                           title="Copy ID"
                         >
                           {copiedId === "drawer-txn" ? <CheckCheck className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1063,7 +1063,7 @@ export default function StaffFeeApprovalsView({
                     <span>Uploaded Proof of Payment</span>
                     <button
                       onClick={() => setPreviewImageUrl(inspectSubmission.receipt_url)}
-                      className="text-indigo-600 dark:text-indigo-400 text-xs font-bold flex items-center gap-1 hover:underline"
+                      className="text-brand-600 dark:text-brand-400 text-xs font-bold flex items-center gap-1 hover:underline"
                     >
                       <Eye className="w-3.5 h-3.5" /> Fullscreen
                     </button>
@@ -1088,7 +1088,7 @@ export default function StaffFeeApprovalsView({
                 <button
                   onClick={() => handleReverifyRazorpay(inspectSubmission)}
                   disabled={reverifyingId === inspectSubmission.id}
-                  className="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                  className="px-3.5 py-2.5 rounded-xl bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/60 dark:hover:bg-brand-900/60 text-brand-700 dark:text-brand-300 text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   title="Query Razorpay API to confirm capture status"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${reverifyingId === inspectSubmission.id ? "animate-spin" : ""}`} />
@@ -1119,7 +1119,7 @@ export default function StaffFeeApprovalsView({
                 </>
               ) : (
                 <div className="w-full text-center text-xs font-bold py-1">
-                  Status: <span className="uppercase text-indigo-600 dark:text-indigo-400">{inspectSubmission.status}</span>
+                  Status: <span className="uppercase text-brand-600 dark:text-brand-400">{inspectSubmission.status}</span>
                 </div>
               )}
             </div>
@@ -1153,7 +1153,7 @@ export default function StaffFeeApprovalsView({
 
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
                   Standard Audit Preset
                 </label>
                 <CustomDropdown
@@ -1173,7 +1173,7 @@ export default function StaffFeeApprovalsView({
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
                   Additional Internal Notes (Optional)
                 </label>
                 <textarea
@@ -1272,7 +1272,7 @@ function TransactionRowItem({
         isPending
           ? "bg-white dark:bg-gray-900 border-amber-200 dark:border-amber-900/60 shadow-sm"
           : isRazorpay
-          ? "bg-indigo-50/40 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-900/40"
+          ? "bg-brand-50/40 dark:bg-brand-950/20 border-brand-200 dark:border-brand-900/40"
           : isApproved
           ? "bg-emerald-50/30 dark:bg-emerald-950/10 border-emerald-200 dark:border-emerald-900/30"
           : "bg-white/60 dark:bg-gray-900/50 border-gray-200 dark:border-gray-800"
@@ -1295,7 +1295,7 @@ function TransactionRowItem({
             </div>
           </div>
         ) : (
-          <div className="w-12 h-12 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400 flex-shrink-0">
+          <div className="w-12 h-12 rounded-lg bg-brand-50 dark:bg-brand-950/60 border border-brand-100 dark:border-brand-900/40 flex items-center justify-center text-brand-600 dark:text-brand-400 flex-shrink-0">
             <CreditCard className="w-5 h-5" />
           </div>
         )}
@@ -1306,11 +1306,11 @@ function TransactionRowItem({
               ₹{Number(sub.amount).toLocaleString("en-IN")}
             </span>
             <span
-              className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+              className={`text-xs font-black uppercase px-2 py-0.5 rounded-full ${
                 isPending
                   ? "bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200"
                   : sub.auto_detected
-                  ? "bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200"
+                  ? "bg-brand-100 dark:bg-brand-900/60 text-brand-800 dark:text-brand-200"
                   : isApproved
                   ? "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200"
                   : "bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200"
@@ -1327,7 +1327,7 @@ function TransactionRowItem({
                 <strong className="text-gray-700 dark:text-gray-300">{sub.transaction_id}</strong>
                 <button
                   onClick={() => onCopy(sub.transaction_id, `txn-${sub.id}`)}
-                  className="text-gray-400 hover:text-indigo-600 ml-0.5"
+                  className="text-gray-400 hover:text-brand-600 ml-0.5"
                   title="Copy Transaction ID"
                 >
                   {copiedId === `txn-${sub.id}` ? (
@@ -1339,7 +1339,7 @@ function TransactionRowItem({
               </span>
             )}
             <span>•</span>
-            <span className="text-[10px]">{new Date(sub.created_at).toLocaleString()}</span>
+            <span className="text-xs">{new Date(sub.created_at).toLocaleString()}</span>
           </div>
         </div>
       </div>
@@ -1402,7 +1402,7 @@ function TransactionRowActions({
         <button
           onClick={onReverify}
           disabled={reverifyingId === sub.id}
-          className="p-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-300 transition-colors disabled:opacity-50"
+          className="p-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/60 dark:hover:bg-brand-900 text-brand-600 dark:text-brand-300 transition-colors disabled:opacity-50"
           title="Re-verify payment with Razorpay S2S API"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${reverifyingId === sub.id ? "animate-spin" : ""}`} />
@@ -1428,7 +1428,7 @@ function TransactionRowActions({
           </button>
         </>
       ) : sub.auto_detected ? (
-        <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50">
+        <span className="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/50">
           <Sparkles className="w-3.5 h-3.5" /> Razorpay Verified
         </span>
       ) : isApproved ? (

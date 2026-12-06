@@ -328,22 +328,22 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex selection:bg-blue-500 selection:text-white bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen flex selection:bg-brand-500 selection:text-white bg-gray-50 dark:bg-gray-950">
       
       {/* LEFT SIDE: Brand & Imagery (PC Only) */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-gray-900 flex-col justify-between overflow-hidden">
         {/* Clean Flat Background */}
-        <div className="absolute inset-0 z-0 bg-blue-900" />
+        <div className="absolute inset-0 z-0 bg-brand-900" />
 
         {/* Content */}
         <div className="relative z-20 p-12 flex flex-col h-full justify-between">
           <div>
             <Link href="/" className="inline-flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-xl shadow-blue-500/20">
+              <div className="w-12 h-12 rounded-2xl bg-brand-600 flex items-center justify-center text-white shadow-xl shadow-brand-500/20">
                 <BusFront className="w-6 h-6" />
               </div>
               <span className="text-2xl font-black tracking-tight text-white">
-                Campus<span className="text-blue-400">Fleet</span>
+                Campus<span className="text-brand-400">Fleet</span>
               </span>
             </Link>
           </div>
@@ -351,7 +351,7 @@ export default function LoginPage() {
           <div className="space-y-6">
             <h1 className="text-5xl font-black text-white leading-tight tracking-tight">
               The future of <br/>
-              <span className="text-blue-400">
+              <span className="text-brand-400">
                 campus mobility.
               </span>
             </h1>
@@ -374,11 +374,11 @@ export default function LoginPage() {
         {/* Mobile Header (Hidden on PC) */}
         <header className="lg:hidden absolute top-0 w-full px-6 h-20 flex items-center justify-between z-20">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md">
+            <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-md">
               <BusFront className="w-5 h-5" />
             </div>
             <span className="text-xl font-black tracking-tight text-gray-900 dark:text-white">
-              Campus<span className="text-blue-600 dark:text-blue-400">Fleet</span>
+              Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
             </span>
           </Link>
           <ThemeToggle />
@@ -455,14 +455,14 @@ export default function LoginPage() {
                 <form onSubmit={handleSendOtp} className="space-y-4">
                   <div>
                     <div className="relative group">
-                      <Mail className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-blue-500" />
+                      <Mail className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-brand-500" />
                       <input
                         type="email"
                         required
                         placeholder="name@gehu.ac.in"
                         value={email}
                         onChange={e => setEmail(e.target.value)}
-                        className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-medium placeholder:font-normal"
+                        className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all font-medium placeholder:font-normal"
                       />
                     </div>
                   </div>
@@ -470,7 +470,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={isLoading || !email}
-                    className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm rounded-2xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                    className="w-full py-4 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold text-sm rounded-2xl shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
                   >
                     <span>Send Login Code</span>
                     <ArrowRight className="w-4 h-4" />
@@ -483,8 +483,8 @@ export default function LoginPage() {
             {authStep === "EMAIL_OTP" && (
               <form onSubmit={handleVerifyOtp} className="space-y-6">
                 <div className="p-4 bg-gray-100 dark:bg-gray-900/50 rounded-2xl border border-gray-200 dark:border-gray-800 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
-                    <Mail className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center flex-shrink-0">
+                    <Mail className="w-5 h-5 text-brand-600 dark:text-brand-400" />
                   </div>
                   <div className="overflow-hidden">
                     <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Code sent to</p>
@@ -501,7 +501,7 @@ export default function LoginPage() {
                       maxLength={1}
                       value={digit}
                       onChange={e => handleOtpChange(idx, e.target.value)}
-                      className="w-12 h-16 sm:w-14 sm:h-16 text-center font-mono font-black text-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-sm"
+                      className="w-12 h-16 sm:w-14 sm:h-16 text-center font-mono font-black text-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all shadow-sm"
                     />
                   ))}
                 </div>
@@ -510,7 +510,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98]"
+                    className="w-full py-4 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-brand-600/25 transition-all active:scale-[0.98]"
                   >
                     {isLoading ? "Verifying..." : "Verify & Continue"}
                   </button>
@@ -530,25 +530,25 @@ export default function LoginPage() {
               <form onSubmit={handleCompleteOnboarding} className="space-y-5">
                 {/* Full Name */}
                 <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-1.5 block">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-1.5 block">
                     Full Name
                   </label>
                   <div className="relative group">
-                    <User className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-blue-500" />
+                    <User className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-brand-500" />
                     <input
                       type="text"
                       required
                       placeholder="Aditya Pandey"
                       value={onboardingName}
                       onChange={e => setOnboardingName(e.target.value)}
-                      className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-bold"
+                      className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all font-bold"
                     />
                   </div>
                 </div>
 
                 {/* Campus Selection */}
                 <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-1.5 block">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-1.5 block">
                     Enrolled Campus
                   </label>
                   <CustomDropdown
@@ -565,14 +565,14 @@ export default function LoginPage() {
                 {/* Home Location / Neighborhood */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1">
+                    <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1">
                       Home Area
                     </label>
                     <button
                       type="button"
                       onClick={handleDetectGPSLocation}
                       disabled={isLocating}
-                      className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 flex items-center gap-1.5 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded-full transition-colors"
+                      className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:text-brand-700 flex items-center gap-1.5 bg-brand-50 dark:bg-brand-900/20 px-2 py-1 rounded-full transition-colors"
                     >
                       <Navigation className="w-3 h-3" />
                       <span>{isLocating ? "Locating..." : "Auto-Detect"}</span>
@@ -580,7 +580,7 @@ export default function LoginPage() {
                   </div>
 
                   <div className="relative group">
-                    <Home className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-blue-500" />
+                    <Home className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-brand-500" />
                     <input
                       type="text"
                       placeholder="e.g. Laldant, Mukhani, Lalkuan..."
@@ -589,7 +589,7 @@ export default function LoginPage() {
                         setHomeLocation(e.target.value);
                         setDetectedDistanceText(null);
                       }}
-                      className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-medium"
+                      className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all font-medium"
                     />
                   </div>
                   {detectedDistanceText && (
@@ -601,13 +601,13 @@ export default function LoginPage() {
 
                 {/* Nearest Stop Selector */}
                 <div className="pt-2">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-2 block">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-2 block">
                     Select Boarding Stop
                   </label>
 
                   {recommendedStops.length > 0 && (
                     <div className="mb-3 space-y-2">
-                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold flex items-center gap-1 ml-1">
+                      <span className="text-xs text-brand-600 dark:text-brand-400 font-bold flex items-center gap-1 ml-1">
                         <Sparkles className="w-3 h-3" /> Smart Recommendations
                       </span>
                       <div className="grid grid-cols-2 gap-3">
@@ -621,16 +621,16 @@ export default function LoginPage() {
                               onClick={() => setSelectedStopId(st.id)}
                               className={`p-3 rounded-2xl border text-sm cursor-pointer transition-all ${
                                 isSelected
-                                  ? "bg-blue-50 dark:bg-blue-900/20 border-blue-500 shadow-sm shadow-blue-500/10"
-                                  : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-blue-300 dark:hover:border-blue-700"
+                                  ? "bg-brand-50 dark:bg-brand-900/20 border-brand-500 shadow-sm shadow-brand-500/10"
+                                  : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700"
                               }`}
                             >
                               <div className="font-bold text-gray-900 dark:text-white truncate">
                                 {st.name}
                               </div>
-                              <div className="text-[11px] text-gray-500 font-medium flex items-center justify-between mt-1.5">
+                              <div className="text-xs text-gray-500 font-medium flex items-center justify-between mt-1.5">
                                 <span>~{rec.walkingDistanceKm}km</span>
-                                <span className="text-blue-600 dark:text-blue-400 font-bold">{rec.busCount} buses</span>
+                                <span className="text-brand-600 dark:text-brand-400 font-bold">{rec.busCount} buses</span>
                               </div>
                             </div>
                           );
@@ -654,7 +654,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] mt-4"
+                  className="w-full py-4 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] mt-4"
                 >
                   <span>{isLoading ? "Saving Profile..." : "Complete Setup"}</span>
                   {!isLoading && <ArrowRight className="w-4 h-4" />}
@@ -679,7 +679,7 @@ export default function LoginPage() {
         
         {/* Simple Footer */}
         <div className="p-6 text-center">
-          <p className="text-[11px] font-medium text-gray-400 dark:text-gray-600">
+          <p className="text-xs font-medium text-gray-400 dark:text-gray-600">
             © {new Date().getFullYear()} CampusFleet • Protected by Enterprise SSO
           </p>
         </div>

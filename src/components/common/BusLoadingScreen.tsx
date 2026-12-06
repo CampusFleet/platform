@@ -47,12 +47,12 @@ export default function BusLoadingScreen({
         {/* Speed Wind Streaks (Sky Blue & Cyan) */}
         <div className="absolute top-3 left-0 right-0 h-6 pointer-events-none overflow-hidden opacity-75">
           <div className="animate-wind-streak-1 absolute h-[2px] w-14 bg-gradient-to-r from-transparent via-sky-400 to-transparent top-1" />
-          <div className="animate-wind-streak-2 absolute h-[1.5px] w-20 bg-gradient-to-r from-transparent via-blue-400 to-transparent top-3.5" />
+          <div className="animate-wind-streak-2 absolute h-[1.5px] w-20 bg-gradient-to-r from-transparent via-brand-400 to-transparent top-3.5" />
         </div>
 
         {/* Playful Floating Cartoon Exhaust Dust Puffs */}
         <div className="absolute bottom-5 left-1 pointer-events-none opacity-60">
-          <span className="inline-block w-2.5 h-2.5 bg-blue-200 dark:bg-blue-900/60 rounded-full animate-ping" style={{ animationDuration: "1.4s" }} />
+          <span className="inline-block w-2.5 h-2.5 bg-brand-200 dark:bg-brand-900/60 rounded-full animate-ping" style={{ animationDuration: "1.4s" }} />
         </div>
 
         {/* Bouncing Cartoon Bus Container */}
@@ -200,7 +200,7 @@ export default function BusLoadingScreen({
         </div>
 
         {/* Road Reflection Glow in CampusFleet Blue */}
-        <div className="w-52 h-1 bg-blue-500/25 blur-sm rounded-full mt-0.5" />
+        <div className="w-52 h-1 bg-brand-500/25 blur-sm rounded-full mt-0.5" />
       </div>
 
       {/* ── Status Typography & Live Pulse Indicator ──────────────── */}
@@ -215,8 +215,8 @@ export default function BusLoadingScreen({
             className="flex items-center gap-2"
           >
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-500" />
             </span>
             <p className="text-sm font-bold text-gray-900 dark:text-gray-100 tracking-tight">
               {currentMessage}
@@ -232,13 +232,13 @@ export default function BusLoadingScreen({
       </div>
 
       {/* ── Precision Micro-Progress Bar in Vibrant Blue ───────────── */}
-      <div className="w-56 h-1.5 bg-blue-100 dark:bg-slate-800 rounded-full mt-3 overflow-hidden relative shadow-inner">
-        <div className="h-full bg-gradient-to-r from-blue-600 via-sky-400 to-cyan-400 rounded-full animate-indeterminate-progress" />
+      <div className="w-56 h-1.5 bg-brand-100 dark:bg-slate-800 rounded-full mt-3 overflow-hidden relative shadow-inner">
+        <div className="h-full bg-gradient-to-r from-brand-600 via-sky-400 to-cyan-400 rounded-full animate-indeterminate-progress" />
       </div>
 
       {/* ── Enterprise Capsule Badge ───────────────────────────────── */}
-      <div className="mt-4 inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-blue-500/25 bg-blue-500/10 dark:bg-blue-500/15 text-[10px] font-black text-blue-700 dark:text-blue-300 uppercase tracking-wider shadow-xs">
-        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+      <div className="mt-4 inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-brand-500/25 bg-brand-500/10 dark:bg-brand-500/15 text-xs font-black text-brand-700 dark:text-brand-300 uppercase tracking-wider shadow-xs">
+        <span className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-pulse" />
         Live Telematics Pipeline
       </div>
     </div>

@@ -207,7 +207,7 @@ export default function AdminStaffView({
         );
       case "transport_admin":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800/60">
             <ShieldCheck className="w-3.5 h-3.5" />
             Transport Admin
           </span>
@@ -246,11 +246,11 @@ export default function AdminStaffView({
   const getAvatarBg = (name: string, role: UserRole) => {
     if (role === "admin") return "bg-red-500 text-white";
     if (role === "transport_manager") return "bg-purple-600 text-white";
-    if (role === "transport_admin") return "bg-blue-600 text-white";
+    if (role === "transport_admin") return "bg-brand-600 text-white";
     if (role === "teacher") return "bg-emerald-600 text-white";
     if (role === "driver") return "bg-amber-600 text-white";
     if (role === "conductor") return "bg-pink-600 text-white";
-    const colors = ["bg-green-500", "bg-green-500", "bg-blue-500", "bg-blue-500"];
+    const colors = ["bg-green-500", "bg-green-500", "bg-brand-500", "bg-brand-500"];
     const charCode = name.charCodeAt(0) || 0;
     return `${colors[charCode % colors.length]} text-white`;
   };
@@ -272,7 +272,7 @@ export default function AdminStaffView({
           <div className="text-2xl font-black text-red-600 dark:text-red-400">
             {adminCount}
           </div>
-          <div className="text-[11px] font-bold text-gray-500">Administrator</div>
+          <div className="text-xs font-bold text-gray-500">Administrator</div>
         </div>
 
         {/* Transport Manager */}
@@ -280,15 +280,15 @@ export default function AdminStaffView({
           <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
             {transportManagerCount}
           </div>
-          <div className="text-[11px] font-bold text-gray-500">Transport Manager</div>
+          <div className="text-xs font-bold text-gray-500">Transport Manager</div>
         </div>
 
         {/* Transport Admin */}
         <div className="bg-white dark:bg-gray-900 rounded-3xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col items-center justify-center text-center space-y-1">
-          <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
+          <div className="text-2xl font-black text-brand-600 dark:text-brand-400">
             {transportAdminCount}
           </div>
-          <div className="text-[11px] font-bold text-gray-500">Transport Admin</div>
+          <div className="text-xs font-bold text-gray-500">Transport Admin</div>
         </div>
 
         {/* Fleet Driver */}
@@ -296,7 +296,7 @@ export default function AdminStaffView({
           <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
             {driverCount}
           </div>
-          <div className="text-[11px] font-bold text-gray-500">Fleet Driver</div>
+          <div className="text-xs font-bold text-gray-500">Fleet Driver</div>
         </div>
 
         {/* Conductor */}
@@ -304,7 +304,7 @@ export default function AdminStaffView({
           <div className="text-2xl font-black text-pink-600 dark:text-pink-400">
             {conductorCount}
           </div>
-          <div className="text-[11px] font-bold text-gray-500">Conductor</div>
+          <div className="text-xs font-bold text-gray-500">Conductor</div>
         </div>
 
         {/* Teacher / Faculty */}
@@ -312,7 +312,7 @@ export default function AdminStaffView({
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
             {teacherCount}
           </div>
-          <div className="text-[11px] font-bold text-gray-500">Teacher / Faculty</div>
+          <div className="text-xs font-bold text-gray-500">Teacher / Faculty</div>
         </div>
 
         {/* Student Commuter */}
@@ -320,7 +320,7 @@ export default function AdminStaffView({
           <div className="text-2xl font-black text-green-600 dark:text-green-400">
             {studentCount}
           </div>
-          <div className="text-[11px] font-bold text-gray-500">Student Commuter</div>
+          <div className="text-xs font-bold text-gray-500">Student Commuter</div>
         </div>
       </div>
 
@@ -333,7 +333,7 @@ export default function AdminStaffView({
             placeholder="Search by name, email, phone..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl outline-none focus:border-blue-500 text-gray-900 dark:text-white"
+            className="w-full pl-10 pr-4 py-2.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl outline-none focus:border-brand-500 text-gray-900 dark:text-white"
           />
         </div>
 
@@ -370,7 +370,7 @@ export default function AdminStaffView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 text-[11px] font-black uppercase tracking-wider text-gray-400">
+              <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 text-xs font-black uppercase tracking-wider text-gray-400">
                 <th className="py-4 px-6">User Profile</th>
                 <th className="py-4 px-6">Email Address</th>
                 <th className="py-4 px-6">Login Provider</th>
@@ -416,12 +416,12 @@ export default function AdminStaffView({
                             <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
                               <span>{user.fullName}</span>
                               {isCurrentUser && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold">
+                                <span className="text-xs px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold">
                                   YOU
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-gray-400">{user.campus || "Not set"}</div>
+                            <div className="text-xs text-gray-400">{user.campus || "Not set"}</div>
                           </div>
                         </div>
                       </td>
@@ -433,7 +433,7 @@ export default function AdminStaffView({
 
                       {/* LOGIN PROVIDER */}
                       <td className="py-4 px-6">
-                        <span className="px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-bold text-[11px]">
+                        <span className="px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-bold text-xs">
                           {user.provider || "Google"}
                         </span>
                       </td>
@@ -490,7 +490,7 @@ export default function AdminStaffView({
 
             <form onSubmit={handleCreateUser} className="space-y-4">
               <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                <label className="text-xs font-bold uppercase tracking-wider text-gray-400">
                   Full Name
                 </label>
                 <input
@@ -504,7 +504,7 @@ export default function AdminStaffView({
               </div>
 
               <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                <label className="text-xs font-bold uppercase tracking-wider text-gray-400">
                   Institutional Email
                 </label>
                 <input
@@ -519,7 +519,7 @@ export default function AdminStaffView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400">
                     Role
                   </label>
                   <CustomDropdown
@@ -538,7 +538,7 @@ export default function AdminStaffView({
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400">
                     Campus
                   </label>
                   <CustomDropdown

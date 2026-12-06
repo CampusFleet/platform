@@ -305,7 +305,7 @@ export default function AdminMaintenanceView({
         );
       case "IN_PROGRESS":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 animate-pulse">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 animate-pulse">
             <Clock className="w-3.5 h-3.5" />
             IN WORKSHOP
           </span>
@@ -343,7 +343,7 @@ export default function AdminMaintenanceView({
       <div className="bg-gray-900 rounded-3xl p-6 sm:p-8 text-white shadow-sm relative overflow-hidden border border-gray-800">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-mono font-black tracking-wider uppercase">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/20 text-brand-300 border border-brand-400/30 text-xs font-mono font-black tracking-wider uppercase">
               <Wrench className="w-3.5 h-3.5" />
               PHYSICAL LEDGER DESK
             </div>
@@ -366,7 +366,7 @@ export default function AdminMaintenanceView({
             </button>
             <button
               onClick={() => setIsNewEntryOpen(true)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500  text-white text-xs font-black shadow-lg shadow-blue-600/30 transition-all hover:scale-102 active:scale-98"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-500  text-white text-xs font-black shadow-lg shadow-brand-600/30 transition-all hover:scale-102 active:scale-98"
             >
               <Plus className="w-4 h-4" />
               + New Register Entry
@@ -377,23 +377,23 @@ export default function AdminMaintenanceView({
         {/* Stats Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-gray-800/80">
           <div className="p-3.5 rounded-2xl bg-white/5 border border-white/5 backdrop-blur-sm">
-            <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Total Entries</div>
+            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Entries</div>
             <div className="text-xl sm:text-2xl font-black text-white font-mono mt-0.5">{stats.total}</div>
           </div>
           <div className="p-3.5 rounded-2xl bg-yellow-500/10 border border-yellow-500/20 backdrop-blur-sm">
-            <div className="text-[11px] font-bold text-yellow-300 uppercase tracking-wider flex items-center gap-1">
+            <div className="text-xs font-bold text-yellow-300 uppercase tracking-wider flex items-center gap-1">
               <AlertCircle className="w-3 h-3" /> Open Defects
             </div>
             <div className="text-xl sm:text-2xl font-black text-yellow-400 font-mono mt-0.5">{stats.open}</div>
           </div>
-          <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 backdrop-blur-sm">
-            <div className="text-[11px] font-bold text-blue-300 uppercase tracking-wider flex items-center gap-1">
+          <div className="p-3.5 rounded-2xl bg-brand-500/10 border border-brand-500/20 backdrop-blur-sm">
+            <div className="text-xs font-bold text-brand-300 uppercase tracking-wider flex items-center gap-1">
               <Clock className="w-3 h-3" /> In Workshop
             </div>
-            <div className="text-xl sm:text-2xl font-black text-blue-400 font-mono mt-0.5">{stats.inProgress}</div>
+            <div className="text-xl sm:text-2xl font-black text-brand-400 font-mono mt-0.5">{stats.inProgress}</div>
           </div>
           <div className="p-3.5 rounded-2xl bg-green-500/10 border border-green-500/20 backdrop-blur-sm">
-            <div className="text-[11px] font-bold text-green-300 uppercase tracking-wider flex items-center gap-1">
+            <div className="text-xs font-bold text-green-300 uppercase tracking-wider flex items-center gap-1">
               <CheckCircle2 className="w-3 h-3" /> Total Cleared (₹)
             </div>
             <div className="text-xl sm:text-2xl font-black text-green-400 font-mono mt-0.5">
@@ -413,7 +413,7 @@ export default function AdminMaintenanceView({
             placeholder="Search register (Bus #, item, text)..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 text-xs font-semibold rounded-2xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white"
+            className="w-full pl-10 pr-4 py-2 text-xs font-semibold rounded-2xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
           />
           {searchTerm && (
             <button
@@ -451,9 +451,9 @@ export default function AdminMaintenanceView({
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1 rounded-xl text-[11px] font-black transition-all ${
+                className={`px-3 py-1 rounded-xl text-xs font-black transition-all ${
                   statusFilter === status
-                    ? "bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                    ? "bg-white dark:bg-gray-900 text-brand-600 dark:text-brand-400 shadow-sm"
                     : "text-gray-500 hover:text-gray-900 dark:hover:text-gray-200"
                 }`}
               >
@@ -468,7 +468,7 @@ export default function AdminMaintenanceView({
             className="p-2 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-gray-900 dark:hover:text-gray-200"
             title="Refresh from server"
           >
-            <Loader2 className={`w-4 h-4 ${loading ? "animate-spin text-blue-600" : ""}`} />
+            <Loader2 className={`w-4 h-4 ${loading ? "animate-spin text-brand-600" : ""}`} />
           </button>
         </div>
       </div>
@@ -480,7 +480,7 @@ export default function AdminMaintenanceView({
           <table className="w-full text-xs text-left border-collapse">
             {/* Table Header Styled as Physical Ledger */}
             <thead>
-              <tr className="bg-gray-100 dark:bg-gray-800/80 text-gray-700 dark:text-gray-300 font-black uppercase text-[10px] tracking-wider border-b border-gray-200 dark:border-gray-700">
+              <tr className="bg-gray-100 dark:bg-gray-800/80 text-gray-700 dark:text-gray-300 font-black uppercase text-xs tracking-wider border-b border-gray-200 dark:border-gray-700">
                 <th className="p-3.5 text-center w-12 border-r border-gray-200 dark:border-gray-700/60">S.No</th>
                 <th className="p-3.5 w-24 border-r border-gray-200 dark:border-gray-700/60">Date</th>
                 <th className="p-3.5 w-32 border-r border-gray-200 dark:border-gray-700/60">Vehicle No.</th>
@@ -514,7 +514,7 @@ export default function AdminMaintenanceView({
                 filteredRequests.map((req) => (
                   <tr
                     key={req.id}
-                    className="hover:bg-blue-50/40 dark:hover:bg-gray-800/40 transition-colors group"
+                    className="hover:bg-brand-50/40 dark:hover:bg-gray-800/40 transition-colors group"
                   >
                     {/* S.No */}
                     <td className="p-3 text-center font-mono font-black text-gray-600 dark:text-gray-400 border-r border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50">
@@ -529,19 +529,19 @@ export default function AdminMaintenanceView({
                     {/* Vehicle No */}
                     <td className="p-3 border-r border-gray-200 dark:border-gray-800">
                       <div className="font-black text-gray-900 dark:text-white font-mono">{req.vehicleNo}</div>
-                      <div className="text-[10px] text-gray-400 truncate">By: {req.requestedByName}</div>
+                      <div className="text-xs text-gray-400 truncate">By: {req.requestedByName}</div>
                     </td>
 
                     {/* Item & Description */}
                     <td className="p-3 border-r border-gray-200 dark:border-gray-800">
                       <div className="font-bold text-gray-900 dark:text-white">{req.item}</div>
                       {req.defectDescription && (
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
+                        <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
                           {req.defectDescription}
                         </p>
                       )}
                       {req.remarks && (
-                        <span className="inline-block text-[10px] text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 px-1.5 py-0.5 rounded mt-1">
+                        <span className="inline-block text-xs text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/50 px-1.5 py-0.5 rounded mt-1">
                           Remark: {req.remarks}
                         </span>
                       )}
@@ -577,13 +577,13 @@ export default function AdminMaintenanceView({
                             </button>
                           ))}
                           {req.defectImageUrls.length > 2 && (
-                            <span className="text-[10px] font-bold text-gray-500">
+                            <span className="text-xs font-bold text-gray-500">
                               +{req.defectImageUrls.length - 2}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-gray-400 italic">None</span>
+                        <span className="text-xs text-gray-400 italic">None</span>
                       )}
                     </td>
 
@@ -596,7 +596,7 @@ export default function AdminMaintenanceView({
                     <td className="p-3 border-r border-gray-200 dark:border-gray-800">
                       {req.workDoneDescription ? (
                         <div className="space-y-1">
-                          <p className="text-[11px] text-gray-700 dark:text-gray-300 line-clamp-2">
+                          <p className="text-xs text-gray-700 dark:text-gray-300 line-clamp-2">
                             {req.workDoneDescription}
                           </p>
                           {req.workDoneImageUrls && req.workDoneImageUrls.length > 0 && (
@@ -620,7 +620,7 @@ export default function AdminMaintenanceView({
                           )}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-gray-400 italic">Pending overhaul</span>
+                        <span className="text-xs text-gray-400 italic">Pending overhaul</span>
                       )}
                     </td>
 
@@ -635,13 +635,13 @@ export default function AdminMaintenanceView({
                               title: `GST Tax Receipt / Voucher - ${req.vehicleNo}`,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-green-50 dark:bg-green-950/60 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800 text-[10px] font-bold hover:scale-105 transition-transform"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-green-50 dark:bg-green-950/60 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800 text-xs font-bold hover:scale-105 transition-transform"
                         >
                           <Receipt className="w-3 h-3" />
                           View
                         </button>
                       ) : (
-                        <span className="text-[10px] text-gray-400 italic">No bill</span>
+                        <span className="text-xs text-gray-400 italic">No bill</span>
                       )}
                     </td>
 
@@ -651,7 +651,7 @@ export default function AdminMaintenanceView({
                         {req.status === "OPEN" && (
                           <button
                             onClick={() => handleStatusChange(req.id, "IN_PROGRESS")}
-                            className="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] transition-colors shadow-sm"
+                            className="px-2.5 py-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs transition-colors shadow-sm"
                             title="Approve defect and dispatch to workshop"
                           >
                             Approve
@@ -667,7 +667,7 @@ export default function AdminMaintenanceView({
                               setCompleteReceiptUrl(req.paymentReceiptUrl || "");
                               setCompleteTxnId(req.paymentTransactionId || "");
                             }}
-                            className="px-2.5 py-1 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-[11px] transition-colors shadow-sm"
+                            className="px-2.5 py-1 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs transition-colors shadow-sm"
                             title="Mark complete and upload invoice / photos"
                           >
                             Complete
@@ -685,7 +685,7 @@ export default function AdminMaintenanceView({
                         )}
 
                         {req.status === "COMPLETED" && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-green-600 dark:text-green-400">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 dark:text-green-400">
                             <Check className="w-3.5 h-3.5" />
                             Archived
                           </span>
@@ -714,7 +714,7 @@ export default function AdminMaintenanceView({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="font-black text-gray-900 dark:text-white font-mono text-sm">{req.vehicleNo}</div>
-                    <div className="text-[10px] text-gray-400">By: {req.requestedByName} • #{req.serialNo}</div>
+                    <div className="text-xs text-gray-400">By: {req.requestedByName} • #{req.serialNo}</div>
                   </div>
                   {renderStatusBadge(req.status)}
                 </div>
@@ -722,7 +722,7 @@ export default function AdminMaintenanceView({
                 <div>
                   <div className="font-bold text-gray-900 dark:text-white text-xs">{req.item}</div>
                   {req.defectDescription && (
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
                       {req.defectDescription}
                     </p>
                   )}
@@ -730,14 +730,14 @@ export default function AdminMaintenanceView({
                 
                 <div className="flex items-center justify-between border-t border-gray-100 dark:border-gray-800 pt-3 mt-1">
                   <div className="font-mono font-black text-gray-900 dark:text-white">
-                    ₹{Number(req.amount).toLocaleString("en-IN")} <span className="text-[10px] font-medium text-gray-400">(Qty: {req.quantity})</span>
+                    ₹{Number(req.amount).toLocaleString("en-IN")} <span className="text-xs font-medium text-gray-400">(Qty: {req.quantity})</span>
                   </div>
                   
                   <div className="flex items-center gap-2">
                     {req.status === "OPEN" && (
                       <button
                         onClick={() => handleStatusChange(req.id, "IN_PROGRESS")}
-                        className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm"
+                        className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm"
                       >
                         Approve
                       </button>
@@ -779,7 +779,7 @@ export default function AdminMaintenanceView({
             {/* Modal Header */}
             <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shadow-blue-600/30">
+                <div className="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-bold shadow-md shadow-brand-600/30">
                   <Plus className="w-5 h-5" />
                 </div>
                 <div>
@@ -818,7 +818,7 @@ export default function AdminMaintenanceView({
                       if (match) setNewBusId(String(match.id));
                     }}
                     list="bus-suggestions"
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white"
+                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
                   />
                   <datalist id="bus-suggestions">
                     {buses.map((b) => (
@@ -840,7 +840,7 @@ export default function AdminMaintenanceView({
                     placeholder="e.g. Front Brake Pad Set / Oil Filter"
                     value={newItem}
                     onChange={(e) => setNewItem(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white"
+                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -848,7 +848,7 @@ export default function AdminMaintenanceView({
               {/* Quantity, Rate, Amount */}
               <div className="grid grid-cols-3 gap-3 p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-1">
+                  <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">
                     Qty
                   </label>
                   <input
@@ -860,7 +860,7 @@ export default function AdminMaintenanceView({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-1">
+                  <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">
                     Rate (₹)
                   </label>
                   <input
@@ -873,7 +873,7 @@ export default function AdminMaintenanceView({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-1">
+                  <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">
                     Calculated Amount
                   </label>
                   <div className="px-3 py-1.5 text-xs font-mono font-black text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-950/40 rounded-lg border border-green-200 dark:border-green-800">
@@ -892,7 +892,7 @@ export default function AdminMaintenanceView({
                   placeholder="Describe the physical condition, noise, leakage, or breakdown reason..."
                   value={newDefectDesc}
                   onChange={(e) => setNewDefectDesc(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white"
+                  className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
                 />
               </div>
 
@@ -915,13 +915,13 @@ export default function AdminMaintenanceView({
                     </div>
                   ))}
 
-                  <label className="w-16 h-16 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 flex flex-col items-center justify-center cursor-pointer bg-gray-50 dark:bg-gray-800/50 transition-colors">
+                  <label className="w-16 h-16 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-700 hover:border-brand-500 dark:hover:border-brand-500 flex flex-col items-center justify-center cursor-pointer bg-gray-50 dark:bg-gray-800/50 transition-colors">
                     {isUploadingImage ? (
-                      <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
+                      <Loader2 className="w-5 h-5 text-brand-600 animate-spin" />
                     ) : (
                       <>
                         <Camera className="w-5 h-5 text-gray-400" />
-                        <span className="text-[9px] font-bold text-gray-500 mt-0.5">+ Photo</span>
+                        <span className="text-xs font-bold text-gray-500 mt-0.5">+ Photo</span>
                       </>
                     )}
                     <input
@@ -934,7 +934,7 @@ export default function AdminMaintenanceView({
                     />
                   </label>
                 </div>
-                <p className="text-[10px] text-gray-400 mt-1">JPEG, PNG or WebP up to 10MB per image.</p>
+                <p className="text-xs text-gray-400 mt-1">JPEG, PNG or WebP up to 10MB per image.</p>
               </div>
 
               {/* Remarks */}
@@ -947,7 +947,7 @@ export default function AdminMaintenanceView({
                   placeholder="e.g. Authorized by Chief Engineer; warranty claim pending"
                   value={newRemarks}
                   onChange={(e) => setNewRemarks(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white"
+                  className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
                 />
               </div>
 
@@ -963,7 +963,7 @@ export default function AdminMaintenanceView({
                 <button
                   type="submit"
                   disabled={isSubmitting || isUploadingImage}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-black text-xs shadow-lg shadow-brand-600/30 transition-all disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>
@@ -1053,7 +1053,7 @@ export default function AdminMaintenanceView({
                     ) : (
                       <>
                         <Camera className="w-5 h-5 text-gray-400" />
-                        <span className="text-[9px] font-bold text-gray-500 mt-0.5">+ Photo</span>
+                        <span className="text-xs font-bold text-gray-500 mt-0.5">+ Photo</span>
                       </>
                     )}
                     <input
@@ -1107,7 +1107,7 @@ export default function AdminMaintenanceView({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-1">
+                  <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">
                     Payment Transaction / Cheque ID (Optional)
                   </label>
                   <input

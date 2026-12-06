@@ -27,9 +27,9 @@ export function FaceIdMetricsView() {
   const m = data?.metrics;
   const card = (label: string, value: React.ReactNode, hint?: string) => (
     <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</div>
+      <div className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</div>
       <div className="text-2xl font-black font-mono text-slate-900 dark:text-white mt-1">{value}</div>
-      {hint && <div className="text-[11px] text-slate-500 mt-0.5">{hint}</div>}
+      {hint && <div className="text-xs text-slate-500 mt-0.5">{hint}</div>}
     </div>
   );
 

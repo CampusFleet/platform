@@ -225,7 +225,7 @@ export function NotificationsSettingsView({
             })}
           </div>
 
-          <div className="text-[11px] text-gray-400 dark:text-gray-500">
+          <div className="text-xs text-gray-400 dark:text-gray-500">
             Tap a tone to preview
           </div>
         </div>

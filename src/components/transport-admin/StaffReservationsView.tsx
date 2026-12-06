@@ -62,7 +62,7 @@ export default function StaffReservationsView({
       {/* Header */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-          <CalendarCheck className="w-7 h-7 text-blue-600" />
+          <CalendarCheck className="w-7 h-7 text-brand-600" />
           Campus Fleet Seat Reservations & Allocations
         </h1>
         <p className="text-xs sm:text-sm text-gray-500 mt-1">
@@ -96,7 +96,7 @@ export default function StaffReservationsView({
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 statusFilter === st
-                  ? "bg-blue-600 text-white shadow-sm"
+                  ? "bg-brand-600 text-white shadow-sm"
                   : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200"
               }`}
             >
@@ -134,7 +134,7 @@ export default function StaffReservationsView({
 
                 return (
                   <tr key={b.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
-                    <td className="p-3.5 font-mono font-bold text-blue-600 dark:text-blue-400">
+                    <td className="p-3.5 font-mono font-bold text-brand-600 dark:text-brand-400">
                       {b.bookingCode}
                     </td>
                     <td className="p-3.5">
@@ -146,7 +146,7 @@ export default function StaffReservationsView({
                       <div className="font-semibold text-gray-800 dark:text-gray-200">
                         {bus?.busNumber || "Assigned Bus"}
                       </div>
-                      <div className="text-[10px] font-mono text-gray-400">
+                      <div className="text-xs font-mono text-gray-400">
                         {bus?.registrationNo || b.busId || "--"}
                       </div>
                     </td>
@@ -158,9 +158,9 @@ export default function StaffReservationsView({
                     </td>
                     <td className="p-3.5">
                       <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
                           isConfirmed
-                            ? "bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300"
+                            ? "bg-brand-100 dark:bg-brand-950 text-brand-800 dark:text-brand-300"
                             : isBoarded
                             ? "bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300"
                             : "bg-gray-100 dark:bg-gray-800 text-gray-500"
@@ -176,7 +176,7 @@ export default function StaffReservationsView({
                       {isConfirmed && (
                         <button
                           onClick={() => handleCancelAndPromote(b.id)}
-                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400 font-bold rounded-xl text-[11px] border border-red-200 dark:border-red-900/60 transition-colors"
+                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400 font-bold rounded-xl text-xs border border-red-200 dark:border-red-900/60 transition-colors"
                           title="Cancel confirmed seat reservation and release back to fleet"
                         >
                           Cancel Reservation

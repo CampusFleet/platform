@@ -62,7 +62,7 @@ export default function TransportManagerDemandView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="font-black text-base text-gray-900 dark:text-white flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <BarChart3 className="w-5 h-5 text-brand-600 dark:text-brand-400" />
               <span>Route Commuter Demand & Algorithmic Bus Fleet Allocation</span>
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -83,43 +83,43 @@ export default function TransportManagerDemandView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-gray-400">
+            <div className="text-xs uppercase font-black tracking-wider text-gray-400">
               Total Commuters
             </div>
             <div className="text-2xl font-black font-mono mt-1 text-gray-900 dark:text-white">
               {totalCommuterDemand}
             </div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">Active corridor riders</div>
+            <div className="text-xs text-gray-400 font-mono mt-0.5">Active corridor riders</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 flex items-center justify-center">
             <Users className="w-5 h-5" />
           </div>
         </div>
 
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-blue-600 dark:text-blue-400">
+            <div className="text-xs uppercase font-black tracking-wider text-brand-600 dark:text-brand-400">
               Recommended Fleet
             </div>
-            <div className="text-2xl font-black font-mono mt-1 text-blue-600 dark:text-blue-400">
+            <div className="text-2xl font-black font-mono mt-1 text-brand-600 dark:text-brand-400">
               {totalRecommendedBuses} Buses
             </div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">With 10% peak surge buffer</div>
+            <div className="text-xs text-gray-400 font-mono mt-0.5">With 10% peak surge buffer</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 flex items-center justify-center">
             <Sparkles className="w-5 h-5" />
           </div>
         </div>
 
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-gray-400">
+            <div className="text-xs uppercase font-black tracking-wider text-gray-400">
               Active Deployed
             </div>
             <div className="text-2xl font-black font-mono mt-1 text-gray-900 dark:text-white">
               {totalActiveBuses} Buses
             </div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">Assigned to corridors</div>
+            <div className="text-xs text-gray-400 font-mono mt-0.5">Assigned to corridors</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 flex items-center justify-center">
             <BusFront className="w-5 h-5" />
@@ -128,13 +128,13 @@ export default function TransportManagerDemandView({
 
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-red-600 dark:text-red-400">
+            <div className="text-xs uppercase font-black tracking-wider text-red-600 dark:text-red-400">
               Corridor Deficits
             </div>
             <div className="text-2xl font-black font-mono mt-1 text-red-600 dark:text-red-400">
               {underAllocatedCount}
             </div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">
+            <div className="text-xs text-gray-400 font-mono mt-0.5">
               {underAllocatedCount === 0 ? "All corridors optimal" : "Need more buses"}
             </div>
           </div>
@@ -147,7 +147,7 @@ export default function TransportManagerDemandView({
       {/* Main Analytics Cards */}
       {isLoadingAnalytics ? (
         <div className="py-20 text-center text-xs text-gray-400 flex flex-col items-center gap-2">
-          <RefreshCw className="w-6 h-6 animate-spin text-blue-500" />
+          <RefreshCw className="w-6 h-6 animate-spin text-brand-500" />
           <span>Analyzing commuter volume, stop reservations, and bus capacities...</span>
         </div>
       ) : routeAnalytics.length === 0 ? (
@@ -167,11 +167,11 @@ export default function TransportManagerDemandView({
                 className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-md space-y-4 hover:shadow-lg transition-shadow"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
                     {item.direction === "HOME_TO_CAMPUS" ? "Morning Inbound" : "Evening Return"}
                   </span>
                   <span
-                    className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                    className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full ${
                       isUnderAllocated
                         ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200 border border-red-300"
                         : isOverAllocated
@@ -193,49 +193,49 @@ export default function TransportManagerDemandView({
                 {/* Demand vs Allocation Comparison Box */}
                 <div className="grid grid-cols-3 gap-2.5 p-3.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-800 text-center">
                   <div>
-                    <div className="text-[10px] uppercase font-bold text-gray-400">Total Demand</div>
+                    <div className="text-xs uppercase font-bold text-gray-400">Total Demand</div>
                     <div className="text-lg font-black font-mono text-gray-900 dark:text-white mt-0.5">
                       {item.totalCommuterDemand}
                     </div>
-                    <div className="text-[9px] text-gray-400">{item.paidStudents || 0} Paid</div>
+                    <div className="text-xs text-gray-400">{item.paidStudents || 0} Paid</div>
                   </div>
 
                   <div>
-                    <div className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400">
+                    <div className="text-xs uppercase font-bold text-brand-600 dark:text-brand-400">
                       Recommended
                     </div>
-                    <div className="text-lg font-black font-mono text-blue-600 dark:text-blue-400 mt-0.5">
+                    <div className="text-lg font-black font-mono text-brand-600 dark:text-brand-400 mt-0.5">
                       {item.recommendedBuses} Buses
                     </div>
-                    <div className="text-[9px] text-gray-400">+10% buffer</div>
+                    <div className="text-xs text-gray-400">+10% buffer</div>
                   </div>
 
                   <div>
-                    <div className="text-[10px] uppercase font-bold text-gray-400">Currently Active</div>
+                    <div className="text-xs uppercase font-bold text-gray-400">Currently Active</div>
                     <div className="text-lg font-black font-mono text-gray-900 dark:text-white mt-0.5">
                       {item.assignedBusesCount} Buses
                     </div>
-                    <div className="text-[9px] text-gray-400">{item.utilizationRate || 0}% Utilized</div>
+                    <div className="text-xs text-gray-400">{item.utilizationRate || 0}% Utilized</div>
                   </div>
                 </div>
 
                 {/* Corridor Stops Breakdown */}
                 <div className="space-y-1.5 pt-1">
-                  <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300 flex items-center justify-between">
+                  <div className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center justify-between">
                     <span>Passenger Volume by Stop:</span>
-                    <span className="font-mono text-[10px] text-gray-400">{item.stops?.length || 0} Stops</span>
+                    <span className="font-mono text-xs text-gray-400">{item.stops?.length || 0} Stops</span>
                   </div>
                   <div className="max-h-36 overflow-y-auto space-y-1 pr-1 text-xs">
                     {(item.stops || []).map((st: any) => (
                       <div
                         key={st.stopId}
-                        className="p-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 flex items-center justify-between text-[11px]"
+                        className="p-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 flex items-center justify-between text-xs"
                       >
                         <span className="truncate max-w-[200px] text-gray-800 dark:text-gray-200">
                           {st.stopName}
                         </span>
                         <div className="flex items-center gap-2 font-mono">
-                          <span className="text-blue-600 dark:text-blue-400 font-bold">
+                          <span className="text-brand-600 dark:text-brand-400 font-bold">
                             {st.registeredCount} Students
                           </span>
                         </div>

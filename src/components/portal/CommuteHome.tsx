@@ -98,7 +98,7 @@ export default function CommuteHome({
               <Button size="sm" variant="secondary" onClick={refreshAll} loading={refreshing}>
                 <RefreshCw className="w-4 h-4" /> Check again
               </Button>
-              <Link href={teacher ? "/teacher/settings" : "/portal/settings"} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-blue-600">
+              <Link href={teacher ? "/teacher/settings" : "/portal/settings"} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-brand-600">
                 <Settings className="w-4 h-4" /> {teacher ? "Set my bus" : "Check my pickup stop"}
               </Link>
             </div>
@@ -133,7 +133,7 @@ export default function CommuteHome({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Info icon={<MapPin className="w-4 h-4 text-pink-500" />} label="Pickup stop" value={myStop?.name || "Not set"} sub={ride.myStopLandmark ? `Near ${ride.myStopLandmark}` : undefined} />
           <Info
-            icon={<Clock className="w-4 h-4 text-blue-500" />}
+            icon={<Clock className="w-4 h-4 text-brand-500" />}
             label={ride.shiftName || "Shift"}
             value={to12h(ride.departureTime) ? `Departs ${to12h(ride.departureTime)}` : "Time not set"}
             sub={[atStop && `At your stop ${atStop}`, live.delayMinutes > 0 && `${live.delayMinutes} min late`].filter(Boolean).join(" · ") || undefined}
@@ -156,7 +156,7 @@ export default function CommuteHome({
 
       <div className={teacher ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 sm:grid-cols-3 gap-3"}>
         {!teacher && (
-        <Link href="/portal/radar" className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white min-w-0">
+        <Link href="/portal/radar" className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white min-w-0">
           <span className="flex items-center gap-2 min-w-0">
             <Navigation className="w-5 h-5 shrink-0" />
             <span className="text-sm font-bold truncate">Live bus map</span>
@@ -167,7 +167,7 @@ export default function CommuteHome({
         {!teacher && (
         <Link href={locks.dynamicQr ? "/portal/qr/show" : "/portal/qr"} className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 min-w-0">
           <span className="flex items-center gap-2 min-w-0">
-            <QrCode className="w-5 h-5 shrink-0 text-blue-600" />
+            <QrCode className="w-5 h-5 shrink-0 text-brand-600" />
             <span className="text-sm font-bold truncate">{locks.dynamicQr ? "Show my QR pass" : "How to board"}</span>
           </span>
           <ArrowRight className="w-4 h-4 shrink-0 text-gray-400" />
@@ -217,7 +217,7 @@ function Info({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
         <span className="truncate">{label}</span>
       </div>
       <div className="text-sm font-bold mt-1 truncate">{value}</div>
-      {sub && <div className="text-[11px] text-gray-500 truncate">{sub}</div>}
+      {sub && <div className="text-xs text-gray-500 truncate">{sub}</div>}
     </div>
   );
 }

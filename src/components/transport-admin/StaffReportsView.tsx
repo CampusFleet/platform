@@ -79,7 +79,7 @@ export default function StaffReportsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-            <FileBarChart className="w-7 h-7 text-blue-600" />
+            <FileBarChart className="w-7 h-7 text-brand-600" />
             Compliance Reports & CSV Data Export
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
@@ -90,7 +90,7 @@ export default function StaffReportsView({
         <button
           onClick={handleExportCSV}
           disabled={isExporting}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs rounded-2xl flex items-center gap-2 shadow-md shadow-blue-600/20 transition-all"
+          className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold text-xs rounded-2xl flex items-center gap-2 shadow-md shadow-brand-600/20 transition-all"
         >
           <Download className="w-4 h-4" />
           {isExporting ? "Generating CSV..." : `Download ${reportType} CSV`}
@@ -110,7 +110,7 @@ export default function StaffReportsView({
             onClick={() => setReportType(tab.id as any)}
             className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${
               reportType === tab.id
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-brand-600 text-white shadow-sm"
                 : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
             }`}
           >
@@ -149,7 +149,7 @@ export default function StaffReportsView({
                   const s = students.find(stud => stud.id === b.studentId);
                   return (
                     <tr key={b.id}>
-                      <td className="p-3 font-mono font-bold text-blue-600">{b.bookingCode}</td>
+                      <td className="p-3 font-mono font-bold text-brand-600">{b.bookingCode}</td>
                       <td className="p-3">
                         <div className="flex items-center gap-2.5">
                           {s?.photoUrl ? (
@@ -175,11 +175,11 @@ export default function StaffReportsView({
                       </td>
                       <td className="p-3 font-mono font-bold">{b.seatNumber || `WL-${b.waitlistPosition}`}</td>
                       <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-xs ${
                           b.status === "BOARDED"
                             ? "bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300"
                             : b.status === "CONFIRMED"
-                            ? "bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300"
+                            ? "bg-brand-100 dark:bg-brand-950 text-brand-800 dark:text-brand-300"
                             : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400"
                         }`}>
                           {b.status}

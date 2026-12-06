@@ -78,7 +78,7 @@ export default function LeaveEarlyForm({ initial }: { initial: LeaveEarlyState }
                     </div>
                   )}
                 </div>
-                <span className={cn("shrink-0 px-2 py-0.5 rounded-full border text-[11px] font-bold", STATUS[r.status]?.tone)}>
+                <span className={cn("shrink-0 px-2 py-0.5 rounded-full border text-xs font-bold", STATUS[r.status]?.tone)}>
                   {STATUS[r.status]?.label ?? r.status}
                 </span>
               </div>
@@ -117,7 +117,7 @@ export default function LeaveEarlyForm({ initial }: { initial: LeaveEarlyState }
                   className={cn(
                     "w-full text-left p-3 rounded-xl border flex items-center justify-between gap-3 min-w-0 transition-colors",
                     shiftId === o.shiftId
-                      ? "border-blue-600 bg-blue-50 dark:bg-blue-950/30"
+                      ? "border-brand-600 bg-brand-50 dark:bg-brand-950/30"
                       : "border-gray-200 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-900"
                   )}
                 >

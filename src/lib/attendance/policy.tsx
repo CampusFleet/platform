@@ -297,9 +297,9 @@ export function PolicyStandbyScreen({
           {locks.faceId ? (
             <ScanFace className="w-8 h-8 text-emerald-500" />
           ) : locks.dynamicQr || locks.staticQr ? (
-            <QrCode className="w-8 h-8 text-blue-500" />
+            <QrCode className="w-8 h-8 text-brand-500" />
           ) : locks.rfid ? (
-            <Radio className="w-8 h-8 text-indigo-500" />
+            <Radio className="w-8 h-8 text-brand-500" />
           ) : (
             <Layers className="w-8 h-8 text-amber-500" />
           )}
@@ -317,7 +317,7 @@ export function PolicyStandbyScreen({
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
             <span>{isStudentPage ? "How to board now" : `Active: ${rules.modeLabel}`}</span>
           </div>
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             {isStudentPage
               ? ways.length
                 ? `At the bus, ${joinWays(ways)}. The conductor can also check you in.`
@@ -329,7 +329,7 @@ export function PolicyStandbyScreen({
         <div className="pt-2 flex flex-col sm:flex-row gap-2">
           <Link
             href={returnHref}
-            className="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-black text-xs shadow-md transition-all flex items-center justify-center gap-1.5"
+            className="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 active:scale-95 text-white font-black text-xs shadow-md transition-all flex items-center justify-center gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{returnLabel}</span>

@@ -906,14 +906,14 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       {/* Main Studio Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-3">
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <div className="px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 bg-blue-600 text-white shadow-lg shadow-blue-600/25">
+          <div className="px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 bg-brand-600 text-white shadow-lg shadow-brand-600/25">
             <MapIcon className="w-4 h-4" />
             <span>Transit Studio Google Map</span>
           </div>
 
           <button
             onClick={handleToggleEmergencyOverride}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
               isOverrideActive
                 ? "bg-red-600 text-white animate-pulse"
                 : "bg-yellow-100 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-300 border border-yellow-300 dark:border-yellow-800"
@@ -927,7 +927,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         <div className="flex items-center gap-2">
           <Link
             href="/transport-admin/routes/corridors/create"
-            className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5"
+            className="px-3 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create Route</span>
@@ -949,7 +949,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
               Corridor Anchor 1 is fixed at the selected Campus Terminal; Corridor Anchor 2 connects to the Overnight Fleet Depot & Rest Zone.
             </p>
           </div>
-          <span className="text-[11px] font-mono font-bold text-gray-400">
+          <span className="text-xs font-mono font-bold text-gray-400">
             {campuses.length} Campuses Active
           </span>
         </div>
@@ -972,8 +972,8 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
                 }}
                 className={`group p-5 rounded-3xl border transition-all duration-200 cursor-pointer relative overflow-hidden flex flex-col justify-between ${
                   isSelected
-                    ? "bg-gradient-to-br from-blue-50/80 to-white dark:from-blue-950/30 dark:to-gray-900 border-blue-500 shadow-xl shadow-blue-500/10 ring-2 ring-blue-500/20"
-                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-blue-300 dark:hover:border-blue-700 shadow-sm hover:shadow-md"
+                    ? "bg-gradient-to-br from-brand-50/80 to-white dark:from-brand-950/30 dark:to-gray-900 border-brand-500 shadow-xl shadow-brand-500/10 ring-2 ring-brand-500/20"
+                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 shadow-sm hover:shadow-md"
                 }`}
               >
                 <div>
@@ -981,30 +981,30 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
                     <div className="flex items-center gap-2.5">
                       <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold text-xs ${
                         isSelected
-                          ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
+                          ? "bg-brand-600 text-white shadow-md shadow-brand-600/30"
                           : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
                       }`}>
                         <Building2 className="w-5 h-5" />
                       </div>
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] uppercase font-bold text-gray-400 block">
+                          <span className="font-mono text-xs uppercase font-bold text-gray-400 block">
                             {c.code || "CAMPUS"}
                           </span>
                           {c.isPrimary && (
-                            <span className="bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400 text-[9px] font-bold px-1.5 py-0.2 rounded font-mono border border-amber-300 dark:border-amber-800">
+                            <span className="bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400 text-xs font-bold px-1.5 py-0.2 rounded font-mono border border-amber-300 dark:border-amber-800">
                               Primary Hub
                             </span>
                           )}
                         </div>
-                        <h3 className="font-black text-gray-900 dark:text-white text-base leading-snug group-hover:text-blue-600 transition-colors">
+                        <h3 className="font-black text-gray-900 dark:text-white text-base leading-snug group-hover:text-brand-600 transition-colors">
                           {c.name}
                         </h3>
                       </div>
                     </div>
 
                     {isSelected && (
-                      <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-100/80 dark:bg-blue-900/40 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                      <span className="flex items-center gap-1 text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-100/80 dark:bg-brand-900/40 px-2 py-0.5 rounded-full border border-brand-200 dark:border-brand-800">
                         <Check className="w-3 h-3" /> Active in Studio
                       </span>
                     )}
@@ -1015,9 +1015,9 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
                   </p>
 
                   {/* Fixed Corridor Anchors Info */}
-                  <div className="grid grid-cols-2 gap-2 mb-4 bg-gray-50 dark:bg-gray-800/60 p-2.5 rounded-2xl border border-gray-100 dark:border-gray-800 text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 mb-4 bg-gray-50 dark:bg-gray-800/60 p-2.5 rounded-2xl border border-gray-100 dark:border-gray-800 text-xs">
                     <div>
-                      <span className="text-[9px] font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 block">
+                      <span className="text-xs font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 block">
                         Anchor 1 (Origin)
                       </span>
                       <span className="font-bold text-gray-800 dark:text-gray-200 truncate block">
@@ -1025,7 +1025,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
                       </span>
                     </div>
                     <div>
-                      <span className="text-[9px] font-mono uppercase font-bold text-indigo-600 dark:text-indigo-400 block">
+                      <span className="text-xs font-mono uppercase font-bold text-brand-600 dark:text-brand-400 block">
                         Anchor 2 (Dest)
                       </span>
                       <span className="font-bold text-gray-800 dark:text-gray-200 truncate block">
@@ -1037,16 +1037,16 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-800 text-xs">
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-gray-500 dark:text-gray-400 text-[11px]">
+                    <span className="font-mono text-gray-500 dark:text-gray-400 text-xs">
                       <strong className="text-gray-900 dark:text-white">{corridorsCount}</strong> corridors
                     </span>
                     <span className="text-gray-300 dark:text-gray-700">•</span>
-                    <span className="font-mono text-gray-500 dark:text-gray-400 text-[11px]">
+                    <span className="font-mono text-gray-500 dark:text-gray-400 text-xs">
                       <strong className="text-gray-900 dark:text-white">{campusStudents.length || commuterStudents.length}</strong> commuters
                     </span>
                   </div>
 
-                  <span className="text-blue-600 dark:text-blue-400 font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                  <span className="text-brand-600 dark:text-brand-400 font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
                     Open in Studio <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -1096,7 +1096,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
                 Transit Studio Google Map — {selectedCampus.name}
               </h3>
             </div>
-            <p className="text-[11px] text-gray-500 font-mono">
+            <p className="text-xs text-gray-500 font-mono">
               Road-snapped corridors with student demand walkability layer &amp; fare zone assignment
             </p>
           </div>

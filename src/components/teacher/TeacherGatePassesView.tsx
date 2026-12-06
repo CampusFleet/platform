@@ -185,7 +185,7 @@ export default function TeacherGatePassesView({
                 </div>
 
                 <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 min-w-0">
-                  <BusFront className="w-4 h-4 shrink-0 text-blue-600" />
+                  <BusFront className="w-4 h-4 shrink-0 text-brand-600" />
                   <span className="truncate">
                     Wants: {r.shiftName || "Earlier bus"}{r.departs ? `, ${r.departs}` : ""}
                     {r.status === "APPROVED" && r.busNumber != null ? ` · booked on Bus ${r.busNumber}` : ""}
@@ -215,7 +215,7 @@ export default function TeacherGatePassesView({
                   </div>
                 )}
                 {r.studentPhone && (
-                  <a href={`tel:${r.studentPhone}`} className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600">
+                  <a href={`tel:${r.studentPhone}`} className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600">
                     <Phone className="w-3.5 h-3.5" /> Call student
                   </a>
                 )}

@@ -285,8 +285,8 @@ export function ManifestTab({
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div
                       className={cn(
-                        "w-11 h-11 shrink-0 rounded-xl flex items-center justify-center px-1 text-center text-[10px] font-black leading-tight",
-                        isBoarded ? "bg-emerald-600 text-white" : isWaitlisted ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300" : "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300"
+                        "w-11 h-11 shrink-0 rounded-xl flex items-center justify-center px-1 text-center text-xs font-black leading-tight",
+                        isBoarded ? "bg-emerald-600 text-white" : isWaitlisted ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300" : "bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300"
                       )}
                     >
                       <span className="line-clamp-2 break-all">{seat}</span>
@@ -306,7 +306,7 @@ export function ManifestTab({
                     ) : (
                       <div title="No photo on file. Check their ID card." className="w-11 h-11 shrink-0 rounded-xl border border-dashed border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 flex flex-col items-center justify-center">
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        <span className="text-[8px] font-bold leading-none mt-0.5">Check ID</span>
+                        <span className="text-xs font-bold leading-none mt-0.5">Check ID</span>
                       </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-0.5">

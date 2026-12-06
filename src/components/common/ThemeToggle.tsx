@@ -27,7 +27,7 @@ export function ThemeToggle() {
         onClick={() => setTheme("dark")}
         className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg transition-all ${
           theme === "dark"
-            ? "bg-gray-900 text-blue-400 shadow-sm border border-gray-700"
+            ? "bg-gray-900 text-brand-400 shadow-sm border border-gray-700"
             : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
         }`}
         title="Dark Theme"

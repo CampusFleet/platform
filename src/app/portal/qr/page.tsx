@@ -35,7 +35,7 @@ export default function QRConnectPage() {
   if (locks.dynamicQr) {
     items.push({
       key: "pass",
-      icon: <QrCode className="w-6 h-6 text-blue-600" />,
+      icon: <QrCode className="w-6 h-6 text-brand-600" />,
       title: "Show your QR pass",
       text: "Open your pass and let the conductor scan your screen.",
       href: "/portal/qr/show",
@@ -45,7 +45,7 @@ export default function QRConnectPage() {
   if (locks.rfid) {
     items.push({
       key: "rfid",
-      icon: <CreditCard className="w-6 h-6 text-indigo-600" />,
+      icon: <CreditCard className="w-6 h-6 text-brand-600" />,
       title: "Tap your RFID card",
       text: "Tap your campus card on the reader at the bus door.",
     });
@@ -70,7 +70,7 @@ export default function QRConnectPage() {
               {it.href && (
                 <Link
                   href={it.href}
-                  className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
+                  className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold"
                 >
                   {it.action} <ArrowRight className="w-3.5 h-3.5" />
                 </Link>

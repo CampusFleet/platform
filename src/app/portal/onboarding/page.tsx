@@ -458,10 +458,10 @@ export default function StudentOnboardingPage() {
             <Button variant="secondary" onClick={() => openCamera("faceid")} disabled={!photo || !consent || busy !== null} loading={busy === "photo" && capture === "faceid"}>
               <ScanFace className="w-4 h-4" /> {faceIdDone ? "Redo Face ID" : "Set up Face ID"}
             </Button>
-            {!photo && <p className="text-[11px] text-gray-500">Take your pass photo first.</p>}
+            {!photo && <p className="text-xs text-gray-500">Take your pass photo first.</p>}
             {faceIdDone && (
-              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900 space-y-2">
-                <p className="text-xs text-blue-900 dark:text-blue-200">
+              <div className="p-3 rounded-xl bg-brand-50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900 space-y-2">
+                <p className="text-xs text-brand-900 dark:text-brand-200">
                   <span className="font-bold">Wear glasses?</span> Add a second scan with them {extraLook ? "on or off again" : "off (or on, if you scanned without them)"}. The door camera then knows both looks.
                 </p>
                 <Button size="sm" variant="secondary" onClick={() => openCamera("faceid", true)} disabled={busy !== null}>
@@ -471,11 +471,11 @@ export default function StudentOnboardingPage() {
               </div>
             )}
             {faceIdRequired ? (
-              <p className="text-[11px] text-gray-500">
+              <p className="text-xs text-gray-500">
                 Required: the bus door cameras check you in by face. Tick the consent box, then follow the head-turn prompt.
               </p>
             ) : (
-              <p className="text-[11px] text-gray-500">You can skip this. Boarding with your pass or the conductor still works.</p>
+              <p className="text-xs text-gray-500">You can skip this. Boarding with your pass or the conductor still works.</p>
             )}
           </div>
         </Card>
@@ -496,7 +496,7 @@ export default function StudentOnboardingPage() {
           {selected && fee == null && (
             <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">The fee for this stop is not set yet. Choose another stop or contact the transport office.</p>
           )}
-          <p className="mt-3 text-[11px] text-gray-500 flex items-center gap-1">
+          <p className="mt-3 text-xs text-gray-500 flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> The amount is checked again on our server before you pay with Razorpay.
           </p>
         </Card>

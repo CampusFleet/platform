@@ -116,7 +116,7 @@ export function TeacherBusSettings({ userId }: { userId?: string } = {}) {
                     type="button"
                     aria-pressed={on}
                     onClick={() => setDays((cur) => (on ? cur.filter((x) => x !== d) : [...cur, d]))}
-                    className={cn("px-3 py-2 rounded-xl text-xs font-bold border", on ? "bg-blue-600 text-white border-blue-600" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800")}
+                    className={cn("px-3 py-2 rounded-xl text-xs font-bold border", on ? "bg-brand-600 text-white border-brand-600" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800")}
                   >
                     {d.slice(0, 3)}
                   </button>
@@ -125,7 +125,7 @@ export function TeacherBusSettings({ userId }: { userId?: string } = {}) {
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="w-4 h-4 accent-blue-600" />
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="w-4 h-4 accent-brand-600" />
             I use the bus
           </label>
           {msg && <p className={`text-xs font-semibold ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`}>{msg.text}</p>}

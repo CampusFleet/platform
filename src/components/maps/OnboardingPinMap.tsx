@@ -205,8 +205,8 @@ export default function OnboardingPinMap({
         </div>
 
         {assignedRoute && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-900/90 dark:bg-blue-950/90 backdrop-blur-md text-white text-[11px] font-bold shadow-md border border-blue-400/30 w-fit">
-            <RouteIcon className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-900/90 dark:bg-brand-950/90 backdrop-blur-md text-white text-[11px] font-bold shadow-md border border-brand-400/30 w-fit">
+            <RouteIcon className="w-3.5 h-3.5 text-brand-300 shrink-0" />
             <span className="truncate">Route: {assignedRoute.name}</span>
           </div>
         )}
@@ -255,7 +255,7 @@ export default function OnboardingPinMap({
           {isLocatingGps ? (
             <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
           ) : (
-            <Navigation className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Navigation className="w-4 h-4 text-brand-600 dark:text-brand-400" />
           )}
         </button>
 

@@ -9,7 +9,7 @@ export default function PortalLoading() {
         {/* Header Greeting Placeholder */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 bg-white dark:bg-gray-950 rounded-2xl border border-gray-200/80 dark:border-gray-800/80 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
               <BusFront className="w-5 h-5 animate-pulse" />
             </div>
             <div className="space-y-1.5">
@@ -27,7 +27,7 @@ export default function PortalLoading() {
         <div className="bg-white dark:bg-gray-950 rounded-3xl border border-gray-200/80 dark:border-gray-800/80 p-5 sm:p-7 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-2">
-              <div className="h-4 w-28 bg-blue-100 dark:bg-blue-950/60 rounded-full animate-pulse" />
+              <div className="h-4 w-28 bg-brand-100 dark:bg-brand-950/60 rounded-full animate-pulse" />
               <div className="h-6 w-64 bg-gray-200 dark:bg-gray-800 rounded-lg animate-pulse" />
             </div>
             <div className="h-9 w-32 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse self-start sm:self-auto" />
@@ -75,7 +75,7 @@ export default function PortalLoading() {
                 className="flex items-center justify-between p-3 rounded-xl bg-gray-50/70 dark:bg-gray-900/70 border border-gray-100 dark:border-gray-800/60"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-blue-500/60 animate-ping" />
+                  <div className="w-2 h-2 rounded-full bg-brand-500/60 animate-ping" />
                   <div className="h-3.5 w-40 bg-gray-200 dark:bg-gray-800 rounded animate-pulse" />
                 </div>
                 <div className="h-3 w-16 bg-gray-200 dark:bg-gray-800 rounded animate-pulse" />

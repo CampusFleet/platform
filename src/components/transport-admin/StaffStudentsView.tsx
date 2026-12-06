@@ -217,7 +217,7 @@ export default function StaffStudentsView({
       {/* Header */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-          <GraduationCap className="w-7 h-7 text-blue-600" />
+          <GraduationCap className="w-7 h-7 text-brand-600" />
           Student & Guardian Transit Directory
         </h1>
         <p className="text-xs sm:text-sm text-gray-500 mt-1">
@@ -304,28 +304,28 @@ export default function StaffStudentsView({
                     <td className="p-3.5">
                       <div className="font-bold text-gray-900 dark:text-white">{s.fullName}</div>
                       {s.studentIdCode && (
-                        <div className="text-[10px] font-mono font-bold text-blue-600 dark:text-blue-400">
+                        <div className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">
                           ID: {s.studentIdCode}
                         </div>
                       )}
-                      <div className="text-[10px] text-gray-500">{s.email}</div>
-                      <div className="text-[10px] text-gray-400 font-mono">{s.phone}</div>
+                      <div className="text-xs text-gray-500">{s.email}</div>
+                      <div className="text-xs text-gray-400 font-mono">{s.phone}</div>
                     </td>
                     <td className="p-3.5">
                       <div className="flex items-center gap-2">
                         <div>
                           <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                            <BookOpen className="w-3.5 h-3.5 text-blue-500" />
+                            <BookOpen className="w-3.5 h-3.5 text-brand-500" />
                             <span>{s.className || "B.Tech CSE - 3rd Year (Sec A)"}</span>
                           </div>
-                          <div className="text-[10px] text-gray-400">
+                          <div className="text-xs text-gray-400">
                             {s.department || "Engineering"} • {s.semester || "Semester 6"}
                           </div>
                         </div>
 
                         <button
                           onClick={() => handleOpenReassignModal(s)}
-                          className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-blue-500 transition-colors"
+                          className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-brand-500 transition-colors"
                           title="Change Class"
                         >
                           <Edit2 className="w-3 h-3" />
@@ -334,31 +334,31 @@ export default function StaffStudentsView({
                     </td>
                     <td className="p-3.5 text-gray-700 dark:text-gray-300">
                       <div className="font-semibold">{stop?.name || "Campus Main Corridor"}</div>
-                      <div className="text-[10px] text-gray-400">{stop?.landmark}</div>
+                      <div className="text-xs text-gray-400">{stop?.landmark}</div>
                     </td>
                     <td className="p-3.5">
                       <div className="font-semibold text-gray-800 dark:text-gray-200">
                         {s.emergencyContact?.name || "Guardian"} ({s.emergencyContact?.relationship || "Family"})
                       </div>
-                      <div className="text-[10px] text-gray-400 font-mono">
+                      <div className="text-xs text-gray-400 font-mono">
                         {s.emergencyContact?.phone || s.phone}
                       </div>
                     </td>
                     <td className="p-3.5">
                       <div className="flex flex-col gap-1 items-start">
-                        <span className="px-2.5 py-0.5 rounded-full bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300 text-[10px] font-bold border border-green-300 dark:border-green-800">
+                        <span className="px-2.5 py-0.5 rounded-full bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300 text-xs font-bold border border-green-300 dark:border-green-800">
                           {isSuspended ? "SUSPENDED" : "ACTIVE PASS"}
                         </span>
                         {s.rfidCardId ? (
-                          <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-[9px] font-mono font-bold border border-blue-200 dark:border-blue-800 flex items-center gap-1">
-                            <Radio className="w-2.5 h-2.5 text-blue-500" />
+                          <span className="px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 text-xs font-mono font-bold border border-brand-200 dark:border-brand-800 flex items-center gap-1">
+                            <Radio className="w-2.5 h-2.5 text-brand-500" />
                             <span>{s.rfidCardId}</span>
                           </span>
                         ) : (
-                          <span className="text-[9px] text-gray-400">No RFID Card</span>
+                          <span className="text-xs text-gray-400">No RFID Card</span>
                         )}
                         {!hasValidPhoto && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-[9px] font-extrabold border border-red-300 dark:border-red-800 flex items-center gap-1">
+                          <span className="px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-extrabold border border-red-300 dark:border-red-800 flex items-center gap-1">
                             <AlertTriangle className="w-2.5 h-2.5 text-red-500" />
                             <span>Photo Missing</span>
                           </span>
@@ -369,10 +369,10 @@ export default function StaffStudentsView({
                       <div className="flex items-center justify-end gap-1.5">
                         <a
                           href="/transport-admin/rfid"
-                          className="px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                          className="px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors bg-brand-50 hover:bg-brand-100 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300 border border-brand-200 dark:border-brand-800"
                           title="Manage RFID Smart Card"
                         >
-                          <Radio className="w-3.5 h-3.5 text-blue-500" />
+                          <Radio className="w-3.5 h-3.5 text-brand-500" />
                           <span>RFID</span>
                         </a>
                         <button
@@ -412,7 +412,7 @@ export default function StaffStudentsView({
           <div className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-blue-500" />
+                <BookOpen className="w-5 h-5 text-brand-500" />
                 <h3 className="font-black text-base text-gray-900 dark:text-white">
                   Assign Class to Student
                 </h3>
@@ -429,7 +429,7 @@ export default function StaffStudentsView({
               <div className="font-bold text-gray-900 dark:text-white">
                 {selectedStudentForClass.fullName}
               </div>
-              <div className="text-[11px] text-gray-400 font-mono mt-0.5">
+              <div className="text-xs text-gray-400 font-mono mt-0.5">
                 {selectedStudentForClass.email}
               </div>
             </div>
@@ -453,7 +453,7 @@ export default function StaffStudentsView({
                 />
               </div>
 
-              <div className="p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 rounded-xl text-[11px] text-blue-800 dark:text-blue-300">
+              <div className="p-3 bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/40 rounded-xl text-xs text-brand-800 dark:text-brand-300">
                 <strong>Enforced Rule:</strong> When the conductor scans this student&apos;s QR code, the system will cross-reference the selected class&apos;s timetable to prevent boarding during active lecture slots.
               </div>
 
@@ -468,7 +468,7 @@ export default function StaffStudentsView({
                 <button
                   type="submit"
                   disabled={isUpdatingClass || !selectedNewClassId}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-md disabled:opacity-50"
                 >
                   {isUpdatingClass ? "Updating Database..." : "Save Assignment"}
                 </button>
@@ -501,7 +501,7 @@ export default function StaffStudentsView({
               <div className="font-bold text-gray-900 dark:text-white">
                 {selectedStudentForPhoto.fullName}
               </div>
-              <div className="text-[11px] text-gray-400 font-mono mt-0.5">
+              <div className="text-xs text-gray-400 font-mono mt-0.5">
                 {selectedStudentForPhoto.email}
               </div>
             </div>
@@ -524,7 +524,7 @@ export default function StaffStudentsView({
                 ) : (
                   <div className="w-24 h-32 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-700 flex flex-col items-center justify-center text-gray-400 p-2 text-center">
                     <User className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-1" />
-                    <span className="text-[10px] font-bold">No Photo Selected</span>
+                    <span className="text-xs font-bold">No Photo Selected</span>
                   </div>
                 )}
 
@@ -540,7 +540,7 @@ export default function StaffStudentsView({
                 </label>
               </div>
 
-              <div className="p-3 rounded-2xl bg-green-50/70 dark:bg-green-950/40 border border-green-200 dark:border-green-800/80 text-[11px] text-green-800 dark:text-green-300 flex items-start gap-2">
+              <div className="p-3 rounded-2xl bg-green-50/70 dark:bg-green-950/40 border border-green-200 dark:border-green-800/80 text-xs text-green-800 dark:text-green-300 flex items-start gap-2">
                 <Lock className="w-4 h-4 flex-shrink-0 text-green-500 mt-0.5" />
                 <span>
                   <strong>Anti-Fraud Security Policy:</strong> This official passport photo is locked to prevent students from sharing tickets or swapping ID cards. Only authorized transport desk staff can edit this image.

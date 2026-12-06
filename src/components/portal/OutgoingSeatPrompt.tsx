@@ -78,7 +78,7 @@ export default function OutgoingSeatPrompt() {
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-gray-300">You weren&apos;t on the morning bus.</p>
           <div className="flex items-center gap-3 rounded-2xl bg-gray-50 dark:bg-zinc-900 p-3 min-w-0">
-            <div className="w-11 h-11 shrink-0 rounded-2xl bg-blue-600 text-white flex items-center justify-center">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-brand-600 text-white flex items-center justify-center">
               <BusFront className="w-5 h-5" />
             </div>
             <div className="min-w-0 text-sm">

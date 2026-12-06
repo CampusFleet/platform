@@ -86,8 +86,8 @@ const ROLE_PORTALS: RolePortalOption[] = [
     shortLabel: "Student",
     path: "/portal",
     icon: GraduationCap,
-    color: "text-blue-500",
-    gradient: "bg-blue-600",
+    color: "text-brand-500",
+    gradient: "bg-brand-600",
     description: "Seat bookings, live bus GPS tracking & digital QR pass",
   },
   {
@@ -116,8 +116,8 @@ const ROLE_PORTALS: RolePortalOption[] = [
     shortLabel: "Transport Admin",
     path: "/transport-admin",
     icon: Building2,
-    color: "text-blue-500",
-    gradient: "bg-blue-600",
+    color: "text-brand-500",
+    gradient: "bg-brand-600",
     description: "Fee approvals, student passes, staff accounts & workshop repairs",
   },
   {
@@ -395,14 +395,14 @@ export function UnifiedAppHeader({
               className="flex items-center gap-2 group min-w-0 cursor-pointer"
               title="CampusFleet Home"
             >
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-brand-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform flex-shrink-0">
                 <BusFront className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               </div>
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white whitespace-nowrap truncate">
-                  Campus<span className="text-blue-600 dark:text-blue-400">Fleet</span>
+                  Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
                 </span>
-                <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                <span className="hidden sm:inline-block text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-full border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">
                   {currentPortalConfig.shortLabel}
                 </span>
               </div>
@@ -425,7 +425,7 @@ export function UnifiedAppHeader({
                       href={link.href}
                       className={`text-sm transition-colors py-1 ${
                         isActive
-                          ? "text-blue-600 dark:text-blue-400 font-bold"
+                          ? "text-brand-600 dark:text-brand-400 font-bold"
                           : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white font-medium"
                       }`}
                     >
@@ -448,7 +448,7 @@ export function UnifiedAppHeader({
                   setIsProfileOpen(false);
                 }}
                 className={`p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer ${
-                  isAppsOpen ? "bg-gray-100 dark:bg-gray-800 text-blue-600 dark:text-blue-400" : ""
+                  isAppsOpen ? "bg-gray-100 dark:bg-gray-800 text-brand-600 dark:text-brand-400" : ""
                 }`}
                 title="Transit Services & Portals"
                 aria-label="Transit Services"
@@ -463,7 +463,7 @@ export function UnifiedAppHeader({
                     <p className="text-xs font-bold text-gray-900 dark:text-white">
                       Transit Services & Hubs
                     </p>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
                       Quick-access navigation
                     </p>
                   </div>
@@ -474,15 +474,15 @@ export function UnifiedAppHeader({
                         setIsAppsOpen(false);
                         router.push("/portal");
                       }}
-                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-transparent hover:border-blue-100 dark:hover:border-blue-900/50 transition-all text-left cursor-pointer group"
+                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-950/40 border border-transparent hover:border-brand-100 dark:hover:border-brand-900/50 transition-all text-left cursor-pointer group"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <div className="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center group-hover:scale-105 transition-transform">
                         <BusFront className="w-4 h-4" />
                       </div>
                       <span className="text-xs font-bold text-gray-900 dark:text-white">
                         My Commute
                       </span>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400 line-clamp-1">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
                         Live GPS tracking
                       </span>
                     </button>
@@ -500,7 +500,7 @@ export function UnifiedAppHeader({
                       <span className="text-xs font-bold text-gray-900 dark:text-white">
                         QR Pass
                       </span>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400 line-clamp-1">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
                         Boarding pass
                       </span>
                     </button>
@@ -518,7 +518,7 @@ export function UnifiedAppHeader({
                       <span className="text-xs font-bold text-gray-900 dark:text-white">
                         Radar
                       </span>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400 line-clamp-1">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
                         Live corridor
                       </span>
                     </button>
@@ -528,15 +528,15 @@ export function UnifiedAppHeader({
                         setIsAppsOpen(false);
                         router.push("/chat");
                       }}
-                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/40 border border-transparent hover:border-indigo-100 dark:hover:border-indigo-900/50 transition-all text-left cursor-pointer group"
+                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-950/40 border border-transparent hover:border-brand-100 dark:hover:border-brand-900/50 transition-all text-left cursor-pointer group"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <div className="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center group-hover:scale-105 transition-transform">
                         <MessageSquare className="w-4 h-4" />
                       </div>
                       <span className="text-xs font-bold text-gray-900 dark:text-white">
                         Messages
                       </span>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400 line-clamp-1">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
                         Live channels
                       </span>
                     </button>
@@ -554,7 +554,7 @@ export function UnifiedAppHeader({
                       <span className="text-xs font-bold text-gray-900 dark:text-white">
                         Pass & Fees
                       </span>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400 line-clamp-1">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
                         Subscription fee
                       </span>
                     </button>
@@ -568,7 +568,7 @@ export function UnifiedAppHeader({
                     userAccountRole === "driver" ||
                     userAccountRole === "conductor") && (
                     <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
-                      <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+                      <p className="px-2 text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">
                         Staff Consoles
                       </p>
                       <div className="space-y-1">
@@ -603,7 +603,7 @@ export function UnifiedAppHeader({
                               }}
                               className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
                             >
-                              <Building2 className="w-3.5 h-3.5 text-blue-500" />
+                              <Building2 className="w-3.5 h-3.5 text-brand-500" />
                               <span>Transport Admin Desk</span>
                             </button>
                           </>
@@ -689,7 +689,7 @@ export function UnifiedAppHeader({
                   setIsProfileOpen(!isProfileOpen);
                   setIsAppsOpen(false);
                 }}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 flex items-center justify-center transition-all hover:ring-2 hover:ring-blue-500/50 cursor-pointer"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 flex items-center justify-center transition-all hover:ring-2 hover:ring-brand-500/50 cursor-pointer"
                 title="User Profile & Settings"
                 aria-label="User Profile"
               >
@@ -737,7 +737,7 @@ export function UnifiedAppHeader({
                         {currentUser?.fullName || currentUser?.email || ""}
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200/60 dark:border-blue-800/60">
+                        <span className="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-1.5 py-0.5 rounded border border-brand-200/60 dark:border-brand-800/60">
                           {isStudent ? "Student ID" : "Staff ID"}
                         </span>
                         <span className="text-xs text-gray-700 dark:text-gray-300 font-mono font-bold truncate">
@@ -758,7 +758,7 @@ export function UnifiedAppHeader({
                         </button>
                       </div>
                       {activeStudent?.department && (
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
                           {activeStudent.department}
                           {activeStudent.semester ? ` • Sem ${activeStudent.semester}` : ""}
                         </p>
@@ -800,7 +800,7 @@ export function UnifiedAppHeader({
                     >
                       <RotateCw
                         className={`w-4 h-4 text-gray-500 dark:text-gray-400 ${
-                          isUpdating ? "animate-spin text-blue-600" : ""
+                          isUpdating ? "animate-spin text-brand-600" : ""
                         }`}
                       />
                       <span>{isUpdating ? "Updating..." : "Get latest update"}</span>
@@ -847,11 +847,11 @@ export function UnifiedAppHeader({
             {/* Drawer Header */}
             <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white">
+                <div className="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-white">
                   <BusFront className="w-4 h-4" />
                 </div>
                 <span className="text-base font-black tracking-tight text-gray-900 dark:text-white">
-                  Campus<span className="text-blue-600 dark:text-blue-400">Fleet</span>
+                  Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
                 </span>
               </div>
               <button
@@ -867,7 +867,7 @@ export function UnifiedAppHeader({
             {/* Drawer Content */}
             <div className="flex-1 overflow-y-auto p-3 space-y-4">
               <div>
-                <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+                <p className="px-3 text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                   General Transit
                 </p>
                 <div className="space-y-1">
@@ -876,7 +876,7 @@ export function UnifiedAppHeader({
                     onClick={() => setIsDrawerOpen(false)}
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
                   >
-                    <BusFront className="w-4 h-4 text-blue-600" />
+                    <BusFront className="w-4 h-4 text-brand-600" />
                     <span>My Commute</span>
                   </Link>
 
@@ -894,7 +894,7 @@ export function UnifiedAppHeader({
                     onClick={() => setIsDrawerOpen(false)}
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
                   >
-                    <Radio className="w-4 h-4 text-blue-600" />
+                    <Radio className="w-4 h-4 text-brand-600" />
                     <span>Radar</span>
                   </Link>
 
@@ -903,7 +903,7 @@ export function UnifiedAppHeader({
                     onClick={() => setIsDrawerOpen(false)}
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
                   >
-                    <MessageSquare className="w-4 h-4 text-indigo-600" />
+                    <MessageSquare className="w-4 h-4 text-brand-600" />
                     <span>Chat</span>
                   </Link>
 

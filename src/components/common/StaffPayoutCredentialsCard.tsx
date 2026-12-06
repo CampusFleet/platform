@@ -156,13 +156,13 @@ export function StaffPayoutCredentialsCard({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-6 border-b border-gray-100 dark:border-gray-800/60">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-blue-500/10 text-blue-600 dark:text-blue-400">
+          <div className="p-2.5 bg-brand-500/10 text-brand-600 dark:text-brand-400">
             <Banknote className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-lg font-medium text-gray-900 dark:text-white flex items-center gap-2">
               <span>Salary & Automated Direct Deposit Payouts</span>
-              <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 uppercase tracking-wider">
+              <span className="px-2 py-0.5 text-xs font-bold bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800 uppercase tracking-wider">
                 Razorpay Automated
               </span>
             </h2>
@@ -197,27 +197,27 @@ export function StaffPayoutCredentialsCard({
         {/* Current Salary Benchmark Banner */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-800 text-xs">
           <div>
-            <span className="text-gray-500 block text-[11px] font-bold uppercase tracking-wider">Assigned Base Pay</span>
+            <span className="text-gray-500 block text-xs font-bold uppercase tracking-wider">Assigned Base Pay</span>
             <span className="text-lg font-black text-gray-900 dark:text-white font-mono mt-0.5 block">
               ₹{(profile?.baseSalary || 20000).toLocaleString("en-IN")}
             </span>
-            <span className="text-[10px] text-gray-400">Institutional benchmark</span>
+            <span className="text-xs text-gray-400">Institutional benchmark</span>
           </div>
 
           <div>
-            <span className="text-gray-500 block text-[11px] font-bold uppercase tracking-wider">Pay Schedule</span>
+            <span className="text-gray-500 block text-xs font-bold uppercase tracking-wider">Pay Schedule</span>
             <span className="text-lg font-black text-gray-900 dark:text-white font-mono mt-0.5 block capitalize">
               {profile?.paymentFrequency || "MONTHLY"}
             </span>
-            <span className="text-[10px] text-gray-400">Disbursed on scheduled cycle</span>
+            <span className="text-xs text-gray-400">Disbursed on scheduled cycle</span>
           </div>
 
           <div>
-            <span className="text-gray-500 block text-[11px] font-bold uppercase tracking-wider">Active Bonus / Incentive</span>
+            <span className="text-gray-500 block text-xs font-bold uppercase tracking-wider">Active Bonus / Incentive</span>
             <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono mt-0.5 block">
               {profile?.activeBonusAmount > 0 ? `+₹${profile.activeBonusAmount.toLocaleString("en-IN")}` : "No pending bonus"}
             </span>
-            <span className="text-[10px] text-gray-400">{profile?.activeBonusReason || "Performance incentive"}</span>
+            <span className="text-xs text-gray-400">{profile?.activeBonusReason || "Performance incentive"}</span>
           </div>
         </div>
 
@@ -228,7 +228,7 @@ export function StaffPayoutCredentialsCard({
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                 Current Direct Deposit Target
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+              <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Verified for Automated Razorpay Payouts</span>
               </span>
@@ -237,14 +237,14 @@ export function StaffPayoutCredentialsCard({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               {profile?.payoutMethod === "UPI" ? (
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-blue-50 dark:bg-blue-950 text-blue-600">
+                  <div className="p-2 bg-brand-50 dark:bg-brand-950 text-brand-600">
                     <Smartphone className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="font-mono text-sm font-bold text-gray-900 dark:text-white">
                       {profile?.upiIdMasked || "Active UPI VPA"}
                     </div>
-                    <div className="text-[11px] text-gray-400">
+                    <div className="text-xs text-gray-400">
                       Primary Instant UPI Destination • {profile?.accountHolderName}
                     </div>
                   </div>
@@ -258,14 +258,14 @@ export function StaffPayoutCredentialsCard({
                     <div className="font-mono text-sm font-bold text-gray-900 dark:text-white">
                       {profile?.bankName || "Commercial Bank"}: {profile?.bankAccountMasked || "••••••••"}
                     </div>
-                    <div className="text-[11px] text-gray-400">
+                    <div className="text-xs text-gray-400">
                       IFSC: {profile?.bankIfsc || "SBIN0000726"} • {profile?.accountHolderName}
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="text-[11px] text-gray-400 flex items-center gap-1">
+              <div className="text-xs text-gray-400 flex items-center gap-1">
                 <Lock className="w-3 h-3" />
                 <span>Encrypted with AES-256-GCM at rest</span>
               </div>
@@ -275,7 +275,7 @@ export function StaffPayoutCredentialsCard({
 
         {/* Edit Form */}
         {isEditing && (
-          <form onSubmit={handleSaveCredentials} className="p-5 border border-blue-200 dark:border-blue-900/60 bg-blue-50/20 dark:bg-blue-950/20 space-y-4">
+          <form onSubmit={handleSaveCredentials} className="p-5 border border-brand-200 dark:border-brand-900/60 bg-brand-50/20 dark:bg-brand-950/20 space-y-4">
             <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
               <span className="text-xs font-bold text-gray-700 dark:text-gray-300">Select Payout Method:</span>
               <div className="inline-flex rounded-lg border border-gray-300 dark:border-gray-700 p-0.5 bg-white dark:bg-gray-900 text-xs font-bold">
@@ -283,7 +283,7 @@ export function StaffPayoutCredentialsCard({
                   type="button"
                   onClick={() => setPayoutMethod("BANK_ACCOUNT")}
                   className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
-                    payoutMethod === "BANK_ACCOUNT" ? "bg-blue-600 text-white shadow-xs" : "text-gray-600 dark:text-gray-400"
+                    payoutMethod === "BANK_ACCOUNT" ? "bg-brand-600 text-white shadow-xs" : "text-gray-600 dark:text-gray-400"
                   }`}
                 >
                   Bank Account (IMPS/NEFT)
@@ -292,7 +292,7 @@ export function StaffPayoutCredentialsCard({
                   type="button"
                   onClick={() => setPayoutMethod("UPI")}
                   className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
-                    payoutMethod === "UPI" ? "bg-blue-600 text-white shadow-xs" : "text-gray-600 dark:text-gray-400"
+                    payoutMethod === "UPI" ? "bg-brand-600 text-white shadow-xs" : "text-gray-600 dark:text-gray-400"
                   }`}
                 >
                   UPI VPA (Instant)
@@ -390,7 +390,7 @@ export function StaffPayoutCredentialsCard({
             )}
 
             <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-gray-500 flex items-center gap-1">
+              <span className="text-xs text-gray-500 flex items-center gap-1">
                 <Lock className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Encrypted with AES-256-GCM. Masked in public UI.</span>
               </span>
@@ -406,7 +406,7 @@ export function StaffPayoutCredentialsCard({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                  className="px-4 py-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {saving ? "Encrypting & Saving..." : "Save Credentials"}
                 </button>
@@ -428,11 +428,11 @@ export function StaffPayoutCredentialsCard({
                   <div className="space-y-0.5">
                     <div className="font-bold font-mono text-gray-900 dark:text-white flex items-center gap-2">
                       <span>{tx.payout_ref}</span>
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                      <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                         {tx.status}
                       </span>
                     </div>
-                    <div className="text-[10px] text-gray-400">
+                    <div className="text-xs text-gray-400">
                       Cycle: {tx.cycle_period} • {tx.recipient_masked}
                     </div>
                   </div>
@@ -441,7 +441,7 @@ export function StaffPayoutCredentialsCard({
                     <span className="font-mono font-black text-sm text-gray-900 dark:text-white">
                       ₹{Number(tx.net_amount).toLocaleString("en-IN")}
                     </span>
-                    <span className="block text-[10px] text-gray-400">
+                    <span className="block text-xs text-gray-400">
                       {tx.paid_at ? new Date(tx.paid_at).toLocaleDateString() : "Processed"}
                     </span>
                   </div>

@@ -26,7 +26,7 @@ export default function TransportManagerHubView() {
   const attendanceIcon = useMemo(() => {
     switch (mode) {
       case "DYNAMIC_QR":
-        return <QrCode className="w-3.5 h-3.5 text-blue-500" />;
+        return <QrCode className="w-3.5 h-3.5 text-brand-500" />;
       case "RFID":
         return <Radio className="w-3.5 h-3.5 text-purple-500" />;
       case "STATIC_QR":
@@ -35,7 +35,7 @@ export default function TransportManagerHubView() {
         return <Layers className="w-3.5 h-3.5 text-emerald-500" />;
       case "FACE_ID":
       default:
-        return <ScanFace className="w-3.5 h-3.5 text-indigo-500" />;
+        return <ScanFace className="w-3.5 h-3.5 text-brand-500" />;
     }
   }, [mode]);
 
@@ -53,7 +53,7 @@ export default function TransportManagerHubView() {
         icon: Video,
         href: "/transport-manager/buses",
         badge: "MDVR",
-        badgeColor: "bg-blue-500/10 text-blue-600 border border-blue-500/20",
+        badgeColor: "bg-brand-500/10 text-brand-600 border border-brand-500/20",
       },
     ];
 

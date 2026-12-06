@@ -213,12 +213,12 @@ export default function BusDepartureAlertModal({
                   <div className="text-xs font-bold text-gray-900 dark:text-white">
                     {bus?.busNumber || "Campus Bus"}
                   </div>
-                  <div className="text-[10px] text-gray-500 font-mono">
+                  <div className="text-xs text-gray-500 font-mono">
                     {bus?.registrationNo || "Assigned"} • Seat: {booking?.seatNumber || "Reserved"}
                   </div>
                 </div>
               </div>
-              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              <span className="text-xs font-semibold uppercase px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                 Departing Soon
               </span>
             </div>

@@ -389,7 +389,7 @@ export function StaffCampusesView({
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 mb-2">
             <Building2 className="w-3.5 h-3.5" /> Institutional Multi-Campus Infrastructure
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
@@ -412,7 +412,7 @@ export function StaffCampusesView({
           <button
             type="button"
             onClick={handleOpenCreateZone}
-            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-2 shadow-lg shadow-blue-500/20 transition-all"
+            className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-2 shadow-lg shadow-brand-500/20 transition-all"
           >
             <Plus className="w-4 h-4" /> New Zone for {activeCampus?.code || "Campus"}
           </button>
@@ -422,49 +422,49 @@ export function StaffCampusesView({
       {/* KPI Overview Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+          <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5" /> Registered Campuses
           </div>
           <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
             {campuses.length}
           </div>
-          <div className="text-[11px] text-gray-500">
+          <div className="text-xs text-gray-500">
             Primary: {campuses.find((c) => c.isPrimary)?.code || "None"}
           </div>
         </div>
 
         <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+          <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5" /> Total Transit Zones
           </div>
           <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
             {transitZones.length}
           </div>
-          <div className="text-[11px] text-gray-500">
+          <div className="text-xs text-gray-500">
             Across {campuses.length} regional centers
           </div>
         </div>
 
         <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-[11px] font-black uppercase tracking-wider text-green-600 dark:text-green-400 flex items-center gap-1.5">
+          <div className="text-xs font-black uppercase tracking-wider text-green-600 dark:text-green-400 flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5" /> Network Stops
           </div>
           <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
             {stops.length}
           </div>
-          <div className="text-[11px] text-gray-500">
+          <div className="text-xs text-gray-500">
             {activeCampusStops.length} mapped to {activeCampus?.code || "active"}
           </div>
         </div>
 
         <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-[11px] font-black uppercase tracking-wider text-yellow-600 dark:text-yellow-400 flex items-center gap-1.5">
+          <div className="text-xs font-black uppercase tracking-wider text-yellow-600 dark:text-yellow-400 flex items-center gap-1.5">
             <Bus className="w-3.5 h-3.5" /> Depot Capacity
           </div>
           <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
             {campuses.reduce((acc, c) => acc + (c.parkingBays || 0), 0)} Bays
           </div>
-          <div className="text-[11px] text-gray-500">
+          <div className="text-xs text-gray-500">
             {campuses.reduce((acc, c) => acc + (c.fleetCapacity || 0), 0)} Max bus parking
           </div>
         </div>
@@ -495,7 +495,7 @@ export function StaffCampusesView({
                 : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             }`}
           >
-            <Layers className="w-4 h-4 text-blue-500" />
+            <Layers className="w-4 h-4 text-brand-500" />
             <span>Campus Zones & Stop Bundling ({activeCampusZones.length})</span>
           </button>
         </div>
@@ -515,7 +515,7 @@ export function StaffCampusesView({
                   key={campus.id}
                   className={`bg-white dark:bg-gray-900 rounded-3xl border p-6 shadow-sm flex flex-col justify-between space-y-5 transition-all ${
                     campus.isPrimary
-                      ? "border-blue-400 dark:border-blue-800 ring-2 ring-blue-500/20"
+                      ? "border-brand-400 dark:border-brand-800 ring-2 ring-brand-500/20"
                       : "border-gray-200 dark:border-gray-800 hover:border-gray-300"
                   }`}
                 >
@@ -523,7 +523,7 @@ export function StaffCampusesView({
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-md">
+                        <div className="w-12 h-12 rounded-2xl bg-brand-600 text-white font-black text-sm flex items-center justify-center shadow-md">
                           {campus.code?.slice(0, 4) || "CAMP"}
                         </div>
                         <div>
@@ -542,14 +542,14 @@ export function StaffCampusesView({
 
                       <div className="flex items-center gap-1.5">
                         {campus.isPrimary ? (
-                          <span className="px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-black text-[10px] uppercase tracking-wider flex items-center gap-1">
+                          <span className="px-2.5 py-1 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-black text-xs uppercase tracking-wider flex items-center gap-1">
                             <ShieldCheck className="w-3 h-3" /> Primary
                           </span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handleSetPrimaryCampus(campus.id)}
-                            className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-blue-950 text-gray-600 hover:text-blue-600 text-[10px] font-extrabold transition-all"
+                            className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 dark:hover:bg-brand-950 text-gray-600 hover:text-brand-600 text-xs font-extrabold transition-all"
                           >
                             Set as Primary
                           </button>
@@ -558,7 +558,7 @@ export function StaffCampusesView({
                         <button
                           type="button"
                           onClick={() => handleOpenEditCampus(campus)}
-                          className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-blue-50 text-gray-600 hover:text-blue-600 transition-all"
+                          className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 text-gray-600 hover:text-brand-600 transition-all"
                           title="Edit Campus Details"
                         >
                           <Pencil className="w-4 h-4" />
@@ -580,10 +580,10 @@ export function StaffCampusesView({
                     {/* Address & Landmark */}
                     <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800 text-xs space-y-1 text-gray-600 dark:text-gray-300">
                       <div className="flex items-center gap-1.5 font-bold text-gray-800 dark:text-white">
-                        <MapPin className="w-3.5 h-3.5 text-blue-500" />
+                        <MapPin className="w-3.5 h-3.5 text-brand-500" />
                         <span>{campus.landmark || "Main Campus Entrance"}</span>
                       </div>
-                      <div className="text-[11px] text-gray-400 pl-5">
+                      <div className="text-xs text-gray-400 pl-5">
                         {campus.address || "Address not provided"}
                       </div>
                     </div>
@@ -591,21 +591,21 @@ export function StaffCampusesView({
                     {/* Stats Grid */}
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-[10px] font-bold text-gray-400 uppercase">Parking Bays</div>
+                        <div className="text-xs font-bold text-gray-400 uppercase">Parking Bays</div>
                         <div className="text-base font-black text-gray-900 dark:text-white font-mono mt-0.5">
                           {campus.parkingBays || 16}
                         </div>
                       </div>
 
                       <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-[10px] font-bold text-gray-400 uppercase">Fare Zones</div>
-                        <div className="text-base font-black text-blue-600 dark:text-blue-400 font-mono mt-0.5">
+                        <div className="text-xs font-bold text-gray-400 uppercase">Fare Zones</div>
+                        <div className="text-base font-black text-brand-600 dark:text-brand-400 font-mono mt-0.5">
                           {zoneCount}
                         </div>
                       </div>
 
                       <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-[10px] font-bold text-gray-400 uppercase">Mapped Stops</div>
+                        <div className="text-xs font-bold text-gray-400 uppercase">Mapped Stops</div>
                         <div className="text-base font-black text-green-600 dark:text-green-400 font-mono mt-0.5">
                           {stopCount}
                         </div>
@@ -613,15 +613,15 @@ export function StaffCampusesView({
                     </div>
 
                     {/* Coordinates & Contact Info */}
-                    <div className="flex flex-wrap items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-gray-100 dark:border-gray-800">
-                      <div className="flex items-center gap-1 font-mono text-[10px]">
+                    <div className="flex flex-wrap items-center justify-between text-xs text-gray-400 pt-2 border-t border-gray-100 dark:border-gray-800">
+                      <div className="flex items-center gap-1 font-mono text-xs">
                         <span>GPS: {campus.latitude.toFixed(4)}, {campus.longitude.toFixed(4)}</span>
                         <span>(±{campus.geofenceRadiusMeters || 100}m)</span>
                       </div>
 
                       {campus.contactPhone && (
-                        <div className="flex items-center gap-1 text-[10px]">
-                          <Phone className="w-3 h-3 text-blue-500" />
+                        <div className="flex items-center gap-1 text-xs">
+                          <Phone className="w-3 h-3 text-brand-500" />
                           <span>{campus.contactPhone}</span>
                         </div>
                       )}
@@ -636,7 +636,7 @@ export function StaffCampusesView({
                         setSelectedCampusId(campus.id);
                         setActiveSection("ZONES");
                       }}
-                      className="w-full py-2.5 px-4 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-300 font-extrabold text-xs flex items-center justify-center gap-2 transition-all border border-blue-200 dark:border-blue-900"
+                      className="w-full py-2.5 px-4 rounded-xl bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/60 text-brand-600 dark:text-brand-300 font-extrabold text-xs flex items-center justify-center gap-2 transition-all border border-brand-200 dark:border-brand-900"
                     >
                       <Layers className="w-4 h-4" />
                       <span>Manage Zones & Stops for {campus.code} ({zoneCount} Zones)</span>
@@ -656,7 +656,7 @@ export function StaffCampusesView({
           <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                <span className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1">
                   <Building2 className="w-3.5 h-3.5" /> Active Operating Campus
                 </span>
                 <h3 className="text-base font-black text-gray-900 dark:text-white mt-0.5">
@@ -667,7 +667,7 @@ export function StaffCampusesView({
               <button
                 type="button"
                 onClick={handleOpenCreateZone}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow"
+                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow"
               >
                 <Plus className="w-4 h-4" /> Add Zone to {activeCampus?.code || "Campus"}
               </button>
@@ -687,13 +687,13 @@ export function StaffCampusesView({
                     onClick={() => setSelectedCampusId(c.id)}
                     className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all border ${
                       isSelected
-                        ? "bg-blue-600 text-white border-blue-600 shadow-md"
+                        ? "bg-brand-600 text-white border-brand-600 shadow-md"
                         : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-300"
                     }`}
                   >
                     <span>{c.name}</span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                      className={`text-xs px-1.5 py-0.2 rounded-full font-bold ${
                         isSelected
                           ? "bg-white/20 text-white"
                           : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
@@ -713,7 +713,7 @@ export function StaffCampusesView({
               <div>
                 <h4 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-2">
                   <span>Transit Zones & Pass Pricing for {activeCampus?.name}</span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 font-bold text-gray-600 dark:text-gray-400">
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 font-bold text-gray-600 dark:text-gray-400">
                     {activeCampusZones.length} Zones
                   </span>
                 </h4>
@@ -725,7 +725,7 @@ export function StaffCampusesView({
 
             {activeCampusZones.length === 0 ? (
               <div className="bg-white dark:bg-gray-900 rounded-3xl border border-dashed border-gray-300 dark:border-gray-800 p-12 text-center space-y-3">
-                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
+                <div className="w-14 h-14 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center mx-auto">
                   <Layers className="w-7 h-7" />
                 </div>
                 <h5 className="font-black text-base text-gray-900 dark:text-white">
@@ -737,7 +737,7 @@ export function StaffCampusesView({
                 <button
                   type="button"
                   onClick={handleOpenCreateZone}
-                  className="px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl shadow hover:bg-blue-700"
+                  className="px-4 py-2 bg-brand-600 text-white font-bold text-xs rounded-xl shadow hover:bg-brand-700"
                 >
                   Create First Zone
                 </button>
@@ -756,11 +756,11 @@ export function StaffCampusesView({
                         {/* Zone Header */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="px-3 py-1 rounded-xl bg-blue-600 text-white font-black text-xs tracking-wider shadow-sm">
+                            <span className="px-3 py-1 rounded-xl bg-brand-600 text-white font-black text-xs tracking-wider shadow-sm">
                               {zone.code}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              className={`px-2 py-0.5 rounded-full text-xs font-black uppercase ${
                                 zone.isActive !== false
                                   ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
                                   : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
@@ -774,7 +774,7 @@ export function StaffCampusesView({
                             <button
                               type="button"
                               onClick={() => handleOpenEditZone(zone)}
-                              className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-blue-50 text-gray-600 hover:text-blue-600 transition-all"
+                              className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 text-gray-600 hover:text-brand-600 transition-all"
                               title="Edit Zone & Assigned Stops"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -795,44 +795,44 @@ export function StaffCampusesView({
                           <h5 className="font-black text-sm text-gray-900 dark:text-white">
                             {zone.name}
                           </h5>
-                          <div className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
+                          <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
                             <Building2 className="w-3 h-3" />
                             <span>{activeCampus?.name}</span>
                           </div>
                         </div>
 
                         {/* Pass Pricing Card */}
-                        <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 space-y-1">
-                          <div className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                        <div className="p-3.5 rounded-2xl bg-brand-50/70 dark:bg-brand-950/40 border border-brand-100 dark:border-brand-900/60 space-y-1">
+                          <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1">
                             <IndianRupee className="w-3 h-3" /> Student Pass Price
                           </div>
                           <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
                             ₹{Number(zone.semesterFee).toLocaleString("en-IN")}
                             <span className="text-xs font-bold text-gray-500 font-sans ml-1">/ semester</span>
                           </div>
-                          <div className="text-[10px] text-gray-500 font-medium">
+                          <div className="text-xs text-gray-500 font-medium">
                             Up to <span className="font-bold text-gray-700 dark:text-gray-300">{zone.installmentsAllowed || 3} installments</span> allowed
                           </div>
                         </div>
 
                         {/* Assigned Stops Section */}
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-blue-500" />
+                              <MapPin className="w-3 h-3 text-brand-500" />
                               Bundled Stops ({assignedStops.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => handleOpenEditZone(zone)}
-                              className="text-[10px] font-bold text-blue-600 hover:underline"
+                              className="text-xs font-bold text-brand-600 hover:underline"
                             >
                               Assign Stops
                             </button>
                           </div>
 
                           {assignedStops.length === 0 ? (
-                            <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-dashed border-gray-200 dark:border-gray-800 text-[11px] text-gray-400 italic text-center">
+                            <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-dashed border-gray-200 dark:border-gray-800 text-xs text-gray-400 italic text-center">
                               No stops bundled into this zone yet.
                             </div>
                           ) : (
@@ -840,7 +840,7 @@ export function StaffCampusesView({
                               {assignedStops.map((st) => (
                                 <span
                                   key={st.id}
-                                  className="px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-[10px] font-bold text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
+                                  className="px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-xs font-bold text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
                                 >
                                   {st.name}
                                 </span>
@@ -851,13 +851,13 @@ export function StaffCampusesView({
 
                         {/* Corridor Description */}
                         {zone.corridorDescription && (
-                          <div className="text-[10px] text-gray-400 line-clamp-2">
+                          <div className="text-xs text-gray-400 line-clamp-2">
                             <span className="font-bold">Corridor:</span> {zone.corridorDescription}
                           </div>
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[10px] text-gray-400">
+                      <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-400">
                         <span>ID: {zone.id?.slice(0, 16) || zone.code}</span>
                         <span>{zone.updatedAt ? `Updated ${formatDate(zone.updatedAt)}` : "Standard"}</span>
                       </div>
@@ -877,7 +877,7 @@ export function StaffCampusesView({
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
               <div>
                 <h3 className="font-black text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-blue-600" />
+                  <Building2 className="w-5 h-5 text-brand-600" />
                   {editingCampus ? `Edit Campus Entity (${editingCampus.code})` : "Register New Campus Entity"}
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
@@ -906,7 +906,7 @@ export function StaffCampusesView({
                     placeholder="e.g. Graphic Era University - Dehradun Campus"
                     value={campusForm.name}
                     onChange={(e) => setCampusForm({ ...campusForm, name: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -920,7 +920,7 @@ export function StaffCampusesView({
                     placeholder="e.g. GEU-DDN, GEHU-BHT"
                     value={campusForm.code}
                     onChange={(e) => setCampusForm({ ...campusForm, code: e.target.value.toUpperCase() })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-mono font-bold uppercase tracking-wider outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-mono font-bold uppercase tracking-wider outline-none focus:border-brand-500"
                   />
                 </div>
               </div>
@@ -936,7 +936,7 @@ export function StaffCampusesView({
                     placeholder="e.g. Dehradun, Bhimtal, Haldwani"
                     value={campusForm.city}
                     onChange={(e) => setCampusForm({ ...campusForm, city: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -949,7 +949,7 @@ export function StaffCampusesView({
                     placeholder="e.g. Bell Road Main Gate & Bus Terminal"
                     value={campusForm.landmark}
                     onChange={(e) => setCampusForm({ ...campusForm, landmark: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
                   />
                 </div>
               </div>
@@ -963,7 +963,7 @@ export function StaffCampusesView({
                   placeholder="e.g. 566/6, Bell Road, Clement Town, Dehradun 248002"
                   value={campusForm.address}
                   onChange={(e) => setCampusForm({ ...campusForm, address: e.target.value })}
-                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-blue-500"
+                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
                 />
               </div>
 
@@ -1060,7 +1060,7 @@ export function StaffCampusesView({
                     type="checkbox"
                     checked={campusForm.isPrimary}
                     onChange={(e) => setCampusForm({ ...campusForm, isPrimary: e.target.checked })}
-                    className="w-4 h-4 rounded text-blue-600"
+                    className="w-4 h-4 rounded text-brand-600"
                   />
                   <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
                     Designate as Primary Campus Hub
@@ -1072,7 +1072,7 @@ export function StaffCampusesView({
                     type="checkbox"
                     checked={campusForm.isActive}
                     onChange={(e) => setCampusForm({ ...campusForm, isActive: e.target.checked })}
-                    className="w-4 h-4 rounded text-blue-600"
+                    className="w-4 h-4 rounded text-brand-600"
                   />
                   <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
                     Campus is Active
@@ -1091,7 +1091,7 @@ export function StaffCampusesView({
                 <button
                   type="submit"
                   disabled={isSavingCampus}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl shadow disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl shadow disabled:opacity-50"
                 >
                   {isSavingCampus ? "Saving..." : editingCampus ? "Update Campus" : "Register Campus"}
                 </button>
@@ -1108,11 +1108,11 @@ export function StaffCampusesView({
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
               <div>
                 <h3 className="font-black text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-blue-600" />
+                  <Layers className="w-5 h-5 text-brand-600" />
                   {editingZone ? `Edit Transit Zone (${zoneForm.code})` : "Configure New Transit Zone"}
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Assigned strictly to <span className="font-bold text-blue-600">{activeCampus?.name}</span>
+                  Assigned strictly to <span className="font-bold text-brand-600">{activeCampus?.name}</span>
                 </p>
               </div>
 
@@ -1137,7 +1137,7 @@ export function StaffCampusesView({
                     placeholder="e.g. ZONE_A, ZONE_B"
                     value={zoneForm.code}
                     onChange={(e) => setZoneForm({ ...zoneForm, code: e.target.value.toUpperCase() })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold uppercase tracking-wider outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold uppercase tracking-wider outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -1154,7 +1154,7 @@ export function StaffCampusesView({
                       step={500}
                       value={zoneForm.semesterFee}
                       onChange={(e) => setZoneForm({ ...zoneForm, semesterFee: Number(e.target.value) })}
-                      className="w-full text-xs pl-7 pr-3 py-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-black font-mono text-sm outline-none focus:border-blue-500 text-blue-600 dark:text-blue-400"
+                      className="w-full text-xs pl-7 pr-3 py-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-black font-mono text-sm outline-none focus:border-brand-500 text-brand-600 dark:text-brand-400"
                     />
                   </div>
                 </div>
@@ -1171,7 +1171,7 @@ export function StaffCampusesView({
                     placeholder="e.g. Zone A: Clock Tower & Rajpur Road Corridor"
                     value={zoneForm.name}
                     onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-medium outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-medium outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -1197,10 +1197,10 @@ export function StaffCampusesView({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <label className="text-xs font-black text-gray-800 dark:text-white flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                      <MapPin className="w-3.5 h-3.5 text-brand-600" />
                       Take Already Created Stops into this Zone ({zoneForm.assignedStopIds.length} Selected)
                     </label>
-                    <p className="text-[10px] text-gray-500">
+                    <p className="text-xs text-gray-500">
                       Check stops registered for <span className="font-bold">{activeCampus?.name}</span> to bundle them into this pricing zone.
                     </p>
                   </div>
@@ -1209,7 +1209,7 @@ export function StaffCampusesView({
                     <button
                       type="button"
                       onClick={() => handleSelectAllStops(true)}
-                      className="text-[10px] font-bold text-blue-600 hover:underline"
+                      className="text-xs font-bold text-brand-600 hover:underline"
                     >
                       Select All
                     </button>
@@ -1217,7 +1217,7 @@ export function StaffCampusesView({
                     <button
                       type="button"
                       onClick={() => handleSelectAllStops(false)}
-                      className="text-[10px] font-bold text-gray-500 hover:underline"
+                      className="text-xs font-bold text-gray-500 hover:underline"
                     >
                       Clear
                     </button>
@@ -1232,7 +1232,7 @@ export function StaffCampusesView({
                     placeholder={`Search ${activeCampusStops.length} stops in ${activeCampus?.code}...`}
                     value={stopFilterSearch}
                     onChange={(e) => setStopFilterSearch(e.target.value)}
-                    className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-blue-500"
+                    className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -1263,40 +1263,40 @@ export function StaffCampusesView({
                             onClick={() => handleToggleStop(s.id)}
                             className={`p-2.5 rounded-xl flex items-center justify-between cursor-pointer transition-all ${
                               isChecked
-                                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200"
+                                ? "bg-brand-50 dark:bg-brand-950/60 text-brand-900 dark:text-brand-200"
                                 : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
                             }`}
                           >
                             <div className="flex items-center gap-2.5">
                               {isChecked ? (
-                                <CheckSquare className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                                <CheckSquare className="w-4 h-4 text-brand-600 flex-shrink-0" />
                               ) : (
                                 <Square className="w-4 h-4 text-gray-400 flex-shrink-0" />
                               )}
                               <div>
                                 <div className="text-xs font-bold flex items-center gap-1.5">
                                   <span>{s.name}</span>
-                                  <span className="text-[10px] font-mono text-gray-400">({s.code})</span>
+                                  <span className="text-xs font-mono text-gray-400">({s.code})</span>
                                 </div>
                                 {s.landmark && (
-                                  <div className="text-[10px] text-gray-400 truncate max-w-sm">
+                                  <div className="text-xs text-gray-400 truncate max-w-sm">
                                     {s.landmark}
                                   </div>
                                 )}
                               </div>
                             </div>
 
-                            <div className="text-[10px]">
+                            <div className="text-xs">
                               {isChecked ? (
-                                <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-black uppercase text-[9px]">
+                                <span className="px-2 py-0.5 rounded-md bg-brand-600 text-white font-black uppercase text-xs">
                                   Selected
                                 </span>
                               ) : isOtherZone ? (
-                                <span className="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-800 text-gray-500 text-[9px]">
+                                <span className="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-800 text-gray-500 text-xs">
                                   In {s.zoneCode}
                                 </span>
                               ) : (
-                                <span className="text-gray-400 italic text-[9px]">Unassigned</span>
+                                <span className="text-gray-400 italic text-xs">Unassigned</span>
                               )}
                             </div>
                           </div>
@@ -1316,7 +1316,7 @@ export function StaffCampusesView({
                   value={zoneForm.corridorDescription}
                   onChange={(e) => setZoneForm({ ...zoneForm, corridorDescription: e.target.value })}
                   placeholder="e.g. Clock Tower, Dilaram Chowk, Jakhan, Rajpur Road"
-                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-blue-500"
+                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
                 />
               </div>
 
@@ -1327,7 +1327,7 @@ export function StaffCampusesView({
                   id="zoneActiveModal"
                   checked={zoneForm.isActive}
                   onChange={(e) => setZoneForm({ ...zoneForm, isActive: e.target.checked })}
-                  className="w-4 h-4 rounded text-blue-600"
+                  className="w-4 h-4 rounded text-brand-600"
                 />
                 <label htmlFor="zoneActiveModal" className="text-xs font-bold text-gray-700 dark:text-gray-300">
                   Zone is active and selectable for student pass generation
@@ -1345,7 +1345,7 @@ export function StaffCampusesView({
                 <button
                   type="submit"
                   disabled={isSavingZone}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl shadow disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl shadow disabled:opacity-50"
                 >
                   {isSavingZone ? "Saving Zone..." : editingZone ? "Update Zone & Pricing" : "Create Zone & Pricing"}
                 </button>
@@ -1376,7 +1376,7 @@ export function StaffCampusesView({
               Are you sure you want to delete <span className="font-bold text-gray-900 dark:text-white">{deleteConfirmZone.name} ({deleteConfirmZone.code})</span> for <span className="font-bold">{activeCampus?.name}</span>?
             </p>
 
-            <div className="p-3 rounded-xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-900 text-[11px] text-yellow-700 dark:text-yellow-300">
+            <div className="p-3 rounded-xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-900 text-xs text-yellow-700 dark:text-yellow-300">
               Stops bundled into this zone will be unassigned.
             </div>
 

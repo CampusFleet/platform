@@ -72,7 +72,7 @@ export default function TeacherHubDashboard({
       icon: Clock,
       href: "/teacher/schedule",
       badge: `${stats.assignedClassesCount} Classes Synced`,
-      badgeColor: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+      badgeColor: "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300 border-brand-200 dark:border-brand-800",
     },
     {
       title: "Gate Passes & Early Departures",
@@ -92,7 +92,7 @@ export default function TeacherHubDashboard({
       icon: BusFront,
       href: "/teacher/commute",
       badge: "Faculty Transit Pass",
-      badgeColor: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800",
+      badgeColor: "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300 border-brand-200 dark:border-brand-800",
     },
     {
       title: "Commute Settings",
@@ -124,8 +124,8 @@ export default function TeacherHubDashboard({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 rounded-3xl shadow-xs">
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
-                <GraduationCap className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/60 dark:border-brand-800/60">
+                <GraduationCap className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
                 <span>Faculty Transit Gateway</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
@@ -144,17 +144,17 @@ export default function TeacherHubDashboard({
           </div>
 
           <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-800 self-start sm:self-center flex-shrink-0">
-            <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-xs">
+            <div className="w-11 h-11 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-base shadow-xs">
               {teacher.name.charAt(0).toUpperCase()}
             </div>
             <div className="text-left">
               <div className="font-bold text-xs text-slate-900 dark:text-white">
                 {teacher.name}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[170px]">
+              <div className="text-xs text-slate-500 dark:text-zinc-400 truncate max-w-[170px]">
                 {teacher.email || "Faculty Account"}
               </div>
-              <div className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">
+              <div className="text-xs text-brand-600 dark:text-brand-400 font-semibold mt-0.5">
                 {classes.length} Academic {classes.length === 1 ? "Class" : "Classes"} Assigned
               </div>
             </div>
@@ -164,49 +164,49 @@ export default function TeacherHubDashboard({
         {/* Quick KPI Stats Cards - Matching Transport Admin Standard */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-1">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Assigned Classes
             </div>
             <div className="text-2xl font-black text-slate-900 dark:text-white">
               {stats.assignedClassesCount}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
+            <div className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
               Academic sections
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-1">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Enrolled Students
             </div>
             <div className="text-2xl font-black text-slate-900 dark:text-white">
               {stats.totalStudents}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
+            <div className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
               In your sections
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-1">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Today's Arrivals
             </div>
             <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
               {stats.todayBoarded}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
+            <div className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
               Boarded campus buses
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-1">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Gate Passes
             </div>
             <div className="text-2xl font-black text-slate-900 dark:text-white">
               {stats.pendingGatePasses}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
+            <div className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
               Pending review
             </div>
           </div>
@@ -232,13 +232,13 @@ export default function TeacherHubDashboard({
                 >
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <div className="p-2.5 border border-slate-100 dark:border-zinc-800 rounded-xl bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:bg-indigo-50 dark:group-hover:bg-indigo-950/40 transition-colors">
+                      <div className="p-2.5 border border-slate-100 dark:border-zinc-800 rounded-xl bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 group-hover:bg-brand-50 dark:group-hover:bg-brand-950/40 transition-colors">
                         <Icon className="w-5 h-5" />
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-300 dark:text-zinc-700 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-1 transition-all" />
+                      <ArrowRight className="w-4 h-4 text-slate-300 dark:text-zinc-700 group-hover:text-brand-600 dark:group-hover:text-brand-400 group-hover:translate-x-1 transition-all" />
                     </div>
 
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1.5 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                       {mod.title}
                     </h3>
 
@@ -249,11 +249,11 @@ export default function TeacherHubDashboard({
 
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
                     <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${mod.badgeColor}`}
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border ${mod.badgeColor}`}
                     >
                       {mod.badge}
                     </span>
-                    <span className="text-[11px] font-bold text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 flex items-center gap-0.5">
+                    <span className="text-xs font-bold text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center gap-0.5">
                       Open <ChevronRight className="w-3 h-3" />
                     </span>
                   </div>
@@ -269,7 +269,7 @@ export default function TeacherHubDashboard({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <GraduationCap className="w-4 h-4 text-indigo-600" />
+                  <GraduationCap className="w-4 h-4 text-brand-600" />
                   <span>Your Designated Academic Classes</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
@@ -279,7 +279,7 @@ export default function TeacherHubDashboard({
 
               <Link
                 href="/teacher/schedule"
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 flex items-center gap-1"
+                className="text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400 flex items-center gap-1"
               >
                 <span>Edit Shift Timetable</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -296,7 +296,7 @@ export default function TeacherHubDashboard({
                     <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
                       {cls.name}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
+                    <div className="text-xs text-slate-400 mt-0.5">
                       {cls.course} • Section {cls.section}
                     </div>
                   </div>
@@ -305,7 +305,7 @@ export default function TeacherHubDashboard({
                     <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 block">
                       {cls.studentCount} Students
                     </span>
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold block">
+                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">
                       {cls.activeCommuters} Commuters
                     </span>
                   </div>

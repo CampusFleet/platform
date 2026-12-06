@@ -80,7 +80,7 @@ function VerifyStudentContent() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
       {/* Background ambient glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-gradient-to-b from-blue-600/20 via-emerald-600/10 to-transparent blur-3xl pointer-events-none" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-gradient-to-b from-brand-600/20 via-emerald-600/10 to-transparent blur-3xl pointer-events-none" />
 
       <div className="w-full max-w-md relative z-10 space-y-6">
         {/* Navigation Bar */}
@@ -92,7 +92,7 @@ function VerifyStudentContent() {
             <ArrowLeft className="w-4 h-4" />
             <span>CampusFleet Portal</span>
           </Link>
-          <div className="flex items-center gap-1.5 text-[11px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-2.5 py-1 rounded-full shadow-sm">
+          <div className="flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-2.5 py-1 rounded-full shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
             <span>INSTITUTIONAL GATEWAY</span>
           </div>
@@ -101,11 +101,11 @@ function VerifyStudentContent() {
         {/* Verification Card */}
         <div className="bg-slate-900/90 backdrop-blur-2xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden space-y-6">
           {/* Holographic animated top strip */}
-          <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-blue-500 via-emerald-400 to-indigo-500" />
+          <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-brand-500 via-emerald-400 to-brand-500" />
 
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center space-y-3">
-              <RefreshCw className="w-8 h-8 text-blue-400 animate-spin" />
+              <RefreshCw className="w-8 h-8 text-brand-400 animate-spin" />
               <p className="text-xs text-slate-400 font-medium">Validating student credential against official ledger...</p>
             </div>
           ) : error ? (
@@ -137,10 +137,10 @@ function VerifyStudentContent() {
                       <span>Official Student ID</span>
                       <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                     </h2>
-                    <p className="text-[10px] text-slate-400 font-medium">Identity verified & authentic</p>
+                    <p className="text-xs text-slate-400 font-medium">Identity verified & authentic</p>
                   </div>
                 </div>
-                <div className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold flex items-center gap-1.5">
+                <div className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>PASS ACTIVE</span>
                 </div>
@@ -165,7 +165,7 @@ function VerifyStudentContent() {
                     <div
                       id="verify-avatar-fallback"
                       style={{ display: data.photoUrl ? "none" : "flex" }}
-                      className="w-full h-full items-center justify-center bg-gradient-to-br from-blue-900 to-indigo-950 text-blue-200 font-bold text-2xl"
+                      className="w-full h-full items-center justify-center bg-gradient-to-br from-brand-900 to-brand-950 text-brand-200 font-bold text-2xl"
                     >
                       {data.fullName.slice(0, 2).toUpperCase()}
                     </div>
@@ -177,7 +177,7 @@ function VerifyStudentContent() {
 
                 <div className="text-center sm:text-left space-y-1">
                   <h1 className="text-xl font-black text-white tracking-tight">{data.fullName}</h1>
-                  <div className="text-xs font-mono font-bold text-blue-400 flex items-center justify-center sm:justify-start gap-1">
+                  <div className="text-xs font-mono font-bold text-brand-400 flex items-center justify-center sm:justify-start gap-1">
                     <span>STUDENT ID: {data.studentIdCode || data.id?.slice(0, 8).toUpperCase()}</span>
                   </div>
                   <div className="text-xs text-slate-400 font-medium flex items-center justify-center sm:justify-start gap-1.5 pt-0.5">
@@ -190,15 +190,15 @@ function VerifyStudentContent() {
               {/* Transit Allocation Details */}
               <div className="grid grid-cols-2 gap-3 text-left">
                 <div className="p-3.5 rounded-xl bg-slate-800/30 border border-slate-800 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    <Bus className="w-3.5 h-3.5 text-blue-400" />
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    <Bus className="w-3.5 h-3.5 text-brand-400" />
                     <span>Designated Corridor</span>
                   </div>
                   <div className="text-xs font-bold text-white truncate">{data.routeName}</div>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-slate-800/30 border border-slate-800 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase tracking-wider">
                     <MapPin className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Assigned Stop</span>
                   </div>
@@ -207,15 +207,15 @@ function VerifyStudentContent() {
               </div>
 
               {/* Anti-Screenshot Live Security Ticker */}
-              <div className="p-3.5 rounded-xl bg-blue-950/30 border border-blue-900/40 text-center space-y-1">
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold text-blue-400 uppercase tracking-wider">
-                  <Clock className="w-3.5 h-3.5 text-blue-400" />
+              <div className="p-3.5 rounded-xl bg-brand-950/30 border border-brand-900/40 text-center space-y-1">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-brand-400 uppercase tracking-wider">
+                  <Clock className="w-3.5 h-3.5 text-brand-400" />
                   <span>Real-Time Security Timestamp</span>
                 </div>
                 <div className="text-sm font-mono font-bold text-white tracking-wide">
                   {currentTimestamp || "Syncing with institutional NTP..."}
                 </div>
-                <div className="text-[10px] text-slate-500">
+                <div className="text-xs text-slate-500">
                   Screen must be dynamic • Static screenshots violate transit policy
                 </div>
               </div>
@@ -224,11 +224,11 @@ function VerifyStudentContent() {
 
           {/* Footer Institutional Seal */}
           <div className="pt-4 border-t border-slate-800/80 text-center space-y-1">
-            <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-400">
+            <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-400">
               <Building2 className="w-3.5 h-3.5 text-slate-500" />
               <span>CampusFleet Smart Transit & Identity System</span>
             </div>
-            <p className="text-[10px] text-slate-600">
+            <p className="text-xs text-slate-600">
               Cryptographically verified by institutional backend ledger.
             </p>
           </div>
@@ -242,7 +242,7 @@ export default function VerifyStudentPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center">
-        <RefreshCw className="w-8 h-8 text-blue-400 animate-spin" />
+        <RefreshCw className="w-8 h-8 text-brand-400 animate-spin" />
       </div>
     }>
       <VerifyStudentContent />

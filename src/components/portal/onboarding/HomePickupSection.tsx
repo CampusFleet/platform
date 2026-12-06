@@ -247,7 +247,7 @@ export function HomePickupSection({
                     ) : (
                       <Badge tone="amber">Fee not set</Badge>
                     )}
-                    {o.zoneName && <span className="block text-[11px] text-gray-500 max-w-[7rem] truncate">{o.zoneName}</span>}
+                    {o.zoneName && <span className="block text-xs text-gray-500 max-w-[7rem] truncate">{o.zoneName}</span>}
                   </span>
                 </button>
               );

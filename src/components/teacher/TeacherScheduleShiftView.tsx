@@ -433,8 +433,8 @@ export default function TeacherScheduleShiftView({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
-                  <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/60 dark:border-brand-800/60">
+                  <Clock className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
                   <span>Academic Shift Management</span>
                 </span>
 
@@ -456,17 +456,17 @@ export default function TeacherScheduleShiftView({
 
             {/* Teacher Profile Snapshot */}
             <div className="flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-800 self-start lg:self-center flex-shrink-0">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
                 {initialTeacher.name.charAt(0).toUpperCase()}
               </div>
               <div className="text-left">
                 <div className="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
                   <span>{initialTeacher.name}</span>
-                  <span className="px-1.5 py-0.2 rounded-md bg-slate-200 dark:bg-zinc-700 text-[10px] font-semibold text-slate-700 dark:text-zinc-300 uppercase">
+                  <span className="px-1.5 py-0.2 rounded-md bg-slate-200 dark:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 uppercase">
                     Faculty
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[180px]">
+                <div className="text-xs text-slate-500 dark:text-zinc-400 truncate max-w-[180px]">
                   {initialTeacher.email || "Faculty Coordinator"}
                 </div>
               </div>
@@ -517,7 +517,7 @@ export default function TeacherScheduleShiftView({
                       type="checkbox"
                       checked={applyToAllClasses}
                       onChange={(e) => setApplyToAllClasses(e.target.checked)}
-                      className="rounded border-slate-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                      className="rounded border-slate-300 dark:border-zinc-700 text-brand-600 focus:ring-brand-500 w-4 h-4"
                     />
                     <span>Apply changes to all my classes</span>
                   </label>
@@ -535,21 +535,21 @@ export default function TeacherScheduleShiftView({
                       onClick={() => setSelectedClassId(cls.id)}
                       className={`text-left p-4 rounded-2xl border transition-all cursor-pointer relative ${
                         isSelected
-                          ? "bg-white dark:bg-zinc-900 border-indigo-600 dark:border-indigo-500 shadow-md ring-2 ring-indigo-500/15"
+                          ? "bg-white dark:bg-zinc-900 border-brand-600 dark:border-brand-500 shadow-md ring-2 ring-brand-500/15"
                           : "bg-white dark:bg-zinc-900/60 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 uppercase">
+                            <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 uppercase">
                               {cls.semester || "Semester"}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60">
+                            <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 border border-brand-200/60">
                               Sec {cls.section}
                             </span>
                             {cls.isPrimary && (
-                              <span className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200">
+                              <span className="px-1.5 py-0.5 rounded-md text-xs font-extrabold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200">
                                 Primary
                               </span>
                             )}
@@ -559,7 +559,7 @@ export default function TeacherScheduleShiftView({
                             {cls.name}
                           </h4>
 
-                          <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                          <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
                             {cls.course} • {cls.year}
                           </div>
                         </div>
@@ -568,16 +568,16 @@ export default function TeacherScheduleShiftView({
                           <div className="text-xs font-extrabold text-slate-900 dark:text-white">
                             {cls.studentCount}
                           </div>
-                          <div className="text-[10px] text-slate-400">Students</div>
+                          <div className="text-xs text-slate-400">Students</div>
                         </div>
                       </div>
 
-                      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px]">
+                      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
                         <span className="text-slate-500 dark:text-zinc-400">
                           Commuters: <strong className="text-slate-700 dark:text-zinc-200">{cls.activeCommuters}</strong>
                         </span>
                         {isSelected ? (
-                          <span className="text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
+                          <span className="text-brand-600 dark:text-brand-400 font-bold flex items-center gap-1">
                             <Check className="w-3.5 h-3.5" /> Selected
                           </span>
                         ) : (
@@ -605,7 +605,7 @@ export default function TeacherScheduleShiftView({
                   </span>
                 </div>
 
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                <div className="text-xs text-slate-500 dark:text-zinc-400">
                   Target:{" "}
                   <strong className="text-slate-900 dark:text-white">
                     {applyToAllClasses ? `All ${initialClasses.length} Classes` : activeClass?.name}
@@ -623,7 +623,7 @@ export default function TeacherScheduleShiftView({
                     <span className="w-2 h-2 rounded-full bg-emerald-500" />
                     Standard Week
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+                  <span className="text-xs text-slate-500 dark:text-zinc-400">
                     Mon-Fri Full, Sat Half, Sun Off
                   </span>
                 </button>
@@ -637,7 +637,7 @@ export default function TeacherScheduleShiftView({
                     <span className="w-2 h-2 rounded-full bg-amber-500" />
                     Exam / Half-Day
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+                  <span className="text-xs text-slate-500 dark:text-zinc-400">
                     Mon-Sat Half-Day Departure
                   </span>
                 </button>
@@ -648,10 +648,10 @@ export default function TeacherScheduleShiftView({
                   className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 hover:border-slate-300 dark:hover:border-zinc-600 bg-slate-50/70 hover:bg-slate-100 dark:bg-zinc-800/40 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 text-xs font-semibold transition-all text-left flex flex-col gap-0.5 cursor-pointer"
                 >
                   <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                    <span className="w-2 h-2 rounded-full bg-brand-500" />
                     Extended Week
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+                  <span className="text-xs text-slate-500 dark:text-zinc-400">
                     Mon-Sat Full-Day Departure
                   </span>
                 </button>
@@ -665,7 +665,7 @@ export default function TeacherScheduleShiftView({
                     <span className="w-2 h-2 rounded-full bg-slate-400" />
                     Recess / All Off
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+                  <span className="text-xs text-slate-500 dark:text-zinc-400">
                     All days off (Holiday / Break)
                   </span>
                 </button>
@@ -713,7 +713,7 @@ export default function TeacherScheduleShiftView({
                       key={day.key}
                       className={`p-5 rounded-2xl border transition-all ${
                         isToday
-                          ? "ring-2 ring-indigo-500/20 border-indigo-400 dark:border-indigo-600 bg-white dark:bg-zinc-900 shadow-sm"
+                          ? "ring-2 ring-brand-500/20 border-brand-400 dark:border-brand-600 bg-white dark:bg-zinc-900 shadow-sm"
                           : isOff
                           ? "bg-slate-50/70 dark:bg-zinc-900/40 border-slate-200 dark:border-zinc-800 opacity-80"
                           : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 shadow-xs"
@@ -728,13 +728,13 @@ export default function TeacherScheduleShiftView({
                                 {day.label}
                               </span>
                               {isToday && (
-                                <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold uppercase tracking-wider">
+                                <span className="px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 text-xs font-bold uppercase tracking-wider">
                                   Today
                                 </span>
                               )}
                             </div>
 
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                            <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
                               {isOff ? (
                                 <span className="text-amber-600 dark:text-amber-400 font-semibold">
                                   No Lecture / Off Day
@@ -768,7 +768,7 @@ export default function TeacherScheduleShiftView({
                           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 flex-1">
                             {/* 1. Incoming Shift (Arrival) */}
                             <div className="space-y-1">
-                              <label className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 uppercase">
+                              <label className="text-xs font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 uppercase">
                                 <ArrowDownRight className="w-3.5 h-3.5 text-emerald-600" />
                                 <span>Incoming Shift (Morning)</span>
                               </label>
@@ -794,7 +794,7 @@ export default function TeacherScheduleShiftView({
                               />
 
                               {selectedIncoming && (
-                                <div className="text-[10px] text-slate-400 font-mono">
+                                <div className="text-xs text-slate-400 font-mono">
                                   Arrival window: {formatTime(selectedIncoming.start_time)} - {formatTime(selectedIncoming.end_time)}
                                 </div>
                               )}
@@ -802,8 +802,8 @@ export default function TeacherScheduleShiftView({
 
                             {/* 2. Outgoing Shift (Departure) */}
                             <div className="space-y-1">
-                              <label className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 uppercase">
-                                <ArrowUpRight className="w-3.5 h-3.5 text-indigo-600" />
+                              <label className="text-xs font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 uppercase">
+                                <ArrowUpRight className="w-3.5 h-3.5 text-brand-600" />
                                 <span>Outgoing Shift (Return)</span>
                               </label>
 
@@ -828,7 +828,7 @@ export default function TeacherScheduleShiftView({
                               />
 
                               {selectedOutgoing && (
-                                <div className="text-[10px] text-slate-400 font-mono">
+                                <div className="text-xs text-slate-400 font-mono">
                                   Departure window: {formatTime(selectedOutgoing.start_time)} - {formatTime(selectedOutgoing.end_time)}
                                 </div>
                               )}
@@ -836,7 +836,7 @@ export default function TeacherScheduleShiftView({
 
                             {/* 3. Operational Notes / Reason */}
                             <div className="space-y-1 sm:col-span-2 md:col-span-1">
-                              <label className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 uppercase">
+                              <label className="text-xs font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 uppercase">
                                 <Info className="w-3.5 h-3.5 text-slate-400" />
                                 <span>Curricular Notes (Optional)</span>
                               </label>
@@ -848,7 +848,7 @@ export default function TeacherScheduleShiftView({
                                   handleDayChange(day.key, "notes", e.target.value)
                                 }
                                 placeholder="e.g. Lab day / Delayed departure"
-                                className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400"
+                                className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-brand-500 placeholder:text-slate-400"
                               />
                             </div>
                           </div>
@@ -857,7 +857,7 @@ export default function TeacherScheduleShiftView({
                             <span>
                               No lecture transit required on {day.label}. Student bus boarding passes will be inactive.
                             </span>
-                            <span className="text-[11px] font-semibold text-slate-400">
+                            <span className="text-xs font-semibold text-slate-400">
                               Off Day
                             </span>
                           </div>
@@ -886,7 +886,7 @@ export default function TeacherScheduleShiftView({
                   type="button"
                   disabled={isSaving}
                   onClick={handleSaveSchedule}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs shadow-md shadow-brand-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isSaving ? (
                     <>
@@ -909,7 +909,7 @@ export default function TeacherScheduleShiftView({
             {/* TRANSIT INTELLIGENCE FOOTER CARD */}
             <div className="p-5 rounded-3xl bg-slate-100/80 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3">
               <div className="flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <HelpCircle className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                 <h4 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-zinc-200">
                   How Class Shift Scheduling Integrates with CampusFleet
                 </h4>

@@ -59,7 +59,7 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
         <div className="space-y-3">
           <div className="flex items-end gap-2">
             <label className="block min-w-0 flex-1 sm:flex-none sm:w-48 space-y-1">
-              <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">Day</span>
+              <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Day</span>
               <Input type="date" value={date} max={todayIst()} onChange={(e) => setDate(e.target.value)} />
             </label>
             <Button size="sm" onClick={load} loading={loading} disabled={!date}>
@@ -86,7 +86,7 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
               </div>
             </div>
           ))}
-          <p className="text-[11px] text-gray-500">Times are IST. Playing recorded video in CampusFleet comes next; for now play it in Lagaam.</p>
+          <p className="text-xs text-gray-500">Times are IST. Playing recorded video in CampusFleet comes next; for now play it in Lagaam.</p>
         </div>
       )}
     </Card>

@@ -329,7 +329,7 @@ export function StaffBillingView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-            <CreditCard className="w-7 h-7 text-blue-600" />
+            <CreditCard className="w-7 h-7 text-brand-600" />
             Fee Management & Staff Payment Approvals
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
@@ -343,7 +343,7 @@ export function StaffBillingView({
             onClick={() => setActiveTab("APPROVALS")}
             className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all ${
               activeTab === "APPROVALS"
-                ? "bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                ? "bg-white dark:bg-gray-900 text-brand-600 dark:text-brand-400 shadow-sm"
                 : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
             }`}
           >
@@ -356,7 +356,7 @@ export function StaffBillingView({
             onClick={() => setActiveTab("LEDGER")}
             className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all ${
               activeTab === "LEDGER"
-                ? "bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                ? "bg-white dark:bg-gray-900 text-brand-600 dark:text-brand-400 shadow-sm"
                 : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
             }`}
           >
@@ -369,11 +369,11 @@ export function StaffBillingView({
             onClick={() => setActiveTab("ZONES")}
             className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all ${
               activeTab === "ZONES"
-                ? "bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                ? "bg-white dark:bg-gray-900 text-brand-600 dark:text-brand-400 shadow-sm"
                 : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
             }`}
           >
-            <Layers className="w-4 h-4 text-blue-500" />
+            <Layers className="w-4 h-4 text-brand-500" />
             <span>Campus Zones & Fares ({transitZones.length})</span>
           </button>
         </div>
@@ -406,7 +406,7 @@ export function StaffBillingView({
         </div>
 
         <div className="bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-blue-500">
+          <div className="text-xs font-bold uppercase tracking-wider text-brand-500">
             Total Reconciled Revenue
           </div>
           <div className="text-3xl font-black text-gray-900 dark:text-white font-mono">
@@ -426,7 +426,7 @@ export function StaffBillingView({
               <h3 className="font-black text-base text-gray-900 dark:text-white flex items-center gap-2">
                 <span>Student Payment Verification Queue</span>
                 {pendingCount > 0 && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300 font-extrabold">
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300 font-extrabold">
                     {pendingCount} Action Required
                   </span>
                 )}
@@ -483,10 +483,10 @@ export function StaffBillingView({
                                                   </td>
 
                         <td className="p-3">
-                          <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-black text-[10px]">
+                          <span className="px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-black text-xs">
                             {sub.zone_code || "ZONE_B"}
                           </span>
-                          <div className="text-[11px] text-gray-500 truncate max-w-[150px] mt-0.5">
+                          <div className="text-xs text-gray-500 truncate max-w-[150px] mt-0.5">
                             {sub.stop_name || sub.students?.primary_stop_name || "Designated Stop"}
                           </div>
                         </td>
@@ -495,16 +495,16 @@ export function StaffBillingView({
                           <div className="font-black text-sm text-gray-900 dark:text-white font-mono">
                             {formatCurrency(sub.amount || 12000)}
                           </div>
-                          <div className="text-[11px] text-gray-400 uppercase font-bold">
+                          <div className="text-xs text-gray-400 uppercase font-bold">
                             {sub.payment_method || "UPI_QR"}
                           </div>
                         </td>
 
                         <td className="p-3">
-                          <div className="font-mono text-xs font-bold text-blue-600 bg-blue-50/80 dark:bg-blue-950/40 px-2 py-1 rounded-lg inline-block border border-blue-100 dark:border-blue-900">
+                          <div className="font-mono text-xs font-bold text-brand-600 bg-brand-50/80 dark:bg-brand-950/40 px-2 py-1 rounded-lg inline-block border border-brand-100 dark:border-brand-900">
                             {sub.transaction_ref || sub.transaction_id || "MISSING-UTR"}
                           </div>
-                          <div className="text-[10px] text-gray-400 mt-0.5">
+                          <div className="text-xs text-gray-400 mt-0.5">
                             {formatDate(sub.created_at)}
                           </div>
                         </td>
@@ -514,18 +514,18 @@ export function StaffBillingView({
                             <button
                               type="button"
                               onClick={() => setPreviewImageUrl(sub.receipt_url)}
-                              className="flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 dark:bg-blue-950/50 px-2.5 py-1 rounded-xl border border-blue-200 dark:border-blue-800"
+                              className="flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 dark:bg-brand-950/50 px-2.5 py-1 rounded-xl border border-brand-200 dark:border-brand-800"
                             >
                               <Eye className="w-3.5 h-3.5" /> View Receipt
                             </button>
                           ) : (
-                            <span className="text-gray-400 italic text-[11px]">No Screenshot</span>
+                            <span className="text-gray-400 italic text-xs">No Screenshot</span>
                           )}
                         </td>
 
                         <td className="p-3">
                           <span
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                            className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
                               sub.status === "APPROVED"
                                 ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
                                 : sub.status === "REJECTED"
@@ -558,7 +558,7 @@ export function StaffBillingView({
                               </button>
                             </div>
                           ) : (
-                            <div className="text-[11px] text-gray-400">
+                            <div className="text-xs text-gray-400">
                               Reviewed by {sub.reviewed_by || "Staff"}
                             </div>
                           )}
@@ -620,12 +620,12 @@ export function StaffBillingView({
                     }))
                 ].sort((a, b) => new Date(b.createdAt || b.created_at).getTime() - new Date(a.createdAt || a.created_at).getTime()).map((pay: any) => (
                   <tr key={pay.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
-                    <td className="p-3 font-mono font-bold text-blue-600">{pay.receiptNumber || pay.receipt_number}</td>
+                    <td className="p-3 font-mono font-bold text-brand-600">{pay.receiptNumber || pay.receipt_number}</td>
                     <td className="p-3 font-medium">
                       <div className="flex items-center gap-1.5">
                         <span>{pay.studentName || pay.student_name}</span>
                         {pay._source === "razorpay" && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold border border-purple-200">
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold border border-purple-200">
                             Razorpay
                           </span>
                         )}
@@ -637,13 +637,13 @@ export function StaffBillingView({
                       <div className="flex flex-col gap-0.5">
                         <span>{(pay.transactionRef || pay.transaction_ref)?.startsWith("pay_") ? "RZP Txn: " : "Ref: "}{pay.transactionRef || pay.transaction_ref || "-"}</span>
                         {(pay.receiptNumber || pay.receipt_number)?.startsWith("order_") && (
-                          <span className="text-[10px] text-gray-500">Order: {pay.receiptNumber || pay.receipt_number}</span>
+                          <span className="text-xs text-gray-500">Order: {pay.receiptNumber || pay.receipt_number}</span>
                         )}
                       </div>
                     </td>
                     <td className="p-3 text-gray-500">{formatDate(pay.createdAt || pay.created_at)}</td>
                     <td className="p-3">
-                      <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-extrabold text-[10px] uppercase">
+                      <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-extrabold text-xs uppercase">
                         {pay.status}
                       </span>
                     </td>
@@ -662,7 +662,7 @@ export function StaffBillingView({
           <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <div className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5 mb-1">
+                <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1.5 mb-1">
                   <Building2 className="w-4 h-4" /> Campus Operating Scope
                 </div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white">
@@ -676,7 +676,7 @@ export function StaffBillingView({
               <button
                 type="button"
                 onClick={handleOpenCreateZone}
-                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-2 shadow-lg shadow-blue-500/20 transition-all self-start sm:self-auto"
+                className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-2 shadow-lg shadow-brand-500/20 transition-all self-start sm:self-auto"
               >
                 <Plus className="w-4 h-4" /> Create New Zone
               </button>
@@ -696,14 +696,14 @@ export function StaffBillingView({
                     onClick={() => setSelectedCampusId(c.id)}
                     className={`px-4 py-3 rounded-2xl text-left border transition-all flex items-center gap-3 ${
                       isSelected
-                        ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-900 dark:text-blue-200 shadow-md ring-2 ring-blue-500/20"
+                        ? "bg-brand-50 dark:bg-brand-950/60 border-brand-500 text-brand-900 dark:text-brand-200 shadow-md ring-2 ring-brand-500/20"
                         : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 hover:border-gray-300 text-gray-700 dark:text-gray-300"
                     }`}
                   >
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs ${
                         isSelected
-                          ? "bg-blue-600 text-white shadow-sm"
+                          ? "bg-brand-600 text-white shadow-sm"
                           : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
                       }`}
                     >
@@ -713,12 +713,12 @@ export function StaffBillingView({
                       <div className="text-xs font-black flex items-center gap-1.5">
                         <span>{c.name}</span>
                         {c.isPrimary && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-extrabold uppercase">
+                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300 font-extrabold uppercase">
                             Primary
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-gray-500 mt-0.5 flex items-center gap-2 font-medium">
+                      <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-2 font-medium">
                         <span>{c.city || "Uttarakhand"}</span>
                         <span>•</span>
                         <span>{zoneCount} Zones</span>
@@ -738,7 +738,7 @@ export function StaffBillingView({
               <div>
                 <h4 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-2">
                   <span>Zones Configured for {currentCampus?.name || "Selected Campus"}</span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 font-bold text-gray-600 dark:text-gray-400">
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 font-bold text-gray-600 dark:text-gray-400">
                     {campusZones.length} Zones Active
                   </span>
                 </h4>
@@ -750,7 +750,7 @@ export function StaffBillingView({
 
             {campusZones.length === 0 ? (
               <div className="bg-white dark:bg-gray-900 rounded-3xl border border-dashed border-gray-300 dark:border-gray-800 p-12 text-center space-y-3">
-                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
+                <div className="w-14 h-14 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center mx-auto">
                   <Layers className="w-7 h-7" />
                 </div>
                 <h5 className="font-black text-base text-gray-900 dark:text-white">
@@ -762,7 +762,7 @@ export function StaffBillingView({
                 <button
                   type="button"
                   onClick={handleOpenCreateZone}
-                  className="px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl shadow hover:bg-blue-700"
+                  className="px-4 py-2 bg-brand-600 text-white font-bold text-xs rounded-xl shadow hover:bg-brand-700"
                 >
                   Create First Zone
                 </button>
@@ -781,11 +781,11 @@ export function StaffBillingView({
                         {/* Zone Card Header */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="px-3 py-1 rounded-xl bg-blue-600 text-white font-black text-xs tracking-wider shadow-sm">
+                            <span className="px-3 py-1 rounded-xl bg-brand-600 text-white font-black text-xs tracking-wider shadow-sm">
                               {zone.code}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              className={`px-2 py-0.5 rounded-full text-xs font-black uppercase ${
                                 zone.isActive !== false
                                   ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
                                   : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
@@ -799,7 +799,7 @@ export function StaffBillingView({
                             <button
                               type="button"
                               onClick={() => handleOpenEditZone(zone)}
-                              className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-blue-950 text-gray-600 dark:text-gray-300 hover:text-blue-600 transition-all"
+                              className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 dark:hover:bg-brand-950 text-gray-600 dark:text-gray-300 hover:text-brand-600 transition-all"
                               title="Edit Zone & Assign Stops"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -820,44 +820,44 @@ export function StaffBillingView({
                           <h5 className="font-extrabold text-sm text-gray-900 dark:text-white">
                             {zone.name}
                           </h5>
-                          <div className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
+                          <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
                             <Building2 className="w-3 h-3" />
                             <span>{currentCampus?.name || "Campus"}</span>
                           </div>
                         </div>
 
                         {/* Pricing / Fare Box */}
-                        <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 space-y-1">
-                          <div className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                        <div className="p-3.5 rounded-2xl bg-brand-50/60 dark:bg-brand-950/40 border border-brand-100 dark:border-brand-900/60 space-y-1">
+                          <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1">
                             <IndianRupee className="w-3 h-3" /> Student Pass Pricing
                           </div>
                           <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
                             ₹{Number(zone.semesterFee).toLocaleString("en-IN")}
                             <span className="text-xs font-bold text-gray-500 font-sans ml-1">/ semester</span>
                           </div>
-                          <div className="text-[10px] text-gray-500 font-medium">
+                          <div className="text-xs text-gray-500 font-medium">
                             Permits up to <span className="font-bold text-gray-700 dark:text-gray-300">{zone.installmentsAllowed || 3} installments</span>
                           </div>
                         </div>
 
                         {/* Assigned Stops Details */}
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-blue-500" />
+                              <MapPin className="w-3 h-3 text-brand-500" />
                               Assigned Stops ({assignedStops.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => handleOpenEditZone(zone)}
-                              className="text-[10px] font-bold text-blue-600 hover:underline"
+                              className="text-xs font-bold text-brand-600 hover:underline"
                             >
                               Manage Stops
                             </button>
                           </div>
 
                           {assignedStops.length === 0 ? (
-                            <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-dashed border-gray-200 dark:border-gray-800 text-[11px] text-gray-400 italic text-center">
+                            <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-dashed border-gray-200 dark:border-gray-800 text-xs text-gray-400 italic text-center">
                               No stops bundled into this zone yet.
                             </div>
                           ) : (
@@ -865,7 +865,7 @@ export function StaffBillingView({
                               {assignedStops.map((st) => (
                                 <span
                                   key={st.id}
-                                  className="px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-[10px] font-bold text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
+                                  className="px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-xs font-bold text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
                                 >
                                   {st.name}
                                 </span>
@@ -876,14 +876,14 @@ export function StaffBillingView({
 
                         {/* Corridor Description */}
                         {zone.corridorDescription && (
-                          <div className="text-[10px] text-gray-400 line-clamp-2">
+                          <div className="text-xs text-gray-400 line-clamp-2">
                             <span className="font-bold">Corridor:</span> {zone.corridorDescription}
                           </div>
                         )}
                       </div>
 
                       {/* Footer Info */}
-                      <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[10px] text-gray-400">
+                      <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-400">
                         <span>ID: {zone.id?.slice(0, 16) || zone.code}</span>
                         <span>{zone.updatedAt ? `Updated ${formatDate(zone.updatedAt)}` : "Standard"}</span>
                       </div>
@@ -902,7 +902,7 @@ export function StaffBillingView({
           <div className="relative max-w-2xl w-full bg-white dark:bg-gray-900 rounded-3xl p-5 shadow-2xl border border-gray-200 dark:border-gray-800">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
               <span className="font-bold text-sm text-gray-800 dark:text-white flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-blue-600" /> Vercel Blob Receipt Screenshot
+                <FileText className="w-4 h-4 text-brand-600" /> Vercel Blob Receipt Screenshot
               </span>
               <button
                 type="button"
@@ -974,11 +974,11 @@ export function StaffBillingView({
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-4">
               <div>
                 <h3 className="font-black text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-blue-600" />
+                  <Layers className="w-5 h-5 text-brand-600" />
                   {editingZone ? `Edit Transit Zone (${zoneForm.code})` : "Configure New Transit Zone"}
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Assigned to <span className="font-bold text-blue-600">{currentCampus?.name || "Campus"}</span>
+                  Assigned to <span className="font-bold text-brand-600">{currentCampus?.name || "Campus"}</span>
                 </p>
               </div>
 
@@ -1004,9 +1004,9 @@ export function StaffBillingView({
                     placeholder="e.g. ZONE_A, ZONE_B"
                     value={zoneForm.code}
                     onChange={(e) => setZoneForm({ ...zoneForm, code: e.target.value.toUpperCase() })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold uppercase tracking-wider outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold uppercase tracking-wider outline-none focus:border-brand-500"
                   />
-                  <span className="text-[10px] text-gray-400">Used as system code on passes</span>
+                  <span className="text-xs text-gray-400">Used as system code on passes</span>
                 </div>
 
                 <div>
@@ -1022,10 +1022,10 @@ export function StaffBillingView({
                       step={500}
                       value={zoneForm.semesterFee}
                       onChange={(e) => setZoneForm({ ...zoneForm, semesterFee: Number(e.target.value) })}
-                      className="w-full text-xs pl-7 pr-3 py-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-black font-mono text-sm outline-none focus:border-blue-500 text-blue-600 dark:text-blue-400"
+                      className="w-full text-xs pl-7 pr-3 py-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-black font-mono text-sm outline-none focus:border-brand-500 text-brand-600 dark:text-brand-400"
                     />
                   </div>
-                  <span className="text-[10px] text-gray-400">Charged to student commuters</span>
+                  <span className="text-xs text-gray-400">Charged to student commuters</span>
                 </div>
               </div>
 
@@ -1040,7 +1040,7 @@ export function StaffBillingView({
                     placeholder="e.g. Zone A: Clock Tower & Rajpur Road"
                     value={zoneForm.name}
                     onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-medium outline-none focus:border-blue-500"
+                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-medium outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -1066,10 +1066,10 @@ export function StaffBillingView({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <label className="text-xs font-black text-gray-800 dark:text-white flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                      <MapPin className="w-3.5 h-3.5 text-brand-600" />
                       Take Stops into this Zone ({zoneForm.assignedStopIds.length} Selected)
                     </label>
-                    <p className="text-[10px] text-gray-500">
+                    <p className="text-xs text-gray-500">
                       Select already created stops from <span className="font-bold">{currentCampus?.name}</span> to bundle into this pricing zone.
                     </p>
                   </div>
@@ -1078,7 +1078,7 @@ export function StaffBillingView({
                     <button
                       type="button"
                       onClick={() => handleSelectAllStops(true)}
-                      className="text-[10px] font-bold text-blue-600 hover:underline"
+                      className="text-xs font-bold text-brand-600 hover:underline"
                     >
                       Select All
                     </button>
@@ -1086,7 +1086,7 @@ export function StaffBillingView({
                     <button
                       type="button"
                       onClick={() => handleSelectAllStops(false)}
-                      className="text-[10px] font-bold text-gray-500 hover:underline"
+                      className="text-xs font-bold text-gray-500 hover:underline"
                     >
                       Clear
                     </button>
@@ -1101,7 +1101,7 @@ export function StaffBillingView({
                     placeholder={`Search ${campusStops.length} stops for ${currentCampus?.code || "campus"}...`}
                     value={stopFilterSearch}
                     onChange={(e) => setStopFilterSearch(e.target.value)}
-                    className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-blue-500"
+                    className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -1132,40 +1132,40 @@ export function StaffBillingView({
                             onClick={() => handleToggleStop(s.id)}
                             className={`p-2.5 rounded-xl flex items-center justify-between cursor-pointer transition-all ${
                               isChecked
-                                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200"
+                                ? "bg-brand-50 dark:bg-brand-950/60 text-brand-900 dark:text-brand-200"
                                 : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
                             }`}
                           >
                             <div className="flex items-center gap-2.5">
                               {isChecked ? (
-                                <CheckSquare className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                                <CheckSquare className="w-4 h-4 text-brand-600 flex-shrink-0" />
                               ) : (
                                 <Square className="w-4 h-4 text-gray-400 flex-shrink-0" />
                               )}
                               <div>
                                 <div className="text-xs font-bold flex items-center gap-1.5">
                                   <span>{s.name}</span>
-                                  <span className="text-[10px] font-mono text-gray-400">({s.code})</span>
+                                  <span className="text-xs font-mono text-gray-400">({s.code})</span>
                                 </div>
                                 {s.landmark && (
-                                  <div className="text-[10px] text-gray-400 truncate max-w-sm">
+                                  <div className="text-xs text-gray-400 truncate max-w-sm">
                                     {s.landmark}
                                   </div>
                                 )}
                               </div>
                             </div>
 
-                            <div className="text-[10px]">
+                            <div className="text-xs">
                               {isChecked ? (
-                                <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-black uppercase text-[9px]">
+                                <span className="px-2 py-0.5 rounded-md bg-brand-600 text-white font-black uppercase text-xs">
                                   Selected
                                 </span>
                               ) : isOtherZone ? (
-                                <span className="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-800 text-gray-500 text-[9px]">
+                                <span className="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-800 text-gray-500 text-xs">
                                   In {s.zoneCode}
                                 </span>
                               ) : (
-                                <span className="text-gray-400 italic text-[9px]">Unassigned</span>
+                                <span className="text-gray-400 italic text-xs">Unassigned</span>
                               )}
                             </div>
                           </div>
@@ -1185,9 +1185,9 @@ export function StaffBillingView({
                   value={zoneForm.corridorDescription}
                   onChange={(e) => setZoneForm({ ...zoneForm, corridorDescription: e.target.value })}
                   placeholder="e.g. Clock Tower, Dilaram Chowk, Jakhan, Rajpur Road"
-                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-blue-500"
+                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
                 />
-                <span className="text-[10px] text-gray-400">
+                <span className="text-xs text-gray-400">
                   Automatically populated from selected stops, or edit manually.
                 </span>
               </div>
@@ -1199,7 +1199,7 @@ export function StaffBillingView({
                   id="zoneActiveToggle"
                   checked={zoneForm.isActive}
                   onChange={(e) => setZoneForm({ ...zoneForm, isActive: e.target.checked })}
-                  className="w-4 h-4 rounded text-blue-600"
+                  className="w-4 h-4 rounded text-brand-600"
                 />
                 <label htmlFor="zoneActiveToggle" className="text-xs font-bold text-gray-700 dark:text-gray-300">
                   Zone is active and visible to commuters for pass payment
@@ -1219,7 +1219,7 @@ export function StaffBillingView({
                 <button
                   type="submit"
                   disabled={isSavingZone}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow-lg shadow-blue-500/20 disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow-lg shadow-brand-500/20 disabled:opacity-50"
                 >
                   {isSavingZone ? "Saving Zone..." : editingZone ? "Update Zone & Pricing" : "Create Zone & Pricing"}
                 </button>
@@ -1250,7 +1250,7 @@ export function StaffBillingView({
               Are you sure you want to delete <span className="font-bold text-gray-900 dark:text-white">{deleteConfirmZone.name} ({deleteConfirmZone.code})</span> for <span className="font-bold">{currentCampus?.name}</span>?
             </p>
 
-            <div className="p-3 rounded-xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-900 text-[11px] text-yellow-700 dark:text-yellow-300">
+            <div className="p-3 rounded-xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-900 text-xs text-yellow-700 dark:text-yellow-300">
               Stops currently assigned to this zone will be unassigned. Student passes already issued remain unaffected.
             </div>
 

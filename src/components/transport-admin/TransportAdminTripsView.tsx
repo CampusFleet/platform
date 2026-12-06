@@ -450,7 +450,7 @@ export default function TransportAdminTripsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-brand-100 dark:bg-brand-950/80 text-brand-600 dark:text-brand-400 flex items-center justify-center shadow-xs">
               <Navigation className="w-5 h-5" />
             </div>
             <div>
@@ -458,7 +458,7 @@ export default function TransportAdminTripsView({
                 <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
                   Trip Schedules & Dispatch Hub
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300">
                   {dateScopedTrips.length} Dispatched
                 </span>
               </div>
@@ -476,14 +476,14 @@ export default function TransportAdminTripsView({
             className="px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 text-gray-700 dark:text-gray-200 text-xs font-bold rounded-2xl flex items-center gap-2 shadow-xs transition-all"
             title="Manage temporal shift schedules, cutoff times, and direction policies"
           >
-            <Clock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <Clock className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
             <span>Shift Master ({shifts.length})</span>
           </Link>
 
           {/* Schedule New Trip Button */}
           <button
             onClick={() => setIsAddTripOpen(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-2xl flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
+            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-black rounded-2xl flex items-center gap-2 shadow-lg shadow-brand-600/25 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Schedule New Trip</span>
@@ -494,11 +494,11 @@ export default function TransportAdminTripsView({
       {/* KPI Overview Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
             <BusFront className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Active Fleet</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Active Fleet</div>
             <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">
               {stats.activeBusesCount} <span className="text-xs text-gray-400 font-bold">/ {stats.totalBusesCount} Buses</span>
             </div>
@@ -506,11 +506,11 @@ export default function TransportAdminTripsView({
         </div>
 
         <div className="p-4 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
             <Activity className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Runs Scheduled</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Total Runs Scheduled</div>
             <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">
               {stats.total} Trips
             </div>
@@ -522,7 +522,7 @@ export default function TransportAdminTripsView({
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Passengers Booked</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Passengers Booked</div>
             <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">
               {stats.confirmedPassengers} <span className="text-xs text-emerald-600 font-bold">({stats.utilizationRate}% Load)</span>
             </div>
@@ -534,7 +534,7 @@ export default function TransportAdminTripsView({
             <Radio className="w-6 h-6 animate-pulse" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Live Conductor Sync</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Live Conductor Sync</div>
             <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 leading-tight">
               100% Live <span className="text-xs text-gray-400 font-bold font-mono">({stats.activeBusesCount} Consoles)</span>
             </div>
@@ -548,7 +548,7 @@ export default function TransportAdminTripsView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 text-xs font-black text-gray-700 dark:text-gray-300 mr-1">
-              <CalendarDays className="w-4 h-4 text-blue-600" />
+              <CalendarDays className="w-4 h-4 text-brand-600" />
               <span>Shift Date:</span>
             </div>
 
@@ -557,13 +557,13 @@ export default function TransportAdminTripsView({
               onClick={() => setSelectedDate(todayDate)}
               className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                 selectedDate === todayDate
-                  ? "bg-blue-600 text-white shadow-sm shadow-blue-500/25 ring-2 ring-blue-400/40"
+                  ? "bg-brand-600 text-white shadow-sm shadow-brand-500/25 ring-2 ring-brand-400/40"
                   : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Today ({todayDate})</span>
-              <span className="ml-1 px-1.5 py-0.2 rounded-md text-[10px] bg-white/20">
+              <span className="ml-1 px-1.5 py-0.2 rounded-md text-xs bg-white/20">
                 {trips.filter((t) => t.tripDate === todayDate).length}
               </span>
             </button>
@@ -583,7 +583,7 @@ export default function TransportAdminTripsView({
                   }`}
                 >
                   <span>{d}</span>
-                  <span className="ml-1 text-[10px] text-gray-400">
+                  <span className="ml-1 text-xs text-gray-400">
                     ({trips.filter((t) => t.tripDate === d).length})
                   </span>
                 </button>
@@ -611,7 +611,7 @@ export default function TransportAdminTripsView({
               onChange={(e) => {
                 if (e.target.value) setSelectedDate(e.target.value);
               }}
-              className="px-2.5 py-1 text-xs rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-mono font-bold text-gray-800 dark:text-gray-200 outline-none focus:border-blue-500"
+              className="px-2.5 py-1 text-xs rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-mono font-bold text-gray-800 dark:text-gray-200 outline-none focus:border-brand-500"
             />
           </div>
         </div>
@@ -619,7 +619,7 @@ export default function TransportAdminTripsView({
         {/* Dynamic Shift Filter Row (N Shifts from DB) */}
         <div className="flex items-center gap-1.5 flex-wrap pt-1 pb-3 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-1.5 text-xs font-black text-gray-700 dark:text-gray-300 mr-1">
-            <Clock className="w-3.5 h-3.5 text-blue-600" />
+            <Clock className="w-3.5 h-3.5 text-brand-600" />
             <span>Shift Slot:</span>
           </div>
 
@@ -627,7 +627,7 @@ export default function TransportAdminTripsView({
             onClick={() => setSelectedShiftId("ALL")}
             className={`px-3 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer ${
               selectedShiftId === "ALL"
-                ? "bg-blue-600 text-white shadow-xs"
+                ? "bg-brand-600 text-white shadow-xs"
                 : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             }`}
           >
@@ -646,18 +646,18 @@ export default function TransportAdminTripsView({
                 className={`px-3 py-1.5 text-xs font-black rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
                   isSelected
                     ? isOutbound
-                      ? "bg-indigo-600 text-white shadow-xs"
-                      : "bg-blue-600 text-white shadow-xs"
+                      ? "bg-brand-600 text-white shadow-xs"
+                      : "bg-brand-600 text-white shadow-xs"
                     : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
                 <span>{s.name}</span>
                 {s.startTime && (
-                  <span className="opacity-75 font-mono text-[10px] font-normal">
+                  <span className="opacity-75 font-mono text-xs font-normal">
                     ({s.startTime})
                   </span>
                 )}
-                <span className="px-1.5 py-0.2 rounded-md text-[10px] bg-white/20 dark:bg-black/20 font-mono">
+                <span className="px-1.5 py-0.2 rounded-md text-xs bg-white/20 dark:bg-black/20 font-mono">
                   {shiftCount}
                 </span>
               </button>
@@ -730,7 +730,7 @@ export default function TransportAdminTripsView({
                     : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                <ListFilter className="w-3.5 h-3.5 text-blue-600" />
+                <ListFilter className="w-3.5 h-3.5 text-brand-600" />
                 <span>Dispatches Feed</span>
               </button>
 
@@ -756,7 +756,7 @@ export default function TransportAdminTripsView({
                   onClick={() => setFeedLayout("CARDS")}
                   className={`p-1.5 rounded-xl transition-all cursor-pointer ${
                     feedLayout === "CARDS"
-                      ? "bg-white dark:bg-gray-900 text-blue-600 shadow-xs"
+                      ? "bg-white dark:bg-gray-900 text-brand-600 shadow-xs"
                       : "text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                   }`}
                   title="Card View"
@@ -768,7 +768,7 @@ export default function TransportAdminTripsView({
                   onClick={() => setFeedLayout("TABLE")}
                   className={`p-1.5 rounded-xl transition-all cursor-pointer ${
                     feedLayout === "TABLE"
-                      ? "bg-white dark:bg-gray-900 text-blue-600 shadow-xs"
+                      ? "bg-white dark:bg-gray-900 text-brand-600 shadow-xs"
                       : "text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                   }`}
                   title="Compact Table View"
@@ -788,7 +788,7 @@ export default function TransportAdminTripsView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by bus number, plate, corridor, driver, conductor, or trip code..."
-            className="w-full pl-10 pr-4 py-2.5 text-xs rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none focus:border-blue-500 font-bold"
+            className="w-full pl-10 pr-4 py-2.5 text-xs rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none focus:border-brand-500 font-bold"
           />
         </div>
       </div>
@@ -809,7 +809,7 @@ export default function TransportAdminTripsView({
 
           {filteredTrips.length === 0 ? (
             <div className="bg-white dark:bg-gray-900 rounded-3xl p-12 text-center border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 mx-auto flex items-center justify-center font-bold">
+              <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 mx-auto flex items-center justify-center font-bold">
                 <Navigation className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-gray-900 dark:text-white">
@@ -820,7 +820,7 @@ export default function TransportAdminTripsView({
               </p>
               <button
                 onClick={() => setIsAddTripOpen(true)}
-                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-2xl shadow-md transition-all cursor-pointer"
+                className="px-4 py-2.5 bg-brand-600 hover:bg-brand-500 text-white font-black text-xs rounded-2xl shadow-md transition-all cursor-pointer"
               >
                 + Schedule New Trip
               </button>
@@ -855,20 +855,20 @@ export default function TransportAdminTripsView({
                 return (
                   <div
                     key={trip.id}
-                    className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200/90 dark:border-gray-800 shadow-sm hover:shadow-lg hover:border-blue-400 dark:hover:border-blue-500 transition-all duration-200 flex flex-col justify-between group"
+                    className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200/90 dark:border-gray-800 shadow-sm hover:shadow-lg hover:border-brand-400 dark:hover:border-brand-500 transition-all duration-200 flex flex-col justify-between group"
                   >
                     <div className="space-y-3.5">
                       {/* Top Row: Time, Shift, Direction & Actions */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold shrink-0">
+                          <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold shrink-0">
                             <Clock className="w-5 h-5" />
                           </div>
                           <div>
                             <div className="text-xl font-black text-gray-900 dark:text-white font-mono leading-tight">
                               {formatTime(departureTime)}
                             </div>
-                            <div className="text-[11px] font-bold text-gray-400 truncate max-w-[140px]">
+                            <div className="text-xs font-bold text-gray-400 truncate max-w-[140px]">
                               {shift?.name || "Shift Departure"}
                             </div>
                           </div>
@@ -876,7 +876,7 @@ export default function TransportAdminTripsView({
 
                         <div className="flex items-center gap-1.5 flex-wrap justify-end">
                           <span
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                            className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
                               dir === "HOME_TO_CAMPUS"
                                 ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
                                 : dir === "CAMPUS_TO_HOME"
@@ -892,7 +892,7 @@ export default function TransportAdminTripsView({
                           </span>
 
                           {trip.isSpecial && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300">
+                            <span className="px-2 py-0.5 rounded-full text-xs font-black bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300">
                               Special
                             </span>
                           )}
@@ -915,7 +915,7 @@ export default function TransportAdminTripsView({
                           <ArrowRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                           <span className="truncate">{endpoints.destination}</span>
                         </div>
-                        <div className="text-[10px] font-mono font-bold text-gray-400 mt-0.5">
+                        <div className="text-xs font-mono font-bold text-gray-400 mt-0.5">
                           Ref: {trip.tripCode}
                         </div>
                       </div>
@@ -926,21 +926,21 @@ export default function TransportAdminTripsView({
                           <BusFront className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                           <span>{displayBusNumber}</span>
                           {bus.registrationNo && (
-                            <span className="text-[10px] text-gray-400 font-mono">
+                            <span className="text-xs text-gray-400 font-mono">
                               ({bus.registrationNo})
                             </span>
                           )}
                         </span>
 
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 text-gray-700 dark:text-gray-300">
-                          <span className="text-gray-400 text-[10px] uppercase font-bold">Driver:</span>
+                          <span className="text-gray-400 text-xs uppercase font-bold">Driver:</span>
                           <span className="font-bold truncate max-w-[90px]">
                             {driver?.fullName ? driver.fullName.split(" ")[0] : "Pool"}
                           </span>
                         </span>
 
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 text-gray-700 dark:text-gray-300">
-                          <span className="text-gray-400 text-[10px] uppercase font-bold">Conductor:</span>
+                          <span className="text-gray-400 text-xs uppercase font-bold">Conductor:</span>
                           <span className="font-bold truncate max-w-[90px]">
                             {conductor?.fullName ? conductor.fullName.split(" ")[0] : "Pool"}
                           </span>
@@ -953,14 +953,14 @@ export default function TransportAdminTripsView({
                           <span className="text-gray-600 dark:text-gray-300">
                             Bookings: <strong className="text-gray-900 dark:text-white">{confirmedCount}</strong> / {bus.capacity} seats
                           </span>
-                          <span className="text-gray-500 font-mono text-[11px]">
+                          <span className="text-gray-500 font-mono text-xs">
                             {Math.round((confirmedCount / (bus.capacity || 40)) * 100)}%
                           </span>
                         </div>
                         <div className="w-full h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all ${
-                              confirmedCount >= (bus.capacity || 40) ? "bg-amber-500" : "bg-blue-600"
+                              confirmedCount >= (bus.capacity || 40) ? "bg-amber-500" : "bg-brand-600"
                             }`}
                             style={{
                               width: `${Math.min(100, (confirmedCount / (bus.capacity || 40)) * 100)}%`,
@@ -972,7 +972,7 @@ export default function TransportAdminTripsView({
 
                     {/* Card Footer: Automated Real-time Status */}
                     <div className="pt-3 mt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-gray-500">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                         <span className="text-emerald-700 dark:text-emerald-400">Live Sync</span>
                         <span className="text-gray-300 dark:text-gray-700">•</span>
@@ -1003,7 +1003,7 @@ export default function TransportAdminTripsView({
             <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-800 text-[10px] font-black uppercase tracking-wider text-gray-400">
+                  <thead className="bg-gray-50 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-800 text-xs font-black uppercase tracking-wider text-gray-400">
                     <tr>
                       <th className="py-3 px-4">Departure & Shift</th>
                       <th className="py-3 px-4">Direction</th>
@@ -1049,13 +1049,13 @@ export default function TransportAdminTripsView({
                             <div className="font-black text-sm text-gray-900 dark:text-white">
                               {formatTime(departureTime)}
                             </div>
-                            <div className="text-[10px] text-gray-400 font-sans">{shift?.name}</div>
+                            <div className="text-xs text-gray-400 font-sans">{shift?.name}</div>
                           </td>
 
                           {/* Direction */}
                           <td className="py-3.5 px-4">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                              className={`px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
                                 dir === "HOME_TO_CAMPUS"
                                   ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
                                   : dir === "CAMPUS_TO_HOME"
@@ -1074,7 +1074,7 @@ export default function TransportAdminTripsView({
                               <ArrowRight className="w-3 h-3 text-gray-400 shrink-0" />
                               <span>{endpoints.destination}</span>
                             </div>
-                            <div className="text-[10px] text-gray-400 font-mono">{trip.tripCode}</div>
+                            <div className="text-xs text-gray-400 font-mono">{trip.tripCode}</div>
                           </td>
 
                           {/* Vehicle */}
@@ -1084,12 +1084,12 @@ export default function TransportAdminTripsView({
                               <span>{displayBusNumber}</span>
                             </div>
                             {bus.registrationNo && (
-                              <div className="text-[10px] font-mono text-gray-400">{bus.registrationNo}</div>
+                              <div className="text-xs font-mono text-gray-400">{bus.registrationNo}</div>
                             )}
                           </td>
 
                           {/* Crew */}
-                          <td className="py-3.5 px-4 text-[11px]">
+                          <td className="py-3.5 px-4 text-xs">
                             <div>
                               <span className="text-gray-400">Dr:</span>{" "}
                               <span className="font-bold">{driver?.fullName ? driver.fullName.split(" ")[0] : "Pool"}</span>
@@ -1107,7 +1107,7 @@ export default function TransportAdminTripsView({
                             </div>
                             <div className="w-16 h-1 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden mt-1">
                               <div
-                                className="h-full bg-blue-600 rounded-full"
+                                className="h-full bg-brand-600 rounded-full"
                                 style={{
                                   width: `${Math.min(100, (confirmedCount / (bus.capacity || 40)) * 100)}%`,
                                 }}
@@ -1117,11 +1117,11 @@ export default function TransportAdminTripsView({
 
                           {/* Status */}
                           <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                               <span>Live Sync</span>
                             </div>
-                            <div className="text-[10px] text-gray-400">
+                            <div className="text-xs text-gray-400">
                               {isCutoff ? "Booking Closed" : `Auto ${shift?.bookingCutoffMins ?? 30}m cutoff`}
                             </div>
                           </td>
@@ -1133,7 +1133,7 @@ export default function TransportAdminTripsView({
                                 <button
                                   type="button"
                                   onClick={() => setAllocatingTrip(trip)}
-                                  className="px-2 py-1 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-700 dark:text-amber-300 text-[10px] font-bold rounded-lg transition-all"
+                                  className="px-2 py-1 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-700 dark:text-amber-300 text-xs font-bold rounded-lg transition-all"
                                 >
                                   Allocate
                                 </button>
@@ -1212,10 +1212,10 @@ export default function TransportAdminTripsView({
                       </div>
 
                       <div className="flex flex-col items-end">
-                        <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-full">
+                        <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-full">
                           {bus.capacity} Seats
                         </span>
-                        <span className="text-[10px] text-gray-400 font-bold mt-1">
+                        <span className="text-xs text-gray-400 font-bold mt-1">
                           {bus.status || "ACTIVE"}
                         </span>
                       </div>
@@ -1224,14 +1224,14 @@ export default function TransportAdminTripsView({
                     {/* Driver & IoT GPS Info Strip */}
                     <div className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-800 grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <span className="text-[10px] font-bold uppercase text-gray-400">Assigned Driver</span>
+                        <span className="text-xs font-bold uppercase text-gray-400">Assigned Driver</span>
                         <div className="font-bold text-gray-800 dark:text-gray-200 truncate mt-0.5">
                           {primaryDriver?.fullName || "Pool Driver"}
                         </div>
                       </div>
                       <div>
-                        <span className="text-[10px] font-bold uppercase text-gray-400">IoT Telematics</span>
-                        <div className="font-mono text-[11px] font-bold text-gray-700 dark:text-gray-300 truncate mt-0.5 flex items-center gap-1">
+                        <span className="text-xs font-bold uppercase text-gray-400">IoT Telematics</span>
+                        <div className="font-mono text-xs font-bold text-gray-700 dark:text-gray-300 truncate mt-0.5 flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           <span>{bus.gpsDeviceId ? `GPS #${bus.gpsDeviceId}` : "Standard GPS"}</span>
                         </div>
@@ -1242,11 +1242,11 @@ export default function TransportAdminTripsView({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold text-gray-500">
                         <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-blue-600" />
+                          <Clock className="w-3.5 h-3.5 text-brand-600" />
                           <span>Scheduled Departures ({busTrips.length})</span>
                         </span>
                         {busTrips.length > 0 && (
-                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                             {confirmedBookings} Bookings
                           </span>
                         )}
@@ -1260,7 +1260,7 @@ export default function TransportAdminTripsView({
                           <button
                             type="button"
                             onClick={() => handleAddTripForBus(bus.id)}
-                            className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-700 dark:text-blue-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                            className="px-3 py-1.5 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 text-brand-700 dark:text-brand-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
                           >
                             + Assign Run to {bus.busNumber}
                           </button>
@@ -1282,11 +1282,11 @@ export default function TransportAdminTripsView({
                             return (
                               <div
                                 key={trip.id}
-                                className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-850 border border-gray-200 dark:border-gray-750 space-y-2 hover:border-blue-400 transition-all"
+                                className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-850 border border-gray-200 dark:border-gray-750 space-y-2 hover:border-brand-400 transition-all"
                               >
                                 <div className="flex items-center justify-between gap-1.5">
                                   <span
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
                                       dir === "HOME_TO_CAMPUS"
                                         ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                                         : dir === "CAMPUS_TO_HOME"
@@ -1297,7 +1297,7 @@ export default function TransportAdminTripsView({
                                     {dir === "HOME_TO_CAMPUS" ? "Inbound" : dir === "CAMPUS_TO_HOME" ? "Outbound" : "Special"}
                                   </span>
 
-                                  <span className="font-mono text-xs font-black text-blue-600 dark:text-blue-400">
+                                  <span className="font-mono text-xs font-black text-brand-600 dark:text-brand-400">
                                     {formatTime(departureTime)}
                                   </span>
                                 </div>
@@ -1308,13 +1308,13 @@ export default function TransportAdminTripsView({
 
                                 {/* Mini occupancy bar */}
                                 <div className="space-y-1">
-                                  <div className="flex items-center justify-between text-[10px] font-bold text-gray-400">
+                                  <div className="flex items-center justify-between text-xs font-bold text-gray-400">
                                     <span>Load: {confirmedCount} / {bus.capacity}</span>
                                     <span>{Math.round((confirmedCount / (bus.capacity || 40)) * 100)}%</span>
                                   </div>
                                   <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                                     <div
-                                      className="h-full bg-blue-600 rounded-full transition-all"
+                                      className="h-full bg-brand-600 rounded-full transition-all"
                                       style={{
                                         width: `${Math.min(100, (confirmedCount / (bus.capacity || 40)) * 100)}%`,
                                       }}
@@ -1324,7 +1324,7 @@ export default function TransportAdminTripsView({
 
                                 {/* Live Sync Status & Delete */}
                                 <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 dark:border-gray-700/60 text-xs">
-                                  <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                                  <div className="flex items-center gap-1.5 text-xs font-bold">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                                     <span className="text-emerald-600 dark:text-emerald-400 font-mono">Live Sync</span>
                                     <span className="text-gray-400">•</span>
@@ -1381,7 +1381,7 @@ export default function TransportAdminTripsView({
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
               <div>
                 <h3 className="font-black text-lg flex items-center gap-2">
-                  <Plus className="w-5 h-5 text-blue-600" />
+                  <Plus className="w-5 h-5 text-brand-600" />
                   <span>Schedule Departure Trip</span>
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -1408,7 +1408,7 @@ export default function TransportAdminTripsView({
                     <div className="text-xs font-black text-gray-900 dark:text-white">
                       Special Facility / Exclusive Allocation
                     </div>
-                    <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
                       Restricts booking visibility to only admin-allocated students
                     </div>
                   </div>
@@ -1445,7 +1445,7 @@ export default function TransportAdminTripsView({
                       className="text-yellow-600"
                     />
                     <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <GraduationCap className="w-3.5 h-3.5 text-blue-500" />
+                      <GraduationCap className="w-3.5 h-3.5 text-brand-500" />
                       Placement Drive
                     </span>
                   </label>
@@ -1477,7 +1477,7 @@ export default function TransportAdminTripsView({
                 required
                 value={newTrip.tripDate}
                 onChange={(e) => setNewTrip((prev) => ({ ...prev, tripDate: e.target.value }))}
-                className="w-full p-2.5 text-xs font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-blue-500"
+                className="w-full p-2.5 text-xs font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-brand-500"
               />
             </div>
 
@@ -1594,7 +1594,7 @@ export default function TransportAdminTripsView({
               <button
                 type="submit"
                 disabled={isSubmitting || !newTrip.routeId || !newTrip.busId}
-                className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-2xl text-xs font-black shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 py-3 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-2xl text-xs font-black shadow-lg shadow-brand-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isSubmitting ? (
                   <span>Deploying Schedule...</span>
@@ -1648,7 +1648,7 @@ export default function TransportAdminTripsView({
                     <strong>{tripShift?.name || "Special Placement Shift"}</strong> • Route: {tripRoute?.name || "Campus Express"}
                   </p>
                   <div className="flex items-center gap-2 pt-1">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-yellow-50 dark:bg-yellow-950/60 text-yellow-800 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-yellow-50 dark:bg-yellow-950/60 text-yellow-800 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800">
                       <Lock className="w-2.5 h-2.5 text-yellow-700 dark:text-yellow-400 shrink-0" />
                       <span>Access Controlled: Only allocated students will see this shift on their portal.</span>
                     </span>
@@ -1669,19 +1669,19 @@ export default function TransportAdminTripsView({
               {/* Stats Bar */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="p-3 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-200 dark:border-gray-700">
-                  <div className="text-[10px] uppercase font-bold text-gray-400">Total Allocated</div>
+                  <div className="text-xs uppercase font-bold text-gray-400">Total Allocated</div>
                   <div className="text-lg font-black text-gray-900 dark:text-white">
                     {shiftAllocations.length} Students
                   </div>
                 </div>
                 <div className="p-3 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-200 dark:border-gray-700">
-                  <div className="text-[10px] uppercase font-bold text-gray-400">Bus Capacity</div>
+                  <div className="text-xs uppercase font-bold text-gray-400">Bus Capacity</div>
                   <div className="text-lg font-black text-gray-900 dark:text-white">
                     {tripBus?.capacity || 40} Seats ({tripBus?.busNumber || "Bus"})
                   </div>
                 </div>
                 <div className="p-3 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-200 dark:border-gray-700 col-span-2 sm:col-span-1">
-                  <div className="text-[10px] uppercase font-bold text-gray-400">Shift Code</div>
+                  <div className="text-xs uppercase font-bold text-gray-400">Shift Code</div>
                   <div className="text-sm font-mono font-bold text-gray-900 dark:text-white truncate">
                     {allocatingTrip.tripCode}
                   </div>
@@ -1732,12 +1732,12 @@ export default function TransportAdminTripsView({
                             <div className="font-bold text-xs text-gray-900 dark:text-white truncate flex items-center gap-2">
                               <span>{student.fullName}</span>
                               {isAllocated && (
-                                <span className="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-yellow-200 dark:bg-yellow-900 text-yellow-900 dark:text-yellow-200">
+                                <span className="px-1.5 py-0.5 text-xs font-black uppercase rounded bg-yellow-200 dark:bg-yellow-900 text-yellow-900 dark:text-yellow-200">
                                   Allocated ✓
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-gray-400 font-mono truncate">
+                            <div className="text-xs text-gray-400 font-mono truncate">
                               ID: {student.studentIdCode || "Pending"}
                               {student.email ? ` • ${student.email}` : ""} •{" "}
                               {student.department || student.courseName} (Sem {student.semester})

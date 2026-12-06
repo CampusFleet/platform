@@ -606,7 +606,7 @@ export function QRPassScanner({
               }}
               className={`flex-1 py-2 text-xs font-black rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
                 activeTab === "MANUAL"
-                  ? "bg-blue-600 text-white shadow-md font-black"
+                  ? "bg-brand-600 text-white shadow-md font-black"
                   : "text-gray-400 hover:text-white"
               }`}
             >
@@ -642,7 +642,7 @@ export function QRPassScanner({
               }}
               className={`flex-1 sm:flex-none py-2 px-4 text-xs font-black rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
                 activeTab === "MANUAL"
-                  ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+                  ? "bg-brand-600 text-white shadow-md shadow-brand-600/20"
                   : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               }`}
             >
@@ -796,7 +796,7 @@ export function QRPassScanner({
                     </div>
                     <button
                       type="submit"
-                      className="px-5 py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs rounded-2xl shadow-md shadow-blue-600/20 flex items-center gap-1.5 cursor-pointer"
+                      className="px-5 py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-extrabold text-xs rounded-2xl shadow-md shadow-brand-600/20 flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserCheck className="w-4 h-4" />
                       <span>Verify</span>

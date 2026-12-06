@@ -26,7 +26,7 @@ export function TodayRuns({
             aria-current={now ? "step" : undefined}
             className={cn(
               "shrink-0 px-2.5 py-1.5 rounded-xl font-bold border",
-              now ? "bg-blue-600 text-white border-blue-600" : done ? "bg-gray-100 dark:bg-zinc-900 text-gray-400 border-gray-200 dark:border-zinc-800 line-through" : "bg-white dark:bg-zinc-950 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-zinc-800"
+              now ? "bg-brand-600 text-white border-brand-600" : done ? "bg-gray-100 dark:bg-zinc-900 text-gray-400 border-gray-200 dark:border-zinc-800 line-through" : "bg-white dark:bg-zinc-950 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-zinc-800"
             )}
           >
             {t.shift?.startTime ? <span className="font-mono">{t.shift.startTime.slice(0, 5)}</span> : null} {t.shift?.name || "Run"}

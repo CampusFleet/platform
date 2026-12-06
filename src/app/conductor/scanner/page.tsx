@@ -36,14 +36,14 @@ export default function ScannerPage() {
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
             </span>
             <div className="flex items-center gap-2">
-              <span className="font-black text-red-300 uppercase tracking-wider text-[11px]">
+              <span className="font-black text-red-300 uppercase tracking-wider text-xs">
                 Recall Alarm Active
               </span>
-              <span className="text-[10px] text-emerald-400 font-mono font-bold">
+              <span className="text-xs text-emerald-400 font-mono font-bold">
                 ✓ {onboardConfirmedCount} in bus
               </span>
               {runningCount > 0 && (
-                <span className="text-[10px] text-amber-400 font-mono font-bold animate-pulse">
+                <span className="text-xs text-amber-400 font-mono font-bold animate-pulse">
                   🏃 {runningCount} sprinting
                 </span>
               )}
@@ -55,7 +55,7 @@ export default function ScannerPage() {
                 setIsAlertSubmitting(false);
               }}
               disabled={isAlertSubmitting}
-              className="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-[10px] border border-zinc-600 transition-all cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs border border-zinc-600 transition-all cursor-pointer flex items-center gap-1"
             >
               <VolumeX className="w-3 h-3" />
               <span>Dismiss</span>
@@ -80,7 +80,7 @@ export default function ScannerPage() {
               <BellRing className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
             )}
             <span>Sound Departure Alarm</span>
-            <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono text-[10px] border border-amber-500/30">
+            <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono text-xs border border-amber-500/30">
               {unboardedStudents} outside
             </span>
           </button>

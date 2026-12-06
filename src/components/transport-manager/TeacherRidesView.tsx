@@ -46,7 +46,7 @@ export default function TeacherRidesView() {
       <ul className="space-y-2">
         {shown.map((r) => (
           <li key={r.userId}>
-            <button type="button" onClick={() => setEditing(r)} className="w-full text-left p-3 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 flex items-center gap-3 min-w-0 hover:border-blue-500">
+            <button type="button" onClick={() => setEditing(r)} className="w-full text-left p-3 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 flex items-center gap-3 min-w-0 hover:border-brand-500">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-black truncate">{r.name}</p>
                 <p className="text-xs text-gray-500 truncate">{r.routeName ? `${r.routeName} · ${r.stopName || "stop not set"}` : "No bus set"}</p>

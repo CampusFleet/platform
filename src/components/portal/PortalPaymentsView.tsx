@@ -154,7 +154,7 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
           </Button>
         )}
         {!data.isActive && (
-          <Link href="/portal/onboarding" className="block mt-3 text-center text-xs font-bold text-blue-600 dark:text-blue-400">
+          <Link href="/portal/onboarding" className="block mt-3 text-center text-xs font-bold text-brand-600 dark:text-brand-400">
             Change details or pickup stop
           </Link>
         )}

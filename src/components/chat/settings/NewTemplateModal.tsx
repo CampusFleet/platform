@@ -78,7 +78,7 @@ export function NewTemplateModal({
               <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
                 Title
               </label>
-              <span className="text-[11px] text-gray-400">
+              <span className="text-xs text-gray-400">
                 {title.length}/{maxTitleChars}
               </span>
             </div>

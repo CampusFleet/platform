@@ -423,7 +423,7 @@ export function DriverGateCameraConsole({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
+                <span className="text-xs font-mono font-black uppercase px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
                   Gate Camera Standby
                 </span>
                 <span className="text-xs font-mono font-bold text-slate-500">
@@ -445,7 +445,7 @@ export function DriverGateCameraConsole({
             className="px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-bold transition-all cursor-pointer border border-zinc-300 dark:border-zinc-700 active:scale-95 flex items-center gap-1.5"
             title="Run Camera Diagnostic Test"
           >
-            <Camera className="w-3.5 h-3.5 text-blue-500" />
+            <Camera className="w-3.5 h-3.5 text-brand-500" />
             <span>Hardware Test</span>
           </button>
         </div>
@@ -459,7 +459,7 @@ export function DriverGateCameraConsole({
       {/* ── TOP HEADER & OCCUPANCY METER ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
         <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 shrink-0">
+          <div className="p-3 rounded-2xl bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 text-brand-600 dark:text-brand-400 shrink-0">
             <ScanFace className="w-6 h-6" />
           </div>
           <div>
@@ -467,7 +467,7 @@ export function DriverGateCameraConsole({
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                 Cabin Camera Telematics
               </h3>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 1-CAM AUTO
               </span>
             </div>
@@ -480,14 +480,14 @@ export function DriverGateCameraConsole({
         {/* Live Headcount Display */}
         <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-950 px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 w-full sm:w-auto justify-between sm:justify-start">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-blue-500" />
+            <Users className="w-4 h-4 text-brand-500" />
             <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Onboard:</span>
           </div>
           <span className="font-mono text-base font-black text-slate-900 dark:text-white">
             {occupancyCount} <span className="text-xs text-slate-400 font-normal">/ {capacity}</span>
           </span>
           <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+            className={`text-xs font-bold px-2 py-0.5 rounded-full ${
               occupancyPercent > 90
                 ? "bg-rose-500/10 text-rose-500 border border-rose-500/20"
                 : occupancyPercent > 70
@@ -529,7 +529,7 @@ export function DriverGateCameraConsole({
             className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors ${
               isCameraActive
                 ? "bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                : "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400"
+                : "bg-brand-50 dark:bg-brand-950/40 border-brand-200 dark:border-brand-800 text-brand-600 dark:text-brand-400"
             }`}
           >
             {isCameraActive ? <CameraOff className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
@@ -611,7 +611,7 @@ export function DriverGateCameraConsole({
               <button
                 type="button"
                 onClick={() => startCamera()}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md transition-transform active:scale-95"
+                className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold shadow-md transition-transform active:scale-95"
               >
                 Turn On Camera
               </button>
@@ -622,21 +622,21 @@ export function DriverGateCameraConsole({
           {isCameraActive && (
             <div className="absolute inset-6 border border-white/20 rounded-2xl pointer-events-none flex flex-col justify-between p-3 z-10">
               <div className="flex justify-between items-start">
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-black/60 text-white border border-white/10 backdrop-blur-md">
+                <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-black/60 text-white border border-white/10 backdrop-blur-md">
                   {cabinExiting ? "● CABIN EXITING" : "● CABIN CAMERA (AUTO)"}
                 </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono text-emerald-400 bg-black/60 border border-emerald-500/30">
+                <span className="px-2 py-0.5 rounded text-xs font-mono text-emerald-400 bg-black/60 border border-emerald-500/30">
                   AI GATE TELEMATICS
                 </span>
               </div>
 
               {/* Center Target Box */}
-              <div className="self-center w-40 h-48 border-2 border-dashed border-blue-400/60 rounded-3xl flex items-center justify-center">
-                <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-blue-400 to-transparent animate-pulse" />
+              <div className="self-center w-40 h-48 border-2 border-dashed border-brand-400/60 rounded-3xl flex items-center justify-center">
+                <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-brand-400 to-transparent animate-pulse" />
               </div>
 
               <div className="text-center">
-                <span className="text-[10px] font-mono text-slate-300 bg-black/60 px-3 py-1 rounded-lg border border-white/10">
+                <span className="text-xs font-mono text-slate-300 bg-black/60 px-3 py-1 rounded-lg border border-white/10">
                   Stop: {currentStopName} • Driver GPS: {typeof latitude === "number" ? latitude.toFixed(4) : "--"}, {typeof longitude === "number" ? longitude.toFixed(4) : "--"}
                 </span>
               </div>
@@ -659,7 +659,7 @@ export function DriverGateCameraConsole({
               )}
               <div className="flex-1 min-w-0">
                 <p className="font-black text-xs text-white truncate">{activeAlert.title}</p>
-                <p className="text-[11px] opacity-90 truncate">{activeAlert.subtitle}</p>
+                <p className="text-xs opacity-90 truncate">{activeAlert.subtitle}</p>
               </div>
             </div>
           )}
@@ -672,14 +672,14 @@ export function DriverGateCameraConsole({
               <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
                 Live Gate Stream
               </span>
-              <span className="text-[10px] font-mono text-slate-400">Real-Time Events</span>
+              <span className="text-xs font-mono text-slate-400">Real-Time Events</span>
             </div>
 
             {recentEvents.length === 0 ? (
               <div className="py-12 text-center text-slate-400 dark:text-slate-600 text-xs font-mono space-y-1">
                 <ScanFace className="w-8 h-8 mx-auto opacity-40 mb-2" />
                 <p>Waiting for gate crossings...</p>
-                <p className="text-[10px]">Tap &quot;Start Cam&quot; or use onboard MDVR stream</p>
+                <p className="text-xs">Tap &quot;Start Cam&quot; or use onboard MDVR stream</p>
               </div>
             ) : (
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -709,7 +709,7 @@ export function DriverGateCameraConsole({
                                 ? "bg-emerald-500"
                                 : evt.outcome === "ALIGHTED"
                                 ? "bg-purple-500"
-                                : "bg-blue-500"
+                                : "bg-brand-500"
                               : "bg-rose-500 animate-ping"
                           }`}
                         />
@@ -717,20 +717,20 @@ export function DriverGateCameraConsole({
                           <p className="font-bold text-slate-900 dark:text-white truncate">
                             {evt.studentName}
                           </p>
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
                             {evtLabel} • {evt.stopName}
                           </p>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="text-[10px] font-mono text-slate-400 block">{evt.timestamp}</span>
+                        <span className="text-xs font-mono text-slate-400 block">{evt.timestamp}</span>
                         {evt.confidence ? (
-                          <span className="text-[10px] font-mono font-bold text-emerald-500">
+                          <span className="text-xs font-mono font-bold text-emerald-500">
                             {evt.confidence}%
                           </span>
                         ) : (
-                          <span className="text-[10px] font-mono font-bold text-rose-500">ALERT</span>
+                          <span className="text-xs font-mono font-bold text-rose-500">ALERT</span>
                         )}
                       </div>
                     </div>
@@ -740,7 +740,7 @@ export function DriverGateCameraConsole({
             )}
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-[10px] font-mono text-slate-500 flex items-center justify-between">
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-500 flex items-center justify-between">
             <span>Bus {busNumber} • Single-Camera Auto (CIBO)</span>
             <span className="text-emerald-500 font-bold">● ONLINE</span>
           </div>

@@ -23,7 +23,7 @@ export function AllocateBusModal({
             className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 space-y-4 text-gray-900 dark:text-white shadow-2xl"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center">
                 <BusFront className="w-5 h-5" />
               </div>
               <div>
@@ -59,7 +59,7 @@ export function AllocateBusModal({
               <button
                 type="submit"
                 disabled={!selectedBusToAllocate}
-                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl"
+                className="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl"
               >
                 Confirm Bus Assignment
               </button>

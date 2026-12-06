@@ -170,7 +170,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
                   void openRun(r.tripId);
                 }
               }}
-              className="text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-blue-500 min-w-0 space-y-2 cursor-pointer"
+              className="text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-500 min-w-0 space-y-2 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <span className="text-base font-black truncate">{r.bus ? `Bus ${r.bus.number}` : "No bus assigned"}</span>
@@ -182,7 +182,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
               <p className="text-xs text-gray-600 dark:text-gray-300 truncate">
                 Driver: {r.driverName || "Not set"} · Conductor: {r.conductorName || "Not set"}
               </p>
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <Badge>{r.riders.boarded}/{r.riders.assigned} on board</Badge>
                 {r.riders.absent > 0 && <Badge tone="amber">{r.riders.absent} absent</Badge>}
                 {r.status === "IN_PROGRESS" && r.stopCount > 0 && <Badge tone="blue">stop {Math.min(r.currentStopIndex + 1, r.stopCount)}/{r.stopCount}</Badge>}
@@ -196,13 +196,13 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
                   <Link
                     href={`/transport-manager/buses/${r.bus.id}`}
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline"
                   >
                     <Video className="w-3.5 h-3.5" /> Monitor & Video →
                   </Link>
                 </div>
               )}
-              {opening === r.tripId && <p className="text-xs text-blue-600">Opening…</p>}
+              {opening === r.tripId && <p className="text-xs text-brand-600">Opening…</p>}
             </div>
           ))}
         </div>

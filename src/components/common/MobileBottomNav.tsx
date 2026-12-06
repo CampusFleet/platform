@@ -518,7 +518,7 @@ export function MobileBottomNav({
                     <Link
                       key={item.href || idx}
                       href={item.href}
-                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl sm:rounded-2xl bg-blue-600 text-white font-black text-xs shadow-md shadow-blue-500/25 active:scale-[0.98] transition-transform"
+                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl sm:rounded-2xl bg-brand-600 text-white font-black text-xs shadow-md shadow-brand-500/25 active:scale-[0.98] transition-transform"
                     >
                       <Icon className="w-4 h-4" />
                       <span>Activate Transit Pass & Pay Fees →</span>
@@ -534,31 +534,31 @@ export function MobileBottomNav({
                           isActive
                             ? item.highlight
                               ? "text-white scale-105"
-                              : "text-blue-600 dark:text-blue-400 scale-105"
+                              : "text-brand-600 dark:text-brand-400 scale-105"
                             : "group-hover:scale-105"
                         }`}
                       />
                       {/* Live ping indicator for highlighted primary action */}
                       {item.highlight && !isActive && (
                         <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500" />
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-500" />
                         </span>
                       )}
                       {/* Unread message count badge */}
                       {Boolean(item.badge) && (
                         <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                          <span className="animate-pulse absolute inline-flex h-full w-full rounded-full bg-blue-600 opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600 border border-white dark:border-gray-900" />
+                          <span className="animate-pulse absolute inline-flex h-full w-full rounded-full bg-brand-600 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-600 border border-white dark:border-gray-900" />
                         </span>
                       )}
                     </div>
                     <span
-                      className={`text-[9px] sm:text-[10px] tracking-tight mt-0.5 truncate max-w-full font-medium ${
+                      className={`text-xs sm:text-xs tracking-tight mt-0.5 truncate max-w-full font-medium ${
                         isActive
                           ? item.highlight
                             ? "text-white font-bold"
-                            : "text-blue-600 dark:text-blue-400 font-black"
+                            : "text-brand-600 dark:text-brand-400 font-black"
                           : ""
                       }`}
                     >
@@ -570,8 +570,8 @@ export function MobileBottomNav({
                 const classNameStr = `flex-1 min-w-0 min-h-[42px] sm:min-h-[44px] relative flex flex-col items-center justify-center py-1 sm:py-1.5 px-0.5 rounded-xl sm:rounded-2xl transition-all duration-200 group active:scale-95 ${
                   isActive
                     ? item.highlight
-                      ? "bg-blue-600 text-white shadow-md shadow-blue-600/30 -translate-y-0.5"
-                      : "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold"
+                      ? "bg-brand-600 text-white shadow-md shadow-brand-600/30 -translate-y-0.5"
+                      : "bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold"
                     : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`;
 
@@ -601,13 +601,13 @@ export function MobileBottomNav({
                   onClick={() => setIsMoreOpen(true)}
                   className={`flex-1 min-w-0 min-h-[42px] sm:min-h-[44px] relative flex flex-col items-center justify-center py-1 sm:py-1.5 px-0.5 rounded-xl sm:rounded-2xl transition-all duration-200 group active:scale-95 ${
                     isMoreOpen
-                      ? "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold"
+                      ? "bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold"
                       : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                   }`}
                   aria-label="More options"
                 >
                   <MoreHorizontal className="w-4.5 h-4.5 transition-transform duration-200 group-hover:scale-105 stroke-[1.8]" />
-                  <span className="text-[9px] sm:text-[10px] tracking-tight mt-0.5 truncate max-w-full font-medium">
+                  <span className="text-xs sm:text-xs tracking-tight mt-0.5 truncate max-w-full font-medium">
                     More
                   </span>
                 </button>
@@ -631,7 +631,7 @@ export function MobileBottomNav({
             <div className="flex items-center justify-between px-2 pb-3 border-b border-gray-100 dark:border-gray-800">
               <div className="flex items-center gap-2">
                 <span className="text-lg font-black text-gray-900 dark:text-white tracking-tight">
-                  Campus<span className="text-blue-600 dark:text-blue-400">Fleet</span>
+                  Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
                 </span>
                 <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                   More Options
@@ -662,8 +662,8 @@ export function MobileBottomNav({
                       }}
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-100/80 dark:hover:bg-gray-800/60 transition-colors text-left group cursor-pointer"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 transition-colors shrink-0">
-                        <Icon className="w-4.5 h-4.5 text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 stroke-[1.8]" />
+                      <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover:bg-brand-50 dark:group-hover:bg-brand-950/40 transition-colors shrink-0">
+                        <Icon className="w-4.5 h-4.5 text-gray-700 dark:text-gray-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 stroke-[1.8]" />
                       </div>
                       <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 group-hover:text-gray-900 dark:group-hover:text-white">
                         {item.label}
@@ -679,8 +679,8 @@ export function MobileBottomNav({
                     onClick={() => setIsMoreOpen(false)}
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-100/80 dark:hover:bg-gray-800/60 transition-colors text-left group cursor-pointer"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 transition-colors shrink-0">
-                      <Icon className="w-4.5 h-4.5 text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 stroke-[1.8]" />
+                    <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover:bg-brand-50 dark:group-hover:bg-brand-950/40 transition-colors shrink-0">
+                      <Icon className="w-4.5 h-4.5 text-gray-700 dark:text-gray-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 stroke-[1.8]" />
                     </div>
                     <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 group-hover:text-gray-900 dark:group-hover:text-white">
                       {item.label}

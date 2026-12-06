@@ -35,7 +35,7 @@ function timeAgo(iso: string | null): string {
 function iconFor(type: string | null) {
   if (type === "SEAT_RELEASED" || type === "SOS") return <AlertTriangle className="w-4 h-4 text-rose-500" />;
   if (type === "SEAT_CONFIRM") return <AlertTriangle className="w-4 h-4 text-amber-500" />;
-  if (type === "CHART_READY") return <BusFront className="w-4 h-4 text-blue-600" />;
+  if (type === "CHART_READY") return <BusFront className="w-4 h-4 text-brand-600" />;
   return <CheckCircle2 className="w-4 h-4 text-gray-400" />;
 }
 
@@ -113,7 +113,7 @@ export function NotificationBell() {
       >
         <Bell className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
         {unread > 0 && (
-          <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black leading-4 text-center">
+          <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-xs font-black leading-4 text-center">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -148,7 +148,7 @@ export function NotificationBell() {
                   onClick={() => openItem(n)}
                   className={cn(
                     "w-full text-left flex gap-3 p-3 rounded-2xl transition-colors hover:bg-gray-50 dark:hover:bg-zinc-900",
-                    !n.isRead && "bg-blue-50/70 dark:bg-blue-950/30"
+                    !n.isRead && "bg-brand-50/70 dark:bg-brand-950/30"
                   )}
                 >
                   <span className="mt-0.5 shrink-0">{iconFor(n.type)}</span>
@@ -157,11 +157,11 @@ export function NotificationBell() {
                       <span className={cn("text-sm min-w-0", n.isRead ? "font-semibold text-gray-700 dark:text-gray-300" : "font-black text-gray-900 dark:text-white")}>
                         {n.title}
                       </span>
-                      <span className="text-[11px] text-gray-400 shrink-0">{timeAgo(n.createdAt)}</span>
+                      <span className="text-xs text-gray-400 shrink-0">{timeAgo(n.createdAt)}</span>
                     </span>
                     {n.message && <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">{n.message}</span>}
                   </span>
-                  {!n.isRead && <span className="mt-1.5 w-2 h-2 rounded-full bg-blue-600 shrink-0" aria-hidden />}
+                  {!n.isRead && <span className="mt-1.5 w-2 h-2 rounded-full bg-brand-600 shrink-0" aria-hidden />}
                 </button>
               </li>
             ))}

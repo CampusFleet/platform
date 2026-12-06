@@ -175,18 +175,18 @@ export function BusLiveFeedTab({
                 className={cn(
                   "shrink-0 px-3 py-2 rounded-xl border text-left transition-colors min-w-[120px] max-w-[calc(100vw-2rem)]",
                   selected
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "bg-gray-50 dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-800 dark:text-gray-200 hover:border-blue-400"
+                    ? "bg-brand-600 text-white border-brand-600"
+                    : "bg-gray-50 dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-800 dark:text-gray-200 hover:border-brand-400"
                 )}
               >
                 <div className="text-xs font-black flex items-center justify-between gap-2">
                   <span>{ch.id}</span>
                   <ChannelDot state={ch.state} />
                 </div>
-                <div className={cn("text-[11px] truncate mt-0.5", selected ? "text-blue-100" : "text-gray-500")}>
+                <div className={cn("text-xs truncate mt-0.5", selected ? "text-brand-100" : "text-gray-500")}>
                   {ch.name}
                 </div>
-                <div className={cn("text-[10px] mt-0.5", selected ? "text-blue-100" : "text-gray-500")}>{CHANNEL_STATE_META[ch.state].label}</div>
+                <div className={cn("text-xs mt-0.5", selected ? "text-brand-100" : "text-gray-500")}>{CHANNEL_STATE_META[ch.state].label}</div>
               </button>
             );
           })}
@@ -208,7 +208,7 @@ export function BusLiveFeedTab({
             )
           ) : (
             <div className="p-6 text-center max-w-md space-y-3 text-gray-300">
-              <div className="mx-auto w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-blue-400">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-brand-400">
                 {noSignal ? (
                   <AlertCircle className="w-6 h-6 text-amber-400" />
                 ) : (
@@ -244,7 +244,7 @@ export function BusLiveFeedTab({
           )}
         </div>
 
-        <p className="text-[11px] text-gray-500 mt-2">
+        <p className="text-xs text-gray-500 mt-2">
           Live video starts only when you press Start, to save the bus&apos;s 4G data.
         </p>
       </Card>

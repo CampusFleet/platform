@@ -199,7 +199,7 @@ export default function ClientPortalLayout({
   if (!isStoreReady) {
     return (
       <div className="min-h-screen bg-white dark:bg-gray-950 flex flex-col items-center justify-center">
-        <div className="w-7 h-7 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+        <div className="w-7 h-7 rounded-full border-2 border-brand-600 border-t-transparent animate-spin" />
       </div>
     );
   }

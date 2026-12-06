@@ -805,12 +805,12 @@ export default function TransitStudioMap({
             onClick={() => setIsHubExpanded(prev => !prev)}
             className={`px-3 py-2 backdrop-blur-md rounded-2xl border text-xs font-black flex items-center gap-2 shadow-xl transition-all ${
               isHubExpanded
-                ? "bg-blue-600 text-white border-blue-500 shadow-blue-600/30 ring-2 ring-blue-400/40"
+                ? "bg-brand-600 text-white border-brand-500 shadow-brand-600/30 ring-2 ring-brand-400/40"
                 : "bg-white/95 dark:bg-gray-900/95 text-gray-900 dark:text-white border-gray-200/90 dark:border-gray-700/80 hover:bg-gray-50 dark:hover:bg-gray-800"
             }`}
             title="Toggle Corridor & Fleet Anchors Configuration"
           >
-            <div className={`w-5 h-5 rounded-lg flex items-center justify-center ${isHubExpanded ? "bg-white/20 text-white" : "bg-blue-600/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400"}`}>
+            <div className={`w-5 h-5 rounded-lg flex items-center justify-center ${isHubExpanded ? "bg-white/20 text-white" : "bg-brand-600/10 text-brand-600 dark:bg-brand-500/20 dark:text-brand-400"}`}>
               <RouteIcon className="w-3.5 h-3.5" />
             </div>
             <span className="truncate max-w-[130px] sm:max-w-[200px]">
@@ -828,7 +828,7 @@ export default function TransitStudioMap({
             onClick={() => setIsSidebarOpen(prev => !prev)}
             className={`px-3 py-2 backdrop-blur-md rounded-2xl border text-xs font-bold flex items-center gap-1.5 shadow-xl transition-all ${
               isSidebarOpen
-                ? "bg-indigo-600 text-white border-indigo-500 shadow-indigo-600/30"
+                ? "bg-brand-600 text-white border-brand-500 shadow-brand-600/30"
                 : "bg-white/95 dark:bg-gray-900/95 text-gray-800 dark:text-gray-200 border-gray-200/90 dark:border-gray-700/80 hover:bg-gray-50 dark:hover:bg-gray-800"
             }`}
             title={isSidebarOpen ? "Collapse Stations Pipeline" : "Show Stations Pipeline"}
@@ -842,7 +842,7 @@ export default function TransitStudioMap({
             <div className="absolute top-full left-0 mt-2 z-50 w-84 sm:w-96 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-3xl border border-gray-200 dark:border-gray-700/80 shadow-2xl p-4 space-y-3 animate-in fade-in zoom-in-95">
               <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-blue-600/10 dark:bg-blue-600/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
+                  <div className="w-6 h-6 rounded-lg bg-brand-600/10 dark:bg-brand-600/30 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold text-xs">
                     <RouteIcon className="w-3.5 h-3.5" />
                   </div>
                   <span className="text-xs font-black text-gray-900 dark:text-white">Corridor &amp; Anchors Hub</span>
@@ -864,9 +864,9 @@ export default function TransitStudioMap({
                 <select
                   value={activeRouteId || "__NEW__"}
                   onChange={(e) => handleSelectRoute(e.target.value)}
-                  className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none cursor-pointer focus:border-blue-500"
+                  className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none cursor-pointer focus:border-brand-500"
                 >
-                  <option value="__NEW__" className="text-blue-600 dark:text-blue-400 font-bold">
+                  <option value="__NEW__" className="text-brand-600 dark:text-brand-400 font-bold">
                     + [ Build New Corridor ]
                   </option>
                   {routes.map(r => (
@@ -887,7 +887,7 @@ export default function TransitStudioMap({
                     type="text"
                     value={name}
                     onChange={e => setName(e.target.value)}
-                    className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-blue-500"
+                    className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
                   />
                 </div>
                 <div>
@@ -898,7 +898,7 @@ export default function TransitStudioMap({
                     type="text"
                     value={code}
                     onChange={e => setCode(e.target.value)}
-                    className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-blue-500"
+                    className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
                   />
                 </div>
               </div>
@@ -926,13 +926,13 @@ export default function TransitStudioMap({
               </div>
 
               {/* 4. Anchor 2: Rest Zone Depot */}
-              <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl space-y-2">
+              <div className="p-2.5 bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800/60 rounded-2xl space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <div className="w-5 h-5 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">
+                    <div className="w-5 h-5 rounded-lg bg-brand-600 text-white flex items-center justify-center font-bold text-xs">
                       <Truck className="w-3 h-3" />
                     </div>
-                    <span className="text-[9px] font-mono font-black uppercase text-indigo-600 dark:text-indigo-400">
+                    <span className="text-[9px] font-mono font-black uppercase text-brand-600 dark:text-brand-400">
                       ANCHOR 2: REST ZONE DEPOT
                     </span>
                   </div>
@@ -943,14 +943,14 @@ export default function TransitStudioMap({
                         setDepotModalTab("LIST");
                         setIsDepotManagerOpen(true);
                       }}
-                      className="text-[9px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950 rounded border border-indigo-200 dark:border-indigo-800"
+                      className="text-[9px] font-bold text-brand-700 dark:text-brand-300 hover:underline px-1.5 py-0.5 bg-brand-100 dark:bg-brand-950 rounded border border-brand-200 dark:border-brand-800"
                     >
                       Manage
                     </button>
                     <button
                       type="button"
                       onClick={handleOpenCreateDepot}
-                      className="p-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[10px]"
+                      className="p-1 bg-brand-600 hover:bg-brand-500 text-white rounded text-[10px]"
                       title="Add New Staging Depot"
                     >
                       <Plus className="w-2.5 h-2.5" />
@@ -963,7 +963,7 @@ export default function TransitStudioMap({
                     const rz = depotList.find(d => d.id === e.target.value);
                     if (rz) setSelectedRestZone(rz);
                   }}
-                  className="w-full bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-800/80 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none cursor-pointer focus:border-indigo-500"
+                  className="w-full bg-white dark:bg-gray-800 border border-brand-200 dark:border-brand-800/80 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none cursor-pointer focus:border-brand-500"
                 >
                   {depotList.map(rz => (
                     <option key={rz.id} value={rz.id}>
@@ -995,7 +995,7 @@ export default function TransitStudioMap({
               className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-1.5"
               title="Expand GIS Tools"
             >
-              <Sliders className="w-3.5 h-3.5 text-blue-500" />
+              <Sliders className="w-3.5 h-3.5 text-brand-500" />
               <span>GIS Tools</span>
               <ChevronDown className="w-3 h-3 text-gray-400" />
             </button>
@@ -1007,7 +1007,7 @@ export default function TransitStudioMap({
                 onClick={() => setStudioMode(prev => prev === "ADD_STOP" ? "VIEW" : "ADD_STOP")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
                   studioMode === "ADD_STOP"
-                    ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30 ring-2 ring-blue-400/30"
+                    ? "bg-brand-600 text-white shadow-lg shadow-brand-600/30 ring-2 ring-brand-400/30"
                     : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                 }`}
                 title="Click anywhere on the map road to drop a stop"
@@ -1070,7 +1070,7 @@ export default function TransitStudioMap({
             className="p-2 bg-white/95 dark:bg-gray-900/95 hover:bg-gray-50 dark:hover:bg-gray-800 backdrop-blur-md rounded-2xl border border-gray-200/90 dark:border-gray-700/80 text-gray-700 dark:text-gray-300 shadow-xl transition-all"
             title="Reverse Route Sequence"
           >
-            <RotateCcw className="w-4 h-4 text-blue-500" />
+            <RotateCcw className="w-4 h-4 text-brand-500" />
           </button>
 
           <button
@@ -1086,7 +1086,7 @@ export default function TransitStudioMap({
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="px-3.5 sm:px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-black rounded-2xl shadow-xl shadow-blue-600/30 flex items-center gap-1.5 transition-all hover:scale-102"
+            className="px-3.5 sm:px-4 py-2 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white text-xs font-black rounded-2xl shadow-xl shadow-brand-600/30 flex items-center gap-1.5 transition-all hover:scale-102"
           >
             <Check className="w-4 h-4" />
             <span>{isSaving ? "Deploying..." : "Deploy Corridor"}</span>
@@ -1116,7 +1116,7 @@ export default function TransitStudioMap({
         <div className="p-3.5 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
           <div>
             <h3 className="font-black text-sm text-gray-900 dark:text-white flex items-center gap-2">
-              <Navigation className="w-4 h-4 text-blue-500" />
+              <Navigation className="w-4 h-4 text-brand-500" />
               <span>Corridor Pipeline</span>
             </h3>
             <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
@@ -1140,7 +1140,7 @@ export default function TransitStudioMap({
               type="text"
               value={name}
               onChange={e => setName(e.target.value)}
-              className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-blue-500"
+              className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
             />
           </div>
           <div>
@@ -1149,7 +1149,7 @@ export default function TransitStudioMap({
               type="text"
               value={code}
               onChange={e => setCode(e.target.value)}
-              className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-blue-500"
+              className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
             />
           </div>
         </div>
@@ -1191,13 +1191,13 @@ export default function TransitStudioMap({
                 }}
                 className={`p-3 rounded-2xl border transition-all cursor-pointer ${
                   isSelected
-                    ? "bg-blue-50/90 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500 shadow-md"
+                    ? "bg-brand-50/90 dark:bg-brand-950/40 border-brand-500 ring-1 ring-brand-500 shadow-md"
                     : "bg-gray-50/80 dark:bg-gray-800/40 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700"
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                    <div className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                       {idx + 1}
                     </div>
                     <div>
@@ -1259,21 +1259,21 @@ export default function TransitStudioMap({
             }}
             className={`p-3 rounded-2xl border transition-all cursor-pointer ${
               inspectedDepot?.id === selectedRestZone.id
-                ? "bg-indigo-100/90 dark:bg-indigo-950/50 border-indigo-500 ring-1 ring-indigo-500 shadow-md"
-                : "bg-indigo-50/80 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800/60 hover:border-indigo-400"
+                ? "bg-brand-100/90 dark:bg-brand-950/50 border-brand-500 ring-1 ring-brand-500 shadow-md"
+                : "bg-brand-50/80 dark:bg-brand-950/30 border-brand-200 dark:border-brand-800/60 hover:border-brand-400"
             } flex items-center justify-between`}
             title="Click to Rename / Configure Destination Depot"
           >
             <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+              <div className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                 A2
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 block">
                     DESTINATION REST DEPOT
                   </span>
-                  <span className="text-[9px] font-mono text-indigo-500 dark:text-indigo-400 font-bold">
+                  <span className="text-[9px] font-mono text-brand-500 dark:text-brand-400 font-bold">
                     [Edit]
                   </span>
                 </div>
@@ -1282,7 +1282,7 @@ export default function TransitStudioMap({
                 </span>
               </div>
             </div>
-            <span className="text-[10px] font-mono text-indigo-700 dark:text-indigo-400 font-bold bg-indigo-100 dark:bg-indigo-950 px-2 py-0.5 rounded">
+            <span className="text-[10px] font-mono text-brand-700 dark:text-brand-400 font-bold bg-brand-100 dark:bg-brand-950 px-2 py-0.5 rounded">
               {routeMetrics.distanceKm} km
             </span>
           </div>
@@ -1290,7 +1290,7 @@ export default function TransitStudioMap({
 
         {/* Drawer Footer Guide */}
         <div className="p-3 border-t border-gray-200 dark:border-gray-800 bg-gray-50/90 dark:bg-gray-950/80 text-[10px] text-gray-500 dark:text-gray-400 flex items-center gap-2">
-          <HelpCircle className="w-4 h-4 text-blue-500 shrink-0" />
+          <HelpCircle className="w-4 h-4 text-brand-500 shrink-0" />
           <span>Click on the map road or drag pins to optimize coverage near student clusters.</span>
         </div>
       </div>
@@ -1300,7 +1300,7 @@ export default function TransitStudioMap({
         <div className="absolute bottom-4 right-4 z-20 w-80 sm:w-88 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md rounded-3xl border border-gray-200/90 dark:border-gray-700/80 shadow-2xl p-4 space-y-3 animate-in fade-in slide-in-from-bottom-2">
           <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-2">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-xs">
                 {inspectedStop.order}
               </div>
               <h4 className="text-xs font-black text-gray-900 dark:text-white">Stop Inspector</h4>
@@ -1321,7 +1321,7 @@ export default function TransitStudioMap({
                 type="text"
                 value={inspectedStop.name}
                 onChange={e => handleUpdateInspectedStop({ name: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-bold text-gray-900 dark:text-white outline-none focus:border-blue-500"
+                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
               />
             </div>
 
@@ -1331,7 +1331,7 @@ export default function TransitStudioMap({
                 type="text"
                 value={inspectedStop.landmark || ""}
                 onChange={e => handleUpdateInspectedStop({ landmark: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-gray-700 dark:text-gray-300 outline-none focus:border-blue-500"
+                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-gray-700 dark:text-gray-300 outline-none focus:border-brand-500"
               />
             </div>
 
@@ -1349,7 +1349,7 @@ export default function TransitStudioMap({
                     type="button"
                     onClick={() => handleUpdateInspectedStop({ zoneCode: z.code })}
                     className={`py-1 rounded-xl text-[11px] font-bold border transition-all ${
-                      inspectedStop.zoneCode === z.code ? `${z.color} ring-1 ring-blue-500 dark:ring-white/50` : "bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                      inspectedStop.zoneCode === z.code ? `${z.color} ring-1 ring-brand-500 dark:ring-white/50` : "bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                     }`}
                   >
                     {z.label}
@@ -1420,7 +1420,7 @@ export default function TransitStudioMap({
               <button
                 type="button"
                 onClick={() => setInspectedStop(null)}
-                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs"
+                className="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-xl text-xs"
               >
                 Done
               </button>
@@ -1431,15 +1431,15 @@ export default function TransitStudioMap({
 
       {/* ── Floating Depot Inspector Card (When Depot Anchor 2 is Clicked or Selected) ── */}
       {inspectedDepot && (
-        <div className="absolute bottom-4 right-4 z-20 w-80 sm:w-88 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md rounded-3xl border border-indigo-200/90 dark:border-indigo-800/80 shadow-2xl p-4 space-y-3 animate-in fade-in slide-in-from-bottom-2">
+        <div className="absolute bottom-4 right-4 z-20 w-80 sm:w-88 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md rounded-3xl border border-brand-200/90 dark:border-brand-800/80 shadow-2xl p-4 space-y-3 animate-in fade-in slide-in-from-bottom-2">
           <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-2">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-xs">
                 A2
               </div>
               <div>
                 <h4 className="text-xs font-black text-gray-900 dark:text-white">Fleet Depot Inspector</h4>
-                <span className="text-[9px] font-mono font-bold text-indigo-600 dark:text-indigo-400">CORRIDOR DESTINATION ANCHOR</span>
+                <span className="text-[9px] font-mono font-bold text-brand-600 dark:text-brand-400">CORRIDOR DESTINATION ANCHOR</span>
               </div>
             </div>
             <button
@@ -1458,7 +1458,7 @@ export default function TransitStudioMap({
                 type="text"
                 value={inspectedDepot.name}
                 onChange={e => handleUpdateInspectedDepot({ name: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-bold text-gray-900 dark:text-white outline-none focus:border-indigo-500"
+                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
               />
             </div>
 
@@ -1469,7 +1469,7 @@ export default function TransitStudioMap({
                   type="text"
                   value={inspectedDepot.code}
                   onChange={e => handleUpdateInspectedDepot({ code: e.target.value })}
-                  className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-indigo-500"
+                  className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
                 />
               </div>
               <div>
@@ -1479,7 +1479,7 @@ export default function TransitStudioMap({
                   min="1"
                   value={inspectedDepot.fleetCapacity || 25}
                   onChange={e => handleUpdateInspectedDepot({ fleetCapacity: Number(e.target.value) })}
-                  className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-bold text-gray-900 dark:text-white outline-none focus:border-indigo-500"
+                  className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 font-bold text-gray-900 dark:text-white outline-none focus:border-brand-500"
                 />
               </div>
             </div>
@@ -1490,14 +1490,14 @@ export default function TransitStudioMap({
                 type="text"
                 value={inspectedDepot.landmark || ""}
                 onChange={e => handleUpdateInspectedDepot({ landmark: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-gray-700 dark:text-gray-300 outline-none focus:border-indigo-500"
+                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-gray-700 dark:text-gray-300 outline-none focus:border-brand-500"
               />
             </div>
 
             {/* GPS coordinates & Drag tip */}
-            <div className="p-2 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-xl border border-indigo-200 dark:border-indigo-800/60 text-[10px] text-indigo-900 dark:text-indigo-300 font-mono flex items-center justify-between">
+            <div className="p-2 bg-brand-50/70 dark:bg-brand-950/30 rounded-xl border border-brand-200 dark:border-brand-800/60 text-[10px] text-brand-900 dark:text-brand-300 font-mono flex items-center justify-between">
               <span>GPS: {Number(inspectedDepot.latitude).toFixed(4)}, {Number(inspectedDepot.longitude).toFixed(4)}</span>
-              <span className="text-[9px] font-sans font-bold text-indigo-600 dark:text-indigo-400">Drag pin on map</span>
+              <span className="text-[9px] font-sans font-bold text-brand-600 dark:text-brand-400">Drag pin on map</span>
             </div>
 
             <div className="flex items-center justify-between pt-2">
@@ -1507,7 +1507,7 @@ export default function TransitStudioMap({
                   setDepotModalTab("LIST");
                   setIsDepotManagerOpen(true);
                 }}
-                className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-bold"
+                className="text-[11px] text-brand-600 dark:text-brand-400 hover:underline font-bold"
               >
                 Open Depot Manager
               </button>
@@ -1515,7 +1515,7 @@ export default function TransitStudioMap({
               <button
                 type="button"
                 onClick={() => setInspectedDepot(null)}
-                className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs"
+                className="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-xl text-xs"
               >
                 Done
               </button>
@@ -1531,7 +1531,7 @@ export default function TransitStudioMap({
             {/* Modal Header */}
             <div className="p-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-gray-50 dark:bg-gray-950/60">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-600/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-200 dark:border-indigo-500/40">
+                <div className="w-8 h-8 rounded-xl bg-brand-100 dark:bg-brand-600/30 text-brand-600 dark:text-brand-400 flex items-center justify-center border border-brand-200 dark:border-brand-500/40">
                   <Truck className="w-4 h-4" />
                 </div>
                 <div>
@@ -1555,7 +1555,7 @@ export default function TransitStudioMap({
                 onClick={() => setDepotModalTab("LIST")}
                 className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all ${
                   depotModalTab === "LIST"
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                    ? "bg-brand-600 text-white shadow-md shadow-brand-600/20"
                     : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
@@ -1566,7 +1566,7 @@ export default function TransitStudioMap({
                 onClick={handleOpenCreateDepot}
                 className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   depotModalTab === "FORM" && !editingDepot
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                    ? "bg-brand-600 text-white shadow-md shadow-brand-600/20"
                     : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
@@ -1586,7 +1586,7 @@ export default function TransitStudioMap({
                         key={depot.id}
                         className={`p-3.5 rounded-2xl border transition-all ${
                           isSelected
-                            ? "bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 ring-1 ring-indigo-500 shadow-md"
+                            ? "bg-brand-50 dark:bg-brand-950/40 border-brand-500 ring-1 ring-brand-500 shadow-md"
                             : "bg-gray-50/80 dark:bg-gray-800/40 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700"
                         }`}
                       >
@@ -1594,7 +1594,7 @@ export default function TransitStudioMap({
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-black text-gray-900 dark:text-white">{depot.name}</span>
-                              <span className="font-mono text-[9px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-400 px-1.5 py-0.2 rounded border border-indigo-200 dark:border-indigo-800">
+                              <span className="font-mono text-[9px] font-bold bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-400 px-1.5 py-0.2 rounded border border-brand-200 dark:border-brand-800">
                                 {depot.code}
                               </span>
                               {isSelected && (
@@ -1621,7 +1621,7 @@ export default function TransitStudioMap({
                                   setSelectedRestZone(depot);
                                   setIsDepotManagerOpen(false);
                                 }}
-                                className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold rounded-lg transition-colors"
+                                className="px-2.5 py-1 bg-brand-600 hover:bg-brand-500 text-white text-[10px] font-bold rounded-lg transition-colors"
                               >
                                 Select
                               </button>
@@ -1660,7 +1660,7 @@ export default function TransitStudioMap({
                       placeholder="e.g. Haldwani Central Bus Depot & Overnight Rest Area"
                       value={depotFormData.name}
                       onChange={e => setDepotFormData(prev => ({ ...prev, name: e.target.value }))}
-                      className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-bold outline-none focus:border-indigo-500"
+                      className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-bold outline-none focus:border-brand-500"
                     />
                   </div>
 
@@ -1675,7 +1675,7 @@ export default function TransitStudioMap({
                         placeholder="e.g. HLD-DEPOT-01"
                         value={depotFormData.code}
                         onChange={e => setDepotFormData(prev => ({ ...prev, code: e.target.value }))}
-                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-mono font-bold outline-none focus:border-indigo-500"
+                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-mono font-bold outline-none focus:border-brand-500"
                       />
                     </div>
                     <div>
@@ -1687,7 +1687,7 @@ export default function TransitStudioMap({
                         min="1"
                         value={depotFormData.fleetCapacity}
                         onChange={e => setDepotFormData(prev => ({ ...prev, fleetCapacity: Number(e.target.value) }))}
-                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-bold outline-none focus:border-indigo-500"
+                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-bold outline-none focus:border-brand-500"
                       />
                     </div>
                   </div>
@@ -1703,7 +1703,7 @@ export default function TransitStudioMap({
                         required
                         value={depotFormData.latitude}
                         onChange={e => setDepotFormData(prev => ({ ...prev, latitude: Number(e.target.value) }))}
-                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-mono outline-none focus:border-indigo-500"
+                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-mono outline-none focus:border-brand-500"
                       />
                     </div>
                     <div>
@@ -1716,7 +1716,7 @@ export default function TransitStudioMap({
                         required
                         value={depotFormData.longitude}
                         onChange={e => setDepotFormData(prev => ({ ...prev, longitude: Number(e.target.value) }))}
-                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-mono outline-none focus:border-indigo-500"
+                        className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white font-mono outline-none focus:border-brand-500"
                       />
                     </div>
                   </div>
@@ -1729,9 +1729,9 @@ export default function TransitStudioMap({
                         setDepotFormData(prev => ({ ...prev, latitude: center.lat, longitude: center.lng }));
                       }
                     }}
-                    className="w-full py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-indigo-600 dark:text-indigo-300 font-bold rounded-xl flex items-center justify-center gap-1.5 text-[11px]"
+                    className="w-full py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-brand-600 dark:text-brand-300 font-bold rounded-xl flex items-center justify-center gap-1.5 text-[11px]"
                   >
-                    <MapPin className="w-3 h-3 text-indigo-500" />
+                    <MapPin className="w-3 h-3 text-brand-500" />
                     <span>Sync Coordinates from Current Map View Center</span>
                   </button>
 
@@ -1744,7 +1744,7 @@ export default function TransitStudioMap({
                       placeholder="e.g. Near Haldwani Main Bus Terminal & Maintenance Yard"
                       value={depotFormData.landmark}
                       onChange={e => setDepotFormData(prev => ({ ...prev, landmark: e.target.value }))}
-                      className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-indigo-500"
+                      className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-brand-500"
                     />
                   </div>
 
@@ -1759,7 +1759,7 @@ export default function TransitStudioMap({
                     <button
                       type="submit"
                       disabled={isSavingDepot}
-                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold rounded-xl flex items-center gap-1.5"
+                      className="px-4 py-2 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white font-bold rounded-xl flex items-center gap-1.5"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>{isSavingDepot ? "Saving to Database..." : editingDepot ? "Update Depot" : "Create Depot"}</span>

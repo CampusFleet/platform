@@ -47,7 +47,18 @@ Use tokens, not raw palette classes, in new code.
 | `--success` `--warning` `--danger` `--info` | `bg-success` … and `*-soft` | Status. Always with an icon or word, never colour alone (WCAG 1.4.1). |
 | `--ring` | `ring-ring` | Focus ring. |
 
-Brand basics kept from v1: Inter, blue primary, pure-black dark mode, `rounded-2xl` cards, `rounded-xl` controls.
+Brand basics: Inter, **violet** primary (`brand-*` scale, `--brand-50…950` in `globals.css`), pure-black dark mode, `rounded-2xl` cards, `rounded-xl` controls.
+
+**Brand colour decision (Dec 2026).** Ranked on: distance in hue from the four status colours (so a button never looks like a warning or an error), contrast, dark mode, and fit for a student transit app.
+| Rank | Colour | Light / dark | White-on | Nearest status hue | Verdict |
+|---|---|---|---|---|---|
+| 1 | Violet | `#7c3aed` / `#a78bfa` | 5.7:1 | info, 41° away | Chosen: stands apart from every status colour, youthful, strong in dark mode (7.7:1 on black). |
+| 2 | Indigo | `#4f46e5` / `#818cf8` | 6.3:1 | info, 22° | Rich, but still reads as blue. |
+| 3 | Teal | `#0f766e` / `#2dd4bf` | 5.5:1 | success, 12° | Fresh and transit-like, but buttons look like "success". |
+| 4 | Orange | `#c2410c` / `#fb923c` | 5.2:1 | warning, 9° | School-bus energy, but buttons look like warnings. |
+| 5 | Blue (old) | `#2563eb` / `#60a5fa` | 5.2:1 | info, 0° | Trusted but generic; same as info. |
+| – | University red | – | – | danger, ~2° | Rejected: would read as errors. |
+Info moved to sky (`#0369a1`) to stay apart from violet. Use `brand-*` or `primary` for brand; never raw `blue-*` / `indigo-*`.
 
 ## 5. Type scale (minimum 12 px; inputs 16 px on phones so iOS does not zoom)
 | Role | Class | Size / weight |

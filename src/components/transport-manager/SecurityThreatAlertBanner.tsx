@@ -148,7 +148,7 @@ export function SecurityThreatAlertBanner() {
 
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white">
+              <span className="px-2 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-600 text-white">
                 {latestIncident.severity} ALERT
               </span>
               <span className="text-sm font-black text-rose-100">

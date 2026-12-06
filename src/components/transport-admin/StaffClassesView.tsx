@@ -600,7 +600,7 @@ export default function StaffClassesView({
       {/* Header Banner - Standard Human Clean Card */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-7 rounded-3xl shadow-xs">
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700/80 text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700/80 text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-2">
             <BookOpen className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
             <span>Academic Fleet Integration</span>
           </div>
@@ -631,7 +631,7 @@ export default function StaffClassesView({
           <div className="bg-white dark:bg-gray-900/90 border border-gray-200 dark:border-gray-800 rounded-3xl p-4 shadow-md space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-black text-sm uppercase tracking-wider text-gray-400 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-blue-500" />
+                <Layers className="w-4 h-4 text-brand-500" />
                 <span>Active Classes ({filteredClasses.length} of {classes.length})</span>
               </h2>
               <button
@@ -651,12 +651,12 @@ export default function StaffClassesView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search course, semester, section, specialization..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700/80 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-9 pr-4 py-2 text-xs bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700/80 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
 
             {/* Program Filter Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] font-bold">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold">
               {[
                 { id: "ALL", label: "All" },
                 { id: "B.Tech CSE", label: "B.Tech CSE" },
@@ -700,11 +700,11 @@ export default function StaffClassesView({
                           <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                             <span className="truncate">{item.name}</span>
                             {item.isActive ? (
-                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40 text-[10px] font-bold">
+                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40 text-xs font-bold">
                                 Active
                               </span>
                             ) : (
-                              <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/40 text-[10px] font-bold">
+                              <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/40 text-xs font-bold">
                                 Inactive
                               </span>
                             )}
@@ -712,18 +712,18 @@ export default function StaffClassesView({
 
                           {/* Normalized Badges Row */}
                           <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200/70 dark:border-zinc-700 font-semibold text-[10px]">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200/70 dark:border-zinc-700 font-semibold text-xs">
                               {item.semester || item.year}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200/70 dark:border-zinc-700 font-semibold text-[10px]">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200/70 dark:border-zinc-700 font-semibold text-xs">
                               Sec {item.section}
                             </span>
                             {item.specialization && item.specialization !== "Core" && (
-                              <span className={`px-2 py-0.5 rounded-md border font-bold text-[10px] ${getSpecializationBadge(item.specialization)}`}>
+                              <span className={`px-2 py-0.5 rounded-md border font-bold text-xs ${getSpecializationBadge(item.specialization)}`}>
                                 {item.specialization}
                               </span>
                             )}
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-xs text-slate-400">
                               • {item.course}
                             </span>
                           </div>
@@ -740,7 +740,7 @@ export default function StaffClassesView({
                             <button
                               type="button"
                               onClick={(e) => handleOpenEditModal(item, e)}
-                              className="p-1 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-gray-700 transition-colors"
+                              className="p-1 rounded-lg text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-gray-700 transition-colors"
                               title="Edit Class"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -758,7 +758,7 @@ export default function StaffClassesView({
                       </div>
 
                       {/* Teachers list row */}
-                      <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-800/60 flex items-center justify-between text-[11px] text-gray-500">
+                      <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-800/60 flex items-center justify-between text-xs text-gray-500">
                         <div className="flex items-center gap-1.5 truncate max-w-[85%]">
                           <UserCheck className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
                           <span className="truncate">
@@ -767,7 +767,7 @@ export default function StaffClassesView({
                               : "No Faculty Assigned"}
                           </span>
                         </div>
-                        <ChevronRight className={`w-3.5 h-3.5 transition-transform flex-shrink-0 ${isSelected ? "text-blue-500 translate-x-0.5" : "text-gray-400"}`} />
+                        <ChevronRight className={`w-3.5 h-3.5 transition-transform flex-shrink-0 ${isSelected ? "text-brand-500 translate-x-0.5" : "text-gray-400"}`} />
                       </div>
                     </div>
                   );
@@ -784,7 +784,7 @@ export default function StaffClassesView({
               {/* Header Info & Actions */}
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-zinc-800">
                 <div className="space-y-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5" />
                     <span>Academic Entity Structure</span>
                   </div>
@@ -811,8 +811,8 @@ export default function StaffClassesView({
                     </span>
 
                     {selectedClass.specialization && selectedClass.specialization !== "Core" ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
-                        <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-brand-50 dark:bg-brand-950/40 text-brand-800 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800/60">
+                        <Sparkles className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
                         <span>{selectedClass.specialization} Track</span>
                       </span>
                     ) : (
@@ -885,27 +885,27 @@ export default function StaffClassesView({
                   {/* Stats Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-800">
-                      <div className="text-[10px] font-bold text-slate-400 uppercase">Enrolled Students</div>
+                      <div className="text-xs font-bold text-slate-400 uppercase">Enrolled Students</div>
                       <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
                         {selectedClass.studentCount}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 font-medium">
+                      <div className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-medium">
                         Registered in Database
                       </div>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-800">
-                      <div className="text-[10px] font-bold text-slate-400 uppercase">Assigned Teachers</div>
+                      <div className="text-xs font-bold text-slate-400 uppercase">Assigned Teachers</div>
                       <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
                         {selectedClass.assignedTeachers?.length || 0}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 font-medium">
+                      <div className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-medium">
                         Faculty & Class Advisors
                       </div>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-800">
-                      <div className="text-[10px] font-bold text-slate-400 uppercase">Gate Status</div>
+                      <div className="text-xs font-bold text-slate-400 uppercase">Gate Status</div>
                       <div className="text-2xl font-black text-slate-900 dark:text-white mt-1 flex items-center gap-1.5">
                         {selectedClass.isActive ? (
                           <>
@@ -919,7 +919,7 @@ export default function StaffClassesView({
                           </>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-1">
+                      <div className="text-xs text-slate-400 mt-1">
                         Lecture-gate scan protection
                       </div>
                     </div>
@@ -933,25 +933,25 @@ export default function StaffClassesView({
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                       <div className="p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800">
-                        <span className="text-[10px] text-slate-400 font-bold block uppercase">Department</span>
+                        <span className="text-xs text-slate-400 font-bold block uppercase">Department</span>
                         <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate block mt-0.5">
                           {selectedClass.department || "Computer Science"}
                         </span>
                       </div>
                       <div className="p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800">
-                        <span className="text-[10px] text-slate-400 font-bold block uppercase">Degree Program</span>
+                        <span className="text-xs text-slate-400 font-bold block uppercase">Degree Program</span>
                         <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate block mt-0.5">
                           {selectedClass.course}
                         </span>
                       </div>
                       <div className="p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800">
-                        <span className="text-[10px] text-slate-400 font-bold block uppercase">Academic Standing</span>
+                        <span className="text-xs text-slate-400 font-bold block uppercase">Academic Standing</span>
                         <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate block mt-0.5">
                           {selectedClass.year} • {selectedClass.semester}
                         </span>
                       </div>
                       <div className="p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800">
-                        <span className="text-[10px] text-slate-400 font-bold block uppercase">Section & Track</span>
+                        <span className="text-xs text-slate-400 font-bold block uppercase">Section & Track</span>
                         <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate block mt-0.5">
                           Sec {selectedClass.section} ({selectedClass.specialization || "Core"})
                         </span>
@@ -967,7 +967,7 @@ export default function StaffClassesView({
                           <UserCheck className="w-4 h-4 text-slate-500" />
                           <span>Allocated Faculty Advisors ({selectedClass.assignedTeachers?.length || 0})</span>
                         </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-xs text-slate-400 mt-0.5">
                           Teachers and faculty assigned to advise or lecture for this specific section.
                         </p>
                       </div>
@@ -998,12 +998,12 @@ export default function StaffClassesView({
                               <div className="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                                 <span>{t.fullName}</span>
                                 {t.isPrimary && (
-                                  <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 text-[10px] font-bold uppercase">
+                                  <span className="px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/60 text-xs font-bold uppercase">
                                     Primary Advisor
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+                              <div className="text-xs text-slate-400 mt-0.5 truncate">
                                 {t.email || "Faculty Account"}
                               </div>
                             </div>
@@ -1040,20 +1040,20 @@ export default function StaffClassesView({
                           Section Shift Eligibility Matrix
                         </h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
                         Shifts run on their own operating days. All shifts are <strong>ON (Allowed)</strong> by default. Toggle OFF any shift or specific day to restrict booking.
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2 flex-shrink-0">
                       {isSavingShiftSchedule && (
-                        <span className="text-[10px] text-slate-500 flex items-center gap-1 font-bold animate-pulse">
+                        <span className="text-xs text-slate-500 flex items-center gap-1 font-bold animate-pulse">
                           <RefreshCw className="w-3 h-3 animate-spin" /> Saving...
                         </span>
                       )}
                       <button
                         onClick={handleResetAllShifts}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-[11px] font-bold text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-bold text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
                       >
                         Reset All (Default ON)
                       </button>
@@ -1090,22 +1090,22 @@ export default function StaffClassesView({
                                   {shift.name}
                                 </span>
                                 <span
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${shift.shiftType === "MORNING"
+                                  className={`px-2 py-0.5 rounded-md text-xs font-mono font-semibold border ${shift.shiftType === "MORNING"
                                       ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/60"
                                       : shift.shiftType === "AFTERNOON"
                                         ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60"
                                         : shift.shiftType === "EVENING"
-                                          ? "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/60"
+                                          ? "bg-brand-50 dark:bg-brand-950/40 text-brand-800 dark:text-brand-300 border-brand-200/60 dark:border-brand-800/60"
                                           : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
                                     }`}
                                 >
                                   {shift.shiftType}
                                 </span>
-                                <span className="text-[11px] font-mono text-slate-400">
+                                <span className="text-xs font-mono text-slate-400">
                                   {shift.startTime} - {shift.endTime}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-400">
+                              <p className="text-xs text-slate-400">
                                 Cutoff: {shift.bookingCutoffMins}m before departure • Operating Days: {shiftDays.join(", ")}
                               </p>
                             </div>
@@ -1132,7 +1132,7 @@ export default function StaffClassesView({
                           {/* Operating Day Toggles */}
                           {isMasterEnabled && (
                             <div className="mt-3 pt-3 border-t border-slate-100 dark:border-zinc-800/80">
-                              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
                                 Shift Days for this Section (Click to Toggle):
                               </div>
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1193,12 +1193,12 @@ export default function StaffClassesView({
                             <div className="font-bold text-xs text-slate-900 dark:text-white">
                               {s.full_name}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-mono">
+                            <div className="text-xs text-slate-500 font-mono">
                               {s.email || (s.phone ? `Phone: ${s.phone}` : "Enrolled Transit Student")}
                             </div>
                           </div>
 
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 text-[10px] font-semibold">
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 text-xs font-semibold">
                             Enrolled
                           </span>
                         </div>
@@ -1222,7 +1222,7 @@ export default function StaffClassesView({
           <div className="w-full max-w-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-blue-500" />
+                <BookOpen className="w-5 h-5 text-brand-500" />
                 <h3 className="font-black text-base text-gray-900 dark:text-white">Create University Class</h3>
               </div>
               <button
@@ -1344,12 +1344,12 @@ export default function StaffClassesView({
                   onChange={(val) => setFormData({ ...formData, assignedTeacherId: val })}
                   clearable
                 />
-                <span className="text-[10px] text-gray-400 mt-1 block">
+                <span className="text-xs text-gray-400 mt-1 block">
                   The chosen teacher will automatically be assigned as this class's primary advisor.
                 </span>
               </div>
 
-              <div className="p-3 bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-[11px] text-slate-700 dark:text-zinc-300">
+              <div className="p-3 bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-700 dark:text-zinc-300">
                 Generated Normalized Identity: <strong>{formData.course} - {formData.semester} (Section {formData.section}{formData.specialization !== "Core" ? ` (${formData.specialization})` : ""})</strong>
               </div>
 
@@ -1380,7 +1380,7 @@ export default function StaffClassesView({
           <div className="w-full max-w-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Edit2 className="w-5 h-5 text-blue-500" />
+                <Edit2 className="w-5 h-5 text-brand-500" />
                 <h3 className="font-black text-base text-gray-900 dark:text-white">Edit Academic Class</h3>
               </div>
               <button
@@ -1409,7 +1409,7 @@ export default function StaffClassesView({
                   value={editFormData.course}
                   onChange={(e) => setEditFormData({ ...editFormData, course: e.target.value })}
                   placeholder="e.g. B.Tech CSE"
-                  className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"
                 />
               </div>
 
@@ -1424,7 +1424,7 @@ export default function StaffClassesView({
                     value={editFormData.semester}
                     onChange={(e) => setEditFormData({ ...editFormData, semester: e.target.value })}
                     placeholder="e.g. 3rd Sem"
-                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
 
@@ -1438,7 +1438,7 @@ export default function StaffClassesView({
                     value={editFormData.year}
                     onChange={(e) => setEditFormData({ ...editFormData, year: e.target.value })}
                     placeholder="e.g. 2nd Year"
-                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
               </div>
@@ -1454,7 +1454,7 @@ export default function StaffClassesView({
                     value={editFormData.section}
                     onChange={(e) => setEditFormData({ ...editFormData, section: e.target.value.toUpperCase() })}
                     placeholder="e.g. A, B, C"
-                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
+                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 uppercase"
                   />
                 </div>
 
@@ -1467,7 +1467,7 @@ export default function StaffClassesView({
                     value={editFormData.specialization}
                     onChange={(e) => setEditFormData({ ...editFormData, specialization: e.target.value })}
                     placeholder="e.g. Core, AIML, CS"
-                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
               </div>
@@ -1535,7 +1535,7 @@ export default function StaffClassesView({
                   onChange={(val) => setSelectedTeacherToAllocate(val)}
                 />
                 {availableTeacherOptions.length === 0 && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 font-medium">
+                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-1.5 font-medium">
                     All registered faculty members in the system are currently allocated to this class.
                   </p>
                 )}

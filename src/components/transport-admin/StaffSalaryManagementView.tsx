@@ -634,7 +634,7 @@ export default function StaffSalaryManagementView() {
       {/* Header & Status Indicator */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex items-start sm:items-center gap-3.5">
-          <div className="p-3.5 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-500/20 shrink-0">
+          <div className="p-3.5 rounded-2xl bg-brand-600 text-white shadow-md shadow-brand-500/20 shrink-0">
             <Banknote className="w-7 h-7" />
           </div>
           <div>
@@ -642,7 +642,7 @@ export default function StaffSalaryManagementView() {
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 Staff Payroll & Compensation Hub
               </h1>
-              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 RazorpayX Live
               </span>
@@ -670,7 +670,7 @@ export default function StaffSalaryManagementView() {
               setActiveTab("BATCH_RUN");
               setWizardStep(1);
             }}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-98"
+            className="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-98"
           >
             <Zap className="w-3.5 h-3.5 fill-current" />
             <span>Run Automated Payroll</span>
@@ -684,14 +684,14 @@ export default function StaffSalaryManagementView() {
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-500 font-bold uppercase tracking-wider">
             <span>Monthly Commitment</span>
-            <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+            <div className="p-1.5 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
             ₹{(stats.totalMonthlyObligation || 0).toLocaleString("en-IN")}
           </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
             <span>Base Salary + Incentives</span>
             <span className="font-bold text-slate-700 dark:text-slate-300 font-mono">{stats.totalStaffCount || 0} Staff</span>
           </div>
@@ -708,7 +708,7 @@ export default function StaffSalaryManagementView() {
           <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
             {stats.totalStaffCount || 0} Members
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium pt-1 border-t border-slate-100 dark:border-slate-800">
             <span>{stats.driverCount || 0} Drivers</span>
             <span>•</span>
             <span>{stats.conductorCount || 0} Conductors</span>
@@ -721,7 +721,7 @@ export default function StaffSalaryManagementView() {
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-500 font-bold uppercase tracking-wider">
             <span>Payout Readiness</span>
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+            <div className="p-1.5 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400">
               <ShieldCheck className="w-4 h-4" />
             </div>
           </div>
@@ -737,7 +737,7 @@ export default function StaffSalaryManagementView() {
               }}
             ></div>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             {stats.configuredCount || 0} of {stats.totalStaffCount || 0} verified with Bank/UPI
           </p>
         </div>
@@ -753,7 +753,7 @@ export default function StaffSalaryManagementView() {
           <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
             ₹{(stats.disbursedThisMonth || 0).toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-purple-600 dark:text-purple-400 font-medium pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <p className="text-xs text-purple-600 dark:text-purple-400 font-medium pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <span>RazorpayX IMPS/UPI Payouts</span>
             <span className="font-bold">{recentPayouts.length} Transfers</span>
           </p>
@@ -768,7 +768,7 @@ export default function StaffSalaryManagementView() {
             onClick={() => setActiveTab("ROSTER")}
             className={`px-4 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "ROSTER"
-                ? "bg-blue-600 text-white shadow-xs font-black"
+                ? "bg-brand-600 text-white shadow-xs font-black"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800/60"
             }`}
           >
@@ -781,7 +781,7 @@ export default function StaffSalaryManagementView() {
             onClick={() => setActiveTab("ROLE_DEFAULTS")}
             className={`px-4 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "ROLE_DEFAULTS"
-                ? "bg-blue-600 text-white shadow-xs font-black"
+                ? "bg-brand-600 text-white shadow-xs font-black"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800/60"
             }`}
           >
@@ -797,7 +797,7 @@ export default function StaffSalaryManagementView() {
             }}
             className={`px-4 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "BATCH_RUN"
-                ? "bg-blue-600 text-white shadow-xs font-black"
+                ? "bg-brand-600 text-white shadow-xs font-black"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800/60"
             }`}
           >
@@ -810,7 +810,7 @@ export default function StaffSalaryManagementView() {
             onClick={() => setActiveTab("LEDGER")}
             className={`px-4 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "LEDGER"
-                ? "bg-blue-600 text-white shadow-xs font-black"
+                ? "bg-brand-600 text-white shadow-xs font-black"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800/60"
             }`}
           >
@@ -865,11 +865,11 @@ export default function StaffSalaryManagementView() {
                 <div>
                   <div className="font-bold flex items-center gap-2">
                     <span>Role Compensation Out of Sync</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-200/70 dark:bg-amber-900/80 text-amber-900 dark:text-amber-200 font-mono">
+                    <span className="px-2 py-0.5 rounded-full text-xs bg-amber-200/70 dark:bg-amber-900/80 text-amber-900 dark:text-amber-200 font-mono">
                       {outOfSyncStaffList.length} Personnel Affected
                     </span>
                   </div>
-                  <p className="text-amber-800 dark:text-amber-300 mt-0.5 text-[11px]">
+                  <p className="text-amber-800 dark:text-amber-300 mt-0.5 text-xs">
                     {outOfSyncStaffList.length} active staff member(s) have base salaries that differ from current institutional role benchmarks.
                   </p>
                 </div>
@@ -894,7 +894,7 @@ export default function StaffSalaryManagementView() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search staff by name, code, DL number, or phone..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 dark:text-white"
+                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-hidden focus:ring-2 focus:ring-brand-500 dark:text-white"
               />
             </div>
 
@@ -930,13 +930,13 @@ export default function StaffSalaryManagementView() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                    <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-bold uppercase tracking-wider text-xs">
                       <th className="py-3 px-4 w-10 text-center">
                         <input
                           type="checkbox"
                           checked={filteredStaff.length > 0 && selectedStaffIds.length === filteredStaff.length}
                           onChange={handleToggleSelectAll}
-                          className="rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                          className="rounded-md border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
                         />
                       </th>
                       <th className="py-3 px-3">Personnel</th>
@@ -964,7 +964,7 @@ export default function StaffSalaryManagementView() {
                             key={staff.staffId}
                             className={`transition-colors cursor-pointer ${
                               isSelected
-                                ? "bg-blue-50/50 dark:bg-blue-950/20"
+                                ? "bg-brand-50/50 dark:bg-brand-950/20"
                                 : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                             }`}
                           >
@@ -979,7 +979,7 @@ export default function StaffSalaryManagementView() {
                                 type="checkbox"
                                 checked={isSelected}
                                 readOnly
-                                className="rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer pointer-events-none"
+                                className="rounded-md border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer pointer-events-none"
                               />
                             </td>
 
@@ -992,7 +992,7 @@ export default function StaffSalaryManagementView() {
                                     className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700"
                                   />
                                 ) : (
-                                  <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-xs shrink-0">
+                                  <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center font-black text-xs shrink-0">
                                     {staff.fullName.charAt(0)}
                                   </div>
                                 )}
@@ -1005,7 +1005,7 @@ export default function StaffSalaryManagementView() {
                                       </span>
                                     )}
                                   </div>
-                                  <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1.5 mt-0.5">
+                                  <div className="text-xs text-slate-400 font-mono flex items-center gap-1.5 mt-0.5">
                                     <span>{staff.employeeCode}</span>
                                     {staff.licenseNo && <span>• DL: {staff.licenseNo}</span>}
                                   </div>
@@ -1015,14 +1015,14 @@ export default function StaffSalaryManagementView() {
 
                             <td className="py-3 px-3" onClick={() => setDrawerStaff(staff)}>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                                className={`px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
                                   staff.role === "driver"
                                     ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
                                     : staff.role === "conductor"
-                                    ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20"
+                                    ? "bg-brand-500/10 text-brand-700 dark:text-brand-300 border border-brand-500/20"
                                     : staff.role === "transport_manager"
                                     ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20"
-                                    : "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20"
+                                    : "bg-brand-500/10 text-brand-700 dark:text-brand-300 border border-brand-500/20"
                                 }`}
                               >
                                 {staff.role.replace("_", " ")}
@@ -1040,7 +1040,7 @@ export default function StaffSalaryManagementView() {
                                 const rd = roleDefaultsMap.get(staff.role.toLowerCase());
                                 if (rd && staff.baseSalary < rd.base_salary) {
                                   return (
-                                    <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800/60 mt-0.5">
+                                    <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800/60 mt-0.5">
                                       Below ₹{rd.base_salary.toLocaleString("en-IN")}
                                     </span>
                                   );
@@ -1050,7 +1050,7 @@ export default function StaffSalaryManagementView() {
                             </td>
 
                             <td className="py-3 px-3 text-center" onClick={() => setDrawerStaff(staff)}>
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs">
                                 {staff.paymentFrequency}
                               </span>
                             </td>
@@ -1061,34 +1061,34 @@ export default function StaffSalaryManagementView() {
                                   e.stopPropagation();
                                   handleOpenPayoutModal(staff);
                                 }}
-                                className="group inline-flex items-center gap-1.5 px-2 py-1 -mx-2 rounded-lg hover:bg-blue-50/80 dark:hover:bg-blue-950/40 border border-transparent hover:border-blue-200 dark:hover:border-blue-800 transition-all cursor-pointer"
+                                className="group inline-flex items-center gap-1.5 px-2 py-1 -mx-2 rounded-lg hover:bg-brand-50/80 dark:hover:bg-brand-950/40 border border-transparent hover:border-brand-200 dark:hover:border-brand-800 transition-all cursor-pointer"
                                 title="Click to manage bank account & direct deposit vault"
                               >
                                 {staff.payoutMethod === "UPI" ? (
-                                  <div className="flex items-center gap-1.5 text-[11px] font-mono">
-                                    <Smartphone className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                  <div className="flex items-center gap-1.5 text-xs font-mono">
+                                    <Smartphone className="w-3.5 h-3.5 text-brand-500 shrink-0" />
                                     <span>{staff.upiIdMasked || "UPI VPA Configured"}</span>
                                   </div>
                                 ) : (
-                                  <div className="flex items-center gap-1.5 text-[11px] font-mono">
-                                    <Building2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 shrink-0 transition-colors" />
+                                  <div className="flex items-center gap-1.5 text-xs font-mono">
+                                    <Building2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-brand-500 shrink-0 transition-colors" />
                                     <span>
                                       {staff.bankName}: {staff.bankAccountMasked || "••••••••"}
                                     </span>
                                   </div>
                                 )}
-                                <Edit3 className="w-3 h-3 text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                                <Edit3 className="w-3 h-3 text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                               </div>
                             </td>
 
                             <td className="py-3 px-3 text-center" onClick={() => setDrawerStaff(staff)}>
                               {staff.completedTripsMonth > 0 ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                  <Bus className="w-3 h-3 text-blue-500" />
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
+                                  <Bus className="w-3 h-3 text-brand-500" />
                                   <span>{staff.completedTripsMonth} trips</span>
                                 </span>
                               ) : (
-                                <span className="text-[11px] text-slate-400 font-mono">—</span>
+                                <span className="text-xs text-slate-400 font-mono">—</span>
                               )}
                             </td>
 
@@ -1098,7 +1098,7 @@ export default function StaffSalaryManagementView() {
                             >
                               ₹{staff.netPayable.toLocaleString("en-IN")}
                               {staff.activeBonusAmount > 0 && (
-                                <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans font-bold">
+                                <div className="text-xs text-emerald-600 dark:text-emerald-400 font-sans font-bold">
                                   +₹{staff.activeBonusAmount} bonus
                                 </div>
                               )}
@@ -1116,7 +1116,7 @@ export default function StaffSalaryManagementView() {
                                           e.stopPropagation();
                                           handleSyncStaffToBenchmark([staff.staffId]);
                                         }}
-                                        className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-[11px] font-bold cursor-pointer transition-all flex items-center gap-1"
+                                        className="px-2 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 hover:bg-brand-100 text-brand-700 dark:text-brand-300 border border-brand-500/30 text-xs font-bold cursor-pointer transition-all flex items-center gap-1"
                                         title={`Sync to Role Baseline (₹${rd.base_salary.toLocaleString("en-IN")})`}
                                       >
                                         <RefreshCw className="w-2.5 h-2.5" />
@@ -1137,7 +1137,7 @@ export default function StaffSalaryManagementView() {
                                       paymentFrequency: staff.paymentFrequency,
                                     });
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold cursor-pointer transition-all"
+                                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer transition-all"
                                   title="Edit salary and schedule"
                                 >
                                   Edit
@@ -1153,7 +1153,7 @@ export default function StaffSalaryManagementView() {
                                       reason: staff.activeBonusReason || "Performance & on-time incentive",
                                     });
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold cursor-pointer transition-all"
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold cursor-pointer transition-all"
                                   title="Award one-time bonus"
                                 >
                                   + Bonus
@@ -1165,7 +1165,7 @@ export default function StaffSalaryManagementView() {
                                     e.stopPropagation();
                                     setSingleDisburseModalStaff(staff);
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold shadow-xs cursor-pointer transition-all flex items-center gap-1 active:scale-95"
+                                  className="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-xs cursor-pointer transition-all flex items-center gap-1 active:scale-95"
                                   title="Instant payout via RazorpayX"
                                 >
                                   <Send className="w-3 h-3" />
@@ -1211,7 +1211,7 @@ export default function StaffSalaryManagementView() {
                       onClick={() => setDrawerStaff(staff)}
                       className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer relative space-y-3.5 ${
                         isSelected
-                          ? "border-blue-600 ring-2 ring-blue-500/20 shadow-md"
+                          ? "border-brand-600 ring-2 ring-brand-500/20 shadow-md"
                           : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs"
                       }`}
                     >
@@ -1227,7 +1227,7 @@ export default function StaffSalaryManagementView() {
                           type="checkbox"
                           checked={isSelected}
                           readOnly
-                          className="w-4 h-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer pointer-events-none"
+                          className="w-4 h-4 rounded-md border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer pointer-events-none"
                         />
                       </div>
 
@@ -1240,7 +1240,7 @@ export default function StaffSalaryManagementView() {
                             className="w-11 h-11 rounded-2xl object-cover shrink-0 border border-slate-200 dark:border-slate-700"
                           />
                         ) : (
-                          <div className="w-11 h-11 rounded-2xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-sm shrink-0">
+                          <div className="w-11 h-11 rounded-2xl bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center font-black text-sm shrink-0">
                             {staff.fullName.charAt(0)}
                           </div>
                         )}
@@ -1253,23 +1253,23 @@ export default function StaffSalaryManagementView() {
                               </span>
                             )}
                           </h3>
-                          <div className="text-[11px] text-slate-400 font-mono">
+                          <div className="text-xs text-slate-400 font-mono">
                             {staff.employeeCode} {staff.phone ? `• ${staff.phone}` : ""}
                           </div>
                         </div>
                       </div>
 
                       {/* Chips: Role, Frequency, Trips */}
-                      <div className="flex items-center gap-2 flex-wrap text-[10px]">
+                      <div className="flex items-center gap-2 flex-wrap text-xs">
                         <span
                           className={`px-2 py-0.5 rounded-full font-black uppercase tracking-wider ${
                             staff.role === "driver"
                               ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
                               : staff.role === "conductor"
-                              ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20"
+                              ? "bg-brand-500/10 text-brand-700 dark:text-brand-300 border border-brand-500/20"
                               : staff.role === "transport_manager"
                               ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20"
-                              : "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20"
+                              : "bg-brand-500/10 text-brand-700 dark:text-brand-300 border border-brand-500/20"
                           }`}
                         >
                           {staff.role.replace("_", " ")}
@@ -1286,8 +1286,8 @@ export default function StaffSalaryManagementView() {
                         )}
 
                         {staff.completedTripsMonth > 0 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800">
-                            <Bus className="w-3 h-3 text-blue-500" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 font-bold border border-brand-200 dark:border-brand-800">
+                            <Bus className="w-3 h-3 text-brand-500" />
                             <span>{staff.completedTripsMonth} trips</span>
                           </span>
                         )}
@@ -1299,28 +1299,28 @@ export default function StaffSalaryManagementView() {
                           e.stopPropagation();
                           handleOpenPayoutModal(staff);
                         }}
-                        className="group p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 border border-slate-200 dark:border-slate-700/60 hover:border-blue-400 dark:hover:border-blue-600 flex items-center justify-between text-xs cursor-pointer transition-all shadow-2xs"
+                        className="group p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-brand-50/70 dark:hover:bg-brand-950/30 border border-slate-200 dark:border-slate-700/60 hover:border-brand-400 dark:hover:border-brand-600 flex items-center justify-between text-xs cursor-pointer transition-all shadow-2xs"
                         title="Click to manage bank account & direct deposit vault"
                       >
-                        <div className="flex items-center gap-1.5 font-mono text-slate-600 dark:text-slate-400 text-[11px] truncate mr-2">
+                        <div className="flex items-center gap-1.5 font-mono text-slate-600 dark:text-slate-400 text-xs truncate mr-2">
                           {staff.payoutMethod === "UPI" ? (
                             <>
-                              <Smartphone className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                              <Smartphone className="w-3.5 h-3.5 text-brand-500 shrink-0" />
                               <span className="font-semibold truncate">{staff.upiIdMasked || "Active UPI"}</span>
                             </>
                           ) : (
                             <>
-                              <Building2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 shrink-0 transition-colors" />
+                              <Building2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-brand-500 shrink-0 transition-colors" />
                               <span className="font-semibold truncate">{staff.bankName}: {staff.bankAccountMasked || "••••••••"}</span>
                             </>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                             <Lock className="w-3 h-3" />
                             <span>AES-256</span>
                           </span>
-                          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 pl-1.5 border-l border-slate-200 dark:border-slate-700">
+                          <span className="text-xs text-brand-600 dark:text-brand-400 font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 pl-1.5 border-l border-slate-200 dark:border-slate-700">
                             <Edit3 className="w-3 h-3" />
                             <span>Edit</span>
                           </span>
@@ -1330,7 +1330,7 @@ export default function StaffSalaryManagementView() {
                       {/* Financial Amounts & Action CTA */}
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                         <div>
-                          <div className="text-[10px] font-bold text-slate-400 uppercase">Net Payable</div>
+                          <div className="text-xs font-bold text-slate-400 uppercase">Net Payable</div>
                           <div className="text-lg font-black text-slate-900 dark:text-white font-mono">
                             ₹{staff.netPayable.toLocaleString("en-IN")}
                           </div>
@@ -1359,7 +1359,7 @@ export default function StaffSalaryManagementView() {
                               e.stopPropagation();
                               setSingleDisburseModalStaff(staff);
                             }}
-                            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-xs cursor-pointer transition-all flex items-center gap-1 active:scale-95"
+                            className="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black shadow-xs cursor-pointer transition-all flex items-center gap-1 active:scale-95"
                             title="Disburse now"
                           >
                             <Send className="w-3 h-3" />
@@ -1378,7 +1378,7 @@ export default function StaffSalaryManagementView() {
           {selectedStaffRecords.length > 0 && (
             <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-5 py-3 rounded-2xl bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-xl border border-slate-700 text-white shadow-2xl flex items-center gap-4 animate-in slide-in-from-bottom">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs font-black">
+                <span className="w-6 h-6 rounded-full bg-brand-500 text-white flex items-center justify-center text-xs font-black">
                   {selectedStaffRecords.length}
                 </span>
                 <span className="text-xs font-bold text-slate-300">
@@ -1398,7 +1398,7 @@ export default function StaffSalaryManagementView() {
                   className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 cursor-pointer transition-all flex items-center gap-1.5"
                   title="Synchronize selected staff base salaries with role benchmarks"
                 >
-                  <RefreshCw className="w-3 h-3 text-blue-400" />
+                  <RefreshCw className="w-3 h-3 text-brand-400" />
                   <span>Sync to Baseline</span>
                 </button>
 
@@ -1414,7 +1414,7 @@ export default function StaffSalaryManagementView() {
                 <button
                   type="button"
                   onClick={handleExecuteSelectedDisburse}
-                  className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-black text-white shadow-md cursor-pointer transition-all flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-black text-white shadow-md cursor-pointer transition-all flex items-center gap-1.5"
                 >
                   <Send className="w-3 h-3" />
                   <span>Disburse Selected ({selectedStaffRecords.length})</span>
@@ -1438,15 +1438,15 @@ export default function StaffSalaryManagementView() {
       {activeTab === "ROLE_DEFAULTS" && (
         <div className="space-y-6">
           {/* Header Banner */}
-          <div className="p-5 rounded-3xl bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-blue-50/80 dark:from-blue-950/30 dark:via-indigo-950/20 dark:to-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs">
+          <div className="p-5 rounded-3xl bg-gradient-to-r from-brand-50/80 via-brand-50/50 to-brand-50/80 dark:from-brand-950/30 dark:via-brand-950/20 dark:to-brand-950/30 border border-brand-200/80 dark:border-brand-900/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs">
             <div className="flex items-start gap-3.5">
-              <div className="p-3 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-500/20 shrink-0">
+              <div className="p-3 rounded-2xl bg-brand-600 text-white shadow-md shadow-brand-500/20 shrink-0">
                 <SlidersHorizontal className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                   <span>Institutional Compensation Baseline & Benchmarks</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-black uppercase bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300">
                     Live Governance
                   </span>
                 </h2>
@@ -1498,7 +1498,7 @@ export default function StaffSalaryManagementView() {
                 </p>
               </div>
 
-              <div className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-900/40">
+              <div className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 px-3 py-1.5 rounded-xl border border-brand-200 dark:border-brand-900/40">
                 Step {wizardStep} of 3
               </div>
             </div>
@@ -1507,12 +1507,12 @@ export default function StaffSalaryManagementView() {
             <div className="grid grid-cols-3 gap-2">
               <div
                 className={`h-2 rounded-full transition-all ${
-                  wizardStep >= 1 ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-800"
+                  wizardStep >= 1 ? "bg-brand-600" : "bg-slate-200 dark:bg-slate-800"
                 }`}
               ></div>
               <div
                 className={`h-2 rounded-full transition-all ${
-                  wizardStep >= 2 ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-800"
+                  wizardStep >= 2 ? "bg-brand-600" : "bg-slate-200 dark:bg-slate-800"
                 }`}
               ></div>
               <div
@@ -1536,11 +1536,11 @@ export default function StaffSalaryManagementView() {
                   onClick={() => setBatchCycleFilter("MONTHLY")}
                   className={`p-5 rounded-2xl border text-left transition-all cursor-pointer ${
                     batchCycleFilter === "MONTHLY"
-                      ? "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20"
+                      ? "border-brand-600 bg-brand-50/60 dark:bg-brand-950/40 ring-2 ring-brand-500/20"
                       : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                   }`}
                 >
-                  <Calendar className="w-6 h-6 text-blue-600 dark:text-blue-400 mb-2" />
+                  <Calendar className="w-6 h-6 text-brand-600 dark:text-brand-400 mb-2" />
                   <div className="font-black text-base text-slate-900 dark:text-white">Monthly Cycle</div>
                   <p className="text-xs text-slate-500 mt-1">
                     {staffList.filter((s) => s.paymentFrequency === "MONTHLY").length} staff members enrolled
@@ -1558,7 +1558,7 @@ export default function StaffSalaryManagementView() {
                   onClick={() => setBatchCycleFilter("WEEKLY")}
                   className={`p-5 rounded-2xl border text-left transition-all cursor-pointer ${
                     batchCycleFilter === "WEEKLY"
-                      ? "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20"
+                      ? "border-brand-600 bg-brand-50/60 dark:bg-brand-950/40 ring-2 ring-brand-500/20"
                       : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                   }`}
                 >
@@ -1580,7 +1580,7 @@ export default function StaffSalaryManagementView() {
                   onClick={() => setBatchCycleFilter("DAILY")}
                   className={`p-5 rounded-2xl border text-left transition-all cursor-pointer ${
                     batchCycleFilter === "DAILY"
-                      ? "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20"
+                      ? "border-brand-600 bg-brand-50/60 dark:bg-brand-950/40 ring-2 ring-brand-500/20"
                       : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                   }`}
                 >
@@ -1602,7 +1602,7 @@ export default function StaffSalaryManagementView() {
                 <button
                   type="button"
                   onClick={() => setWizardStep(2)}
-                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs flex items-center gap-2 cursor-pointer shadow-md transition-all active:scale-98"
+                  className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-black text-xs flex items-center gap-2 cursor-pointer shadow-md transition-all active:scale-98"
                 >
                   <span>Proceed to Pre-Flight Audit</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1680,7 +1680,7 @@ export default function StaffSalaryManagementView() {
 
                   <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 text-sm font-black text-slate-900 dark:text-white">
                     <span>Total Net Disbursement:</span>
-                    <span className="font-mono text-blue-600 dark:text-blue-400">
+                    <span className="font-mono text-brand-600 dark:text-brand-400">
                       ₹{staffList
                         .filter((s) => batchCycleFilter === "ALL" || s.paymentFrequency === batchCycleFilter)
                         .reduce((acc, s) => acc + s.netPayable, 0)
@@ -1749,7 +1749,7 @@ export default function StaffSalaryManagementView() {
                     <div key={r.payoutRef} className="p-3 flex items-center justify-between">
                       <div>
                         <div className="font-bold text-slate-900 dark:text-white">{r.staffName}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">
+                        <div className="text-xs text-slate-400 font-mono">
                           {r.payoutRef} • {r.gatewayPayoutId}
                         </div>
                       </div>
@@ -1757,7 +1757,7 @@ export default function StaffSalaryManagementView() {
                         <div className="font-mono font-bold text-slate-900 dark:text-white">
                           ₹{r.netAmount.toLocaleString("en-IN")}
                         </div>
-                        <span className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400">
+                        <span className="text-xs font-black uppercase text-emerald-600 dark:text-emerald-400">
                           {r.status}
                         </span>
                       </div>
@@ -1773,7 +1773,7 @@ export default function StaffSalaryManagementView() {
                     setWizardStep(1);
                     setActiveTab("LEDGER");
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs cursor-pointer shadow-md"
+                  className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-black text-xs cursor-pointer shadow-md"
                 >
                   View in Transaction Ledger
                 </button>
@@ -1803,7 +1803,7 @@ export default function StaffSalaryManagementView() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-bold uppercase tracking-wider text-xs">
                   <th className="py-3 px-4">Transaction Ref</th>
                   <th className="py-3 px-3">Staff ID</th>
                   <th className="py-3 px-3">Role</th>
@@ -1842,15 +1842,15 @@ export default function StaffSalaryManagementView() {
                         <td className="py-3.5 px-3 text-right font-black text-slate-900 dark:text-white">
                           ₹{Number(tx.net_amount).toLocaleString("en-IN")}
                         </td>
-                        <td className="py-3.5 px-3 text-[11px] text-slate-500">
+                        <td className="py-3.5 px-3 text-xs text-slate-500">
                           {tx.recipient_masked}
                         </td>
-                        <td className="py-3.5 px-3 text-[11px] text-blue-600 dark:text-blue-400">
+                        <td className="py-3.5 px-3 text-xs text-brand-600 dark:text-brand-400">
                           {tx.gateway_payout_id || "pout_live_synced"}
                         </td>
                         <td className="py-3.5 px-3 text-center">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase font-sans ${
+                            className={`px-2 py-0.5 rounded-full text-xs font-black uppercase font-sans ${
                               tx.status === "PAID"
                                 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                                 : tx.status === "PROCESSING"
@@ -1866,10 +1866,10 @@ export default function StaffSalaryManagementView() {
                             <button
                               type="button"
                               onClick={() => handleOpenPayslip(matchedStaff, tx)}
-                              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-sans text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-sans text-xs font-bold cursor-pointer inline-flex items-center gap-1"
                               title="View & Print Official Payslip"
                             >
-                              <FileCheck2 className="w-3 h-3 text-blue-500" />
+                              <FileCheck2 className="w-3 h-3 text-brand-500" />
                               <span>Payslip</span>
                             </button>
                           )}
@@ -1892,7 +1892,7 @@ export default function StaffSalaryManagementView() {
               {/* Drawer Header */}
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-blue-600" />
+                  <UserCheck className="w-5 h-5 text-brand-600" />
                   <span className="font-black text-sm uppercase tracking-wider text-slate-900 dark:text-white">
                     Personnel Compensation Profile
                   </span>
@@ -1915,7 +1915,7 @@ export default function StaffSalaryManagementView() {
                     className="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-200 dark:border-slate-700"
                   />
                 ) : (
-                  <div className="w-14 h-14 rounded-2xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-lg shrink-0">
+                  <div className="w-14 h-14 rounded-2xl bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center font-black text-lg shrink-0">
                     {drawerStaff.fullName.charAt(0)}
                   </div>
                 )}
@@ -1931,7 +1931,7 @@ export default function StaffSalaryManagementView() {
                     {drawerStaff.email} {drawerStaff.phone ? `• ${drawerStaff.phone}` : ""}
                   </div>
                   {drawerStaff.licenseNo && (
-                    <div className="mt-1 text-[11px] font-mono font-bold text-amber-600 dark:text-amber-400">
+                    <div className="mt-1 text-xs font-mono font-bold text-amber-600 dark:text-amber-400">
                       Driving License: {drawerStaff.licenseNo}
                     </div>
                   )}
@@ -1975,7 +1975,7 @@ export default function StaffSalaryManagementView() {
 
                   <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 text-sm font-black text-slate-900 dark:text-white">
                     <span>Net Transfer Amount:</span>
-                    <span className="font-mono text-blue-600 dark:text-blue-400">
+                    <span className="font-mono text-brand-600 dark:text-brand-400">
                       ₹{drawerStaff.netPayable.toLocaleString("en-IN")}
                     </span>
                   </div>
@@ -1989,14 +1989,14 @@ export default function StaffSalaryManagementView() {
                     Disbursement Vault
                   </h4>
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold">
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 font-bold">
                       <Lock className="w-3 h-3" />
                       <span>AES-256-GCM Secure</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleOpenPayoutModal(drawerStaff)}
-                      className="px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-800 transition-all cursor-pointer flex items-center gap-1"
+                      className="px-2 py-0.5 text-xs font-bold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 rounded-lg border border-brand-200 dark:border-brand-800 transition-all cursor-pointer flex items-center gap-1"
                       title="Edit bank or UPI direct deposit destination"
                     >
                       <Edit3 className="w-2.5 h-2.5" />
@@ -2007,11 +2007,11 @@ export default function StaffSalaryManagementView() {
 
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-2 text-xs font-mono">
                   <div>
-                    <span className="text-slate-400 block text-[10px] font-sans">Method</span>
+                    <span className="text-slate-400 block text-xs font-sans">Method</span>
                     <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                       {drawerStaff.payoutMethod === "UPI" ? (
                         <>
-                          <Smartphone className="w-3.5 h-3.5 text-blue-500" />
+                          <Smartphone className="w-3.5 h-3.5 text-brand-500" />
                           <span>UPI VPA Instant Transfer</span>
                         </>
                       ) : (
@@ -2024,14 +2024,14 @@ export default function StaffSalaryManagementView() {
                   </div>
 
                   <div>
-                    <span className="text-slate-400 block text-[10px] font-sans">Beneficiary Name</span>
+                    <span className="text-slate-400 block text-xs font-sans">Beneficiary Name</span>
                     <span className="font-bold text-slate-900 dark:text-white font-sans">
                       {drawerStaff.accountHolderName || drawerStaff.fullName}
                     </span>
                   </div>
 
                   <div>
-                    <span className="text-slate-400 block text-[10px] font-sans">Masked Destination</span>
+                    <span className="text-slate-400 block text-xs font-sans">Masked Destination</span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {drawerStaff.payoutMethod === "UPI"
                         ? drawerStaff.upiIdMasked || "Configured"
@@ -2043,14 +2043,14 @@ export default function StaffSalaryManagementView() {
 
               {/* Transit Performance */}
               {drawerStaff.completedTripsMonth > 0 && (
-                <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-between text-xs">
+                <div className="p-3.5 rounded-2xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
-                    <Bus className="w-4 h-4 text-blue-600" />
-                    <span className="font-bold text-blue-900 dark:text-blue-200">
+                    <Bus className="w-4 h-4 text-brand-600" />
+                    <span className="font-bold text-brand-900 dark:text-brand-200">
                       Trips Completed This Month:
                     </span>
                   </div>
-                  <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-sm">
+                  <span className="font-mono font-black text-brand-600 dark:text-brand-400 text-sm">
                     {drawerStaff.completedTripsMonth} Runs
                   </span>
                 </div>
@@ -2063,7 +2063,7 @@ export default function StaffSalaryManagementView() {
                   onClick={() => {
                     setSingleDisburseModalStaff(drawerStaff);
                   }}
-                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all active:scale-98"
+                  className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all active:scale-98"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Execute Razorpay Payout (₹{drawerStaff.netPayable.toLocaleString("en-IN")})</span>
@@ -2087,9 +2087,9 @@ export default function StaffSalaryManagementView() {
                   <button
                     type="button"
                     onClick={() => handleOpenPayoutModal(drawerStaff)}
-                    className="py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold text-xs cursor-pointer transition-all flex items-center justify-center gap-1"
+                    className="py-2.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 hover:bg-brand-100 dark:hover:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 font-bold text-xs cursor-pointer transition-all flex items-center justify-center gap-1"
                   >
-                    <CreditCard className="w-3 h-3 text-blue-500" />
+                    <CreditCard className="w-3 h-3 text-brand-500" />
                     <span>Edit Payout</span>
                   </button>
 
@@ -2098,7 +2098,7 @@ export default function StaffSalaryManagementView() {
                     onClick={() => handleOpenPayslip(drawerStaff)}
                     className="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer transition-all flex items-center justify-center gap-1"
                   >
-                    <FileCheck2 className="w-3 h-3 text-blue-500" />
+                    <FileCheck2 className="w-3 h-3 text-brand-500" />
                     <span>Payslip</span>
                   </button>
                 </div>
@@ -2157,8 +2157,8 @@ export default function StaffSalaryManagementView() {
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
               <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-1.5 text-slate-500">
-                  <CreditCard className="w-3.5 h-3.5 text-blue-500" />
-                  <span className="text-[11px]">Direct Deposit & Banking:</span>
+                  <CreditCard className="w-3.5 h-3.5 text-brand-500" />
+                  <span className="text-xs">Direct Deposit & Banking:</span>
                 </div>
                 <button
                   type="button"
@@ -2167,7 +2167,7 @@ export default function StaffSalaryManagementView() {
                     setEditingStaff(null);
                     handleOpenPayoutModal(s);
                   }}
-                  className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer flex items-center gap-1"
                 >
                   <span>Edit Payout Vault →</span>
                 </button>
@@ -2184,7 +2184,7 @@ export default function StaffSalaryManagementView() {
                 <button
                   type="button"
                   onClick={handleSaveIndividualSalary}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-xs cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-xs cursor-pointer"
                 >
                   Save Changes
                 </button>
@@ -2201,13 +2201,13 @@ export default function StaffSalaryManagementView() {
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                <div className="p-3 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800">
                   <CreditCard className="w-6 h-6" />
                 </div>
                 <div>
                   <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
                     <span>Direct Deposit Vault</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                       RazorpayX Auto
                     </span>
                   </h3>
@@ -2230,14 +2230,14 @@ export default function StaffSalaryManagementView() {
               <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
-              <div className="text-[11px] leading-relaxed">
+              <div className="text-xs leading-relaxed">
                 <span className="font-bold text-slate-900 dark:text-white">AES-256-GCM Vault:</span> Account numbers and VPA IDs are hardware encrypted before database persistence. Only masked digits are visible across public screens.
               </div>
             </div>
 
             {/* Current on file preview */}
-            <div className="p-3 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 text-xs">
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <div className="p-3 rounded-xl bg-brand-50/50 dark:bg-brand-950/20 border border-brand-100 dark:border-brand-900/40 text-xs">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Current Destination on File:</span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
@@ -2264,15 +2264,15 @@ export default function StaffSalaryManagementView() {
                     onClick={() => setPayoutForm({ ...payoutForm, payoutMethod: "BANK_ACCOUNT" })}
                     className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
                       payoutForm.payoutMethod === "BANK_ACCOUNT"
-                        ? "border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 ring-2 ring-blue-500/20 shadow-xs"
+                        ? "border-brand-600 bg-brand-50/70 dark:bg-brand-950/40 ring-2 ring-brand-500/20 shadow-xs"
                         : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <Building2 className={`w-4 h-4 ${payoutForm.payoutMethod === "BANK_ACCOUNT" ? "text-blue-600 dark:text-blue-400" : "text-slate-400"}`} />
+                      <Building2 className={`w-4 h-4 ${payoutForm.payoutMethod === "BANK_ACCOUNT" ? "text-brand-600 dark:text-brand-400" : "text-slate-400"}`} />
                       <span className="font-bold text-xs text-slate-900 dark:text-white">Bank Direct Deposit</span>
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-1">IMPS / NEFT 24x7 Settlement</div>
+                    <div className="text-xs text-slate-400 mt-1">IMPS / NEFT 24x7 Settlement</div>
                   </button>
 
                   <button
@@ -2280,15 +2280,15 @@ export default function StaffSalaryManagementView() {
                     onClick={() => setPayoutForm({ ...payoutForm, payoutMethod: "UPI" })}
                     className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
                       payoutForm.payoutMethod === "UPI"
-                        ? "border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 ring-2 ring-blue-500/20 shadow-xs"
+                        ? "border-brand-600 bg-brand-50/70 dark:bg-brand-950/40 ring-2 ring-brand-500/20 shadow-xs"
                         : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <Smartphone className={`w-4 h-4 ${payoutForm.payoutMethod === "UPI" ? "text-blue-600 dark:text-blue-400" : "text-slate-400"}`} />
+                      <Smartphone className={`w-4 h-4 ${payoutForm.payoutMethod === "UPI" ? "text-brand-600 dark:text-brand-400" : "text-slate-400"}`} />
                       <span className="font-bold text-xs text-slate-900 dark:text-white">Instant UPI VPA</span>
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-1">Google Pay, PhonePe, Paytm</div>
+                    <div className="text-xs text-slate-400 mt-1">Google Pay, PhonePe, Paytm</div>
                   </button>
                 </div>
               </div>
@@ -2304,9 +2304,9 @@ export default function StaffSalaryManagementView() {
                   value={payoutForm.accountHolderName}
                   onChange={(e) => setPayoutForm({ ...payoutForm, accountHolderName: e.target.value })}
                   placeholder="e.g. Full Name as registered in bank passbook"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
+                <span className="text-xs text-slate-400 mt-1 block">
                   Must match banking records to avoid Razorpay transfer rejection.
                 </span>
               </div>
@@ -2325,20 +2325,20 @@ export default function StaffSalaryManagementView() {
                       value={payoutForm.bankName}
                       onChange={(e) => setPayoutForm({ ...payoutForm, bankName: e.target.value })}
                       placeholder="e.g. State Bank of India, HDFC Bank"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
                     />
 
                     {/* Quick Select Chips */}
                     <div className="flex items-center gap-1.5 flex-wrap mt-2">
-                      <span className="text-[10px] text-slate-400 font-semibold mr-1">Top Banks:</span>
+                      <span className="text-xs text-slate-400 font-semibold mr-1">Top Banks:</span>
                       {["State Bank of India", "HDFC Bank", "ICICI Bank", "Punjab National Bank", "Bank of Baroda", "Axis Bank"].map((bank) => (
                         <button
                           key={bank}
                           type="button"
                           onClick={() => setPayoutForm({ ...payoutForm, bankName: bank })}
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-md text-xs font-bold border transition-all cursor-pointer ${
                             payoutForm.bankName === bank
-                              ? "bg-blue-600 text-white border-blue-600"
+                              ? "bg-brand-600 text-white border-brand-600"
                               : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
                           }`}
                         >
@@ -2355,7 +2355,7 @@ export default function StaffSalaryManagementView() {
                         Bank IFSC Code
                       </label>
                       {payoutForm.bankIfsc && (
-                        <span className={`text-[10px] font-bold flex items-center gap-1 ${
+                        <span className={`text-xs font-bold flex items-center gap-1 ${
                           /^[A-Z]{4}0[A-Z0-9]{6}$/.test(payoutForm.bankIfsc.trim().toUpperCase())
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-amber-500"
@@ -2378,7 +2378,7 @@ export default function StaffSalaryManagementView() {
                       value={payoutForm.bankIfsc}
                       onChange={(e) => setPayoutForm({ ...payoutForm, bankIfsc: e.target.value.toUpperCase() })}
                       placeholder="e.g. SBIN0000726"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold uppercase text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold uppercase text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
                     />
                   </div>
 
@@ -2392,7 +2392,7 @@ export default function StaffSalaryManagementView() {
                         <button
                           type="button"
                           onClick={() => setShowAccountNumbers(!showAccountNumbers)}
-                          className="text-[10px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-0.5 cursor-pointer"
+                          className="text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-0.5 cursor-pointer"
                         >
                           {showAccountNumbers ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                           <span>{showAccountNumbers ? "Hide" : "Show"}</span>
@@ -2404,7 +2404,7 @@ export default function StaffSalaryManagementView() {
                         value={payoutForm.bankAccount}
                         onChange={(e) => setPayoutForm({ ...payoutForm, bankAccount: e.target.value.replace(/\s+/g, "") })}
                         placeholder="Enter full account number"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
                       />
                     </div>
 
@@ -2414,7 +2414,7 @@ export default function StaffSalaryManagementView() {
                           Confirm Account Number
                         </label>
                         {payoutForm.confirmBankAccount && (
-                          <span className={`text-[10px] font-bold ${
+                          <span className={`text-xs font-bold ${
                             payoutForm.bankAccount === payoutForm.confirmBankAccount
                               ? "text-emerald-600 dark:text-emerald-400"
                               : "text-amber-500"
@@ -2429,7 +2429,7 @@ export default function StaffSalaryManagementView() {
                         value={payoutForm.confirmBankAccount}
                         onChange={(e) => setPayoutForm({ ...payoutForm, confirmBankAccount: e.target.value.replace(/\s+/g, "") })}
                         placeholder="Re-enter account number"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -2447,12 +2447,12 @@ export default function StaffSalaryManagementView() {
                       value={payoutForm.upiId}
                       onChange={(e) => setPayoutForm({ ...payoutForm, upiId: e.target.value.toLowerCase().trim() })}
                       placeholder="e.g. driver@oksbi or 9876543210@paytm"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
                     />
 
                     {/* Quick UPI Handles */}
                     <div className="flex items-center gap-1.5 flex-wrap mt-2">
-                      <span className="text-[10px] text-slate-400 font-semibold mr-1">Common Handles:</span>
+                      <span className="text-xs text-slate-400 font-semibold mr-1">Common Handles:</span>
                       {["@oksbi", "@okhdfcbank", "@paytm", "@ybl", "@axl"].map((handle) => (
                         <button
                           key={handle}
@@ -2461,7 +2461,7 @@ export default function StaffSalaryManagementView() {
                             const prefix = payoutForm.upiId.split("@")[0] || "staff";
                             setPayoutForm({ ...payoutForm, upiId: `${prefix}${handle}` });
                           }}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                         >
                           {handle}
                         </button>
@@ -2473,7 +2473,7 @@ export default function StaffSalaryManagementView() {
 
               {/* Action Buttons */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                <span className="text-[10px] text-slate-400 flex items-center gap-1 font-mono">
+                <span className="text-xs text-slate-400 flex items-center gap-1 font-mono">
                   <Lock className="w-3 h-3 text-emerald-500" />
                   <span>Hardware Sealed</span>
                 </span>
@@ -2489,7 +2489,7 @@ export default function StaffSalaryManagementView() {
                   <button
                     type="submit"
                     disabled={isSavingPayout}
-                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md cursor-pointer disabled:opacity-50 transition-all flex items-center gap-2 active:scale-95"
+                    className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black shadow-md cursor-pointer disabled:opacity-50 transition-all flex items-center gap-2 active:scale-95"
                   >
                     {isSavingPayout ? (
                       <>
@@ -2645,7 +2645,7 @@ export default function StaffSalaryManagementView() {
           <div className="w-full max-w-md p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
-                <Send className="w-4 h-4 text-blue-600" />
+                <Send className="w-4 h-4 text-brand-600" />
                 <span>Execute RazorpayX Salary Payout</span>
               </h3>
               <button
@@ -2678,11 +2678,11 @@ export default function StaffSalaryManagementView() {
               )}
               <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 text-sm font-black text-slate-900 dark:text-white">
                 <span>Net Transfer Amount:</span>
-                <span className="font-mono text-blue-600 dark:text-blue-400">
+                <span className="font-mono text-brand-600 dark:text-brand-400">
                   ₹{singleDisburseModalStaff.netPayable.toLocaleString("en-IN")}
                 </span>
               </div>
-              <div className="flex justify-between text-[11px] text-slate-500 pt-1">
+              <div className="flex justify-between text-xs text-slate-500 pt-1">
                 <span>Destination:</span>
                 <span className="font-mono">
                   {singleDisburseModalStaff.payoutMethod === "UPI"
@@ -2704,7 +2704,7 @@ export default function StaffSalaryManagementView() {
                 type="button"
                 disabled={isProcessingDisburse}
                 onClick={handleExecuteSingleDisburse}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 {isProcessingDisburse ? (
                   <>
@@ -2730,14 +2730,14 @@ export default function StaffSalaryManagementView() {
             {/* Payslip Header */}
             <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-blue-600 text-white">
+                <div className="p-2.5 rounded-xl bg-brand-600 text-white">
                   <Banknote className="w-6 h-6" />
                 </div>
                 <div>
                   <h3 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-wider">
                     Graphic Era Hill University
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     Campus Fleet Transit Department • Official Salary Advice
                   </p>
                 </div>
@@ -2754,21 +2754,21 @@ export default function StaffSalaryManagementView() {
             {/* Employee Details Grid */}
             <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/60">
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Employee Name</span>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Employee Name</span>
                 <span className="font-black text-slate-900 dark:text-white">{payslipModalData.staff.fullName}</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Employee Code</span>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Employee Code</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">{payslipModalData.staff.employeeCode}</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Designation</span>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Designation</span>
                 <span className="capitalize font-bold text-slate-700 dark:text-slate-300">
                   {payslipModalData.staff.role.replace("_", " ")}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Payment Mode</span>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Payment Mode</span>
                 <span className="font-mono text-slate-700 dark:text-slate-300">
                   {payslipModalData.staff.payoutMethod === "UPI" ? "UPI VPA" : "Direct Bank IMPS"}
                 </span>
@@ -2800,7 +2800,7 @@ export default function StaffSalaryManagementView() {
 
               <div className="flex justify-between pt-2 text-sm font-black text-slate-900 dark:text-white">
                 <span>Net Disbursed Amount:</span>
-                <span className="font-mono text-blue-600 dark:text-blue-400">
+                <span className="font-mono text-brand-600 dark:text-brand-400">
                   ₹{payslipModalData.staff.netPayable.toLocaleString("en-IN")}
                 </span>
               </div>
@@ -2808,7 +2808,7 @@ export default function StaffSalaryManagementView() {
 
             {/* Transaction Stamp */}
             {payslipModalData.transaction && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-[11px] space-y-1">
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs space-y-1">
                 <div className="flex justify-between font-bold">
                   <span>Razorpay Reference:</span>
                   <span className="font-mono">{payslipModalData.transaction.payout_ref}</span>
@@ -2832,7 +2832,7 @@ export default function StaffSalaryManagementView() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print Salary Slip</span>
@@ -2905,16 +2905,16 @@ function RoleBenchmarkCard({
 
   const getRoleIcon = (role: string) => {
     if (role === "driver") return <Bus className="w-5 h-5 text-amber-500" />;
-    if (role === "conductor") return <Award className="w-5 h-5 text-indigo-500" />;
+    if (role === "conductor") return <Award className="w-5 h-5 text-brand-500" />;
     if (role === "transport_manager") return <Building2 className="w-5 h-5 text-purple-500" />;
-    return <Shield className="w-5 h-5 text-blue-500" />;
+    return <Shield className="w-5 h-5 text-brand-500" />;
   };
 
   const getRoleBg = (role: string) => {
     if (role === "driver") return "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20";
-    if (role === "conductor") return "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20";
+    if (role === "conductor") return "bg-brand-500/10 text-brand-700 dark:text-brand-300 border-brand-500/20";
     if (role === "transport_manager") return "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20";
-    return "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20";
+    return "bg-brand-500/10 text-brand-700 dark:text-brand-300 border-brand-500/20";
   };
 
   return (
@@ -2931,7 +2931,7 @@ function RoleBenchmarkCard({
                 <h3 className="font-black text-slate-900 dark:text-white capitalize text-base">
                   {rd.role.replace("_", " ")} Baseline
                 </h3>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${getRoleBg(rd.role)}`}>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider border ${getRoleBg(rd.role)}`}>
                   {rd.role.replace("_", " ")}
                 </span>
               </div>
@@ -2948,13 +2948,13 @@ function RoleBenchmarkCard({
         {/* Commitment KPI Strip */}
         <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 text-xs">
           <div>
-            <span className="text-[10px] font-bold uppercase text-slate-400">Active Workforce</span>
+            <span className="text-xs font-bold uppercase text-slate-400">Active Workforce</span>
             <div className="font-black text-slate-900 dark:text-white text-sm">
               {assignedStaff.length} Personnel
             </div>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-slate-400">Monthly Commitment</span>
+            <span className="text-xs font-bold uppercase text-slate-400">Monthly Commitment</span>
             <div className="font-mono font-black text-slate-900 dark:text-white text-sm">
               ₹{totalMonthlyCommitment.toLocaleString("en-IN")}/mo
             </div>
@@ -2968,7 +2968,7 @@ function RoleBenchmarkCard({
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>{outOfSyncStaff.length} staff currently on legacy rate (₹{outOfSyncStaff[0].baseSalary.toLocaleString("en-IN")})</span>
             </div>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">
+            <p className="text-xs text-amber-800 dark:text-amber-300">
               {outOfSyncStaff.length} staff member(s) have base salaries that do not match this updated benchmark.
             </p>
             <button
@@ -2992,7 +2992,7 @@ function RoleBenchmarkCard({
         <form onSubmit={handleSave} className="space-y-4 pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1.5">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">
                 Base Salary (₹)
               </label>
               <div className="relative">
@@ -3005,20 +3005,20 @@ function RoleBenchmarkCard({
                   step="500"
                   value={baseSalary}
                   onChange={(e) => setBaseSalary(Number(e.target.value))}
-                  className="w-full pl-7 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-7 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="20000"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1.5">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">
                 Default Cycle
               </label>
               <select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option value="MONTHLY">Monthly</option>
                 <option value="WEEKLY">Weekly</option>
@@ -3033,13 +3033,13 @@ function RoleBenchmarkCard({
               type="checkbox"
               checked={applyToExistingStaff}
               onChange={(e) => setApplyToExistingStaff(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
             />
             <div className="text-xs">
               <span className="font-bold text-slate-900 dark:text-white">
                 Automatically update all {assignedStaff.length} active {rd.role.replace("_", " ")}s
               </span>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Applies ₹{baseSalary.toLocaleString("en-IN")} base pay to existing records in the database immediately upon saving.
               </p>
             </div>
@@ -3048,7 +3048,7 @@ function RoleBenchmarkCard({
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {isSaving ? (
               <>

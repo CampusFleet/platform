@@ -201,7 +201,7 @@ export default function TransportAdminShiftsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-brand-100 dark:bg-brand-950/80 text-brand-600 dark:text-brand-400 flex items-center justify-center shadow-xs">
               <Clock className="w-5 h-5" />
             </div>
             <div>
@@ -209,7 +209,7 @@ export default function TransportAdminShiftsView({
                 <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
                   Transit Shift Master
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300">
                   {shifts.length} Configured
                 </span>
               </div>
@@ -225,12 +225,12 @@ export default function TransportAdminShiftsView({
             href="/transport-admin/trips"
             className="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 text-gray-700 dark:text-gray-200 text-xs font-bold rounded-2xl flex items-center gap-2 shadow-xs transition-all"
           >
-            <Navigation className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <Navigation className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
             <span>Go to Trips & Dispatches →</span>
           </Link>
           <button
             onClick={handleOpenNewForm}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-2xl flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all"
+            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-black rounded-2xl flex items-center gap-2 shadow-lg shadow-brand-600/25 transition-all"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Create Shift</span>
@@ -241,11 +241,11 @@ export default function TransportAdminShiftsView({
       {/* KPI Overview Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
             <Layers className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Shifts</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Total Shifts</div>
             <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">{stats.total}</div>
           </div>
         </div>
@@ -255,7 +255,7 @@ export default function TransportAdminShiftsView({
             <Home className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Home → Campus</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Home → Campus</div>
             <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">{stats.morning}</div>
           </div>
         </div>
@@ -265,7 +265,7 @@ export default function TransportAdminShiftsView({
             <Building2 className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Campus → Home</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Campus → Home</div>
             <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">{stats.evening}</div>
           </div>
         </div>
@@ -275,7 +275,7 @@ export default function TransportAdminShiftsView({
             <Shuffle className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Inter-Campus & Special</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Inter-Campus & Special</div>
             <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">{stats.special}</div>
           </div>
         </div>
@@ -339,7 +339,7 @@ export default function TransportAdminShiftsView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search shifts by name or time..."
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none focus:border-blue-500 font-bold"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none focus:border-brand-500 font-bold"
             />
           </div>
         </div>
@@ -348,7 +348,7 @@ export default function TransportAdminShiftsView({
       {/* Shifts Card Grid */}
       {filteredShifts.length === 0 ? (
         <div className="bg-white dark:bg-gray-900 rounded-3xl p-12 text-center border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 mx-auto flex items-center justify-center font-bold">
+          <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 mx-auto flex items-center justify-center font-bold">
             <Clock className="w-6 h-6" />
           </div>
           <h3 className="text-base font-black text-gray-900 dark:text-white">No Transit Shifts Found</h3>
@@ -357,7 +357,7 @@ export default function TransportAdminShiftsView({
           </p>
           <button
             onClick={handleOpenNewForm}
-            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-2xl shadow-md transition-all cursor-pointer"
+            className="px-4 py-2.5 bg-brand-600 hover:bg-brand-500 text-white font-black text-xs rounded-2xl shadow-md transition-all cursor-pointer"
           >
             + Create New Shift
           </button>
@@ -377,13 +377,13 @@ export default function TransportAdminShiftsView({
             return (
               <div
                 key={sh.id}
-                className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-xl hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 flex flex-col justify-between group"
+                className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-xl hover:border-brand-400 dark:hover:border-brand-600 transition-all duration-300 flex flex-col justify-between group"
               >
                 <div className="space-y-4">
                   {/* Top Badges */}
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${dirColor}`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${dirColor}`}
                     >
                       {dir === "HOME_TO_CAMPUS" && <Home className="w-3 h-3" />}
                       {dir === "CAMPUS_TO_HOME" && <Building2 className="w-3 h-3" />}
@@ -397,18 +397,18 @@ export default function TransportAdminShiftsView({
                       </span>
                     </span>
 
-                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                    <span className="text-xs font-black uppercase px-2.5 py-1 rounded-full bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
                       {sh.shiftType}
                     </span>
                   </div>
 
                   {/* Shift Title & Special Pill */}
                   <div>
-                    <h3 className="text-lg font-black text-gray-900 dark:text-white leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <h3 className="text-lg font-black text-gray-900 dark:text-white leading-tight group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                       {sh.name}
                     </h3>
                     {sh.isSpecial && (
-                      <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300 border border-yellow-300/60 dark:border-yellow-700/60">
+                      <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300 border border-yellow-300/60 dark:border-yellow-700/60">
                         <GraduationCap className="w-3 h-3" />
                         <span>Special / Restricted Facility</span>
                       </span>
@@ -417,11 +417,11 @@ export default function TransportAdminShiftsView({
 
                   {/* Operating Window */}
                   <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    <div className="text-xs font-bold uppercase tracking-wider text-gray-400">
                       Departure Window
                     </div>
                     <div className="flex items-center gap-2 text-base font-black font-mono text-gray-900 dark:text-white">
-                      <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <Clock className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                       <span>{formatTime(sh.startTime)}</span>
                       <span className="text-gray-400 font-normal">→</span>
                       <span>{formatTime(sh.endTime)}</span>
@@ -431,15 +431,15 @@ export default function TransportAdminShiftsView({
                   {/* Cutoff & Dispatches Meta */}
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="p-2.5 rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800">
-                      <div className="text-[10px] uppercase font-bold text-gray-400">Booking Cutoff</div>
+                      <div className="text-xs uppercase font-bold text-gray-400">Booking Cutoff</div>
                       <div className="font-bold text-gray-800 dark:text-gray-200 mt-0.5">
                         {sh.bookingCutoffMins} mins prior
                       </div>
                     </div>
 
                     <div className="p-2.5 rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800">
-                      <div className="text-[10px] uppercase font-bold text-gray-400">Active Dispatches</div>
-                      <div className="font-bold text-blue-600 dark:text-blue-400 mt-0.5 flex items-center gap-1">
+                      <div className="text-xs uppercase font-bold text-gray-400">Active Dispatches</div>
+                      <div className="font-bold text-brand-600 dark:text-brand-400 mt-0.5 flex items-center gap-1">
                         <span>{assignedTrips} Trips</span>
                       </div>
                     </div>
@@ -450,7 +450,7 @@ export default function TransportAdminShiftsView({
                 <div className="pt-4 mt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
                   <Link
                     href={`/transport-admin/trips?shiftId=${encodeURIComponent(sh.id)}`}
-                    className="flex-1 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 text-xs font-black rounded-xl text-center transition-all flex items-center justify-center gap-1.5"
+                    className="flex-1 py-2 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/60 dark:hover:bg-brand-900 text-brand-700 dark:text-brand-300 text-xs font-black rounded-xl text-center transition-all flex items-center justify-center gap-1.5"
                     title="View and schedule trips for this shift"
                   >
                     <Navigation className="w-3.5 h-3.5" />
@@ -459,7 +459,7 @@ export default function TransportAdminShiftsView({
 
                   <button
                     onClick={() => handleOpenEditForm(sh)}
-                    className="p-2 rounded-xl text-gray-600 dark:text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-gray-800 transition-all cursor-pointer"
+                    className="p-2 rounded-xl text-gray-600 dark:text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-gray-800 transition-all cursor-pointer"
                     title="Edit Shift"
                   >
                     <Edit2 className="w-4 h-4" />
@@ -489,7 +489,7 @@ export default function TransportAdminShiftsView({
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold">
                   <Clock className="w-5 h-5" />
                 </div>
                 <div>
@@ -525,7 +525,7 @@ export default function TransportAdminShiftsView({
                 placeholder="e.g. Morning Inbound Peak (Pick-Up)"
                 value={editingShift.name || ""}
                 onChange={(e) => setEditingShift((prev) => ({ ...(prev || {}), name: e.target.value }))}
-                className="w-full p-3 text-xs font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-blue-500"
+                className="w-full p-3 text-xs font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-brand-500"
               />
             </div>
 
@@ -560,7 +560,7 @@ export default function TransportAdminShiftsView({
                       }
                       className={`p-3 rounded-2xl border text-left flex flex-col gap-1 transition-all cursor-pointer ${
                         isSelected
-                          ? "bg-blue-50 dark:bg-blue-950/60 border-blue-600 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/20"
+                          ? "bg-brand-50 dark:bg-brand-950/60 border-brand-600 text-brand-900 dark:text-brand-200 ring-2 ring-brand-500/20"
                           : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300"
                       }`}
                     >
@@ -568,7 +568,7 @@ export default function TransportAdminShiftsView({
                         <Icon className="w-3.5 h-3.5" />
                         <span>{item.label}</span>
                       </div>
-                      <span className="text-[10px] text-gray-400 font-medium">{item.desc}</span>
+                      <span className="text-xs text-gray-400 font-medium">{item.desc}</span>
                     </button>
                   );
                 })}
@@ -604,7 +604,7 @@ export default function TransportAdminShiftsView({
                 <label className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   4. Departure Window Time *
                 </label>
-                <span className="text-[10px] text-gray-400">
+                <span className="text-xs text-gray-400">
                   Quick Presets:{" "}
                   {TIME_PRESETS[editingShift.direction || "HOME_TO_CAMPUS"]?.slice(0, 4).map((preset) => (
                     <button
@@ -617,7 +617,7 @@ export default function TransportAdminShiftsView({
                           endTime: `${(parseInt(preset.split(":")[0]) + 1).toString().padStart(2, "0")}:${preset.split(":")[1]}`,
                         }))
                       }
-                      className="ml-1 text-blue-600 hover:underline font-mono font-bold"
+                      className="ml-1 text-brand-600 hover:underline font-mono font-bold"
                     >
                       {preset}
                     </button>
@@ -627,24 +627,24 @@ export default function TransportAdminShiftsView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-gray-400">Start Time</span>
+                  <span className="text-xs font-bold uppercase text-gray-400">Start Time</span>
                   <input
                     type="time"
                     required
                     value={editingShift.startTime || "07:30"}
                     onChange={(e) => setEditingShift((prev) => ({ ...(prev || {}), startTime: e.target.value }))}
-                    className="w-full p-2.5 text-xs font-mono font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-blue-500"
+                    className="w-full p-2.5 text-xs font-mono font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-brand-500"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-gray-400">End Time</span>
+                  <span className="text-xs font-bold uppercase text-gray-400">End Time</span>
                   <input
                     type="time"
                     required
                     value={editingShift.endTime || "08:45"}
                     onChange={(e) => setEditingShift((prev) => ({ ...(prev || {}), endTime: e.target.value }))}
-                    className="w-full p-2.5 text-xs font-mono font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-blue-500"
+                    className="w-full p-2.5 text-xs font-mono font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-brand-500"
                   />
                 </div>
               </div>
@@ -657,7 +657,7 @@ export default function TransportAdminShiftsView({
                   <div className="text-xs font-bold text-gray-800 dark:text-gray-200">
                     Final Boarding Chart
                   </div>
-                  <div className="text-[10px] text-gray-400">
+                  <div className="text-xs text-gray-400">
                     Minutes before departure when the chart is locked. Unconfirmed seats (students absent on the morning bus) are released then.
                   </div>
                 </div>
@@ -683,7 +683,7 @@ export default function TransportAdminShiftsView({
                     <GraduationCap className="w-4 h-4 text-yellow-600" />
                     <span>Special / Restricted Facility</span>
                   </div>
-                  <div className="text-[10px] text-gray-400">
+                  <div className="text-xs text-gray-400">
                     Only students explicitly allocated by admin can view and book this shift.
                   </div>
                 </div>
@@ -692,7 +692,7 @@ export default function TransportAdminShiftsView({
                   type="checkbox"
                   checked={Boolean(editingShift.isSpecial)}
                   onChange={(e) => setEditingShift((prev) => ({ ...(prev || {}), isSpecial: e.target.checked }))}
-                  className="w-5 h-5 rounded text-blue-600"
+                  className="w-5 h-5 rounded text-brand-600"
                 />
               </div>
             </div>
@@ -712,7 +712,7 @@ export default function TransportAdminShiftsView({
               <button
                 type="submit"
                 disabled={isSaving || !editingShift.name}
-                className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-2xl text-xs font-black shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 py-3 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-2xl text-xs font-black shadow-lg shadow-brand-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isSaving ? (
                   <span>Saving Shift...</span>

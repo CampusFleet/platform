@@ -86,7 +86,7 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
     <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-          <Camera className="w-5 h-5 text-blue-600" /> Door cameras &amp; readers
+          <Camera className="w-5 h-5 text-brand-600" /> Door cameras &amp; readers
         </h2>
         <button type="button" onClick={load} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700" title="Refresh">
           <RefreshCw className="w-4 h-4" />
@@ -107,7 +107,7 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
           <option value="ESP32_RFID:BOTH">ESP32 RFID reader</option>
         </select>
         <button type="button" disabled={busy || !mac || !busId} onClick={() => pair()}
-          className="px-3 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold disabled:opacity-50">
+          className="px-3 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold disabled:opacity-50">
           Pair device
         </button>
       </div>
@@ -134,7 +134,7 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {devices.map((d) => (
               <tr key={d.id} className={d.revoked_at ? "opacity-50" : ""}>
-                <td className="py-2 font-mono">{d.device_mac}<div className="text-[10px] text-slate-400">{d.kind} · key v{d.key_version} {d.firmware_version ? `· fw ${d.firmware_version}` : ""}</div></td>
+                <td className="py-2 font-mono">{d.device_mac}<div className="text-xs text-slate-400">{d.kind} · key v{d.key_version} {d.firmware_version ? `· fw ${d.firmware_version}` : ""}</div></td>
                 <td>{d.busNumber ? `Bus ${d.busNumber}` : "—"}</td>
                 <td>{d.door}</td>
                 <td>

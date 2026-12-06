@@ -225,7 +225,7 @@ export function WhereIsMyBusFlowchart({
       </div>
 
       {/* ── Table Header (Arrival | Station | Departure) ── */}
-      <div className="grid grid-cols-12 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 text-[11px] uppercase tracking-wider font-semibold text-gray-500 dark:text-gray-400 px-3 sm:px-6 py-2.5">
+      <div className="grid grid-cols-12 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 text-xs uppercase tracking-wider font-semibold text-gray-500 dark:text-gray-400 px-3 sm:px-6 py-2.5">
         <div className="col-span-3 text-left">Arrival</div>
         <div className="col-span-6 text-center sm:text-left sm:pl-8">Station & Milestones</div>
         <div className="col-span-3 text-right">Departure</div>
@@ -261,19 +261,19 @@ export function WhereIsMyBusFlowchart({
             <React.Fragment key={rs.stopId || rs.stop?.id || idx}>
               {/* If bus is moving between previous stop and this current stop, show live bus marker */}
               {isCurrent && !isFirst && (
-                <div className="relative my-2 py-2.5 px-3 sm:px-4 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-900/60 text-blue-900 dark:text-blue-100 flex items-center justify-between">
+                <div className="relative my-2 py-2.5 px-3 sm:px-4 bg-brand-50 dark:bg-brand-950/30 rounded-lg border border-brand-200 dark:border-brand-900/60 text-brand-900 dark:text-brand-100 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm">
+                    <div className="w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-sm">
                       <BusFront className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-blue-900 dark:text-blue-100 flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono text-[10px] font-bold">
+                      <div className="text-xs font-semibold text-brand-900 dark:text-brand-100 flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 font-mono text-xs font-bold">
                           LIVE
                         </span>
                         <span>Approaching {rs.stop?.name || "Next Stop"}</span>
                       </div>
-                      <p className="text-[11px] text-blue-700 dark:text-blue-300 mt-0.5">
+                      <p className="text-xs text-brand-700 dark:text-brand-300 mt-0.5">
                         Speed: <strong>{liveSpeed} km/h</strong> • {isDelayed ? `${delayMinutes}m delay` : "On time"}
                       </p>
                     </div>
@@ -285,7 +285,7 @@ export function WhereIsMyBusFlowchart({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="px-2.5 py-1 rounded-md bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-700 text-[11px] font-medium transition-colors flex items-center gap-1.5"
+                      className="px-2.5 py-1 rounded-md bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-700 text-xs font-medium transition-colors flex items-center gap-1.5"
                       title="Open driver's live GPS coordinates in Google Maps"
                     >
                       <svg className="w-3 h-3 text-red-500 shrink-0" viewBox="0 0 24 24" fill="currentColor">
@@ -310,7 +310,7 @@ export function WhereIsMyBusFlowchart({
               >
                 {/* Left Column: Arrival Time */}
                 <div className="col-span-3 text-left space-y-0.5">
-                  <div className="text-[11px] font-mono text-gray-400">
+                  <div className="text-xs font-mono text-gray-400">
                     {isFirst ? "Origin" : scheduledArrival}
                   </div>
                   {!isFirst && (
@@ -321,7 +321,7 @@ export function WhereIsMyBusFlowchart({
                     >
                       {liveArrival}
                       {isDelayed && (
-                        <span className="text-[10px] ml-1 block sm:inline font-sans font-normal">
+                        <span className="text-xs ml-1 block sm:inline font-sans font-normal">
                           (+{delayMinutes}m)
                         </span>
                       )}
@@ -351,7 +351,7 @@ export function WhereIsMyBusFlowchart({
                           <CheckCircle2 className="w-3 h-3" />
                         </div>
                       ) : isCurrent ? (
-                        <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm">
+                        <div className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-sm">
                           <span className="text-xs font-bold">{idx + 1}</span>
                         </div>
                       ) : isSelected ? (
@@ -363,7 +363,7 @@ export function WhereIsMyBusFlowchart({
                           <Flag className="w-2.5 h-2.5 text-gray-500 dark:text-gray-400" />
                         </div>
                       ) : (
-                        <div className="w-5 h-5 rounded-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 flex items-center justify-center text-[10px] font-medium text-gray-500">
+                        <div className="w-5 h-5 rounded-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 flex items-center justify-center text-xs font-medium text-gray-500">
                           {idx + 1}
                         </div>
                       )}
@@ -396,18 +396,18 @@ export function WhereIsMyBusFlowchart({
                         {rs.stop?.name || `Station ${idx + 1}`}
                       </h4>
                       {isLast && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
+                        <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
                           Campus
                         </span>
                       )}
                       {isSelected && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800 flex items-center gap-1">
+                        <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800 flex items-center gap-1">
                           <Sparkles className="w-2.5 h-2.5" /> Your Stop
                         </span>
                       )}
                     </div>
 
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-0.5 flex-wrap">
+                    <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-0.5 flex-wrap">
                       <span className="font-mono">{distanceKm} km</span>
                       <span>•</span>
                       <span className="truncate max-w-[130px] sm:max-w-[200px]">
@@ -417,7 +417,7 @@ export function WhereIsMyBusFlowchart({
 
                     {/* Specific alert for student pickup */}
                     {isSelected && !isPassed && (
-                      <div className="mt-1.5 p-2 rounded-md bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 text-[11px] text-green-800 dark:text-green-300 font-medium flex items-center gap-2">
+                      <div className="mt-1.5 p-2 rounded-md bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 text-xs text-green-800 dark:text-green-300 font-medium flex items-center gap-2">
                         <Clock className="w-3 h-3 text-green-600 dark:text-green-400 shrink-0" />
                         <span>
                           Arriving in ~{Math.max(1, (idx - currentIndex) * 8 + delayMinutes)} mins ({idx - currentIndex} stops away)
@@ -429,7 +429,7 @@ export function WhereIsMyBusFlowchart({
 
                 {/* Right Column: Departure Time */}
                 <div className="col-span-3 text-right space-y-0.5">
-                  <div className="text-[11px] font-mono text-gray-400">
+                  <div className="text-xs font-mono text-gray-400">
                     {isLast ? "End" : scheduledDeparture}
                   </div>
                   {!isLast && (
@@ -457,7 +457,7 @@ export function WhereIsMyBusFlowchart({
               <span className="font-bold text-base font-mono text-gray-900 dark:text-white leading-none block">
                 {liveSpeed}
               </span>
-              <span className="text-[9px] uppercase font-medium text-gray-400">
+              <span className="text-xs uppercase font-medium text-gray-400">
                 km/h
               </span>
             </div>
@@ -472,7 +472,7 @@ export function WhereIsMyBusFlowchart({
                   : "Arrived at Destination"}
               </span>
             </div>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mt-0.5 font-mono">
+            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mt-0.5 font-mono">
               <ShieldCheck className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
               <span>Updated {lastRefreshedAt.toLocaleTimeString()}</span>
             </p>

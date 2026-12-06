@@ -162,7 +162,7 @@ export function getShiftOperationalStatus(
     return {
       status: "IN_TRANSIT",
       label: "Shift In Transit",
-      badgeColor: "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300",
+      badgeColor: "bg-brand-100 text-brand-700 dark:bg-brand-950/80 dark:text-brand-300",
       minutesToDeparture,
       minutesToCutoff,
       isBookingOpen: false,
@@ -205,7 +205,7 @@ export function getShiftOperationalStatus(
   return {
     status: "UPCOMING",
     label: "Scheduled / Upcoming",
-    badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300",
+    badgeColor: "bg-brand-100 text-brand-800 dark:bg-brand-950/80 dark:text-brand-300",
     minutesToDeparture,
     minutesToCutoff,
     isBookingOpen: true,
@@ -337,7 +337,7 @@ export function getTripLiveStatus(
       delayMins: delay,
       badgeClass: delay > 5
         ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-950/80 dark:text-yellow-300"
-        : "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300",
+        : "bg-brand-100 text-brand-800 dark:bg-brand-950/80 dark:text-brand-300",
     };
   }
 

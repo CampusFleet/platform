@@ -107,7 +107,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
                 <button
                   type="button"
                   onClick={() => open(b)}
-                  className="w-full text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-blue-400 transition-colors min-w-0"
+                  className="w-full text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-400 transition-colors min-w-0"
                 >
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="min-w-0">
@@ -118,14 +118,14 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
                   </div>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
                     <div className="min-w-0">
-                      <dt className="text-[11px] text-gray-500">Driver</dt>
+                      <dt className="text-xs text-gray-500">Driver</dt>
                       <dd className={d ? "font-semibold truncate" : "text-rose-600 font-semibold"}>{d?.name || "Not assigned"}</dd>
-                      {d && <dd className={d.loginEmail ? "text-[11px] text-gray-500 truncate" : "text-[11px] text-amber-600 font-semibold"}>{d.loginEmail || "No login linked"}</dd>}
+                      {d && <dd className={d.loginEmail ? "text-xs text-gray-500 truncate" : "text-xs text-amber-600 font-semibold"}>{d.loginEmail || "No login linked"}</dd>}
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-[11px] text-gray-500">Conductor</dt>
+                      <dt className="text-xs text-gray-500">Conductor</dt>
                       <dd className={c ? "font-semibold truncate" : "text-rose-600 font-semibold"}>{c?.name || "Not assigned"}</dd>
-                      {c && <dd className={c.loginEmail ? "text-[11px] text-gray-500 truncate" : "text-[11px] text-amber-600 font-semibold"}>{c.loginEmail || "No login linked"}</dd>}
+                      {c && <dd className={c.loginEmail ? "text-xs text-gray-500 truncate" : "text-xs text-amber-600 font-semibold"}>{c.loginEmail || "No login linked"}</dd>}
                     </div>
                   </dl>
                 </button>
@@ -199,7 +199,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
             ))}
 
             <label className="flex items-start gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-zinc-800 cursor-pointer">
-              <input type="checkbox" checked={applyToday} onChange={(e) => setApplyToday(e.target.checked)} className="mt-0.5 w-4 h-4 accent-blue-600 shrink-0" />
+              <input type="checkbox" checked={applyToday} onChange={(e) => setApplyToday(e.target.checked)} className="mt-0.5 w-4 h-4 accent-brand-600 shrink-0" />
               <span className="text-sm">
                 <span className="font-bold">Also change today&apos;s runs</span>
                 <span className="block text-xs text-gray-500">

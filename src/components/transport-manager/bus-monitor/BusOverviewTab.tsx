@@ -138,7 +138,7 @@ export function BusOverviewTab({
             <form onSubmit={handleSave} className="space-y-3 pt-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">MDVR Device ID *</span>
+                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">MDVR Device ID *</span>
                   <input
                     required
                     value={deviceIdNo}
@@ -148,7 +148,7 @@ export function BusOverviewTab({
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">Plate Number</span>
+                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Plate Number</span>
                   <input
                     value={plateNo}
                     onChange={(e) => setPlateNo(e.target.value)}
@@ -157,7 +157,7 @@ export function BusOverviewTab({
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">Server1 (CMSV6)</span>
+                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Server1 (CMSV6)</span>
                   <input
                     value={server1Host}
                     onChange={(e) => setServer1Host(e.target.value)}
@@ -166,7 +166,7 @@ export function BusOverviewTab({
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">Server2 (JT808 Bridge)</span>
+                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Server2 (JT808 Bridge)</span>
                   <input
                     value={server2Host}
                     onChange={(e) => setServer2Host(e.target.value)}
@@ -175,7 +175,7 @@ export function BusOverviewTab({
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">CMSV6 Portal URL</span>
+                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">CMSV6 Portal URL</span>
                   <input
                     value={cmsv6BaseUrl}
                     onChange={(e) => setCmsv6BaseUrl(e.target.value)}
@@ -184,7 +184,7 @@ export function BusOverviewTab({
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">Snapshot Interval (s)</span>
+                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Snapshot Interval (s)</span>
                   <input
                     type="number"
                     min={30}
@@ -197,7 +197,7 @@ export function BusOverviewTab({
               </div>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">Live 720p Stream URL (HLS / Embed)</span>
+                <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Live 720p Stream URL (HLS / Embed)</span>
                 <input
                   value={streamLiveUrl}
                   onChange={(e) => setStreamLiveUrl(e.target.value)}
@@ -216,15 +216,15 @@ export function BusOverviewTab({
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-[10px] font-bold uppercase text-gray-500">Server1 (CMSV6)</span>
+                  <span className="text-xs font-bold uppercase text-gray-500">Server1 (CMSV6)</span>
                   <p className="font-mono font-semibold truncate mt-0.5">{mdvr?.server1Host || "Not set"}</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-[10px] font-bold uppercase text-gray-500">Server2 (JT808)</span>
+                  <span className="text-xs font-bold uppercase text-gray-500">Server2 (JT808)</span>
                   <p className="font-mono font-semibold truncate mt-0.5">{mdvr?.server2Host || "Not set"}</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-[10px] font-bold uppercase text-gray-500">Voltage & 4G Signal</span>
+                  <span className="text-xs font-bold uppercase text-gray-500">Voltage & 4G Signal</span>
                   <p className="font-semibold mt-0.5 flex items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5 text-amber-500" />
                     {mdvr?.voltageV != null ? `${mdvr.voltageV.toFixed(1)}V` : "Not set"} ·{" "}
@@ -232,9 +232,9 @@ export function BusOverviewTab({
                   </p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-[10px] font-bold uppercase text-gray-500">SD Storage</span>
+                  <span className="text-xs font-bold uppercase text-gray-500">SD Storage</span>
                   <p className="font-semibold mt-0.5 flex items-center gap-1.5">
-                    <HardDrive className="w-3.5 h-3.5 text-blue-500" />
+                    <HardDrive className="w-3.5 h-3.5 text-brand-500" />
                     {mdvr?.sdUsedGb != null && mdvr?.sdTotalGb != null
                       ? `${mdvr.sdUsedGb.toFixed(1)} / ${mdvr.sdTotalGb.toFixed(1)} GB`
                       : "Not set"}
@@ -243,7 +243,7 @@ export function BusOverviewTab({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase text-gray-500">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase text-gray-500">
                   <span>Cameras (from the recorder)</span>
                   <span className="normal-case font-semibold">{healthAgeText(mdvr?.channelHealthAt ?? null)}</span>
                 </div>
@@ -251,7 +251,7 @@ export function BusOverviewTab({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {mdvr.channels.map((c) => (
                       <div key={c.id} className="p-2 rounded-xl border border-gray-200 dark:border-zinc-800 space-y-1 min-w-0">
-                        <div className="text-[10px] font-bold text-gray-500 truncate">
+                        <div className="text-xs font-bold text-gray-500 truncate">
                           {c.id} · {c.name}
                         </div>
                         <div className="flex flex-wrap items-center gap-1">
@@ -262,18 +262,18 @@ export function BusOverviewTab({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-gray-500">Link this bus&apos;s recorder on the Buses page to see its cameras.</p>
+                  <p className="text-xs text-gray-500">Link this bus&apos;s recorder on the Buses page to see its cameras.</p>
                 )}
               </div>
 
-              <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
+              <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                 <span>Firmware: {mdvr?.firmwareApp || "Not set"}</span>
                 <span>Snapshot every {mdvr?.snapshotIntervalS || 300}s</span>
               </div>
 
               {gateDevices.length > 0 && (
                 <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-gray-500">Paired Gate / MDVR Devices</span>
+                  <span className="text-xs font-bold uppercase text-gray-500">Paired Gate / MDVR Devices</span>
                   <div className="flex flex-wrap gap-1.5">
                     {gateDevices.map((d) => (
                       <Badge key={d.id} tone="blue">
@@ -332,14 +332,14 @@ export function BusOverviewTab({
           />
           <div className="grid grid-cols-2 gap-2 text-xs mb-3">
             <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-              <span className="text-[10px] font-bold uppercase text-gray-500">Driver</span>
+              <span className="text-xs font-bold uppercase text-gray-500">Driver</span>
               <p className="font-bold truncate mt-0.5">{crew.driverName || "Not set"}</p>
-              <p className="text-[11px] text-gray-500">{crew.driverPhone || "No phone"}</p>
+              <p className="text-xs text-gray-500">{crew.driverPhone || "No phone"}</p>
             </div>
             <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-              <span className="text-[10px] font-bold uppercase text-gray-500">Conductor</span>
+              <span className="text-xs font-bold uppercase text-gray-500">Conductor</span>
               <p className="font-bold truncate mt-0.5">{crew.conductorName || "Not set"}</p>
-              <p className="text-[11px] text-gray-500">{crew.conductorPhone || "No phone"}</p>
+              <p className="text-xs text-gray-500">{crew.conductorPhone || "No phone"}</p>
             </div>
           </div>
 
@@ -391,7 +391,7 @@ export function BusOverviewTab({
                     <p className="font-bold truncate">
                       {cap.matchedStudentName || (cap.outcome === "UNAUTHORIZED" ? "Unidentified person" : "No match")}
                     </p>
-                    <p className="text-[11px] text-gray-500 truncate">
+                    <p className="text-xs text-gray-500 truncate">
                       {formatTime(cap.capturedAt)} · Door {cap.door}
                       {cap.matchDistance != null ? ` · dist ${cap.matchDistance.toFixed(3)}` : ""}
                     </p>

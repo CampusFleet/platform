@@ -43,8 +43,8 @@ export function MapOverlays({
             aria-label="Locate me"
             className={`p-2.5 rounded-2xl shadow-xl border backdrop-blur-md transition-all flex items-center justify-center group ${
               userLocation
-                ? "bg-blue-600 text-white border-blue-400 ring-2 ring-blue-300 hover:bg-blue-700"
-                : "bg-white dark:bg-black text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                ? "bg-brand-600 text-white border-brand-400 ring-2 ring-brand-300 hover:bg-brand-700"
+                : "bg-white dark:bg-black text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-zinc-50 dark:hover:bg-zinc-900"
             }`}
           >
             <Crosshair className={`w-4 h-4 ${isLocating ? "animate-spin text-amber-400" : ""}`} />
@@ -57,7 +57,7 @@ export function MapOverlays({
             type="button"
             title={`Center on ${campusTerminalStop.name}`}
             aria-label="Center on Campus"
-            className="p-2.5 rounded-2xl shadow-xl border bg-white dark:bg-black text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-all flex items-center justify-center"
+            className="p-2.5 rounded-2xl shadow-xl border bg-white dark:bg-black text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-all flex items-center justify-center"
           >
             <Building2 className="w-4 h-4" />
           </button>
@@ -67,7 +67,7 @@ export function MapOverlays({
       {/* Floating GPS Location Status Toast */}
       {locationNotice && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-zinc-900/90 text-white text-xs font-bold shadow-2xl border border-zinc-700/80 backdrop-blur-md flex items-center gap-1.5 animate-in fade-in slide-in-from-top-2">
-          <Navigation className="w-3.5 h-3.5 text-blue-400" />
+          <Navigation className="w-3.5 h-3.5 text-brand-400" />
           <span>{locationNotice}</span>
         </div>
       )}
@@ -89,7 +89,7 @@ export function MapOverlays({
           </div>
           <span className="text-zinc-300 dark:text-zinc-700">•</span>
           <div className="flex items-center gap-1.5" title="Remaining route corridor to campus">
-            <span className="w-3.5 h-1.5 rounded-full bg-blue-600 inline-block"></span>
+            <span className="w-3.5 h-1.5 rounded-full bg-brand-600 inline-block"></span>
             <span>To Campus</span>
           </div>
           {campusTerminalStop && (
@@ -97,7 +97,7 @@ export function MapOverlays({
               <span className="text-zinc-300 dark:text-zinc-700">•</span>
               <div
                 onClick={onPanToCampus}
-                className="flex items-center gap-1 text-blue-600 dark:text-blue-400 cursor-pointer hover:underline"
+                className="flex items-center gap-1 text-brand-600 dark:text-brand-400 cursor-pointer hover:underline"
                 title={`Pan to ${campusTerminalStop.name}`}
               >
                 <span>🏛️</span>

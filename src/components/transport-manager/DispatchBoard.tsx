@@ -137,8 +137,8 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
       )}
       <p className="text-xs text-gray-500">
         Changes here apply to this run only. For a bus&apos;s regular driver, conductor or route, use{" "}
-        <a href="/transport-manager/crew" className="text-blue-600 font-semibold">Bus crew</a> and{" "}
-        <a href="/transport-manager/bus-routes" className="text-blue-600 font-semibold">Bus routes</a>.
+        <a href="/transport-manager/crew" className="text-brand-600 font-semibold">Bus crew</a> and{" "}
+        <a href="/transport-manager/bus-routes" className="text-brand-600 font-semibold">Bus routes</a>.
       </p>
       {visible.map(({ shift, runs }) => (
         <Card key={shift.id}>
@@ -176,7 +176,7 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
                   {[["Driver", d.driverId], ["Conductor", d.conductorId]].map(([label, id]) => {
                     const other = elsewhere(id, r.tripId);
                     return other.length ? (
-                      <p key={label} className="text-[11px] text-amber-700 dark:text-amber-400">
+                      <p key={label} className="text-xs text-amber-700 dark:text-amber-400">
                         {label} is also on {other.join(", ")} today.
                       </p>
                     ) : null;

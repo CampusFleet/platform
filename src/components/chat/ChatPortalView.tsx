@@ -75,21 +75,21 @@ import {
 const QUICK_REACTIONS = [
   { id: "like", emoji: "👍", label: "Thumbs Up", icon: ThumbsUp, color: "text-amber-500 hover:text-amber-600" },
   { id: "heart", emoji: "❤️", label: "Heart", icon: Heart, color: "text-rose-500 hover:text-rose-600 fill-rose-500" },
-  { id: "bus", emoji: "🚌", label: "Bus", icon: BusFront, color: "text-blue-500 hover:text-blue-600" },
+  { id: "bus", emoji: "🚌", label: "Bus", icon: BusFront, color: "text-brand-500 hover:text-brand-600" },
 ];
 
 function renderReactionBadgeIcon(emoji: string) {
   if (emoji === "👍") return <ThumbsUp className="w-3 h-3 text-amber-500 shrink-0" />;
   if (emoji === "❤️") return <Heart className="w-3 h-3 text-rose-500 fill-rose-500 shrink-0" />;
-  if (emoji === "🚌") return <BusFront className="w-3 h-3 text-blue-500 shrink-0" />;
+  if (emoji === "🚌") return <BusFront className="w-3 h-3 text-brand-500 shrink-0" />;
   return <span className="text-xs">{emoji}</span>;
 }
 
 const MENTION_ROLES = [
-  { tag: "@transportadmin", role: "transport_admin", label: "Transport Admin", icon: Shield, color: "text-blue-600 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800" },
+  { tag: "@transportadmin", role: "transport_admin", label: "Transport Admin", icon: Shield, color: "text-brand-600 bg-brand-50 dark:bg-brand-950/60 dark:text-brand-300 border-brand-200 dark:border-brand-800" },
   { tag: "@transportmanager", role: "transport_manager", label: "Transport Manager", icon: Compass, color: "text-amber-600 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800" },
   { tag: "@teacher", role: "teacher", label: "Class Faculty / Coordinator", icon: GraduationCap, color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" },
-  { tag: "@driver", role: "driver", label: "Bus Driver", icon: BusFront, color: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800" },
+  { tag: "@driver", role: "driver", label: "Bus Driver", icon: BusFront, color: "text-brand-600 bg-brand-50 dark:bg-brand-950/60 dark:text-brand-300 border-brand-200 dark:border-brand-800" },
   { tag: "@conductor", role: "conductor", label: "Bus Conductor", icon: Ticket, color: "text-pink-600 bg-pink-50 dark:bg-pink-950/60 dark:text-pink-300 border-pink-200 dark:border-pink-800" },
 ];
 
@@ -665,7 +665,7 @@ export function ChatPortalView() {
           return (
             <span
               key={idx}
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border ${roleMatch.color} mx-0.5`}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold border ${roleMatch.color} mx-0.5`}
             >
               <roleMatch.icon className="w-3 h-3" />
               <span>{roleMatch.tag}</span>
@@ -675,7 +675,7 @@ export function ChatPortalView() {
         return (
           <span
             key={idx}
-            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800 mx-0.5"
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-semibold bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-300 border border-brand-200 dark:border-brand-800 mx-0.5"
           >
             {part}
           </span>
@@ -768,7 +768,7 @@ export function ChatPortalView() {
                     placeholder="Search channels and messages..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-8 py-2 text-sm rounded-full bg-gray-100 dark:bg-gray-800/80 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 border border-transparent transition-all"
+                    className="w-full pl-9 pr-8 py-2 text-sm rounded-full bg-gray-100 dark:bg-gray-800/80 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-brand-500 border border-transparent transition-all"
                   />
                   {searchQuery && (
                     <button
@@ -801,10 +801,10 @@ export function ChatPortalView() {
                     >
                       <span>{label}</span>
                       {filter === "unread" && unreadTotal > 0 && (
-                        <span className={`ml-1.5 px-1.5 py-0.2 text-[10px] rounded-full font-bold ${
+                        <span className={`ml-1.5 px-1.5 py-0.2 text-xs rounded-full font-bold ${
                           isActive
                             ? "bg-white/20 text-white dark:bg-black/20 dark:text-gray-900"
-                            : "bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300"
+                            : "bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-300"
                         }`}>
                           {unreadTotal}
                         </span>
@@ -872,24 +872,24 @@ export function ChatPortalView() {
                               {conv.name}
                             </h3>
                             {conv.category === "bus" || conv.name.startsWith("Bus ") ? (
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex-shrink-0">
+                              <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex-shrink-0">
                                 Bus
                               </span>
                             ) : conv.category === "class" || conv.id.startsWith("class-") ? (
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex-shrink-0">
+                              <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 flex-shrink-0">
                                 Class
                               </span>
                             ) : conv.category === "campus" || conv.id.startsWith("campus-") ? (
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex-shrink-0">
+                              <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex-shrink-0">
                                 Campus
                               </span>
                             ) : conv.id === "campusfleet-main" ? (
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex-shrink-0">
+                              <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 flex-shrink-0">
                                 Main
                               </span>
                             ) : null}
                           </div>
-                          <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap flex-shrink-0 ml-1">
+                          <span className="text-xs text-gray-400 font-medium whitespace-nowrap flex-shrink-0 ml-1">
                             {formatTime(conv.lastMessage?.createdAt) || "Recent"}
                           </span>
                         </div>
@@ -903,7 +903,7 @@ export function ChatPortalView() {
                             {conv.lastMessage?.text || "No messages yet"}
                           </p>
                           {(conv.unreadCount || 0) > 0 && (
-                            <span className="w-4 h-4 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+                            <span className="w-4 h-4 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-bold flex items-center justify-center flex-shrink-0">
                               {conv.unreadCount}
                             </span>
                           )}
@@ -1024,7 +1024,7 @@ export function ChatPortalView() {
                   <button
                     type="button"
                     onClick={() => setIsDetailsOpen(true)}
-                    className="text-xs text-blue-600 dark:text-blue-400 font-medium hover:underline block text-left cursor-pointer"
+                    className="text-xs text-brand-600 dark:text-brand-400 font-medium hover:underline block text-left cursor-pointer"
                   >
                     details
                   </button>
@@ -1038,7 +1038,7 @@ export function ChatPortalView() {
                   onClick={() => setInChatSearchOpen(!inChatSearchOpen)}
                   className={`p-2 rounded-full transition-colors cursor-pointer ${
                     inChatSearchOpen
-                      ? "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400"
+                      ? "bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400"
                       : "text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800"
                   }`}
                   title="Search in conversation"
@@ -1081,7 +1081,7 @@ export function ChatPortalView() {
                     setInChatSearchOpen(false);
                     setInChatSearchQuery("");
                   }}
-                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline px-1 cursor-pointer"
+                  className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline px-1 cursor-pointer"
                 >
                   Done
                 </button>
@@ -1108,7 +1108,7 @@ export function ChatPortalView() {
             >
               {/* Day divider */}
               <div className="flex items-center justify-center my-2">
-                <span className="px-3 py-1 rounded-full text-[11px] font-semibold text-gray-500 bg-gray-200/60 dark:bg-gray-800 shadow-2xs">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold text-gray-500 bg-gray-200/60 dark:bg-gray-800 shadow-2xs">
                   {formatDateHeader(messages[0]?.createdAt)}
                 </span>
               </div>
@@ -1123,14 +1123,14 @@ export function ChatPortalView() {
                   >
                     {/* Sender Name above message (gray text, matching Screenshot 5) */}
                     {!isMe && (
-                      <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1 ml-1">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 ml-1">
                         {msg.senderName}
                       </span>
                     )}
 
                     {/* Chat Bubble */}
                     {editingMessageId === msg.id ? (
-                      <div className="p-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-blue-500 shadow-md max-w-[85%] sm:max-w-[75%] space-y-2">
+                      <div className="p-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-brand-500 shadow-md max-w-[85%] sm:max-w-[75%] space-y-2">
                         <textarea
                           rows={2}
                           value={editingMessageText}
@@ -1146,7 +1146,7 @@ export function ChatPortalView() {
                           </button>
                           <button
                             onClick={() => handleSaveEditMessage(msg.id)}
-                            className="px-2.5 py-0.5 bg-blue-600 text-white rounded text-xs font-semibold"
+                            className="px-2.5 py-0.5 bg-brand-600 text-white rounded text-xs font-semibold"
                           >
                             Save
                           </button>
@@ -1157,20 +1157,20 @@ export function ChatPortalView() {
                       <div
                         className={`w-full max-w-sm sm:max-w-md rounded-2xl p-4 shadow-sm border space-y-3 ${
                           isMe
-                            ? "bg-white dark:bg-gray-800 border-blue-200 dark:border-blue-900/60"
+                            ? "bg-white dark:bg-gray-800 border-brand-200 dark:border-brand-900/60"
                             : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
                         }`}
                       >
                         {/* Poll Header */}
                         <div className="flex items-start gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                          <div className="w-8 h-8 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0 mt-0.5">
                             <BarChart2 className="w-4 h-4" />
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-bold text-gray-900 dark:text-white leading-snug">
                               {msg.poll.question}
                             </div>
-                            <div className="text-[11px] text-gray-400 mt-0.5 flex items-center gap-1.5">
+                            <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-1.5">
                               <span>{msg.poll.allowMultiple ? "Select one or more" : "Select one"}</span>
                               <span>•</span>
                               <span>
@@ -1196,7 +1196,7 @@ export function ChatPortalView() {
                                 onClick={() => handleVotePoll(msg.id, opt.id)}
                                 className={`relative w-full text-left p-3 rounded-xl border transition-all overflow-hidden group cursor-pointer ${
                                   isVoted
-                                    ? "border-blue-500 bg-blue-50/40 dark:bg-blue-950/20 shadow-2xs"
+                                    ? "border-brand-500 bg-brand-50/40 dark:bg-brand-950/20 shadow-2xs"
                                     : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 bg-gray-50/50 dark:bg-gray-850"
                                 }`}
                               >
@@ -1204,7 +1204,7 @@ export function ChatPortalView() {
                                 <div
                                   className={`absolute inset-y-0 left-0 transition-all duration-500 rounded-xl ${
                                     isVoted
-                                      ? "bg-blue-200/50 dark:bg-blue-900/40"
+                                      ? "bg-brand-200/50 dark:bg-brand-900/40"
                                       : "bg-gray-200/50 dark:bg-gray-700/50"
                                   }`}
                                   style={{ width: `${percent}%` }}
@@ -1214,14 +1214,14 @@ export function ChatPortalView() {
                                 <div className="relative z-1 flex items-center justify-between gap-3">
                                   <div className="flex items-center gap-2.5 min-w-0">
                                     {isVoted ? (
-                                      <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                                      <CheckCircle2 className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
                                     ) : (
                                       <Circle className="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300 shrink-0" />
                                     )}
                                     <span
                                       className={`text-xs font-semibold truncate ${
                                         isVoted
-                                          ? "text-blue-900 dark:text-blue-100 font-bold"
+                                          ? "text-brand-900 dark:text-brand-100 font-bold"
                                           : "text-gray-800 dark:text-gray-200"
                                       }`}
                                     >
@@ -1232,13 +1232,13 @@ export function ChatPortalView() {
                                     <span
                                       className={
                                         isVoted
-                                          ? "text-blue-700 dark:text-blue-300"
+                                          ? "text-brand-700 dark:text-brand-300"
                                           : "text-gray-500 dark:text-gray-400"
                                       }
                                     >
                                       {percent}%
                                     </span>
-                                    <span className="text-[10px] text-gray-400 font-normal">
+                                    <span className="text-xs text-gray-400 font-normal">
                                       ({opt.votes})
                                     </span>
                                   </div>
@@ -1249,7 +1249,7 @@ export function ChatPortalView() {
                         </div>
 
                         {/* Poll Footer */}
-                        <div className="flex items-center justify-between pt-1 text-[10px] text-gray-400 border-t border-gray-100 dark:border-gray-700/60">
+                        <div className="flex items-center justify-between pt-1 text-xs text-gray-400 border-t border-gray-100 dark:border-gray-700/60">
                           <span className="flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             Live poll
@@ -1261,7 +1261,7 @@ export function ChatPortalView() {
                       <div
                         className={`relative px-4 py-2.5 rounded-2xl max-w-[85%] sm:max-w-[75%] shadow-2xs text-sm leading-relaxed ${
                           isMe
-                            ? "bg-blue-600 text-white rounded-tr-xs"
+                            ? "bg-brand-600 text-white rounded-tr-xs"
                             : "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-tl-xs"
                         }`}
                       >
@@ -1270,14 +1270,14 @@ export function ChatPortalView() {
                           <div
                             className={`mb-2 p-2 rounded-xl border-l-4 text-xs ${
                               isMe
-                                ? "bg-blue-700/60 border-white text-white/90"
-                                : "bg-gray-200/70 dark:bg-gray-700/60 border-blue-500 text-gray-700 dark:text-gray-200"
+                                ? "bg-brand-700/60 border-white text-white/90"
+                                : "bg-gray-200/70 dark:bg-gray-700/60 border-brand-500 text-gray-700 dark:text-gray-200"
                             }`}
                           >
-                            <div className="font-bold text-[11px] opacity-90 truncate">
+                            <div className="font-bold text-xs opacity-90 truncate">
                               {msg.replyTo.senderName}
                             </div>
-                            <div className="text-[11px] opacity-80 truncate line-clamp-1">
+                            <div className="text-xs opacity-80 truncate line-clamp-1">
                               {msg.replyTo.text}
                             </div>
                           </div>
@@ -1286,7 +1286,7 @@ export function ChatPortalView() {
                         <div className="whitespace-pre-wrap break-words">
                           {renderFormattedText(msg.text)}
                           {msg.isEdited && (
-                            <span className={`text-[10px] ml-1.5 opacity-70 ${isMe ? "text-blue-200" : "text-gray-400"}`}>
+                            <span className={`text-xs ml-1.5 opacity-70 ${isMe ? "text-brand-200" : "text-gray-400"}`}>
                               (edited)
                             </span>
                           )}
@@ -1294,8 +1294,8 @@ export function ChatPortalView() {
 
                         {/* Timestamp */}
                         <div
-                          className={`text-[10px] mt-1 text-right font-medium ${
-                            isMe ? "text-blue-100" : "text-gray-400"
+                          className={`text-xs mt-1 text-right font-medium ${
+                            isMe ? "text-brand-100" : "text-gray-400"
                           }`}
                         >
                           {formatTime(msg.createdAt)}
@@ -1313,7 +1313,7 @@ export function ChatPortalView() {
                             className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xs hover:scale-105 transition-transform cursor-pointer"
                           >
                             {renderReactionBadgeIcon(r.emoji)}
-                            <span className="text-[10px] font-bold text-gray-600 dark:text-gray-300">
+                            <span className="text-xs font-bold text-gray-600 dark:text-gray-300">
                               {r.count}
                             </span>
                           </button>
@@ -1391,7 +1391,7 @@ export function ChatPortalView() {
                               setEditingMessageText(msg.text);
                             }}
                             title="Edit message"
-                            className="p-1 rounded text-gray-400 hover:text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                            className="p-1 rounded text-gray-400 hover:text-brand-500 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" />
                           </button>
@@ -1407,7 +1407,7 @@ export function ChatPortalView() {
             {/* Mention Suggestions Popover (Opens above input when typing @) */}
             {isMentionOpen && (
               <div className="absolute bottom-20 left-4 sm:left-6 z-30 w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150">
-                <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-gray-400 border-b border-gray-100 dark:border-gray-700">
+                <div className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-gray-400 border-b border-gray-100 dark:border-gray-700">
                   Mention Role or Crew
                 </div>
                 <div className="max-h-48 overflow-y-auto divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1422,7 +1422,7 @@ export function ChatPortalView() {
                       </div>
                       <div>
                         <div className="text-xs font-bold text-gray-900 dark:text-white">{role.tag}</div>
-                        <div className="text-[10px] text-gray-400">{role.label}</div>
+                        <div className="text-xs text-gray-400">{role.label}</div>
                       </div>
                     </button>
                   ))}
@@ -1443,7 +1443,7 @@ export function ChatPortalView() {
                         setLeftView("settings");
                         setActiveSettingSection("templates");
                       }}
-                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
+                      className="text-xs text-brand-600 dark:text-brand-400 hover:underline cursor-pointer font-medium"
                     >
                       Manage
                     </button>
@@ -1462,19 +1462,19 @@ export function ChatPortalView() {
                     <button
                       key={t.id}
                       onClick={() => handleSendMessage(t.message)}
-                      className="w-full text-left p-2.5 rounded-xl border border-gray-100 dark:border-gray-800 hover:bg-blue-50/60 dark:hover:bg-blue-950/40 hover:border-blue-200 dark:hover:border-blue-800 transition-all cursor-pointer group"
+                      className="w-full text-left p-2.5 rounded-xl border border-gray-100 dark:border-gray-800 hover:bg-brand-50/60 dark:hover:bg-brand-950/40 hover:border-brand-200 dark:hover:border-brand-800 transition-all cursor-pointer group"
                     >
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <span className="text-xs font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                        <span className="text-xs font-semibold text-gray-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400">
                           {t.title}
                         </span>
                         {t.useIn && (
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                          <span className="text-xs px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
                             {t.useIn}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-1 leading-snug">
+                      <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 leading-snug">
                         {t.message}
                       </p>
                     </button>
@@ -1527,12 +1527,12 @@ export function ChatPortalView() {
                     }}
                     className="w-full flex items-center gap-3 p-2.5 rounded-xl text-left hover:bg-gray-100 dark:hover:bg-gray-700/80 transition-colors group cursor-pointer"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700/80 flex items-center justify-center text-gray-600 dark:text-gray-300 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/60 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700/80 flex items-center justify-center text-gray-600 dark:text-gray-300 group-hover:bg-brand-50 dark:group-hover:bg-brand-950/60 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                       <ImageIcon className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="text-xs font-bold text-gray-900 dark:text-white">Media</div>
-                      <div className="text-[11px] text-gray-400">Photos, files & more</div>
+                      <div className="text-xs text-gray-400">Photos, files & more</div>
                     </div>
                   </button>
 
@@ -1545,12 +1545,12 @@ export function ChatPortalView() {
                     }}
                     className="w-full flex items-center gap-3 p-2.5 rounded-xl text-left hover:bg-gray-100 dark:hover:bg-gray-700/80 transition-colors group cursor-pointer"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700/80 flex items-center justify-center text-gray-600 dark:text-gray-300 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/60 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700/80 flex items-center justify-center text-gray-600 dark:text-gray-300 group-hover:bg-brand-50 dark:group-hover:bg-brand-950/60 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                       <BarChart2 className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="text-xs font-bold text-gray-900 dark:text-white">Poll</div>
-                      <div className="text-[11px] text-gray-400">Ask the group</div>
+                      <div className="text-xs text-gray-400">Ask the group</div>
                     </div>
                   </button>
                 </div>
@@ -1571,11 +1571,11 @@ export function ChatPortalView() {
             <div className="flex-shrink-0 bg-white dark:bg-gray-900 border-t border-gray-200/80 dark:border-gray-800 z-10 sticky bottom-0">
               {/* Replying quote banner */}
               {replyingTo && (
-                <div className="flex items-center justify-between px-4 py-2 bg-blue-50/80 dark:bg-blue-950/40 border-b border-blue-100 dark:border-blue-900/40 animate-in slide-in-from-bottom-2 duration-150">
+                <div className="flex items-center justify-between px-4 py-2 bg-brand-50/80 dark:bg-brand-950/40 border-b border-brand-100 dark:border-brand-900/40 animate-in slide-in-from-bottom-2 duration-150">
                   <div className="flex items-start gap-2 min-w-0">
-                    <div className="w-1 h-8 rounded-full bg-blue-500 flex-shrink-0 mt-0.5" />
+                    <div className="w-1 h-8 rounded-full bg-brand-500 flex-shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 block truncate">
+                      <span className="text-xs font-bold text-brand-600 dark:text-brand-400 block truncate">
                         Replying to {replyingTo.senderName}
                       </span>
                       <span className="text-xs text-gray-600 dark:text-gray-300 line-clamp-1">
@@ -1647,7 +1647,7 @@ export function ChatPortalView() {
                     <button
                       type="button"
                       onClick={() => handleSendMessage()}
-                      className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-xs transition-transform active:scale-95 flex-shrink-0 cursor-pointer"
+                      className="p-2 bg-brand-600 hover:bg-brand-700 text-white rounded-full shadow-xs transition-transform active:scale-95 flex-shrink-0 cursor-pointer"
                     >
                       <Send className="w-4 h-4" />
                     </button>
@@ -1690,12 +1690,12 @@ export function ChatPortalView() {
             {/* Header */}
             <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                <div className="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-950/60 flex items-center justify-center text-brand-600 dark:text-brand-400">
                   <BarChart2 className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-gray-900 dark:text-white">Create a Poll</h3>
-                  <p className="text-[11px] text-gray-400">Ask the group and gather real-time feedback</p>
+                  <p className="text-xs text-gray-400">Ask the group and gather real-time feedback</p>
                 </div>
               </div>
               <button
@@ -1719,7 +1719,7 @@ export function ChatPortalView() {
                   placeholder="Ask a question..."
                   value={pollQuestion}
                   onChange={(e) => setPollQuestion(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 />
               </div>
 
@@ -1740,7 +1740,7 @@ export function ChatPortalView() {
                           newOpts[idx] = e.target.value;
                           setPollOptions(newOpts);
                         }}
-                        className="flex-1 px-3.5 py-2 rounded-xl text-xs sm:text-sm border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        className="flex-1 px-3.5 py-2 rounded-xl text-xs sm:text-sm border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                       />
                       {pollOptions.length > 2 && (
                         <button
@@ -1761,7 +1761,7 @@ export function ChatPortalView() {
                   <button
                     type="button"
                     onClick={() => setPollOptions([...pollOptions, ""])}
-                    className="mt-2 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    className="mt-2 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Option</span>
@@ -1773,13 +1773,13 @@ export function ChatPortalView() {
               <div className="pt-2 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-gray-900 dark:text-white">Allow multiple answers</div>
-                  <div className="text-[11px] text-gray-400">Members can select more than one option</div>
+                  <div className="text-xs text-gray-400">Members can select more than one option</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={pollAllowMultiple}
                   onChange={(e) => setPollAllowMultiple(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-gray-600 cursor-pointer"
+                  className="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-gray-300 dark:border-gray-600 cursor-pointer"
                 />
               </div>
             </div>
@@ -1797,7 +1797,7 @@ export function ChatPortalView() {
                 type="button"
                 disabled={!pollQuestion.trim() || pollOptions.filter((o) => o.trim()).length < 2}
                 onClick={handleCreatePoll}
-                className="px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 text-xs font-bold bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <BarChart2 className="w-3.5 h-3.5" />
                 <span>Create Poll</span>

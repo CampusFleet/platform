@@ -51,7 +51,7 @@ export function SeatInspectorModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <div className="flex items-center gap-2">
-            <span className="px-3.5 py-1.5 rounded-xl bg-blue-600 text-white font-mono font-black text-sm shadow-md shadow-blue-500/20">
+            <span className="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white font-mono font-black text-sm shadow-md shadow-brand-500/20">
               Seat {seatData.seatCode}
             </span>
             <span className="text-xs font-bold text-zinc-400">Inspector</span>
@@ -120,7 +120,7 @@ export function SeatInspectorModal({
                   className={`font-black px-2.5 py-1 rounded-lg text-[11px] ${
                     booking.status === "BOARDED"
                       ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
-                      : "bg-blue-950 text-blue-400 border border-blue-800"
+                      : "bg-brand-950 text-brand-400 border border-brand-800"
                   }`}
                 >
                   {booking.status === "BOARDED" ? "BOARDED ✓" : "CONFIRMED / AWAITING"}
@@ -198,7 +198,7 @@ export function SeatInspectorModal({
 
             <button
               onClick={() => setShowScanner(true)}
-              className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-transform active:scale-95 cursor-pointer"
+              className="w-full py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-brand-500/20 transition-transform active:scale-95 cursor-pointer"
             >
               <QrCode className="w-5 h-5" />
               <span>Scan Student Pass to Assign</span>

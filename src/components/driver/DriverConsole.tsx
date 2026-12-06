@@ -207,8 +207,8 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
             {/* Trip card */}
             <section className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="w-14 h-14 shrink-0 rounded-2xl bg-blue-600 text-white flex flex-col items-center justify-center leading-none">
-                  <span className="text-[10px] font-bold opacity-80">BUS</span>
+                <div className="w-14 h-14 shrink-0 rounded-2xl bg-brand-600 text-white flex flex-col items-center justify-center leading-none">
+                  <span className="text-xs font-bold opacity-80">BUS</span>
                   <span className="text-xl font-black">{trip.bus.busNumber}</span>
                 </div>
                 <div className="min-w-0 flex-1">
@@ -219,7 +219,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                   {trip.conductorName && <div className="text-xs text-slate-500 truncate">Conductor: {trip.conductorName}</div>}
                 </div>
                 <span
-                  className={`shrink-0 text-[11px] font-black px-2.5 py-1 rounded-full ${
+                  className={`shrink-0 text-xs font-black px-2.5 py-1 rounded-full ${
                     running ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : trip.status === "COMPLETED" ? "bg-slate-200 dark:bg-slate-800" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                   }`}
                 >
@@ -229,16 +229,16 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Speed</div>
+                  <div className="text-xs font-bold uppercase text-slate-500">Speed</div>
                   <div className="text-xl font-black">{fix?.speedKmh ?? 0}<span className="text-xs font-bold"> km/h</span></div>
                 </div>
                 <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">On board</div>
+                  <div className="text-xs font-bold uppercase text-slate-500">On board</div>
                   <div className="text-xl font-black">{onboardCount}<span className="text-xs font-bold">/{trip.bus.capacity}</span></div>
-                  {alightedCount > 0 && <div className="text-[10px] font-semibold text-slate-500">{alightedCount} alighted</div>}
+                  {alightedCount > 0 && <div className="text-xs font-semibold text-slate-500">{alightedCount} alighted</div>}
                 </div>
                 <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">GPS</div>
+                  <div className="text-xs font-bold uppercase text-slate-500">GPS</div>
                   <div className={`text-sm font-black mt-1 truncate ${fix ? "text-emerald-600" : "text-amber-600"}`}>{fix ? `±${fix.accuracy} m` : "No fix"}</div>
                 </div>
               </div>
@@ -276,7 +276,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   {mapsHref ? (
-                    <a href={mapsHref} target="_blank" rel="noopener noreferrer" className="py-3.5 rounded-2xl bg-blue-600 text-white font-black text-sm flex items-center justify-center gap-2">
+                    <a href={mapsHref} target="_blank" rel="noopener noreferrer" className="py-3.5 rounded-2xl bg-brand-600 text-white font-black text-sm flex items-center justify-center gap-2">
                       <Navigation className="w-4 h-4" /> Navigate
                     </a>
                   ) : (
@@ -298,7 +298,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
             {stops.length > 0 && (
               <section className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <h3 className="text-sm font-black mb-2 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-blue-600" /> Stops
+                  <MapPin className="w-4 h-4 text-brand-600" /> Stops
                 </h3>
                 <ol className="space-y-1">
                   {stops.map((s, i) => {
@@ -306,19 +306,19 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                     const current = running && i === idx;
                     const pickups = duty?.manifest.filter((p) => p.boardingStopId === s.stopId && p.status !== "ABSENT").length || 0;
                     return (
-                      <li key={s.stopId} className={`flex items-center gap-3 p-2 rounded-xl ${current ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}>
+                      <li key={s.stopId} className={`flex items-center gap-3 p-2 rounded-xl ${current ? "bg-brand-50 dark:bg-brand-950/40" : ""}`}>
                         <span
-                          className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-black ${
-                            done ? "bg-emerald-600 text-white" : current ? "bg-blue-600 text-white" : "bg-slate-200 dark:bg-slate-800"
+                          className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-black ${
+                            done ? "bg-emerald-600 text-white" : current ? "bg-brand-600 text-white" : "bg-slate-200 dark:bg-slate-800"
                           }`}
                         >
                           {done ? "✓" : i + 1}
                         </span>
                         <span className={`flex-1 min-w-0 text-sm truncate ${done ? "text-slate-400 line-through" : "font-semibold"}`}>{s.name}</span>
-                        {current && distToNext !== null && <span className="text-xs font-mono font-bold text-blue-700 dark:text-blue-300 shrink-0">{distToNext > 999 ? `${(distToNext / 1000).toFixed(1)} km` : `${distToNext} m`}</span>}
-                        {pickups > 0 && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0">{pickups}</span>}
+                        {current && distToNext !== null && <span className="text-xs font-mono font-bold text-brand-700 dark:text-brand-300 shrink-0">{distToNext > 999 ? `${(distToNext / 1000).toFixed(1)} km` : `${distToNext} m`}</span>}
+                        {pickups > 0 && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0">{pickups}</span>}
                         {current && i < stops.length - 1 && (
-                          <button type="button" disabled={busy} onClick={() => tripAction("SET_STOP", i + 1)} className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-600 text-white disabled:opacity-50">
+                          <button type="button" disabled={busy} onClick={() => tripAction("SET_STOP", i + 1)} className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-600 text-white disabled:opacity-50">
                             Arrived
                           </button>
                         )}

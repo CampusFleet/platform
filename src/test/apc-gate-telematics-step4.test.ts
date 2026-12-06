@@ -152,10 +152,10 @@ describe("Step 4: Conductor & Driver Cockpits APC Gate Mirroring & Modality Inte
         return { label: "Face ID Gate", badgeClass: "bg-emerald-950 text-emerald-300" };
       }
       if (u.includes("DYNAMIC") || u.includes("QR")) {
-        return { label: "Dynamic QR", badgeClass: "bg-blue-950 text-blue-300" };
+        return { label: "Dynamic QR", badgeClass: "bg-brand-950 text-brand-300" };
       }
       if (u.includes("RFID")) {
-        return { label: "RFID Card", badgeClass: "bg-indigo-950 text-indigo-300" };
+        return { label: "RFID Card", badgeClass: "bg-brand-950 text-brand-300" };
       }
       return { label: unlockedBy || "Manual Desk", badgeClass: "bg-zinc-800 text-zinc-300" };
     }
@@ -169,13 +169,13 @@ describe("Step 4: Conductor & Driver Cockpits APC Gate Mirroring & Modality Inte
     it("maps QR_SCAN to Dynamic QR with blue badge", () => {
       const badge = resolveModalityBadge("QR_SCAN");
       expect(badge.label).toBe("Dynamic QR");
-      expect(badge.badgeClass).toContain("bg-blue-950");
+      expect(badge.badgeClass).toContain("bg-brand-950");
     });
 
     it("maps RFID to RFID Card with indigo badge", () => {
       const badge = resolveModalityBadge("RFID_CARD_TAP");
       expect(badge.label).toBe("RFID Card");
-      expect(badge.badgeClass).toContain("bg-indigo-950");
+      expect(badge.badgeClass).toContain("bg-brand-950");
     });
   });
 });

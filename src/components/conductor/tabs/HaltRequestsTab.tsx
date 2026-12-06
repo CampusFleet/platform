@@ -133,7 +133,7 @@ export default function HaltRequestsTab() {
                       </Button>
                     )}
                     {Number.isFinite(r.latitude) && (
-                      <a className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-blue-600" href={`https://www.google.com/maps?q=${r.latitude},${r.longitude}`} target="_blank" rel="noreferrer">
+                      <a className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-brand-600" href={`https://www.google.com/maps?q=${r.latitude},${r.longitude}`} target="_blank" rel="noreferrer">
                         <MapPin className="w-4 h-4" /> Map
                       </a>
                     )}

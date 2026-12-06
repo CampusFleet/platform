@@ -390,8 +390,8 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
             }`}
           >
             {assignedRoute && (
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-900/95 dark:bg-blue-950/95 backdrop-blur-md text-white text-[11px] font-bold shadow-md border border-blue-400/40 w-fit pointer-events-auto">
-                <RouteIcon className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-900/95 dark:bg-brand-950/95 backdrop-blur-md text-white text-[11px] font-bold shadow-md border border-brand-400/40 w-fit pointer-events-auto">
+                <RouteIcon className="w-3.5 h-3.5 text-brand-300 shrink-0" />
                 <span className="truncate">Route: {assignedRoute.name}</span>
               </div>
             )}
@@ -399,7 +399,7 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
             <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 dark:bg-zinc-900/90 backdrop-blur-md text-white text-xs font-semibold shadow-md border border-white/10 w-fit pointer-events-auto">
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${
-                  isTelematicsLive ? "bg-emerald-400 animate-pulse" : "bg-blue-400"
+                  isTelematicsLive ? "bg-emerald-400 animate-pulse" : "bg-brand-400"
                 }`}
               />
               <span className="text-[11px] font-bold">
@@ -413,7 +413,7 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
             <div className="absolute top-3 right-14 z-10">
               <Link
                 href={radarHref}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600/95 hover:bg-indigo-700 active:scale-95 text-white text-[11px] font-bold backdrop-blur-md shadow-lg border border-white/20 flex items-center gap-1.5 transition-all group cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-brand-600/95 hover:bg-brand-700 active:scale-95 text-white text-[11px] font-bold backdrop-blur-md shadow-lg border border-white/20 flex items-center gap-1.5 transition-all group cursor-pointer"
                 title="Launch Full-Screen Live Radar"
               >
                 <Radio className="w-3.5 h-3.5 text-cyan-300 animate-pulse" />
@@ -454,7 +454,7 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
                 title="Focus on Live Bus"
                 className="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-700 flex items-center justify-center transition-transform active:scale-90 shadow-sm cursor-pointer touch-manipulation"
               >
-                <BusFront className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <BusFront className="w-4 h-4 text-brand-600 dark:text-brand-400" />
               </button>
             )}
 
@@ -464,7 +464,7 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
               title="View Entire Corridor"
               className="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-700 flex items-center justify-center transition-transform active:scale-90 shadow-sm cursor-pointer touch-manipulation"
             >
-              <RouteIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <RouteIcon className="w-4 h-4 text-brand-600 dark:text-brand-400" />
             </button>
 
             <button

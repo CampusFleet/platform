@@ -55,7 +55,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
         navLinks={links}
         customActions={
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold bg-emerald-950/60 border-emerald-800/80 text-emerald-300">
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold bg-emerald-950/60 border-emerald-800/80 text-emerald-300">
               <ScanFace className="w-3.5 h-3.5" />
               {attendanceRules.modeLabel}
             </span>
@@ -63,12 +63,12 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
               href="/conductor/scanner"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold"
             >
-              <QrCode className="w-3.5 h-3.5 text-blue-400" />
+              <QrCode className="w-3.5 h-3.5 text-brand-400" />
               <span className="hidden sm:inline">Scanner</span>
             </Link>
             {bus && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-gray-900 text-xs font-bold border border-gray-200 dark:border-gray-800 shrink-0">
-                <BusFront className="w-3.5 h-3.5 text-blue-500" />
+                <BusFront className="w-3.5 h-3.5 text-brand-500" />
                 Bus {bus.busNumber}
               </span>
             )}
@@ -91,13 +91,13 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
                     onClick={() => setSelectedTripId(dt.id)}
                     className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
                       selected
-                        ? "bg-blue-600 text-white"
+                        ? "bg-brand-600 text-white"
                         : "bg-gray-100 dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-zinc-800"
                     }`}
                   >
                     {isManager && <span>Bus {dt.bus.busNumber} ·</span>}
                     <span>{dt.shift?.name || "Trip"}</span>
-                    {dt.shift?.startTime && <span className="font-mono text-[10px] opacity-80">{dt.shift.startTime}</span>}
+                    {dt.shift?.startTime && <span className="font-mono text-xs opacity-80">{dt.shift.startTime}</span>}
                     {dt.status === "IN_PROGRESS" && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
                   </button>
                 );
@@ -128,7 +128,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
           <button
             type="button"
             onClick={() => setIsRadarOpen(true)}
-            className="px-4 py-3 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-black text-xs sm:text-sm flex items-center gap-2 shadow-2xl border-2 border-white dark:border-slate-900"
+            className="px-4 py-3 rounded-full bg-brand-600 hover:bg-brand-500 active:scale-95 text-white font-black text-xs sm:text-sm flex items-center gap-2 shadow-2xl border-2 border-white dark:border-slate-900"
           >
             <Navigation className="w-4 h-4" />
             Live Map

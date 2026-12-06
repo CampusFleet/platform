@@ -57,7 +57,7 @@ export default function TransportAdminSeatQRsPage() {
           </div>
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-all shadow-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-xl transition-all shadow-sm"
           >
             <Printer className="w-4 h-4" />
             <span>Print All</span>
@@ -66,7 +66,7 @@ export default function TransportAdminSeatQRsPage() {
       </div>
 
       <div className="max-w-7xl mx-auto p-4 sm:p-8">
-        <div className="print:hidden mb-8 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 text-blue-800 dark:text-blue-300 text-sm">
+        <div className="print:hidden mb-8 bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-2xl p-4 text-brand-800 dark:text-brand-300 text-sm">
           <strong>Printing Tip:</strong> For best results, print on A4 sticker sheets. Make sure "Background graphics" is enabled and margins are set to minimum in your print dialogue.
         </div>
 
@@ -88,7 +88,7 @@ export default function TransportAdminSeatQRsPage() {
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                     {bus.busNumber}
                   </span>
-                  <span className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 text-xs font-black px-2 py-0.5 rounded-md print:bg-gray-100 print:text-black">
+                  <span className="bg-brand-100 text-brand-800 dark:bg-brand-900 dark:text-brand-200 text-xs font-black px-2 py-0.5 rounded-md print:bg-gray-100 print:text-black">
                     Seat {seatNumber}
                   </span>
                 </div>
@@ -102,7 +102,7 @@ export default function TransportAdminSeatQRsPage() {
                   />
                 </div>
                 
-                <p className="text-[10px] text-gray-400 dark:text-gray-500 leading-tight">
+                <p className="text-xs text-gray-400 dark:text-gray-500 leading-tight">
                   Scan with CampusFleet app to board
                 </p>
               </div>

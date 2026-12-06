@@ -112,7 +112,7 @@ export default function MdvrRecordersPanel({
               <div key={d.deviceId} className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-gray-200 dark:border-zinc-800 p-3 min-w-0">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{d.plate || "No plate name"}</p>
-                  <p className="text-[11px] font-mono text-gray-500 truncate">
+                  <p className="text-xs font-mono text-gray-500 truncate">
                     {d.deviceId}
                     {d.channels.length > 0 ? ` · ${d.channels.length} cameras` : ""}
                   </p>

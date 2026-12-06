@@ -106,17 +106,17 @@ export function ShiftPreferencesSettings() {
         <div className="space-y-4">
           {/* Teacher default info */}
           {(teacherIn || teacherOut) && (
-            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 space-y-1">
-              <p className="text-xs font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
+            <div className="p-3 rounded-xl bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 space-y-1">
+              <p className="text-xs font-bold text-brand-800 dark:text-brand-300 flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5" /> Your class&apos;s default shifts (today)
               </p>
               {teacherIn && (
-                <p className="text-xs text-blue-700 dark:text-blue-400">
+                <p className="text-xs text-brand-700 dark:text-brand-400">
                   Pick-up: <strong>{teacherIn.name}</strong> at {formatTime(teacherIn.startTime)}
                 </p>
               )}
               {teacherOut && (
-                <p className="text-xs text-blue-700 dark:text-blue-400">
+                <p className="text-xs text-brand-700 dark:text-brand-400">
                   Drop-off: <strong>{teacherOut.name}</strong> at {formatTime(teacherOut.startTime)}
                 </p>
               )}
@@ -178,7 +178,7 @@ export function ShiftPreferencesSettings() {
             )}
           </div>
 
-          <p className="text-[11px] text-gray-500">
+          <p className="text-xs text-gray-500">
             Your preference only works if a trip runs on your route for that shift. Otherwise you ride your class&apos;s default.
             Incoming preference must be earlier than your class shift; outgoing must be later.
           </p>

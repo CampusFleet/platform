@@ -97,7 +97,7 @@ export function BusAlertsTab({
 
                 {(inc.hasEvidence || (inc.sightings || []).some((x) => x.hasEvidence)) && (
                   <details className="pt-1">
-                    <summary className="text-xs font-bold text-blue-600 dark:text-blue-400 cursor-pointer select-none">
+                    <summary className="text-xs font-bold text-brand-600 dark:text-brand-400 cursor-pointer select-none">
                       View capture photo{(inc.sightings || []).length > 1 ? "s" : ""} (access logged)
                     </summary>
                     <div className="mt-2 flex gap-2 overflow-x-auto pb-1">

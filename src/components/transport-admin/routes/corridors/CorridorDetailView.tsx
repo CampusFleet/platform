@@ -180,7 +180,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
   if (!routes || routes.length === 0) {
     return (
       <div className="p-12 text-center bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800">
-        <RefreshCcw className="w-6 h-6 text-blue-500 animate-spin mx-auto mb-2" />
+        <RefreshCcw className="w-6 h-6 text-brand-500 animate-spin mx-auto mb-2" />
         <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Loading corridor details...</p>
       </div>
     );
@@ -389,7 +389,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                   <h3 className="font-bold text-base text-gray-900 dark:text-white">
                     {activeRoute.name}
                   </h3>
-                  <span className="font-mono text-xs text-blue-600 font-bold bg-blue-50 dark:bg-blue-950 px-2 py-0.5 rounded-md">
+                  <span className="font-mono text-xs text-brand-600 font-bold bg-brand-50 dark:bg-brand-950 px-2 py-0.5 rounded-md">
                     {activeRoute.code || "CORRIDOR"}
                   </span>
                 </div>
@@ -402,7 +402,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleOpenEditRoute}
-                  className="px-3.5 py-1.5 text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 rounded-xl transition-all border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 shadow-sm hover:scale-102"
+                  className="px-3.5 py-1.5 text-xs font-bold text-brand-700 dark:text-brand-300 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/60 dark:hover:bg-brand-900/60 rounded-xl transition-all border border-brand-200 dark:border-brand-800 flex items-center gap-1.5 shadow-sm hover:scale-102"
                   title="Open Interactive Flowchart & Corridor Builder"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
@@ -423,9 +423,9 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
             <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-800/50 p-1.5 rounded-2xl w-fit">
               <button
                 onClick={() => setRouteViewMode("FLOWCHART")}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                   routeViewMode === "FLOWCHART"
-                    ? "bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-sm"
+                    ? "bg-white dark:bg-gray-800 text-brand-600 dark:text-brand-400 shadow-sm"
                     : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
                 }`}
               >
@@ -433,9 +433,9 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
               </button>
               <button
                 onClick={() => setRouteViewMode("MAP")}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                   routeViewMode === "MAP"
-                    ? "bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-sm"
+                    ? "bg-white dark:bg-gray-800 text-brand-600 dark:text-brand-400 shadow-sm"
                     : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
                 }`}
               >
@@ -469,7 +469,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                 </button>
                 <button
                   onClick={handleOpenEditRoute}
-                  className="p-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl shadow-md border border-gray-200 dark:border-gray-700 text-blue-600 dark:text-blue-400 hover:bg-blue-50 transition-colors"
+                  className="p-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl shadow-md border border-gray-200 dark:border-gray-700 text-brand-600 dark:text-brand-400 hover:bg-brand-50 transition-colors"
                   title="Enter Edit Mode"
                 >
                   <Edit3 className="w-4 h-4" />
@@ -482,11 +482,11 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
           <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm flex items-center gap-2">
-                <Truck className="w-4 h-4 text-blue-600" /> Allocated Fleet Buses
+                <Truck className="w-4 h-4 text-brand-600" /> Allocated Fleet Buses
               </h3>
               <button
                 onClick={() => setIsAllocateBusModalOpen(true)}
-                className="text-[11px] font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
+                className="text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 dark:bg-brand-900/30 dark:hover:bg-brand-900/50 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" /> Assign Bus
               </button>
@@ -497,12 +497,12 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                 {assignedBuses.map(b => (
                   <div key={b.id} className="p-3 bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 rounded-2xl flex items-center justify-between group">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
+                      <div className="w-8 h-8 rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400 flex items-center justify-center font-bold text-xs">
                         {String(b.busNumber || "").replace('Bus ', '')}
                       </div>
                       <div>
-                        <div className="text-[10px] font-bold">{b.registrationNo || `Bus ${b.busNumber}`}</div>
-                        <div className="text-[9px] text-gray-500 font-mono">{b.capacity || 40} seats</div>
+                        <div className="text-xs font-bold">{b.registrationNo || `Bus ${b.busNumber}`}</div>
+                        <div className="text-xs text-gray-500 font-mono">{b.capacity || 40} seats</div>
                       </div>
                     </div>
                     <button
@@ -517,7 +517,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
               </div>
             ) : (
               <div className="p-6 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-2xl bg-gray-50 dark:bg-gray-800/20">
-                <span className="text-[11px] text-gray-500 font-mono">No buses actively mapped to this corridor.</span>
+                <span className="text-xs text-gray-500 font-mono">No buses actively mapped to this corridor.</span>
               </div>
             )}
           </div>
@@ -531,7 +531,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
               <h3 className="font-bold text-sm flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-500" /> Active Dispatches
               </h3>
-              <span className="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400 px-2 py-1 rounded-lg font-mono font-bold flex items-center gap-1 animate-pulse">
+              <span className="text-xs bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400 px-2 py-1 rounded-lg font-mono font-bold flex items-center gap-1 animate-pulse">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
                 {liveTripsCount} Live
               </span>
@@ -552,24 +552,24 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                   const isLive = trip.status === "IN_TRANSIT" || (trip as any)?.status === "IN_PROGRESS";
 
                   return (
-                    <div key={trip.id} className="p-4 bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-800 rounded-2xl space-y-3 relative overflow-hidden group hover:border-blue-300 dark:hover:border-blue-700 transition-colors">
+                    <div key={trip.id} className="p-4 bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-800 rounded-2xl space-y-3 relative overflow-hidden group hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
                       {isLive && (
                         <div className="absolute top-0 left-0 w-1 h-full bg-green-500" />
                       )}
 
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className={`p-1.5 rounded-lg ${isLive ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400" : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"} font-bold text-[10px]`}>
+                          <div className={`p-1.5 rounded-lg ${isLive ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400" : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"} font-bold text-xs`}>
                             {assignedBus?.busNumber ? `Bus ${assignedBus.busNumber}` : "Bus Assigned"}
                           </div>
                           <div className="text-xs font-bold text-gray-900 dark:text-white">
                             Dispatch #{trip.tripCode || (trip.id ? trip.id.substring(0, 6) : "1")}
                           </div>
                         </div>
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                        <span className={`text-xs font-mono px-2 py-0.5 rounded-full ${
                           isLive ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400 border border-green-200 dark:border-green-800" :
                           trip.status === "COMPLETED" ? "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400" :
-                          "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400"
+                          "bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-400"
                         }`}>
                           {trip.status || "SCHEDULED"}
                         </span>
@@ -577,12 +577,12 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
 
                       <div className="grid grid-cols-2 gap-2">
                         <div className="bg-white dark:bg-gray-900 rounded-xl p-2 border border-gray-100 dark:border-gray-800">
-                          <span className="text-[9px] uppercase font-bold text-gray-400 block mb-0.5">Departed</span>
-                          <div className="text-[11px] font-mono font-black">{trip.startedAt || (trip as any).departureTime || (trip as any).startTime || "Scheduled"}</div>
+                          <span className="text-xs uppercase font-bold text-gray-400 block mb-0.5">Departed</span>
+                          <div className="text-xs font-mono font-black">{trip.startedAt || (trip as any).departureTime || (trip as any).startTime || "Scheduled"}</div>
                         </div>
                         <div className="bg-white dark:bg-gray-900 rounded-xl p-2 border border-gray-100 dark:border-gray-800">
-                          <span className="text-[9px] uppercase font-bold text-gray-400 block mb-0.5">Occupancy</span>
-                          <div className="text-[11px] font-mono font-black">
+                          <span className="text-xs uppercase font-bold text-gray-400 block mb-0.5">Occupancy</span>
+                          <div className="text-xs font-mono font-black">
                             {manifestCount} / {assignedBus?.capacity || 40}
                           </div>
                         </div>
@@ -593,7 +593,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
               ) : (
                 <div className="p-8 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-2xl">
                   <CalendarDays className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                  <span className="text-[11px] text-gray-500 font-mono">No active schedules for this corridor today.</span>
+                  <span className="text-xs text-gray-500 font-mono">No active schedules for this corridor today.</span>
                 </div>
               )}
             </div>

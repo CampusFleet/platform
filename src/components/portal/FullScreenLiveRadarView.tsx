@@ -150,7 +150,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
           <EmptyState
             icon={<BusIcon className="w-8 h-8" />}
             title="No bus for you today"
-            action={<Link href="/portal" className="text-sm font-bold text-blue-600">Go to My Commute</Link>}
+            action={<Link href="/portal" className="text-sm font-bold text-brand-600">Go to My Commute</Link>}
           >
             Your bus appears here once you have a seat on today&apos;s boarding chart.
           </EmptyState>
@@ -204,10 +204,10 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
               ) : eta ? (
                 <>
                   <p className="text-lg font-black leading-none">~{eta.mins} min</p>
-                  <p className="text-[11px] text-gray-500">to your stop</p>
+                  <p className="text-xs text-gray-500">to your stop</p>
                 </>
               ) : null}
-              {live && live.delayMinutes > 0 && <p className="text-[11px] font-bold text-amber-600">{live.delayMinutes} min late</p>}
+              {live && live.delayMinutes > 0 && <p className="text-xs font-bold text-amber-600">{live.delayMinutes} min late</p>}
             </div>
           </div>
 
@@ -230,7 +230,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
               </a>
             )}
           </div>
-          {haltText && <p className="text-xs font-semibold text-blue-700 dark:text-blue-300" role="status">{haltText}</p>}
+          {haltText && <p className="text-xs font-semibold text-brand-700 dark:text-brand-300" role="status">{haltText}</p>}
           {live?.halt?.status === "REJECTED" && <p className="text-xs font-semibold text-rose-600">The crew could not wait this time.</p>}
           {haltError && <p className="text-xs font-semibold text-rose-600" role="alert">{haltError}</p>}
 
@@ -246,7 +246,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
                       className={cn(
                         "w-3 h-3 rounded-full border-2 shrink-0",
                         passed ? "bg-gray-300 border-gray-300 dark:bg-zinc-700 dark:border-zinc-700" : next ? "bg-emerald-500 border-emerald-500 animate-pulse" : "border-gray-400",
-                        mine && !passed && "border-blue-600 bg-blue-600"
+                        mine && !passed && "border-brand-600 bg-brand-600"
                       )}
                     />
                     <button type="button" onClick={() => mapRef.current?.recenterOnStop(mapStops[i])} className={cn("flex-1 min-w-0 text-left text-sm truncate", passed && "text-gray-400", mine && "font-black")}>
@@ -260,7 +260,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
               {stops.length === 0 && <li className="text-sm text-gray-500">Stops for this route are not set yet.</li>}
             </ol>
           </Card>
-          <p className="text-[11px] text-gray-400">Times are planned times. Arrival estimates use straight-line distance and the bus&apos;s current speed.</p>
+          <p className="text-xs text-gray-400">Times are planned times. Arrival estimates use straight-line distance and the bus&apos;s current speed.</p>
         </div>
       </div>
     </div>

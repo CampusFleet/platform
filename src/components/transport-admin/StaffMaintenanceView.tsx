@@ -268,11 +268,11 @@ export default function StaffMaintenanceView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-red-600 dark:text-red-400">
+            <div className="text-xs uppercase font-black tracking-wider text-red-600 dark:text-red-400">
               Open Defects
             </div>
             <div className="text-2xl font-black font-mono mt-1 text-gray-900 dark:text-white">{openCount}</div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">Awaiting garage action</div>
+            <div className="text-xs text-gray-400 font-mono mt-0.5">Awaiting garage action</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 flex items-center justify-center">
             <AlertTriangle className="w-5 h-5" />
@@ -281,11 +281,11 @@ export default function StaffMaintenanceView({
 
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-yellow-600 dark:text-yellow-400">
+            <div className="text-xs uppercase font-black tracking-wider text-yellow-600 dark:text-yellow-400">
               In Workshop
             </div>
             <div className="text-2xl font-black font-mono mt-1 text-yellow-600 dark:text-yellow-400">{inProgressCount}</div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">Under active repair</div>
+            <div className="text-xs text-gray-400 font-mono mt-0.5">Under active repair</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-yellow-50 dark:bg-yellow-950/60 text-yellow-600 flex items-center justify-center">
             <Wrench className="w-5 h-5" />
@@ -294,11 +294,11 @@ export default function StaffMaintenanceView({
 
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-green-600 dark:text-green-400">
+            <div className="text-xs uppercase font-black tracking-wider text-green-600 dark:text-green-400">
               Repairs Completed
             </div>
             <div className="text-2xl font-black font-mono mt-1 text-green-600 dark:text-green-400">{completedCount}</div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">Vehicle cleared for runs</div>
+            <div className="text-xs text-gray-400 font-mono mt-0.5">Vehicle cleared for runs</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-green-50 dark:bg-green-950/60 text-green-600 flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5" />
@@ -307,15 +307,15 @@ export default function StaffMaintenanceView({
 
         <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[10px] uppercase font-black tracking-wider text-blue-600 dark:text-blue-400">
+            <div className="text-xs uppercase font-black tracking-wider text-brand-600 dark:text-brand-400">
               Total Logged
             </div>
             <div className="text-2xl font-black font-mono mt-1 text-gray-900 dark:text-white">
               {maintenanceRequests.length}
             </div>
-            <div className="text-[10px] text-gray-400 font-mono mt-0.5">All-time register items</div>
+            <div className="text-xs text-gray-400 font-mono mt-0.5">All-time register items</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 flex items-center justify-center">
             <BusFront className="w-5 h-5" />
           </div>
         </div>
@@ -380,14 +380,14 @@ export default function StaffMaintenanceView({
                         <BusFront className="w-3.5 h-3.5 text-yellow-500" />
                         <span>{req.vehicleNo}</span>
                       </div>
-                      <div className="text-[10px] text-gray-400 font-mono">
+                      <div className="text-xs text-gray-400 font-mono">
                         {req.date ? new Date(req.date).toLocaleDateString() : "—"}
                       </div>
                     </td>
 
                     <td className="p-3.5 max-w-xs">
                       <div className="font-bold text-gray-900 dark:text-white truncate">{req.item}</div>
-                      <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                         {req.defectDescription || "No notes provided"}
                       </div>
                     </td>
@@ -406,13 +406,13 @@ export default function StaffMaintenanceView({
                           ))}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-gray-400 italic">None</span>
+                        <span className="text-xs text-gray-400 italic">None</span>
                       )}
                     </td>
 
                     <td className="p-3.5 text-center">
                       <span
-                        className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+                        className={`text-xs font-black uppercase px-2 py-0.5 rounded-full ${
                           req.status === "OPEN"
                             ? "bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300"
                             : req.status === "IN_PROGRESS"
@@ -426,11 +426,11 @@ export default function StaffMaintenanceView({
 
                     <td className="p-3.5 max-w-xs">
                       {req.workDoneDescription ? (
-                        <div className="text-[11px] text-gray-800 dark:text-gray-200 truncate">
+                        <div className="text-xs text-gray-800 dark:text-gray-200 truncate">
                           {req.workDoneDescription}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-gray-400 italic">Awaiting work proof</span>
+                        <span className="text-xs text-gray-400 italic">Awaiting work proof</span>
                       )}
                       {req.workDoneImageUrls && req.workDoneImageUrls.length > 0 && (
                         <div className="flex gap-1 mt-1">
@@ -484,7 +484,7 @@ export default function StaffMaintenanceView({
             <form onSubmit={handleCreateEntry} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1">
                     Select Bus
                   </label>
                   <CustomDropdown
@@ -506,7 +506,7 @@ export default function StaffMaintenanceView({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1">
                     Vehicle No. *
                   </label>
                   <input
@@ -521,7 +521,7 @@ export default function StaffMaintenanceView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1">
                   Item / Defect Title *
                 </label>
                 <input
@@ -535,7 +535,7 @@ export default function StaffMaintenanceView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1">
                   Detailed Defect Description
                 </label>
                 <textarea
@@ -549,7 +549,7 @@ export default function StaffMaintenanceView({
 
               {/* Upload Defect Photos */}
               <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1">
                   Defect Proof Photos
                 </label>
                 <label className="px-4 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl font-bold flex items-center gap-2 cursor-pointer w-fit">
@@ -612,7 +612,7 @@ export default function StaffMaintenanceView({
 
             <form onSubmit={handleSaveWorkProof} className="space-y-3 text-xs">
               <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1">
                   Work Done Description
                 </label>
                 <textarea
@@ -626,7 +626,7 @@ export default function StaffMaintenanceView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1">
                   Upload Work Done Proof Photos
                 </label>
                 <label className="px-4 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl font-bold flex items-center gap-2 cursor-pointer w-fit">

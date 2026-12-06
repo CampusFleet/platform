@@ -51,7 +51,8 @@ async function post(action: string, params: Record<string, string | number | und
     const err = e as Error & { cause?: { code?: string; message?: string } };
     const why = err.name === "TimeoutError" ? `timed out after ${timeoutMs / 1000}s` : err.cause?.code || err.cause?.message || err.message;
     console.error(`[cmsv6] ${action} network error:`, why);
-    throw cmsv6Error(`Lagaam did not answer (${why}).`);
+    const host = new URL(base).hostname;
+    throw cmsv6Error(why === "ENOTFOUND" ? `Server name "${host}" not found. Check CMSV6_BASE_URL in Vercel (expected fleet.lagaam.in).` : `Lagaam (${host}) did not answer (${why}).`);
   }
   if (!res.ok) throw cmsv6Error(`Lagaam ${action}: HTTP ${res.status}`);
   const text = await res.text();

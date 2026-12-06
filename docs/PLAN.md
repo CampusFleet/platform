@@ -125,7 +125,39 @@ Steps:
 - ✅ Leaflet removed: onboarding pin map and commuter/crew radar rewritten on the Google Maps JavaScript API (`lib/maps/google-layers.ts`); CampusFleetMap no longer falls back to Leaflet; GoogleTransitMap now draws the whole fleet (`fleetBuses`, `onBusClick`). No direct Google tile URLs any more.
 - ✅ Lagaam CMSV6 on Vercel (code): client, recorder discovery + link panel (plate "Bus4" → suggests Bus 4), GPS/alarm poll every minute (pg_cron + pg_net), manager-only HTTPS live video (`:16604/hls`) and snapshots, both audit-logged.
 - ✅ Camera channels come from the recorder: names from Lagaam (`cc`/`cn`), signal and recording state from `getLoadDeviceInfo` (`VideoLost`/`Record` bits) every 5 min; reports older than 15 min or from an offline recorder show "Unknown"; managers get one notification when a camera loses signal. Gemini's hand-set channel statuses removed.
-- ⬜ Go-live: set CMSV6_* in Vercel, create Vault secrets, apply `20261201`, link Bus 4's recorder. Change the shared Lagaam password and use a view-only account.
-- ⬜ Clips: `getVideoHistoryFile` / download task → private Blob, then show the clips tab again.
-- ⬜ Camera attendance + head count pilot; home page; coverage map; admin merges; salary; chat → Postgres.
+- ✅ Go-live: CMSV6_* set in Vercel, Vault secrets, `20261201` applied, Bus 4 (id 53) linked to recorder 118202502855. Fixed on the way: old `next.config.mjs` redirect hid `/transport-manager/buses`; Vault `cron_secret` mismatch (401); clearer Lagaam network errors.
+- ⬜ Confirm first real poll: GPS row in `mdvr_device_config`, `channel_health` filled, `net._http_response` 200. Then change the shared Lagaam password and move to a view-only account.
 
+## Remaining phases (in order)
+
+### Phase A2: older video (recorder disk)
+How it works: the recorder keeps video on its own SD card / disk until it fills up and overwrites the oldest. Lagaam can search it (`getVideoFileInfo`, LOC=1), stream it (`PlaybackUrl`, Lagaam's player format, not a normal MP4) or copy a piece to the Lagaam server (`addDownloadTask`). The bus must be online for all three.
+- ✅ Step 1: Recordings tab: pick a day → which hours each camera recorded, alarm files marked (`/api/.../recordings`, audit-logged, no file paths sent to the browser).
+- ⬜ Step 2: play a recording in CampusFleet. Test on Bus 4 first which one works: (a) Lagaam's H5 player over HTTPS port 16604 with a server-minted session, or (b) "Save clip": server downloads the segment (`DownUrl`), converts to MP4 (ffmpeg, background job), stores in private Blob, signed short link to managers. (b) also keeps evidence after the SD card overwrites. Remove Gemini's `mdvr_video_clips` queue or reuse it for (b).
+- ⬜ Retention: saved clips kept 30 days unless attached to an incident.
+
+### Phase B: camera attendance + head count pilot (Bus 4, CH1 cabin)
+- ⬜ Attendance spot sticker; CH1 main-stream snapshots while stopped with door open → face service (PAD on) → mark boarded.
+- ⬜ Head count with an Apache/MIT person detector (no YOLOv8/11, AGPL); 3 snapshots in a row while moving; tolerance ≥2; mismatch with boarded count → notify manager once per trip.
+- ⬜ Trip end: empty-bus check snapshot → alert if a person is still detected.
+
+### Phase C: public pages
+- ⬜ Public home page `/` explaining every portal (signed-in users still go to their portal).
+- ⬜ Student route coverage map: cached `GET /api/public/coverage` (routes and stops only; no trips, buses' live positions or personal data).
+
+### Phase D: leftovers
+- ⬜ Halt-requests tab restyle; driver "leave site?" warning while on duty.
+- ⬜ Admin merges (users, maintenance, campuses, fees); salary rebuild (no fake "PAID"); classes screen; teacher re-homing.
+- ⬜ Chat → Postgres; push notifications.
+- ⬜ Owner rotates the Supabase DB password.
+
+### Phase E: error inbox (every error any user hits, stored for review)
+Today: `error.tsx` / `global-error.tsx` / `MapBoundary` post to `/api/client-errors`, which only writes to Vercel logs (kept a short time, not searchable by issue). Next.js is 14.2, which has no `onRequestError` hook (that arrived in 15), so server errors need a small wrapper.
+Design (follows how Sentry-style tools work, kept in our own Postgres):
+- ⬜ Table `app_errors` (one row per distinct problem): `fingerprint` (hash of source + error type + message with numbers/ids removed + top stack frame) UNIQUE, `level` (error / warning), `source` (browser, server route, cron, device, Lagaam), `message`, `sample_stack`, `path`, `release` (`VERCEL_GIT_COMMIT_SHA`), `first_seen`, `last_seen`, `count`, `users_affected`, `status` (new / seen / fixed / ignored), `fixed_in_release`. If a "fixed" error comes back in a newer release it reopens (regression).
+- ⬜ Table `app_error_events` (latest 20 occurrences per problem): time, user id + role, browser/OS, route, request id. Old events deleted after 30 days, problems after 180 days (pg_cron).
+- ⬜ One Postgres function `log_app_error` (upsert + count + event insert in one call, `.rpc()`).
+- ⬜ Capture points: browser `window.onerror` + `unhandledrejection`, error boundaries, failed API calls with 5xx; server `withErrorCapture(handler)` for route handlers; cron and poller errors (`pollMdvr` `errors[]`); device ingest rejections as warnings.
+- ⬜ Safety: never store request bodies, passwords, tokens, cookies, `jsession`, emails or phone numbers (scrubbed before saving); size caps; rate limit per user/IP in Redis so a crash loop can't fill the table; `waitUntil` so logging never slows a response; logging failures are swallowed.
+- ⬜ Admin page `/admin/errors`: list by count / last seen, filter by status, source, portal; detail with stack and recent events; mark fixed / ignore. Daily notification to admins for new problems.
+- ⬜ Browser stack traces are minified in production: upload source maps privately at build (not served publicly) so stacks can be decoded. Optional later: Sentry free tier if we want source-mapped stacks and replays without building it.

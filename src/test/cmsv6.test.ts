@@ -6,7 +6,7 @@ vi.mock("@/lib/redis", () => ({
   cacheSet: vi.fn(async (k: string, v: any) => void cache.set(k, v)),
   cacheDel: vi.fn(async (k: string) => void cache.delete(k)),
 }));
-import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, liveHlsUrl, parseChannels } from "@/lib/mdvr/cmsv6";
+import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, listRecordings, liveHlsUrl, parseChannels } from "@/lib/mdvr/cmsv6";
 import { buildRecorderChannels, newlyLostChannels } from "@/lib/mdvr/channels";
 
 process.env.CMSV6_BASE_URL = "https://fleet.lagaam.in";
@@ -111,5 +111,24 @@ describe("newlyLostChannels", () => {
     expect(newlyLostChannels([on, on], [on, off])).toEqual([1]);
     expect(newlyLostChannels([on, off], [on, off])).toEqual([]);
     expect(newlyLostChannels(null, [off, off])).toEqual([]);
+  });
+});
+describe("listRecordings", () => {
+  it("queries the recorder disk for the day and splits multi-channel files", async () => {
+    let body = "";
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
+      if (url.includes("login")) return new Response(JSON.stringify({ result: 0, jsession: "S" }));
+      body = String(init?.body);
+      return new Response(JSON.stringify({ result: 0, files: [
+        { chn: 0, chnMask: 0, beg: 3600, end: 5400, len: 10485760, type: 0, file: "a.264" },
+        { chn: 0, chnMask: 0b1001, beg: 7200, end: 7500, len: 2097152, type: 1, file: "b.264" },
+      ] }));
+    }));
+    const r = await listRecordings("118202502855", "2026-12-05");
+    expect(body).toContain("LOC=1");
+    expect(body).toContain("YEAR=2026");
+    expect(body).toContain("DAY=05");
+    expect(body).toContain("CHN=-1");
+    expect(r.map((x) => [x.channelIndex, x.startS, x.alarm])).toEqual([[0, 3600, false], [0, 7200, true], [3, 7200, true]]);
   });
 });

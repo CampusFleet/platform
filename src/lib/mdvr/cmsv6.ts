@@ -253,6 +253,36 @@ export async function getAlarms(deviceId: string): Promise<Cmsv6Alarm[]> {
   }));
 }
 
+/** One recorded video file on the recorder's disk (getVideoFileInfo). Times are seconds from local midnight. */
+export interface Cmsv6Recording {
+  channelIndex: number;
+  startS: number;
+  endS: number;
+  sizeBytes: number;
+  alarm: boolean;
+  file: string;
+}
+/**
+ * Recorded video of one day on the recorder itself (LOC=1, so the recorder must be online).
+ * channelIndex -1 = all channels. `date` is YYYY-MM-DD in the recorder's local time (IST).
+ */
+export async function listRecordings(deviceId: string, date: string, channelIndex = -1): Promise<Cmsv6Recording[]> {
+  const [y, m, d] = date.split("-");
+  const { r } = await call(
+    "getVideoFileInfo",
+    { DevIDNO: deviceId, LOC: 1, CHN: channelIndex, YEAR: y, MON: m, DAY: d, RECTYPE: -1, FILEATTR: 2, BEG: 0, END: 86399, ARM1: 0, ARM2: 0, RES: 0, STREAM: -1, STORE: 0 },
+    30_000
+  );
+  const out: Cmsv6Recording[] = [];
+  for (const f of (r.files || []) as any[]) {
+    const mask = Number(f.chnMask) || 0;
+    const chans = mask ? bitsToFlags(mask, 16).flatMap((on, i) => (on ? [i] : [])) : [Number(f.chn) || 0];
+    for (const c of chans)
+      out.push({ channelIndex: c, startS: Number(f.beg) || 0, endS: Number(f.end) || 0, sizeBytes: Number(f.len) || 0, alarm: Number(f.type) === 1, file: String(f.file || "") });
+  }
+  return out.sort((a, b) => a.channelIndex - b.channelIndex || a.startS - b.startS);
+}
+
 /**
  * HTTPS live stream URL for a manager's browser (channel 0 = CH1). stream 1 = sub-stream (low data).
  * Contains the session: give it only to managers, never cache it in a page or log it.

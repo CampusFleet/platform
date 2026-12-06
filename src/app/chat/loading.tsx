@@ -2,10 +2,10 @@ import BusLoadingScreen from "@/components/common/BusLoadingScreen";
 
 export default function ChatLoading() {
   return (
-    <div className="flex-1 min-h-[70vh] flex items-center justify-center">
+    <div className="flex-1 min-h-[70dvh] flex items-center justify-center">
       <BusLoadingScreen
-        message="Connecting to CampusFleet Chat Mesh..."
-        subtitle="Secure Real-Time Operations & Student Channels"
+        message="Loading chats…"
+        subtitle="CampusFleet messages"
         fullScreen={false}
       />
     </div>

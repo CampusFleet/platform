@@ -4,31 +4,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import { store } from "@/lib/client-store";
 import { Campus, TransitZone, Stop } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import {
-  Building2,
-  Layers,
-  Plus,
-  Pencil,
-  Trash2,
-  MapPin,
-  IndianRupee,
-  ShieldCheck,
-  CheckCircle2,
-  Search,
-  CheckSquare,
-  Square,
-  Navigation,
-  Bus,
-  Phone,
-  Mail,
-  ExternalLink,
-  Sparkles,
-  Sliders,
-  Check,
-  X,
-  AlertCircle,
-} from "lucide-react";
-import { CustomDropdown } from "@/components/common/CustomDropdown";
+import { Building2, Layers, MapPin, Pencil, Phone, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Badge, Button, Card, EmptyState, IconButton, PageHeader, Segmented, Stat, cn, useConfirm, useToast } from "@/components/ui";
+import { StaffCampusFormSheet, StaffZoneFormSheet } from "./StaffCampusForms";
 
 interface StaffCampusesViewProps {
   initialCampuses?: Campus[];
@@ -55,7 +33,12 @@ export function StaffCampusesView({
   });
 
   // Notification Toast
-  const [toast, setToast] = useState<string | null>(null);
+  const notify = useToast();
+  const confirmDialog = useConfirm();
+  // Kept so existing handlers read the same; results now go to the app toast.
+  const setToast = (msg: string | null) => {
+    if (msg) notify(msg.replace(/^✓\s*/, ""));
+  };
 
   // Campus Modal State
   const [campusModalOpen, setCampusModalOpen] = useState(false);
@@ -170,7 +153,7 @@ export function StaffCampusesView({
   const handleSaveCampus = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!campusForm.name.trim() || !campusForm.code.trim()) {
-      alert("Campus Name and Code are required.");
+      notify("Campus name and code are required", { tone: "error" });
       return;
     }
     setIsSavingCampus(true);
@@ -213,12 +196,11 @@ export function StaffCampusesView({
         setSelectedCampusId(created.id);
         setToast(`✓ New campus ${created.name} registered.`);
       }
-      setTimeout(() => setToast(null), 3500);
       setCampusModalOpen(false);
       setEditingCampus(null);
       await store.syncFromSupabase();
     } catch (err: any) {
-      alert("Failed to save campus: " + err.message);
+      notify("Could not save the campus: " + err.message, { tone: "error" });
     } finally {
       setIsSavingCampus(false);
     }
@@ -228,23 +210,22 @@ export function StaffCampusesView({
     try {
       await store.setPrimaryCampus(campusId);
       setToast("✓ Primary operational campus updated.");
-      setTimeout(() => setToast(null), 3500);
       await store.syncFromSupabase();
     } catch (err: any) {
-      alert("Failed to update primary campus: " + err.message);
+      notify("Could not change the primary campus: " + err.message, { tone: "error" });
     }
   };
 
-  const handleDeleteCampus = async () => {
-    if (!deleteCampusConfirm) return;
+  const handleDeleteCampus = async (target?: Campus | null) => {
+    const campusToDelete = target ?? deleteCampusConfirm;
+    if (!campusToDelete) return;
     try {
-      await store.deleteCampus(deleteCampusConfirm.id);
-      setToast(`✓ Campus ${deleteCampusConfirm.name} removed.`);
-      setTimeout(() => setToast(null), 3500);
+      await store.deleteCampus(campusToDelete.id);
+      setToast(`✓ Campus ${campusToDelete.name} removed.`);
       setDeleteCampusConfirm(null);
       await store.syncFromSupabase();
     } catch (err: any) {
-      alert("Failed to delete campus: " + err.message);
+      notify("Could not delete the campus: " + err.message, { tone: "error" });
     }
   };
 
@@ -316,11 +297,11 @@ export function StaffCampusesView({
   const handleSaveZone = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCampusId) {
-      alert("Please select a campus first.");
+      notify("Choose a campus first", { tone: "error" });
       return;
     }
     if (!zoneForm.code.trim() || !zoneForm.name.trim()) {
-      alert("Zone code and zone name are required.");
+      notify("Zone code and name are required", { tone: "error" });
       return;
     }
     setIsSavingZone(true);
@@ -350,1095 +331,378 @@ export function StaffCampusesView({
         });
         setToast(`✓ Zone ${zoneForm.code} created for ${activeCampus?.name || "Campus"} with fee ₹${Number(zoneForm.semesterFee).toLocaleString("en-IN")}.`);
       }
-      setTimeout(() => setToast(null), 3500);
       setZoneModalOpen(false);
       setEditingZone(null);
       await store.syncFromSupabase();
     } catch (err: any) {
-      alert("Failed to save zone: " + err.message);
+      notify("Could not save the zone: " + err.message, { tone: "error" });
     } finally {
       setIsSavingZone(false);
     }
   };
 
-  const handleDeleteZone = async () => {
-    if (!deleteConfirmZone) return;
+  const handleDeleteZone = async (target?: TransitZone | null) => {
+    const zoneToDelete = target ?? deleteConfirmZone;
+    if (!zoneToDelete) return;
     try {
-      await store.deleteTransitZone(deleteConfirmZone.id || deleteConfirmZone.code);
-      setToast(`✓ Zone ${deleteConfirmZone.code} deleted.`);
-      setTimeout(() => setToast(null), 3500);
+      await store.deleteTransitZone(zoneToDelete.id || zoneToDelete.code);
+      setToast(`✓ Zone ${zoneToDelete.code} deleted.`);
       setDeleteConfirmZone(null);
       await store.syncFromSupabase();
     } catch (err: any) {
-      alert("Failed to delete zone: " + err.message);
+      notify("Could not delete the zone: " + err.message, { tone: "error" });
     }
   };
 
+  const requestDeleteCampus = async (campus: Campus) => {
+    setDeleteCampusConfirm(campus);
+    const ok = await confirmDialog({
+      title: `Delete ${campus.name}?`,
+      message: `${campus.name} (${campus.code}) will be removed.`,
+      confirmLabel: "Delete campus",
+      destructive: true,
+    });
+    if (ok) await handleDeleteCampus(campus);
+    else setDeleteCampusConfirm(null);
+  };
+
+  const requestDeleteZone = async (zone: TransitZone) => {
+    setDeleteConfirmZone(zone);
+    const ok = await confirmDialog({
+      title: `Delete zone ${zone.code}?`,
+      message: `${zone.name} for ${activeCampus?.name || "this campus"} will be deleted. Stops in this zone will be unassigned.`,
+      confirmLabel: "Delete zone",
+      destructive: true,
+    });
+    if (ok) await handleDeleteZone(zone);
+    else setDeleteConfirmZone(null);
+  };
+
   return (
-    <div className="space-y-6 animate-in fade-in pb-16">
-      {/* Toast Notification */}
-      {toast && (
-        <div className="p-4 rounded-2xl bg-green-600 text-white font-bold text-xs shadow-xl flex items-center justify-between animate-in slide-in-from-top">
-          <span>{toast}</span>
-          <button onClick={() => setToast(null)} className="text-white/80 hover:text-white p-1 rounded-lg cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+      <PageHeader
+        title="Campuses and fare zones"
+        description="Set up campuses and depot bays, price fare zones and group stops per campus."
+        actions={
+          <>
+            <Button variant="secondary" onClick={handleOpenCreateCampus}>
+              <Plus aria-hidden className="w-4 h-4" />
+              Add campus
+            </Button>
+            <Button onClick={handleOpenCreateZone}>
+              <Plus aria-hidden className="w-4 h-4" />
+              New zone{activeCampus?.code ? ` for ${activeCampus.code}` : ""}
+            </Button>
+          </>
+        }
+      />
 
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 mb-2">
-            <Building2 className="w-3.5 h-3.5" /> Institutional Multi-Campus Infrastructure
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-            Campus Entities & Fare Zones
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1 max-w-2xl">
-            Configure universities & branch campuses, assign depot bays, price transit zones, and bundle passenger stops strictly per campus.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleOpenCreateCampus}
-            className="px-4 py-2.5 bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-extrabold text-xs rounded-2xl flex items-center gap-2 shadow-sm transition-all"
-          >
-            <Plus className="w-4 h-4" /> Add Campus Entity
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenCreateZone}
-            className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-2 shadow-lg shadow-brand-500/20 transition-all"
-          >
-            <Plus className="w-4 h-4" /> New Zone for {activeCampus?.code || "Campus"}
-          </button>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Campuses" value={campuses.length} hint={`Primary: ${campuses.find((c) => c.isPrimary)?.code || "None"}`} />
+        <Stat label="Fare zones" value={transitZones.length} hint={`Across ${campuses.length} campuses`} />
+        <Stat label="Stops" value={stops.length} hint={`${activeCampusStops.length} at ${activeCampus?.code || "selected campus"}`} />
+        <Stat
+          label="Depot bays"
+          value={campuses.reduce((acc, c) => acc + (c.parkingBays || 0), 0)}
+          hint={`${campuses.reduce((acc, c) => acc + (c.fleetCapacity || 0), 0)} max buses parked`}
+        />
       </div>
 
-      {/* KPI Overview Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5" /> Registered Campuses
-          </div>
-          <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
-            {campuses.length}
-          </div>
-          <div className="text-xs text-gray-500">
-            Primary: {campuses.find((c) => c.isPrimary)?.code || "None"}
-          </div>
-        </div>
+      <Segmented
+        label="Section"
+        value={activeSection}
+        onChange={setActiveSection}
+        options={[
+          { value: "CAMPUSES", label: `Campuses (${campuses.length})` },
+          { value: "ZONES", label: `Zones and stops (${activeCampusZones.length})` },
+        ]}
+      />
 
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5" /> Total Transit Zones
-          </div>
-          <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
-            {transitZones.length}
-          </div>
-          <div className="text-xs text-gray-500">
-            Across {campuses.length} regional centers
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-xs font-black uppercase tracking-wider text-green-600 dark:text-green-400 flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5" /> Network Stops
-          </div>
-          <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
-            {stops.length}
-          </div>
-          <div className="text-xs text-gray-500">
-            {activeCampusStops.length} mapped to {activeCampus?.code || "active"}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-1">
-          <div className="text-xs font-black uppercase tracking-wider text-yellow-600 dark:text-yellow-400 flex items-center gap-1.5">
-            <Bus className="w-3.5 h-3.5" /> Depot Capacity
-          </div>
-          <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
-            {campuses.reduce((acc, c) => acc + (c.parkingBays || 0), 0)} Bays
-          </div>
-          <div className="text-xs text-gray-500">
-            {campuses.reduce((acc, c) => acc + (c.fleetCapacity || 0), 0)} Max bus parking
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation Section Tabs */}
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-2">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveSection("CAMPUSES")}
-            className={`px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all ${
-              activeSection === "CAMPUSES"
-                ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-sm"
-                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-            }`}
-          >
-            <Building2 className="w-4 h-4" />
-            <span>Campuses & Facilities ({campuses.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection("ZONES")}
-            className={`px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all ${
-              activeSection === "ZONES"
-                ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-sm"
-                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-            }`}
-          >
-            <Layers className="w-4 h-4 text-brand-500" />
-            <span>Campus Zones & Stop Bundling ({activeCampusZones.length})</span>
-          </button>
-        </div>
-      </div>
-
-      {/* SECTION 1: CAMPUSES & INFRASTRUCTURE */}
       {activeSection === "CAMPUSES" && (
-        <div className="space-y-6 animate-in fade-in">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <>
+          {campuses.length === 0 && (
+            <Card>
+              <EmptyState
+                icon={<Building2 className="w-6 h-6" />}
+                title="No campuses yet"
+                action={
+                  <Button onClick={handleOpenCreateCampus}>
+                    <Plus aria-hidden className="w-4 h-4" />
+                    Add campus
+                  </Button>
+                }
+              >
+                Add your first campus to create fare zones and stops.
+              </EmptyState>
+            </Card>
+          )}
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {campuses.map((campus) => {
               const zoneCount = transitZones.filter((z) => z.campusId === campus.id).length;
               const stopCount = stops.filter((s) => s.campusId === campus.id).length;
-              const isSelected = campus.id === selectedCampusId;
-
               return (
-                <div
-                  key={campus.id}
-                  className={`bg-white dark:bg-gray-900 rounded-3xl border p-6 shadow-sm flex flex-col justify-between space-y-5 transition-all ${
-                    campus.isPrimary
-                      ? "border-brand-400 dark:border-brand-800 ring-2 ring-brand-500/20"
-                      : "border-gray-200 dark:border-gray-800 hover:border-gray-300"
-                  }`}
-                >
-                  <div className="space-y-4">
-                    {/* Header */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-brand-600 text-white font-black text-sm flex items-center justify-center shadow-md">
-                          {campus.code?.slice(0, 4) || "CAMP"}
+                <li key={campus.id} className="min-w-0">
+                  <Card className={cn("h-full flex flex-col justify-between gap-4", campus.isPrimary && "border-primary")}>
+                    <div className="space-y-4 min-w-0">
+                      <div className="flex items-start justify-between gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div aria-hidden className="w-11 h-11 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-primary font-semibold text-xs flex items-center justify-center shrink-0">
+                            {campus.code?.slice(0, 4) || "—"}
+                          </div>
+                          <div className="min-w-0">
+                            <h2 className="text-base font-semibold text-foreground truncate">{campus.name}</h2>
+                            <p className="text-xs text-muted-foreground truncate">
+                              <span className="font-medium text-foreground">{campus.code}</span> · {campus.city || "City not set"}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-black text-base text-gray-900 dark:text-white">
-                              {campus.name}
-                            </h3>
-                          </div>
-                          <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
-                            <span className="font-bold text-gray-700 dark:text-gray-300">{campus.code}</span>
-                            <span>•</span>
-                            <span>{campus.city || "Uttarakhand"}</span>
-                          </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <IconButton label={`Edit ${campus.name}`} icon={<Pencil className="w-4 h-4" />} onClick={() => handleOpenEditCampus(campus)} />
+                          {!campus.isPrimary && campuses.length > 1 && (
+                            <IconButton
+                              label={`Delete ${campus.name}`}
+                              icon={<Trash2 className="w-4 h-4" />}
+                              className="text-danger hover:bg-danger-soft"
+                              onClick={() => requestDeleteCampus(campus)}
+                            />
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div>
                         {campus.isPrimary ? (
-                          <span className="px-2.5 py-1 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-black text-xs uppercase tracking-wider flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3" /> Primary
-                          </span>
+                          <Badge tone="blue">
+                            <ShieldCheck aria-hidden className="w-3.5 h-3.5" /> Primary campus
+                          </Badge>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleSetPrimaryCampus(campus.id)}
-                            className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 dark:hover:bg-brand-950 text-gray-600 hover:text-brand-600 text-xs font-extrabold transition-all"
-                          >
-                            Set as Primary
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditCampus(campus)}
-                          className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 text-gray-600 hover:text-brand-600 transition-all"
-                          title="Edit Campus Details"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-
-                        {!campus.isPrimary && campuses.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => setDeleteCampusConfirm(campus)}
-                            className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-red-50 text-gray-600 hover:text-red-600 transition-all"
-                            title="Delete Campus"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <Button size="sm" variant="secondary" className="h-11 sm:h-9" onClick={() => handleSetPrimaryCampus(campus.id)}>
+                            Make primary
+                          </Button>
                         )}
                       </div>
+
+                      <div className="p-3 rounded-xl bg-subtle text-sm space-y-0.5">
+                        <p className="flex items-center gap-1.5 font-medium text-foreground">
+                          <MapPin aria-hidden className="w-4 h-4 text-primary shrink-0" />
+                          <span className="truncate">{campus.landmark || "Landmark not set"}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground pl-5">{campus.address || "Address not set"}</p>
+                      </div>
+
+                      <dl className="grid grid-cols-3 gap-2 text-center">
+                        <div className="p-2 rounded-xl border border-border">
+                          <dt className="text-xs text-muted-foreground">Depot bays</dt>
+                          <dd className="text-base font-semibold tabular-nums text-foreground">{campus.parkingBays ?? "—"}</dd>
+                        </div>
+                        <div className="p-2 rounded-xl border border-border">
+                          <dt className="text-xs text-muted-foreground">Fare zones</dt>
+                          <dd className="text-base font-semibold tabular-nums text-foreground">{zoneCount}</dd>
+                        </div>
+                        <div className="p-2 rounded-xl border border-border">
+                          <dt className="text-xs text-muted-foreground">Stops</dt>
+                          <dd className="text-base font-semibold tabular-nums text-foreground">{stopCount}</dd>
+                        </div>
+                      </dl>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-3 border-t border-border">
+                        <span className="font-mono tabular-nums">
+                          GPS {campus.latitude.toFixed(4)}, {campus.longitude.toFixed(4)} (±{campus.geofenceRadiusMeters || 100} m)
+                        </span>
+                        {campus.contactPhone && (
+                          <span className="flex items-center gap-1">
+                            <Phone aria-hidden className="w-3.5 h-3.5" />
+                            {campus.contactPhone}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    {/* Address & Landmark */}
-                    <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800 text-xs space-y-1 text-gray-600 dark:text-gray-300">
-                      <div className="flex items-center gap-1.5 font-bold text-gray-800 dark:text-white">
-                        <MapPin className="w-3.5 h-3.5 text-brand-500" />
-                        <span>{campus.landmark || "Main Campus Entrance"}</span>
-                      </div>
-                      <div className="text-xs text-gray-400 pl-5">
-                        {campus.address || "Address not provided"}
-                      </div>
-                    </div>
-
-                    {/* Stats Grid */}
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-xs font-bold text-gray-400 uppercase">Parking Bays</div>
-                        <div className="text-base font-black text-gray-900 dark:text-white font-mono mt-0.5">
-                          {campus.parkingBays || 16}
-                        </div>
-                      </div>
-
-                      <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-xs font-bold text-gray-400 uppercase">Fare Zones</div>
-                        <div className="text-base font-black text-brand-600 dark:text-brand-400 font-mono mt-0.5">
-                          {zoneCount}
-                        </div>
-                      </div>
-
-                      <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-xs font-bold text-gray-400 uppercase">Mapped Stops</div>
-                        <div className="text-base font-black text-green-600 dark:text-green-400 font-mono mt-0.5">
-                          {stopCount}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Coordinates & Contact Info */}
-                    <div className="flex flex-wrap items-center justify-between text-xs text-gray-400 pt-2 border-t border-gray-100 dark:border-gray-800">
-                      <div className="flex items-center gap-1 font-mono text-xs">
-                        <span>GPS: {campus.latitude.toFixed(4)}, {campus.longitude.toFixed(4)}</span>
-                        <span>(±{campus.geofenceRadiusMeters || 100}m)</span>
-                      </div>
-
-                      {campus.contactPhone && (
-                        <div className="flex items-center gap-1 text-xs">
-                          <Phone className="w-3 h-3 text-brand-500" />
-                          <span>{campus.contactPhone}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Actions / Jump to Zones */}
-                  <div className="pt-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      block
                       onClick={() => {
                         setSelectedCampusId(campus.id);
                         setActiveSection("ZONES");
                       }}
-                      className="w-full py-2.5 px-4 rounded-xl bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/60 text-brand-600 dark:text-brand-300 font-extrabold text-xs flex items-center justify-center gap-2 transition-all border border-brand-200 dark:border-brand-900"
                     >
-                      <Layers className="w-4 h-4" />
-                      <span>Manage Zones & Stops for {campus.code} ({zoneCount} Zones)</span>
-                    </button>
-                  </div>
-                </div>
+                      <Layers aria-hidden className="w-4 h-4" />
+                      Zones and stops ({zoneCount})
+                    </Button>
+                  </Card>
+                </li>
               );
             })}
-          </div>
-        </div>
+          </ul>
+        </>
       )}
 
-      {/* SECTION 2: PER-CAMPUS ZONES, PRICING & STOP BUNDLING */}
       {activeSection === "ZONES" && (
-        <div className="space-y-6 animate-in fade-in">
-          {/* Active Campus Selector Bar */}
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm space-y-4">
+        <div className="space-y-4">
+          <Card className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1">
-                  <Building2 className="w-3.5 h-3.5" /> Active Operating Campus
-                </span>
-                <h3 className="text-base font-black text-gray-900 dark:text-white mt-0.5">
-                  Choose Campus to Configure Zones, Stops & Pass Pricing
-                </h3>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-foreground">Campus</h2>
+                <p className="text-xs text-muted-foreground">Choose a campus to set up its zones, stops and pass prices.</p>
               </div>
-
-              <button
-                type="button"
-                onClick={handleOpenCreateZone}
-                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow"
-              >
-                <Plus className="w-4 h-4" /> Add Zone to {activeCampus?.code || "Campus"}
-              </button>
+              <Button onClick={handleOpenCreateZone}>
+                <Plus aria-hidden className="w-4 h-4" />
+                Add zone{activeCampus?.code ? ` to ${activeCampus.code}` : ""}
+              </Button>
             </div>
-
-            {/* Campus Selector Pills */}
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 py-1" role="group" aria-label="Campus">
               {campuses.map((c) => {
                 const isSelected = c.id === selectedCampusId;
                 const zoneCount = transitZones.filter((z) => z.campusId === c.id).length;
-                const stopCount = stops.filter((s) => s.campusId === c.id).length;
-
                 return (
                   <button
                     key={c.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedCampusId(c.id)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all border ${
-                      isSelected
-                        ? "bg-brand-600 text-white border-brand-600 shadow-md"
-                        : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-300"
-                    }`}
+                    className={cn(
+                      "shrink-0 h-10 px-3 rounded-xl text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                    )}
                   >
-                    <span>{c.name}</span>
-                    <span
-                      className={`text-xs px-1.5 py-0.2 rounded-full font-bold ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                      }`}
-                    >
-                      {zoneCount} Zones
-                    </span>
+                    {c.name} · <span className="tabular-nums">{zoneCount}</span> zones
                   </button>
                 );
               })}
             </div>
+          </Card>
+
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-foreground">
+              Fare zones for {activeCampus?.name || "this campus"} <span className="text-muted-foreground font-normal tabular-nums">({activeCampusZones.length})</span>
+            </h2>
+            <p className="text-sm text-muted-foreground">Students pay the semester fee of the zone of their boarding stop.</p>
           </div>
 
-          {/* Zones List for Active Campus */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-2">
-                  <span>Transit Zones & Pass Pricing for {activeCampus?.name}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 font-bold text-gray-600 dark:text-gray-400">
-                    {activeCampusZones.length} Zones
-                  </span>
-                </h4>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Students affiliated with {activeCampus?.name} pay these semester fees based on the corridor zone of their primary boarding stop.
-                </p>
-              </div>
-            </div>
-
-            {activeCampusZones.length === 0 ? (
-              <div className="bg-white dark:bg-gray-900 rounded-3xl border border-dashed border-gray-300 dark:border-gray-800 p-12 text-center space-y-3">
-                <div className="w-14 h-14 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center mx-auto">
-                  <Layers className="w-7 h-7" />
-                </div>
-                <h5 className="font-black text-base text-gray-900 dark:text-white">
-                  No Zones Configured for {activeCampus?.name}
-                </h5>
-                <p className="text-xs text-gray-500 max-w-md mx-auto">
-                  Every campus encapsulates its own dedicated transit zones and pricing. Click below to bundle stops into this campus's first fare zone.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleOpenCreateZone}
-                  className="px-4 py-2 bg-brand-600 text-white font-bold text-xs rounded-xl shadow hover:bg-brand-700"
-                >
-                  Create First Zone
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {activeCampusZones.map((zone) => {
-                  const assignedStops = activeCampusStops.filter((s) => s.zoneCode === zone.code);
-
-                  return (
-                    <div
-                      key={zone.id || zone.code}
-                      className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4"
-                    >
-                      <div className="space-y-3">
-                        {/* Zone Header */}
+          {activeCampusZones.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={<Layers className="w-6 h-6" />}
+                title={`No zones for ${activeCampus?.name || "this campus"}`}
+                action={
+                  <Button onClick={handleOpenCreateZone}>
+                    <Plus aria-hidden className="w-4 h-4" />
+                    Create first zone
+                  </Button>
+                }
+              >
+                Each campus has its own zones and prices. Group stops into a first fare zone.
+              </EmptyState>
+            </Card>
+          ) : (
+            <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {activeCampusZones.map((zone) => {
+                const assignedStops = activeCampusStops.filter((st) => st.zoneCode === zone.code);
+                const active = zone.isActive !== false;
+                return (
+                  <li key={zone.id || zone.code} className="min-w-0">
+                    <Card className="h-full flex flex-col justify-between gap-4">
+                      <div className="space-y-3 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="px-3 py-1 rounded-xl bg-brand-600 text-white font-black text-xs tracking-wider shadow-sm">
-                              {zone.code}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-xs font-black uppercase ${
-                                zone.isActive !== false
-                                  ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
-                                  : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-                              }`}
-                            >
-                              {zone.isActive !== false ? "Active" : "Inactive"}
-                            </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge tone="blue" className="font-mono">{zone.code}</Badge>
+                            <Badge tone={active ? "green" : "neutral"}>{active ? "Active" : "Inactive"}</Badge>
                           </div>
-
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditZone(zone)}
-                              className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 text-gray-600 hover:text-brand-600 transition-all"
-                              title="Edit Zone & Assigned Stops"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteConfirmZone(zone)}
-                              className="p-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-red-50 text-gray-600 hover:text-red-600 transition-all"
-                              title="Delete Zone"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <IconButton label={`Edit zone ${zone.code}`} icon={<Pencil className="w-4 h-4" />} onClick={() => handleOpenEditZone(zone)} />
+                            <IconButton
+                              label={`Delete zone ${zone.code}`}
+                              icon={<Trash2 className="w-4 h-4" />}
+                              className="text-danger hover:bg-danger-soft"
+                              onClick={() => requestDeleteZone(zone)}
+                            />
                           </div>
                         </div>
 
-                        {/* Zone Title */}
-                        <div>
-                          <h5 className="font-black text-sm text-gray-900 dark:text-white">
-                            {zone.name}
-                          </h5>
-                          <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
-                            <Building2 className="w-3 h-3" />
-                            <span>{activeCampus?.name}</span>
-                          </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold text-foreground break-words">{zone.name}</h3>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Building2 aria-hidden className="w-3.5 h-3.5" />
+                            {activeCampus?.name}
+                          </p>
                         </div>
 
-                        {/* Pass Pricing Card */}
-                        <div className="p-3.5 rounded-2xl bg-brand-50/70 dark:bg-brand-950/40 border border-brand-100 dark:border-brand-900/60 space-y-1">
-                          <div className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1">
-                            <IndianRupee className="w-3 h-3" /> Student Pass Price
-                          </div>
-                          <div className="text-2xl font-black text-gray-900 dark:text-white font-mono">
+                        <div className="p-3 rounded-xl bg-subtle">
+                          <p className="text-xs text-muted-foreground">Student pass price</p>
+                          <p className="text-2xl font-bold tabular-nums text-foreground">
                             ₹{Number(zone.semesterFee).toLocaleString("en-IN")}
-                            <span className="text-xs font-bold text-gray-500 font-sans ml-1">/ semester</span>
-                          </div>
-                          <div className="text-xs text-gray-500 font-medium">
-                            Up to <span className="font-bold text-gray-700 dark:text-gray-300">{zone.installmentsAllowed || 3} installments</span> allowed
-                          </div>
+                            <span className="text-xs font-medium text-muted-foreground ml-1">/ semester</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground">Up to {zone.installmentsAllowed || 3} installments</p>
                         </div>
 
-                        {/* Assigned Stops Section */}
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-brand-500" />
-                              Bundled Stops ({assignedStops.length})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditZone(zone)}
-                              className="text-xs font-bold text-brand-600 hover:underline"
-                            >
-                              Assign Stops
-                            </button>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-medium text-foreground flex items-center gap-1">
+                              <MapPin aria-hidden className="w-3.5 h-3.5 text-primary" />
+                              Stops ({assignedStops.length})
+                            </p>
+                            <Button size="sm" variant="ghost" className="h-11 sm:h-9 text-primary" onClick={() => handleOpenEditZone(zone)}>
+                              Assign stops
+                            </Button>
                           </div>
-
                           {assignedStops.length === 0 ? (
-                            <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-dashed border-gray-200 dark:border-gray-800 text-xs text-gray-400 italic text-center">
-                              No stops bundled into this zone yet.
-                            </div>
+                            <p className="p-2.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground text-center">No stops in this zone yet.</p>
                           ) : (
                             <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1">
                               {assignedStops.map((st) => (
-                                <span
-                                  key={st.id}
-                                  className="px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-xs font-bold text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
-                                >
-                                  {st.name}
-                                </span>
+                                <Badge key={st.id} className="max-w-full">
+                                  <span className="truncate">{st.name}</span>
+                                </Badge>
                               ))}
                             </div>
                           )}
                         </div>
 
-                        {/* Corridor Description */}
                         {zone.corridorDescription && (
-                          <div className="text-xs text-gray-400 line-clamp-2">
-                            <span className="font-bold">Corridor:</span> {zone.corridorDescription}
-                          </div>
+                          <p className="text-xs text-muted-foreground line-clamp-2">
+                            <span className="font-medium text-foreground">Corridor:</span> {zone.corridorDescription}
+                          </p>
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-400">
-                        <span>ID: {zone.id?.slice(0, 16) || zone.code}</span>
-                        <span>{zone.updatedAt ? `Updated ${formatDate(zone.updatedAt)}` : "Standard"}</span>
+                      <div className="pt-3 border-t border-border flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="font-mono truncate">ID: {zone.id?.slice(0, 16) || zone.code}</span>
+                        <span>{zone.updatedAt ? `Updated ${formatDate(zone.updatedAt)}` : ""}</span>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* MODAL: ADD / EDIT CAMPUS ENTITY */}
-      {campusModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="relative max-w-2xl w-full bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-2xl border border-gray-200 dark:border-gray-800 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <div>
-                <h3 className="font-black text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-brand-600" />
-                  {editingCampus ? `Edit Campus Entity (${editingCampus.code})` : "Register New Campus Entity"}
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Configure regional branch, depot parking bays, and GIS coordinates.
-                </p>
-              </div>
+      <StaffCampusFormSheet
+        open={campusModalOpen}
+        editingCampus={editingCampus}
+        campusForm={campusForm}
+        setCampusForm={setCampusForm}
+        isSaving={isSavingCampus}
+        onSubmit={handleSaveCampus}
+        onClose={() => setCampusModalOpen(false)}
+      />
 
-              <button
-                type="button"
-                onClick={() => setCampusModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCampus} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Campus Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Graphic Era University - Dehradun Campus"
-                    value={campusForm.name}
-                    onChange={(e) => setCampusForm({ ...campusForm, name: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold outline-none focus:border-brand-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Campus Code (Unique) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. GEU-DDN, GEHU-BHT"
-                    value={campusForm.code}
-                    onChange={(e) => setCampusForm({ ...campusForm, code: e.target.value.toUpperCase() })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-mono font-bold uppercase tracking-wider outline-none focus:border-brand-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    City / Region *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Dehradun, Bhimtal, Haldwani"
-                    value={campusForm.city}
-                    onChange={(e) => setCampusForm({ ...campusForm, city: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Main Gate / Depot Landmark
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Bell Road Main Gate & Bus Terminal"
-                    value={campusForm.landmark}
-                    onChange={(e) => setCampusForm({ ...campusForm, landmark: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                  Full Physical Address
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 566/6, Bell Road, Clement Town, Dehradun 248002"
-                  value={campusForm.address}
-                  onChange={(e) => setCampusForm({ ...campusForm, address: e.target.value })}
-                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
-                />
-              </div>
-
-              {/* GIS Coordinates & Fleet Specs */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Latitude
-                  </label>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    required
-                    value={campusForm.latitude}
-                    onChange={(e) => setCampusForm({ ...campusForm, latitude: Number(e.target.value) })}
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Longitude
-                  </label>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    required
-                    value={campusForm.longitude}
-                    onChange={(e) => setCampusForm({ ...campusForm, longitude: Number(e.target.value) })}
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Depot Bays
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={campusForm.parkingBays}
-                    onChange={(e) => setCampusForm({ ...campusForm, parkingBays: Number(e.target.value) })}
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Geofence (m)
-                  </label>
-                  <input
-                    type="number"
-                    min={20}
-                    value={campusForm.geofenceRadiusMeters}
-                    onChange={(e) => setCampusForm({ ...campusForm, geofenceRadiusMeters: Number(e.target.value) })}
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Contact Information */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Transport Desk Phone
-                  </label>
-                  <input
-                    type="text"
-                    value={campusForm.contactPhone}
-                    onChange={(e) => setCampusForm({ ...campusForm, contactPhone: e.target.value })}
-                    placeholder="+91 8057999901"
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Contact Email
-                  </label>
-                  <input
-                    type="email"
-                    value={campusForm.contactEmail}
-                    onChange={(e) => setCampusForm({ ...campusForm, contactEmail: e.target.value })}
-                    placeholder="transport@geu.ac.in"
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950"
-                  />
-                </div>
-              </div>
-
-              {/* Toggles */}
-              <div className="flex flex-wrap gap-4 pt-2 border-t border-gray-100 dark:border-gray-800">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={campusForm.isPrimary}
-                    onChange={(e) => setCampusForm({ ...campusForm, isPrimary: e.target.checked })}
-                    className="w-4 h-4 rounded text-brand-600"
-                  />
-                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                    Designate as Primary Campus Hub
-                  </span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={campusForm.isActive}
-                    onChange={(e) => setCampusForm({ ...campusForm, isActive: e.target.checked })}
-                    className="w-4 h-4 rounded text-brand-600"
-                  />
-                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                    Campus is Active
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
-                <button
-                  type="button"
-                  onClick={() => setCampusModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-gray-600 rounded-xl hover:bg-gray-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingCampus}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl shadow disabled:opacity-50"
-                >
-                  {isSavingCampus ? "Saving..." : editingCampus ? "Update Campus" : "Register Campus"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: CREATE / EDIT TRANSIT ZONE & ASSIGN STOPS */}
-      {zoneModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="relative max-w-2xl w-full bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-2xl border border-gray-200 dark:border-gray-800 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <div>
-                <h3 className="font-black text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-brand-600" />
-                  {editingZone ? `Edit Transit Zone (${zoneForm.code})` : "Configure New Transit Zone"}
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Assigned strictly to <span className="font-bold text-brand-600">{activeCampus?.name}</span>
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setZoneModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveZone} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Zone Code *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. ZONE_A, ZONE_B"
-                    value={zoneForm.code}
-                    onChange={(e) => setZoneForm({ ...zoneForm, code: e.target.value.toUpperCase() })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-bold uppercase tracking-wider outline-none focus:border-brand-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Semester Pass Price (₹) *
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-3 text-gray-400 font-bold text-xs">₹</span>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      step={500}
-                      value={zoneForm.semesterFee}
-                      onChange={(e) => setZoneForm({ ...zoneForm, semesterFee: Number(e.target.value) })}
-                      className="w-full text-xs pl-7 pr-3 py-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-black font-mono text-sm outline-none focus:border-brand-500 text-brand-600 dark:text-brand-400"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Zone Display Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Zone A: Clock Tower & Rajpur Road Corridor"
-                    value={zoneForm.name}
-                    onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
-                    className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 font-medium outline-none focus:border-brand-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                    Allowed Installments
-                  </label>
-                  <CustomDropdown
-                    value={zoneForm.installmentsAllowed}
-                    onChange={(val) => setZoneForm({ ...zoneForm, installmentsAllowed: Number(val) })}
-                    options={[
-                      { value: 1, label: "1 Installment (Full Payment Upfront)" },
-                      { value: 2, label: "2 Installments (50% Split)" },
-                      { value: 3, label: "3 Installments (Standard Split)" },
-                      { value: 4, label: "4 Installments (Flexible Monthly)" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {/* Stop Assignment Section: Strictly encapsulated for this campus */}
-              <div className="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <label className="text-xs font-black text-gray-800 dark:text-white flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-brand-600" />
-                      Take Already Created Stops into this Zone ({zoneForm.assignedStopIds.length} Selected)
-                    </label>
-                    <p className="text-xs text-gray-500">
-                      Check stops registered for <span className="font-bold">{activeCampus?.name}</span> to bundle them into this pricing zone.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectAllStops(true)}
-                      className="text-xs font-bold text-brand-600 hover:underline"
-                    >
-                      Select All
-                    </button>
-                    <span className="text-gray-300">•</span>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectAllStops(false)}
-                      className="text-xs font-bold text-gray-500 hover:underline"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                </div>
-
-                {/* Stop Search Input */}
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" />
-                  <input
-                    type="text"
-                    placeholder={`Search ${activeCampusStops.length} stops in ${activeCampus?.code}...`}
-                    value={stopFilterSearch}
-                    onChange={(e) => setStopFilterSearch(e.target.value)}
-                    className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
-                  />
-                </div>
-
-                {/* Stops List */}
-                <div className="max-h-48 overflow-y-auto border border-gray-200 dark:border-gray-800 rounded-2xl p-2 divide-y divide-gray-100 dark:divide-gray-800/60 bg-gray-50/50 dark:bg-gray-950/40">
-                  {activeCampusStops.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-gray-400 font-medium">
-                      No stops currently mapped to {activeCampus?.name}. Create stops in Route Builder first.
-                    </div>
-                  ) : (
-                    activeCampusStops
-                      .filter((s) => {
-                        if (!stopFilterSearch.trim()) return true;
-                        const q = stopFilterSearch.toLowerCase();
-                        return (
-                          s.name.toLowerCase().includes(q) ||
-                          s.code.toLowerCase().includes(q) ||
-                          (s.landmark && s.landmark.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((s) => {
-                        const isChecked = zoneForm.assignedStopIds.includes(s.id);
-                        const isOtherZone = s.zoneCode && s.zoneCode !== zoneForm.code;
-
-                        return (
-                          <div
-                            key={s.id}
-                            onClick={() => handleToggleStop(s.id)}
-                            className={`p-2.5 rounded-xl flex items-center justify-between cursor-pointer transition-all ${
-                              isChecked
-                                ? "bg-brand-50 dark:bg-brand-950/60 text-brand-900 dark:text-brand-200"
-                                : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              {isChecked ? (
-                                <CheckSquare className="w-4 h-4 text-brand-600 flex-shrink-0" />
-                              ) : (
-                                <Square className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                              )}
-                              <div>
-                                <div className="text-xs font-bold flex items-center gap-1.5">
-                                  <span>{s.name}</span>
-                                  <span className="text-xs font-mono text-gray-400">({s.code})</span>
-                                </div>
-                                {s.landmark && (
-                                  <div className="text-xs text-gray-400 truncate max-w-sm">
-                                    {s.landmark}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="text-xs">
-                              {isChecked ? (
-                                <span className="px-2 py-0.5 rounded-md bg-brand-600 text-white font-black uppercase text-xs">
-                                  Selected
-                                </span>
-                              ) : isOtherZone ? (
-                                <span className="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-800 text-gray-500 text-xs">
-                                  In {s.zoneCode}
-                                </span>
-                              ) : (
-                                <span className="text-gray-400 italic text-xs">Unassigned</span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })
-                  )}
-                </div>
-              </div>
-
-              {/* Corridor Description */}
-              <div>
-                <label className="text-xs font-black text-gray-700 dark:text-gray-300 block mb-1">
-                  Corridor Description / Stops Summary
-                </label>
-                <textarea
-                  rows={2}
-                  value={zoneForm.corridorDescription}
-                  onChange={(e) => setZoneForm({ ...zoneForm, corridorDescription: e.target.value })}
-                  placeholder="e.g. Clock Tower, Dilaram Chowk, Jakhan, Rajpur Road"
-                  className="w-full text-xs p-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 outline-none focus:border-brand-500"
-                />
-              </div>
-
-              {/* Active Toggle */}
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="zoneActiveModal"
-                  checked={zoneForm.isActive}
-                  onChange={(e) => setZoneForm({ ...zoneForm, isActive: e.target.checked })}
-                  className="w-4 h-4 rounded text-brand-600"
-                />
-                <label htmlFor="zoneActiveModal" className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                  Zone is active and selectable for student pass generation
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
-                <button
-                  type="button"
-                  onClick={() => setZoneModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-gray-600 rounded-xl hover:bg-gray-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingZone}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl shadow disabled:opacity-50"
-                >
-                  {isSavingZone ? "Saving Zone..." : editingZone ? "Update Zone & Pricing" : "Create Zone & Pricing"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* DELETE CONFIRMATIONS */}
-      {deleteConfirmZone && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="relative max-w-md w-full bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="font-black text-base text-red-600 flex items-center gap-2">
-                <Trash2 className="w-5 h-5" /> Delete Transit Zone
-              </span>
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmZone(null)}
-                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 flex items-center justify-center"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-gray-600 dark:text-gray-300">
-              Are you sure you want to delete <span className="font-bold text-gray-900 dark:text-white">{deleteConfirmZone.name} ({deleteConfirmZone.code})</span> for <span className="font-bold">{activeCampus?.name}</span>?
-            </p>
-
-            <div className="p-3 rounded-xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-900 text-xs text-yellow-700 dark:text-yellow-300">
-              Stops bundled into this zone will be unassigned.
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmZone(null)}
-                className="px-4 py-2 text-xs font-bold text-gray-600 rounded-xl hover:bg-gray-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteZone}
-                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {deleteCampusConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="relative max-w-md w-full bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="font-black text-base text-red-600 flex items-center gap-2">
-                <Trash2 className="w-5 h-5" /> Delete Campus Entity
-              </span>
-              <button
-                type="button"
-                onClick={() => setDeleteCampusConfirm(null)}
-                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 flex items-center justify-center"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-gray-600 dark:text-gray-300">
-              Are you sure you want to remove <span className="font-bold text-gray-900 dark:text-white">{deleteCampusConfirm.name} ({deleteCampusConfirm.code})</span>?
-            </p>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteCampusConfirm(null)}
-                className="px-4 py-2 text-xs font-bold text-gray-600 rounded-xl hover:bg-gray-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteCampus}
-                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <StaffZoneFormSheet
+        open={zoneModalOpen}
+        editingZone={editingZone}
+        zoneForm={zoneForm}
+        setZoneForm={setZoneForm}
+        activeCampus={activeCampus}
+        activeCampusStops={activeCampusStops}
+        stopFilterSearch={stopFilterSearch}
+        setStopFilterSearch={setStopFilterSearch}
+        onToggleStop={handleToggleStop}
+        onSelectAllStops={handleSelectAllStops}
+        isSaving={isSavingZone}
+        onSubmit={handleSaveZone}
+        onClose={() => setZoneModalOpen(false)}
+      />
     </div>
   );
 }

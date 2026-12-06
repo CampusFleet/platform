@@ -5,17 +5,20 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "@/components/common/LanguageProvider";
-import { BusFront, AlertTriangle, QrCode, FileText, LayoutGrid, ShieldCheck, Home, Navigation, ScanFace } from "lucide-react";
+import { BusFront, AlertTriangle, QrCode, FileText, LayoutGrid, ShieldCheck, Home, Map as MapIcon, ScanFace } from "lucide-react";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { CrewLiveMap } from "./CrewLiveMap";
 import { useConductorContext } from "./ConductorContext";
 import { useAttendancePolicy } from "@/lib/attendance";
-import { EmptyState } from "@/components/ui";
+import { Badge, EmptyState, IconButton, cn } from "@/components/ui";
+import { linkButton } from "./crewStyles";
 
 /**
  * Conductor shell. The bus/trip comes from the transport manager's assignment; the conductor can
  * not switch runs: the current run is chosen on the server (TodayRuns shows the day).
+ * The bottom of the screen is kept free for each page's main action (thumb reach), so the live map
+ * opens from the header.
  */
 export default function ConductorLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -47,69 +50,68 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
   const dutyTrips = duty?.trips || [];
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-clip bg-gray-50 dark:bg-black text-gray-900 dark:text-gray-100 flex flex-col pb-24 md:pb-6">
+    <div className="min-h-[100dvh] w-full overflow-x-clip bg-background text-foreground flex flex-col pb-24 md:pb-6">
       <UnifiedAppHeader
         role="conductor"
         portalTitle={title}
         portalSubtitle={bus ? `Bus ${bus.busNumber}${shift ? ` • ${shift.name}` : ""}` : "No trip assigned today"}
         navLinks={links}
         customActions={
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold bg-emerald-950/60 border-emerald-800/80 text-emerald-300">
-              <ScanFace className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-2 min-w-0">
+            <Badge tone="green" className="hidden md:inline-flex">
+              <ScanFace aria-hidden className="w-3.5 h-3.5" />
               {attendanceRules.modeLabel}
-            </span>
-            <Link
-              href="/conductor/scanner"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold"
-            >
-              <QrCode className="w-3.5 h-3.5 text-brand-400" />
-              <span className="hidden sm:inline">Scanner</span>
-            </Link>
-            {bus && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-gray-900 text-xs font-bold border border-gray-200 dark:border-gray-800 shrink-0">
-                <BusFront className="w-3.5 h-3.5 text-brand-500" />
-                Bus {bus.busNumber}
-              </span>
+            </Badge>
+            {activeTrip && duty?.trip && (
+              <IconButton label="Live map" variant="secondary" icon={<MapIcon className="w-5 h-5" />} onClick={() => setIsRadarOpen(true)} />
             )}
+            <Link href="/conductor/scanner" className={linkButton({ variant: "secondary", className: "px-3" })}>
+              <QrCode aria-hidden className="w-5 h-5 text-primary" />
+              <span className="hidden sm:inline">Scanner</span>
+              <span className="sr-only sm:hidden">Scanner</span>
+            </Link>
           </div>
         }
       />
 
       {/* Conductors: today's runs, read-only (current run is automatic). Managers: pick any bus/trip. */}
       {dutyTrips.length > 1 && (
-        <div className="w-full bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-gray-200 dark:border-zinc-800 px-4 py-2">
+        <div className="w-full bg-card border-b border-border px-4 py-2">
           <div className="max-w-6xl mx-auto">
             {isManager ? (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {dutyTrips.map((dt) => {
-                const selected = (selectedTripId || duty?.trip?.id) === dt.id;
-                return (
-                  <button
-                    key={dt.id}
-                    type="button"
-                    onClick={() => setSelectedTripId(dt.id)}
-                    className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                      selected
-                        ? "bg-brand-600 text-white"
-                        : "bg-gray-100 dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-zinc-800"
-                    }`}
-                  >
-                    {isManager && <span>Bus {dt.bus.busNumber} ·</span>}
-                    <span>{dt.shift?.name || "Trip"}</span>
-                    {dt.shift?.startTime && <span className="font-mono text-xs opacity-80">{dt.shift.startTime}</span>}
-                    {dt.status === "IN_PROGRESS" && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
-                  </button>
-                );
-              })}
-            </div>
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="Choose a run">
+                {dutyTrips.map((dt) => {
+                  const selected = (selectedTripId || duty?.trip?.id) === dt.id;
+                  return (
+                    <button
+                      key={dt.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedTripId(dt.id)}
+                      className={cn(
+                        "shrink-0 h-11 px-3.5 rounded-xl text-sm font-medium flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selected ? "bg-primary text-primary-foreground" : "bg-card border border-border text-foreground hover:bg-subtle"
+                      )}
+                    >
+                      <span>Bus {dt.bus.busNumber} ·</span>
+                      <span>{dt.shift?.name || "Trip"}</span>
+                      {dt.shift?.startTime && <span className="tabular-nums opacity-80">{dt.shift.startTime}</span>}
+                      {dt.status === "IN_PROGRESS" && (
+                        <span className="inline-flex items-center gap-1 text-xs">
+                          <span aria-hidden className="w-2 h-2 rounded-full bg-success" /> On road
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <TodayRuns trips={dutyTrips} currentId={activeTrip?.id} />
             )}
           </div>
         </div>
       )}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 pb-20 sm:pb-24 min-w-0">
+      <main id="main" className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 pb-20 sm:pb-24 min-w-0">
         {!activeTrip ? (
           <EmptyState className="mt-10" icon={<BusFront className="w-6 h-6" />} title="No trip assigned today">
             {duty?.me.staffId || isManager
@@ -123,21 +125,8 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
 
       <MobileBottomNav isPaymentApproved={true} navItems={links} />
 
-      {activeTrip && (
-        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-6 right-4 sm:right-6 z-40">
-          <button
-            type="button"
-            onClick={() => setIsRadarOpen(true)}
-            className="px-4 py-3 rounded-full bg-brand-600 hover:bg-brand-500 active:scale-95 text-white font-black text-xs sm:text-sm flex items-center gap-2 shadow-2xl border-2 border-white dark:border-slate-900"
-          >
-            <Navigation className="w-4 h-4" />
-            Live Map
-          </button>
-        </div>
-      )}
-
       {isRadarOpen && activeTrip && duty?.trip && (
-        <div className="fixed inset-0 z-50 bg-black flex flex-col">
+        <div className="fixed inset-0 z-50 bg-background flex flex-col" role="dialog" aria-modal="true" aria-label="Live map">
           <CrewLiveMap duty={duty!} onClose={() => setIsRadarOpen(false)} />
         </div>
       )}

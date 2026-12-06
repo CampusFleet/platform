@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, Plus, Trash2, MessageSquare } from "lucide-react";
+import { Plus, Trash2, MessageSquare } from "lucide-react";
+import { Badge, Button, EmptyState, IconButton, useConfirm } from "@/components/ui";
+import { SettingsHeader } from "./SettingsHeader";
 import { ChatTemplate } from "@/types/chat";
 import { NewTemplateModal } from "./NewTemplateModal";
 
@@ -19,87 +21,57 @@ export function MessageTemplatesView({
   onBack,
 }: MessageTemplatesViewProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const confirm = useConfirm();
+
+  const deleteTemplate = async (tpl: ChatTemplate) => {
+    const ok = await confirm({
+      title: `Delete “${tpl.title}”?`,
+      message: "This quick reply will be removed.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (ok) await onDeleteTemplate(tpl.id);
+  };
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-gray-900 overflow-y-auto">
-      {/* Top Header */}
-      <div className="p-4 flex items-center gap-3 border-b border-gray-100 dark:border-gray-800">
-        <button
-          onClick={onBack}
-          type="button"
-          className="p-1.5 -ml-1.5 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-          aria-label="Go back"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <h2 className="text-base font-bold text-gray-900 dark:text-white">
-          Message templates
-        </h2>
-      </div>
+    <div className="flex flex-col h-full bg-card overflow-y-auto">
+      <SettingsHeader title="Quick replies" onBack={onBack} />
 
-      {/* Main Content (Matching Screenshot 3) */}
       <div className="p-4 space-y-4 max-w-md w-full">
-        {/* Description paragraph */}
-        <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-          Personal quick replies you can insert from the compose bar. Only you
-          can see and manage these templates.
-        </p>
+        <p className="text-sm text-muted-foreground">Saved messages you can send from the message bar. Only you see them.</p>
 
-        {/* Add Template Button */}
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="w-full py-2.5 px-4 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 bg-white dark:bg-gray-800 text-sm font-semibold text-gray-900 dark:text-white flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs hover:bg-gray-50 dark:hover:bg-gray-750"
-        >
-          <Plus className="w-4 h-4 text-gray-700 dark:text-gray-300" />
-          <span>Add template</span>
-        </button>
+        <Button variant="secondary" block onClick={() => setIsModalOpen(true)}>
+          <Plus aria-hidden className="w-4 h-4" />
+          Add quick reply
+        </Button>
 
-        {/* List of Templates */}
         {templates.length === 0 ? (
-          <div className="py-12 px-4 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 flex items-center justify-center mx-auto mb-3">
-              <MessageSquare className="w-6 h-6" />
-            </div>
-            <p className="text-xs text-gray-400 dark:text-gray-500">
-              No templates yet. Add your first one above.
-            </p>
-          </div>
+          <EmptyState icon={<MessageSquare className="w-6 h-6" />} title="No quick replies yet">
+            Add your first one with the button above.
+          </EmptyState>
         ) : (
-          <div className="space-y-2.5 pt-1">
+          <ul className="space-y-2">
             {templates.map((tpl) => (
-              <div
-                key={tpl.id}
-                className="p-3.5 rounded-2xl border border-gray-150 dark:border-gray-800 bg-white dark:bg-gray-850 hover:border-gray-300 dark:hover:border-gray-700 transition-colors shadow-2xs group flex items-start justify-between gap-3"
-              >
+              <li key={tpl.id} className="p-3 rounded-2xl border border-border flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                      {tpl.title}
-                    </span>
-                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
-                      {tpl.useIn || "All chats"}
-                    </span>
+                  <div className="flex items-center gap-2 mb-1 min-w-0">
+                    <span className="text-sm font-semibold text-foreground truncate">{tpl.title}</span>
+                    <Badge className="shrink-0">{tpl.useIn || "All chats"}</Badge>
                   </div>
-                  <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2 leading-relaxed">
-                    {tpl.message}
-                  </p>
+                  <p className="text-sm text-muted-foreground line-clamp-2 break-words">{tpl.message}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onDeleteTemplate(tpl.id)}
-                  className="p-1.5 text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                  title="Delete template"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+                <IconButton
+                  label={`Delete ${tpl.title}`}
+                  icon={<Trash2 className="w-4 h-4" />}
+                  onClick={() => deleteTemplate(tpl)}
+                  className="text-danger hover:bg-danger-soft -mr-1 -mt-1"
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
 
-      {/* Modal */}
       <NewTemplateModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}

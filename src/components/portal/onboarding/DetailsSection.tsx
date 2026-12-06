@@ -2,11 +2,13 @@
 
 import React, { useEffect, useMemo } from "react";
 import { UserRound } from "lucide-react";
-import { Card, CardHeader, Field, Input } from "@/components/ui";
-import { CustomDropdown } from "@/components/common/CustomDropdown";
+import { Card, CardHeader, Field, Input, Select } from "@/components/ui";
 import { ordinal, phoneError, semesterOf, type AcademicData, type CampusOption, type OnboardingForm } from "./form";
 
-/** The app's common dropdown, styled like the other onboarding fields (rounded, blue focus). */
+/**
+ * Native select from the kit: labelled by its Field, opens the phone's own picker, 44 px tall.
+ * The first option is the placeholder and stays selectable so an empty value can be shown.
+ */
 function Dropdown({
   value,
   onChange,
@@ -21,15 +23,16 @@ function Dropdown({
   disabled?: boolean;
 }) {
   return (
-    <CustomDropdown
-      value={value}
-      onChange={onChange}
-      options={options}
-      placeholder={placeholder}
-      disabled={disabled}
-      buttonClassName="!px-4 !py-3 !rounded-xl !border-gray-200 dark:!border-zinc-700 dark:!bg-zinc-900 focus:!border-brand-500 focus:ring-2 focus:ring-brand-500/30"
-      menuClassName="!rounded-xl dark:!bg-zinc-900 dark:!border-zinc-700"
-    />
+    <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+      <option value="" disabled={Boolean(value)}>
+        {placeholder}
+      </option>
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
   );
 }
 
@@ -94,14 +97,14 @@ export function DetailsSection({
           <Input value={form.phone} onChange={(e) => set({ phone: e.target.value })} type="tel" inputMode="tel" autoComplete="tel" maxLength={16} />
         </Field>
         <Field label="Student ID" hint="Optional. Filled from your college email when possible.">
-          <Input value={form.studentIdCode} onChange={(e) => set({ studentIdCode: e.target.value.toUpperCase() })} maxLength={30} autoCapitalize="characters" />
+          <Input value={form.studentIdCode} onChange={(e) => set({ studentIdCode: e.target.value.toUpperCase() })} maxLength={30} autoCapitalize="characters" autoComplete="off" />
         </Field>
         <Field label="Campus" error={err(!form.campusId)}>
           <Dropdown
             value={form.campusId}
             onChange={(v) => set({ campusId: v, classId: "" })}
             placeholder="Choose campus"
-            options={campuses.map((c) => ({ value: c.id, label: c.name || "Campus" }))}
+            options={campuses.map((c) => ({ value: c.id, label: c.name || "Unnamed campus" }))}
           />
         </Field>
         <Field label="Course" error={err(!form.courseId)}>
@@ -157,10 +160,10 @@ export function DetailsSection({
           />
         </Field>
         <Field label="Emergency contact name" error={err(form.emergencyName.trim().length < 2)}>
-          <Input value={form.emergencyName} onChange={(e) => set({ emergencyName: e.target.value })} maxLength={100} />
+          <Input value={form.emergencyName} onChange={(e) => set({ emergencyName: e.target.value })} autoComplete="off" maxLength={100} />
         </Field>
         <Field label="Emergency contact phone" error={showErrors ? phoneError(form.emergencyPhone) : null}>
-          <Input value={form.emergencyPhone} onChange={(e) => set({ emergencyPhone: e.target.value })} type="tel" inputMode="tel" maxLength={16} />
+          <Input value={form.emergencyPhone} onChange={(e) => set({ emergencyPhone: e.target.value })} type="tel" inputMode="tel" autoComplete="off" maxLength={16} />
         </Field>
       </div>
     </Card>

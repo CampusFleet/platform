@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { PageHeader, cn } from "@/components/ui";
 
 export interface HubModule {
   title: string;
@@ -8,6 +9,7 @@ export interface HubModule {
   icon: React.ElementType;
   href: string;
   badge?: string;
+  /** Optional classes for the badge; defaults to the brand tint. */
   badgeColor?: string;
 }
 
@@ -18,57 +20,46 @@ interface HubDashboardViewProps {
   headerRight?: React.ReactNode;
 }
 
+/** Grid of section links used as the landing page of manager/admin hubs. */
 export function HubDashboardView({ title, subtitle, modules, headerRight }: HubDashboardViewProps) {
   return (
-    <div className="max-w-6xl mx-auto py-10 px-4 sm:px-6 animate-in fade-in duration-300">
-      <div className="mb-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-medium text-gray-900 dark:text-white mb-2">
-            {title}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {subtitle}
-          </p>
-        </div>
-        {headerRight && <div className="shrink-0">{headerRight}</div>}
-      </div>
+    <div className="max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 min-w-0">
+      <PageHeader className="mb-6" title={title} description={subtitle} actions={headerRight} />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {modules.map((mod, idx) => {
           const Icon = mod.icon;
           return (
-            <Link
-              key={idx}
-              href={mod.href}
-              className="group flex flex-col justify-between p-6 bg-white dark:bg-black border border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-600 transition-colors rounded-lg min-h-[160px]"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 border border-gray-100 dark:border-gray-800 rounded-md text-gray-600 dark:text-gray-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div className="flex items-center gap-2">
+            <li key={idx} className="min-w-0">
+              <Link
+                href={mod.href}
+                className="group flex items-start gap-3 h-full p-4 sm:p-5 rounded-2xl bg-card border border-border shadow-sm hover:bg-subtle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-w-0"
+              >
+                <span aria-hidden className="w-10 h-10 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-primary flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="text-base font-semibold text-foreground truncate">{mod.title}</span>
                     {mod.badge && (
-                      <span className={`px-2 py-0.5 rounded text-xs font-black uppercase tracking-wider ${
-                        mod.badgeColor || "bg-brand-500/10 text-brand-600 border border-brand-500/20"
-                      }`}>
+                      <span
+                        className={cn(
+                          "inline-flex items-center h-6 px-2 rounded-full border text-xs font-medium whitespace-nowrap shrink-0",
+                          mod.badgeColor || "bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800"
+                        )}
+                      >
                         {mod.badge}
                       </span>
                     )}
-                    <ArrowRight className="w-4 h-4 text-gray-300 dark:text-gray-700 group-hover:text-gray-500 dark:group-hover:text-gray-400 transition-colors" />
-                  </div>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-1">
-                  {mod.title}
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                  {mod.description}
-                </p>
-              </div>
-            </Link>
+                  </span>
+                  <span className="block text-sm text-muted-foreground mt-0.5">{mod.description}</span>
+                </span>
+                <ChevronRight aria-hidden className="w-5 h-5 shrink-0 text-muted-foreground group-hover:text-foreground transition-colors" />
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

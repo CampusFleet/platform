@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { BusFront, IdCard, Phone, UserRound } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Field, Select, Sheet } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Select, Sheet } from "@/components/ui";
 import type { FleetPlan, PlanBus } from "@/lib/manager/fleet-plan";
 import { NotReady, Notice, PageHead, Stat, Toolbar, useFleetPlan } from "./shared";
 
@@ -72,7 +72,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-0 py-2 space-y-4">
+    <div className="max-w-5xl mx-auto py-2 space-y-4">
       <PageHead title="Bus crew" subtitle="The regular driver and conductor of each bus. Every run of the bus uses them.">
         <Stat label="Buses in service" value={inService.length} />
         <Stat label="Fully crewed" value={inService.length - missing.length} />
@@ -107,25 +107,25 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
                 <button
                   type="button"
                   onClick={() => open(b)}
-                  className="w-full text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-400 transition-colors min-w-0"
+                  className="w-full text-left p-4 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="min-w-0">
-                      <div className="text-base font-black">Bus {b.number}</div>
-                      <div className="text-xs text-gray-500 truncate">{routeName(b.routeId)}</div>
+                      <div className="text-base font-semibold text-foreground">Bus {b.number}</div>
+                      <div className="text-xs text-muted-foreground truncate">{routeName(b.routeId)}</div>
                     </div>
                     <Badge tone={d && c ? "green" : d || c ? "amber" : "red"} dot>{d && c ? "Crewed" : d || c ? "Part crewed" : "No crew"}</Badge>
                   </div>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
                     <div className="min-w-0">
-                      <dt className="text-xs text-gray-500">Driver</dt>
-                      <dd className={d ? "font-semibold truncate" : "text-rose-600 font-semibold"}>{d?.name || "Not assigned"}</dd>
-                      {d && <dd className={d.loginEmail ? "text-xs text-gray-500 truncate" : "text-xs text-amber-600 font-semibold"}>{d.loginEmail || "No login linked"}</dd>}
+                      <dt className="text-xs text-muted-foreground">Driver</dt>
+                      <dd className={d ? "font-semibold text-foreground truncate" : "text-danger font-semibold"}>{d?.name || "Not assigned"}</dd>
+                      {d && <dd className={d.loginEmail ? "text-xs text-muted-foreground truncate" : "text-xs text-warning font-semibold"}>{d.loginEmail || "No login linked"}</dd>}
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-xs text-gray-500">Conductor</dt>
-                      <dd className={c ? "font-semibold truncate" : "text-rose-600 font-semibold"}>{c?.name || "Not assigned"}</dd>
-                      {c && <dd className={c.loginEmail ? "text-xs text-gray-500 truncate" : "text-xs text-amber-600 font-semibold"}>{c.loginEmail || "No login linked"}</dd>}
+                      <dt className="text-xs text-muted-foreground">Conductor</dt>
+                      <dd className={c ? "font-semibold text-foreground truncate" : "text-danger font-semibold"}>{c?.name || "Not assigned"}</dd>
+                      {c && <dd className={c.loginEmail ? "text-xs text-muted-foreground truncate" : "text-xs text-warning font-semibold"}>{c.loginEmail || "No login linked"}</dd>}
                     </div>
                   </dl>
                 </button>
@@ -137,11 +137,11 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
 
       {free.length > 0 && (
         <Card>
-          <div className="text-sm font-black mb-2">Staff without a bus</div>
+          <CardHeader title="Staff without a bus" />
           <ul className="flex flex-wrap gap-2">
             {free.map((s) => (
               <li key={s.id}>
-                <Badge tone="neutral">{s.name} · {s.role}</Badge>
+                <Badge tone="neutral">{s.name} · {s.role === "driver" ? "Driver" : s.role === "conductor" ? "Conductor" : s.role}</Badge>
               </li>
             ))}
           </ul>
@@ -191,18 +191,18 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
             </Field>
 
             {[person(driverId), person(conductorId)].filter(Boolean).map((p) => (
-              <div key={p!.id} className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
-                <span className="flex items-center gap-1"><UserRound className="w-3.5 h-3.5" />{p!.name}</span>
-                <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" />{p!.phone || "Phone not set"}</span>
-                {p!.role === "driver" && <span className="flex items-center gap-1"><IdCard className="w-3.5 h-3.5" />{p!.licenseNo || "Licence not set"}</span>}
+              <div key={p!.id} className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1"><UserRound aria-hidden className="w-3.5 h-3.5" />{p!.name}</span>
+                <span className="flex items-center gap-1"><Phone aria-hidden className="w-3.5 h-3.5" />{p!.phone || "Phone not set"}</span>
+                {p!.role === "driver" && <span className="flex items-center gap-1"><IdCard aria-hidden className="w-3.5 h-3.5" />{p!.licenseNo || "Licence not set"}</span>}
               </div>
             ))}
 
-            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-zinc-800 cursor-pointer">
-              <input type="checkbox" checked={applyToday} onChange={(e) => setApplyToday(e.target.checked)} className="mt-0.5 w-4 h-4 accent-brand-600 shrink-0" />
+            <label className="flex items-start gap-3 p-3 min-h-11 rounded-xl border border-border cursor-pointer">
+              <input type="checkbox" checked={applyToday} onChange={(e) => setApplyToday(e.target.checked)} className="mt-0.5 w-5 h-5 accent-primary shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
               <span className="text-sm">
-                <span className="font-bold">Also change today&apos;s runs</span>
-                <span className="block text-xs text-gray-500">
+                <span className="font-semibold text-foreground">Also change today&apos;s runs</span>
+                <span className="block text-xs text-muted-foreground">
                   {pendingRuns.length
                     ? `${pendingRuns.length} run${pendingRuns.length === 1 ? "" : "s"} of this bus today (${pendingRuns.map((r) => r.start || r.shift).join(", ")}).`
                     : "This bus has no runs left today."}{" "}
@@ -212,14 +212,16 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
             </label>
 
             {(moves.length > 0 || startedRuns.length > 0) && (
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <Alert tone="warning" title="What else changes">
+                <div className="space-y-1">
                 {moves.map((m) => (
                   <p key={m.who}>
                     {m.who} moves from Bus {m.from!.number} to Bus {editing.number}. Bus {m.from!.number} will need a new {m.from!.driverId === driverId || m.from!.driverId === conductorId ? "driver" : "conductor"}.
                   </p>
                 ))}
                 {startedRuns.length > 0 && <p>The run under way now ({startedRuns.map((r) => r.shift).join(", ")}) keeps its current crew until it ends.</p>}
-              </div>
+                </div>
+              </Alert>
             )}
           </div>
         )}

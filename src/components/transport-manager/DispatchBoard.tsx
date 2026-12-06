@@ -4,7 +4,9 @@ import React, { useCallback, useMemo, useState } from "react";
 import { AlertTriangle, CalendarDays, Plus, RefreshCw, X } from "lucide-react";
 import type { FleetRun } from "@/lib/manager/fleet-live";
 import type { getDispatchBoard } from "@/lib/manager/dispatch";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Segmented, Select, Sheet } from "@/components/ui";
+import Link from "next/link";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select, Sheet } from "@/components/ui";
+const statusLabel = (s: string) => (s === "IN_PROGRESS" ? "Running" : s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " "));
 
 /**
  * Transport manager → Dispatch. One board for "Today's trips" and "Crew assignment":
@@ -91,54 +93,50 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-black">Dispatch</h1>
-          <p className="text-xs text-gray-500">Buses and crew for every run</p>
-        </div>
-        <div className="flex items-end gap-2">
-          <Field label="Day">
-            <Input type="date" value={board.date} onChange={(e) => e.target.value && void load(e.target.value)} className="py-2" />
-          </Field>
-          <Button size="sm" variant="secondary" onClick={() => void load(board.date)} loading={loading} aria-label="Refresh">
-            <RefreshCw className="w-4 h-4" />
+      <PageHeader
+        title="Dispatch"
+        description="Buses and crew for every run"
+        actions={
+          <Button onClick={() => setAdding(true)}>
+            <Plus aria-hidden className="w-4 h-4" /> Add run
           </Button>
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus className="w-4 h-4" /> Add run
-          </Button>
-        </div>
+        }
+      />
+      <div className="flex items-end gap-2">
+        <Field label="Day" className="flex-1 sm:flex-none sm:w-48">
+          <Input type="date" value={board.date} onChange={(e) => e.target.value && void load(e.target.value)} />
+        </Field>
+        <IconButton variant="secondary" label="Refresh" onClick={() => void load(board.date)} loading={loading} icon={<RefreshCw className="w-4 h-4" />} />
       </div>
 
       {(needBus > 0 || noCrew > 0) && (
-        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-sm text-amber-900 dark:text-amber-200 flex gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>
-            {needBus > 0 && `${needBus} run${needBus > 1 ? "s" : ""} need a bus. `}
-            {noCrew > 0 && `${noCrew} run${noCrew > 1 ? "s" : ""} miss a driver or conductor.`}
-          </span>
-        </div>
+        <Alert tone="warning" title="Some runs are not ready">
+          {needBus > 0 && `${needBus} run${needBus > 1 ? "s" : ""} need a bus. `}
+          {noCrew > 0 && `${noCrew} run${noCrew > 1 ? "s" : ""} miss a driver or conductor.`}
+        </Alert>
       )}
-      {msg && <p className={`text-sm font-semibold ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`} role="status">{msg.text}</p>}
+      {msg && <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert>}
 
       {groups.length === 0 && (
         <Card>
-          <EmptyState icon={<CalendarDays className="w-8 h-8" />} title="No runs on this day">Runs are created by the nightly rollover from class timetables. Add one by hand if needed.</EmptyState>
+          <EmptyState icon={<CalendarDays className="w-5 h-5" />} title="No runs on this day" action={<Button onClick={() => setAdding(true)}><Plus aria-hidden className="w-4 h-4" /> Add run</Button>}>Runs are created by the nightly rollover from class timetables. Add one by hand if needed.</EmptyState>
         </Card>
       )}
 
       {groups.length > 0 && (
-        <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
+        <div className="min-w-0">
           <Segmented<string>
+            label="Shifts"
             value={activeShift}
             onChange={setShiftId}
             options={groups.map((g) => ({ value: g.shift.id, label: `${g.shift.start ? `${g.shift.start} ` : ""}${g.shift.name} (${g.runs.length})` }))}
           />
         </div>
       )}
-      <p className="text-xs text-gray-500">
+      <p className="text-sm text-muted-foreground">
         Changes here apply to this run only. For a bus&apos;s regular driver, conductor or route, use{" "}
-        <a href="/transport-manager/crew" className="text-brand-600 font-semibold">Bus crew</a> and{" "}
-        <a href="/transport-manager/bus-routes" className="text-brand-600 font-semibold">Bus routes</a>.
+        <Link href="/transport-manager/crew" className="text-primary font-medium underline-offset-2 hover:underline">Bus crew</Link> and{" "}
+        <Link href="/transport-manager/bus-routes" className="text-primary font-medium underline-offset-2 hover:underline">Bus routes</Link>.
       </p>
       {visible.map(({ shift, runs }) => (
         <Card key={shift.id}>
@@ -150,46 +148,53 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
               const locked = r.status === "COMPLETED";
               const set = (patch: Partial<Draft>) => setDrafts((x) => ({ ...x, [r.tripId]: { ...d, ...patch } }));
               return (
-                <li key={r.tripId} className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 space-y-2 min-w-0">
+                <li key={r.tripId} className="p-3 rounded-xl border border-border space-y-3 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="text-sm font-black truncate">{r.routeName || "Route not set"}</span>
-                    <Badge tone={r.status === "IN_PROGRESS" ? "green" : r.status === "COMPLETED" ? "neutral" : "blue"}>{r.status === "IN_PROGRESS" ? "Running" : r.status.toLowerCase()}</Badge>
+                    <span className="text-sm font-semibold text-foreground truncate min-w-0">{r.routeName || "Route not set"}</span>
+                    <Badge tone={r.status === "IN_PROGRESS" ? "green" : r.status === "COMPLETED" ? "neutral" : "blue"} dot={r.status === "IN_PROGRESS"}>{statusLabel(r.status)}</Badge>
                     {!r.bus && <Badge tone="amber">Needs a bus</Badge>}
-                    <span className="text-xs text-gray-500 ml-auto">{r.riders.assigned} riders{r.riders.boarded ? ` · ${r.riders.boarded} on board` : ""}</span>
+                    <span className="text-xs text-muted-foreground sm:ml-auto">{r.riders.assigned} riders{r.riders.boarded ? ` · ${r.riders.boarded} on board` : ""}</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <Select value={d.busId ?? ""} disabled={locked || r.status === "IN_PROGRESS"} onChange={(e) => set({ busId: e.target.value ? Number(e.target.value) : null })} aria-label="Bus">
+                    <Field label="Bus" hint={r.status === "IN_PROGRESS" ? "Locked while running" : undefined}>
+                    <Select value={d.busId ?? ""} disabled={locked || r.status === "IN_PROGRESS"} onChange={(e) => set({ busId: e.target.value ? Number(e.target.value) : null })}>
                       <option value="">No bus</option>
                       {board.buses.map((b) => (
                         <option key={b.id} value={b.id}>Bus {b.number}{b.capacity ? ` · ${b.capacity} seats` : ""}</option>
                       ))}
                     </Select>
-                    <Select value={d.driverId} disabled={locked} onChange={(e) => set({ driverId: e.target.value })} aria-label="Driver">
+                    </Field>
+                    <Field label="Driver">
+                    <Select value={d.driverId} disabled={locked} onChange={(e) => set({ driverId: e.target.value })}>
                       <option value="">No driver</option>
                       {board.drivers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </Select>
-                    <Select value={d.conductorId} disabled={locked} onChange={(e) => set({ conductorId: e.target.value })} aria-label="Conductor">
+                    </Field>
+                    <Field label="Conductor">
+                    <Select value={d.conductorId} disabled={locked} onChange={(e) => set({ conductorId: e.target.value })}>
                       <option value="">No conductor</option>
                       {board.conductors.map((s) => <option key={s.id} value={s.id}>{s.name}{s.role === "driver" ? " (driver)" : ""}</option>)}
                     </Select>
+                    </Field>
                   </div>
                   {[["Driver", d.driverId], ["Conductor", d.conductorId]].map(([label, id]) => {
                     const other = elsewhere(id, r.tripId);
                     return other.length ? (
-                      <p key={label} className="text-xs text-amber-700 dark:text-amber-400">
+                      <p key={label} className="text-xs text-warning flex items-center gap-1.5">
+                        <AlertTriangle aria-hidden className="w-3.5 h-3.5 shrink-0" />
                         {label} is also on {other.join(", ")} today.
                       </p>
                     ) : null;
                   })}
                   {!locked && (
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" disabled={!dirty} loading={saving === r.tripId} onClick={() => void post({ action: "UPDATE", tripId: r.tripId, busId: d.busId, driverId: d.driverId || null, conductorId: d.conductorId || null }, r.tripId)}>
+                      <Button disabled={!dirty} loading={saving === r.tripId} onClick={() => void post({ action: "UPDATE", tripId: r.tripId, busId: d.busId, driverId: d.driverId || null, conductorId: d.conductorId || null }, r.tripId)}>
                         Save
                       </Button>
-                      {dirty && <Button size="sm" variant="ghost" onClick={() => setDrafts((x) => { const n = { ...x }; delete n[r.tripId]; return n; })}>Undo</Button>}
+                      {dirty && <Button variant="ghost" onClick={() => setDrafts((x) => { const n = { ...x }; delete n[r.tripId]; return n; })}>Undo</Button>}
                       {(r.status === "SCHEDULED" || r.status === "DELAYED") && (
-                        <Button size="sm" variant="ghost" className="ml-auto text-rose-600" onClick={() => setCancelling(r)}>
-                          <X className="w-4 h-4" /> Cancel run
+                        <Button variant="ghost" className="ml-auto text-danger" onClick={() => setCancelling(r)}>
+                          <X aria-hidden className="w-4 h-4" /> Cancel run
                         </Button>
                       )}
                     </div>
@@ -216,10 +221,10 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
           </div>
         }
       >
-        <div className="space-y-3 text-sm text-gray-600 dark:text-gray-300">
-          <p className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 text-amber-900 dark:text-amber-200">
-            Replacing a broken-down bus? Choose <span className="font-bold">Keep it</span> and change the bus on this run instead, so riders stay on it.
-          </p>
+        <div className="space-y-3 text-sm text-muted-foreground">
+          <Alert tone="warning">
+            Replacing a broken-down bus? Choose <span className="font-semibold text-foreground">Keep it</span> and change the bus on this run instead, so riders stay on it.
+          </Alert>
           <p>
             {cancelling?.riders.assigned
               ? `${cancelling.riders.assigned} riders will be moved to another run on this route and shift if there is one (now, or when you add one before boarding closes). Otherwise they lose their seat and are told.`
@@ -250,7 +255,7 @@ function AddRunSheet({ open, board, onClose, onSave, saving }: { open: boolean; 
       }
     >
       <div className="space-y-3">
-        <p className="text-xs text-gray-500">For example a second bus for a crowded shift. Riders are added by the boarding chart.</p>
+        <p className="text-sm text-muted-foreground">For example a second bus for a crowded shift. Riders are added by the boarding chart.</p>
         <Field label="Route">
           <Select value={routeId} onChange={(e) => setRouteId(e.target.value)}>
             <option value="">Choose route</option>

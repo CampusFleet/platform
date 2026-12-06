@@ -2,7 +2,6 @@
 
 import React from "react";
 import {
-  ArrowLeft,
   User,
   Bell,
   MessageSquare,
@@ -10,6 +9,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { getInitials } from "@/types/chat";
+import { SettingsHeader } from "./SettingsHeader";
 
 export type SettingsSection = "main" | "profile" | "notifications" | "templates";
 
@@ -34,136 +34,57 @@ export function ChatSettingsMainView({
     }
   };
 
-  return (
-    <div className="flex flex-col h-full bg-white dark:bg-gray-900 overflow-y-auto">
-      {/* Top Header */}
-      <div className="p-4 flex items-center gap-3 border-b border-gray-100 dark:border-gray-800">
-        <button
-          onClick={onBack}
-          type="button"
-          className="p-1.5 -ml-1.5 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-          aria-label="Go back to chat"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <h2 className="text-base font-bold text-gray-900 dark:text-white">
-          Chat settings
-        </h2>
-      </div>
+  const items: { section?: SettingsSection; title: string; detail: string; Icon: typeof User; onClick?: () => void }[] = [
+    { section: "profile", title: "Profile", detail: "Name and about", Icon: User },
+    { section: "notifications", title: "Notifications", detail: "Alerts and sounds", Icon: Bell },
+    { section: "templates", title: "Quick replies", detail: "Your saved messages", Icon: MessageSquare },
+    { title: "Reload app", detail: "Fetch the latest version", Icon: RefreshCw, onClick: handleRefreshApp },
+  ];
 
-      {/* Main Content */}
+  return (
+    <div className="flex flex-col h-full bg-card overflow-y-auto">
+      <SettingsHeader title="Chat settings" onBack={onBack} backLabel="Back to chats" />
+
       <div className="p-4 space-y-3 max-w-md w-full">
-        {/* Profile Card Preview */}
         <button
           type="button"
           onClick={() => onSelectSection("profile")}
-          className="w-full text-left p-4 rounded-2xl border border-gray-150 dark:border-gray-800 bg-white dark:bg-gray-850 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors flex items-center justify-between gap-3 shadow-2xs cursor-pointer group"
+          className="w-full text-left p-4 rounded-2xl border border-border bg-card hover:bg-subtle transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-full bg-[#E59866] dark:bg-[#D35400] text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-xs">
+          <span className="flex items-center gap-3 min-w-0">
+            <span aria-hidden className="w-12 h-12 rounded-full bg-brand-100 dark:bg-brand-900 text-primary flex items-center justify-center font-bold text-base shrink-0">
               {initials}
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                {fullName || "Your name"}
-              </div>
-              <div className="text-xs text-gray-400 dark:text-gray-400 truncate mt-0.5">
-                {about || "Hey there! I am using CampusFleet Chat."}
-              </div>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors flex-shrink-0" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-foreground truncate">{fullName || "Your name"}</span>
+              <span className="block text-xs text-muted-foreground truncate mt-0.5">{about || "Hey there! I am using CampusFleet Chat."}</span>
+            </span>
+          </span>
+          <ChevronRight aria-hidden className="w-4 h-4 text-muted-foreground shrink-0" />
         </button>
 
-        {/* Menu Items */}
-        <div className="space-y-1.5 pt-2">
-          {/* Item 1: Profile */}
-          <button
-            type="button"
-            onClick={() => onSelectSection("profile")}
-            className="w-full text-left p-3.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                <User className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">
-                  Profile
-                </div>
-                <div className="text-xs text-gray-400 dark:text-gray-500">
-                  Name and about
-                </div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors flex-shrink-0" />
-          </button>
-
-          {/* Item 2: Notifications & privacy */}
-          <button
-            type="button"
-            onClick={() => onSelectSection("notifications")}
-            className="w-full text-left p-3.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                <Bell className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">
-                  Notifications & privacy
-                </div>
-                <div className="text-xs text-gray-400 dark:text-gray-500">
-                  Alerts and notification sounds
-                </div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors flex-shrink-0" />
-          </button>
-
-          {/* Item 3: Message templates */}
-          <button
-            type="button"
-            onClick={() => onSelectSection("templates")}
-            className="w-full text-left p-3.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                <MessageSquare className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">
-                  Message templates
-                </div>
-                <div className="text-xs text-gray-400 dark:text-gray-500">
-                  Personal quick replies
-                </div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors flex-shrink-0" />
-          </button>
-
-          {/* Item 4: Refresh app */}
-          <button
-            type="button"
-            onClick={handleRefreshApp}
-            className="w-full text-left p-3.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                <RefreshCw className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">
-                  Refresh app
-                </div>
-                <div className="text-xs text-gray-400 dark:text-gray-500">
-                  Hard reload in browser or PWA
-                </div>
-              </div>
-            </div>
-          </button>
-        </div>
+        <ul className="space-y-1 pt-1">
+          {items.map((it) => (
+            <li key={it.title}>
+              <button
+                type="button"
+                onClick={it.onClick ?? (() => it.section && onSelectSection(it.section))}
+                className="w-full text-left min-h-11 p-3 rounded-xl hover:bg-subtle transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span aria-hidden className="w-9 h-9 rounded-xl bg-subtle text-muted-foreground flex items-center justify-center shrink-0">
+                    <it.Icon className="w-4 h-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-foreground">{it.title}</span>
+                    <span className="block text-xs text-muted-foreground">{it.detail}</span>
+                  </span>
+                </span>
+                {it.section && <ChevronRight aria-hidden className="w-4 h-4 text-muted-foreground shrink-0" />}
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import BusCommandCenterView, {
 } from "@/components/transport-manager/bus-monitor/BusCommandCenterView";
 
 export const metadata: Metadata = {
-  title: "Bus Command Center | Transport Manager",
+  title: "Bus detail | Transport Manager",
 };
 export const dynamic = "force-dynamic";
 

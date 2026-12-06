@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BusFront, CheckCircle2, Clock, MapPin, Navigation, Play, Radio, ShieldAlert, Square, Wrench } from "lucide-react";
+import { AlertTriangle, BusFront, CheckCircle2, Clock, MapPin, Navigation, Play, ShieldAlert, Square, Wrench } from "lucide-react";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { DriverGateCameraConsole } from "@/components/driver/DriverGateCameraConsole";
@@ -9,7 +9,8 @@ import { telematicsService } from "@/lib/telematicsService";
 import { useAttendancePolicy } from "@/lib/attendance";
 import type { CrewDuty, DutyTrip } from "@/lib/crew/duty";
 import { TodayRuns } from "@/components/conductor/TodayRuns";
-import { EmptyState, Sheet } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Sheet, Stat, cn, useConfirm, useToast } from "@/components/ui";
+import { linkButton } from "@/components/conductor/crewStyles";
 
 /**
  * Driver console. The trip (and so the bus) is whatever the transport manager assigned today;
@@ -37,7 +38,6 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
   const [fix, setFix] = useState<Fix | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
   const [sosOpen, setSosOpen] = useState(false);
   const { locks } = useAttendancePolicy();
   const selectedRef = useRef(selectedTripId);
@@ -52,10 +52,9 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
   const alightedCount = duty?.manifest.filter((p) => p.status === "ALIGHTED").length ?? 0;
   const pastStopAlerts = duty?.pastStopAlerts ?? [];
 
-  const say = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
+  const toast = useToast();
+  const confirm = useConfirm();
+  const say = (msg: string, tone: "success" | "error" | "info" = "success") => toast(msg, { tone });
 
   const refresh = useCallback(async () => {
     try {
@@ -88,13 +87,13 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          say(data.error || "Could not update the trip.");
+          say(data.error || "Could not update the trip.", "error");
           return false;
         }
         await refresh();
         return true;
       } catch {
-        say("Network error. Try again.");
+        say("Network error. Try again.", "error");
         return false;
       } finally {
         setBusy(false);
@@ -153,7 +152,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
     if (!running || distToNext === null || distToNext > ARRIVE_METERS || !nextStop) return;
     if (autoAdvancedRef.current === nextStop.stopId || idx >= stops.length - 1) return;
     autoAdvancedRef.current = nextStop.stopId;
-    say(`Arrived at ${nextStop.name}`);
+    say(`Arrived at ${nextStop.name}`, "info");
     void tripAction("SET_STOP", idx + 1);
   }, [distToNext, running, nextStop, idx, stops.length, tripAction]);
 
@@ -166,9 +165,9 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
         body: JSON.stringify({ tripId: trip.id, type, ...(fix ? { latitude: fix.latitude, longitude: fix.longitude } : {}) }),
       });
       const data = await res.json();
-      say(res.ok && data.success ? "🚨 Reported to the transport office." : data.error || "Could not send the report.");
+      say(res.ok && data.success ? "Reported to the transport office." : data.error || "Could not send the report.", res.ok && data.success ? "success" : "error");
     } catch {
-      say("Network error. The report was not sent.");
+      say("Network error. The report was not sent.", "error");
     }
     setSosOpen(false);
   };
@@ -183,17 +182,30 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
 
   const mapsHref = nextStop ? `https://www.google.com/maps/dir/?api=1&destination=${nextStop.latitude},${nextStop.longitude}&travelmode=driving` : null;
 
+  const endTrip = async () => {
+    const ok = await confirm({
+      title: "End this trip?",
+      message: "Bus location sharing stops and the trip is marked completed.",
+      confirmLabel: "End trip",
+      destructive: true,
+    });
+    if (ok && (await tripAction("END"))) say("Trip completed.");
+  };
+
+  const statusBadge = running ? (
+    <Badge tone="green" dot>On route</Badge>
+  ) : trip?.status === "COMPLETED" ? (
+    <Badge tone="neutral">Done</Badge>
+  ) : (
+    <Badge tone="amber">Not started</Badge>
+  );
+  const canArrive = running && idx < stops.length - 1;
+
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-clip bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-28">
+    <div className="min-h-[100dvh] w-full overflow-x-clip bg-background text-foreground pb-28">
       <UnifiedAppHeader role="driver" portalTitle="Driver" portalSubtitle={trip ? `Bus ${trip.bus.busNumber}${trip.shift ? ` • ${trip.shift.name}` : ""}` : "No trip assigned today"} />
 
-      {toast && (
-        <div className="fixed top-[calc(env(safe-area-inset-top)+4.5rem)] inset-x-0 z-[100] flex justify-center px-4 pointer-events-none">
-          <div className="max-w-sm w-full p-3.5 bg-slate-900/95 text-white rounded-2xl text-sm font-bold text-center shadow-2xl">{toast}</div>
-        </div>
-      )}
-
-      <main className="max-w-3xl mx-auto p-4 space-y-4 min-w-0">
+      <main id="main" className="max-w-3xl mx-auto p-4 space-y-4 min-w-0">
         {!trip ? (
           <EmptyState className="mt-6" icon={<BusFront className="w-6 h-6" />} title="No trip assigned today">
             {duty?.me.staffId
@@ -204,129 +216,139 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
           <>
             <TodayRuns trips={duty?.trips || []} currentId={trip.id} />
 
-            {/* Trip card */}
-            <section className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+            {/* Trip card: who, where, and the one main action */}
+            <Card className="space-y-4">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="w-14 h-14 shrink-0 rounded-2xl bg-brand-600 text-white flex flex-col items-center justify-center leading-none">
-                  <span className="text-xs font-bold opacity-80">BUS</span>
-                  <span className="text-xl font-black">{trip.bus.busNumber}</span>
+                <div aria-hidden className="w-16 h-16 shrink-0 rounded-2xl bg-primary text-primary-foreground flex flex-col items-center justify-center leading-none">
+                  <span className="text-xs font-medium opacity-90">Bus</span>
+                  <span className="text-2xl font-bold tabular-nums">{trip.bus.busNumber}</span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-black text-lg truncate">{trip.route?.name || "Route"}</div>
-                  <div className="text-xs text-slate-500 truncate">
-                    {[trip.shift?.name, trip.shift?.startTime && `${trip.shift.startTime}–${trip.shift.endTime}`, trip.bus.registrationNo].filter(Boolean).join(" • ")}
-                  </div>
-                  {trip.conductorName && <div className="text-xs text-slate-500 truncate">Conductor: {trip.conductorName}</div>}
+                  <h1 className="text-xl sm:text-2xl font-bold truncate">
+                    <span className="sr-only">Bus {trip.bus.busNumber}, </span>
+                    {trip.route?.name || "Route not set"}
+                  </h1>
+                  <p className="text-sm text-muted-foreground truncate">
+                    {[trip.shift?.name, trip.shift?.startTime && `${trip.shift.startTime}–${trip.shift.endTime}`, trip.bus.registrationNo].filter(Boolean).join(" · ")}
+                  </p>
+                  {trip.conductorName && <p className="text-sm text-muted-foreground truncate">Conductor: {trip.conductorName}</p>}
                 </div>
-                <span
-                  className={`shrink-0 text-xs font-black px-2.5 py-1 rounded-full ${
-                    running ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : trip.status === "COMPLETED" ? "bg-slate-200 dark:bg-slate-800" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                  }`}
-                >
-                  {running ? "ON ROUTE" : trip.status === "COMPLETED" ? "DONE" : "NOT STARTED"}
-                </span>
+                <div className="shrink-0">{statusBadge}</div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
-                  <div className="text-xs font-bold uppercase text-slate-500">Speed</div>
-                  <div className="text-xl font-black">{fix?.speedKmh ?? 0}<span className="text-xs font-bold"> km/h</span></div>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
-                  <div className="text-xs font-bold uppercase text-slate-500">On board</div>
-                  <div className="text-xl font-black">{onboardCount}<span className="text-xs font-bold">/{trip.bus.capacity}</span></div>
-                  {alightedCount > 0 && <div className="text-xs font-semibold text-slate-500">{alightedCount} alighted</div>}
-                </div>
-                <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 min-w-0">
-                  <div className="text-xs font-bold uppercase text-slate-500">GPS</div>
-                  <div className={`text-sm font-black mt-1 truncate ${fix ? "text-emerald-600" : "text-amber-600"}`}>{fix ? `±${fix.accuracy} m` : "No fix"}</div>
-                </div>
+              <div className="grid grid-cols-3 gap-2">
+                <Stat label="Speed" value={<>{fix?.speedKmh ?? 0}<span className="text-sm font-medium"> km/h</span></>} />
+                <Stat
+                  label="On board"
+                  value={<>{onboardCount}<span className="text-sm font-medium text-muted-foreground">/{trip.bus.capacity}</span></>}
+                  hint={alightedCount > 0 ? `${alightedCount} got off` : undefined}
+                />
+                <Stat
+                  label="GPS"
+                  value={<span className={cn("text-base", fix ? "text-success" : "text-warning")}>{fix ? `±${fix.accuracy} m` : "No fix"}</span>}
+                />
               </div>
-              {gpsError && <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">{gpsError}</p>}
+              {gpsError && <Alert tone="warning">{gpsError}</Alert>}
 
               {pastStopAlerts.length > 0 && (
-                <div className="p-3.5 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 space-y-1.5">
-                  <p className="text-xs font-black text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>{pastStopAlerts.length} student(s) still detected onboard past scheduled stop</span>
-                  </p>
-                  <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-300">
+                <Alert tone="warning" title={`${pastStopAlerts.length} student(s) still on board past their stop`}>
+                  <ul className="space-y-0.5">
                     {pastStopAlerts.map((a) => (
                       <li key={a.studentId} className="truncate">
-                        <strong>{a.fullName}</strong> · expected drop: {a.expectedStopName} (now at {a.currentStopName})
+                        {a.fullName}: drop at {a.expectedStopName}, now at {a.currentStopName}
                       </li>
                     ))}
                   </ul>
-                </div>
+                </Alert>
               )}
 
               {trip.status === "COMPLETED" ? (
-                <div className="flex items-center gap-2 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
-                  <CheckCircle2 className="w-5 h-5" /> Trip completed
-                </div>
+                <Alert tone="success" title="Trip completed" />
               ) : !running ? (
-                <button
-                  type="button"
-                  disabled={busy}
+                <Button
+                  variant="success"
+                  size="lg"
+                  block
+                  loading={busy}
                   onClick={async () => (await tripAction("START")) && say(`Trip started. Sharing Bus ${trip.bus.busNumber} location.`)}
-                  className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-base flex items-center justify-center gap-2"
                 >
-                  <Play className="w-5 h-5" /> Start trip
-                </button>
+                  <Play aria-hidden className="w-5 h-5" /> Start trip
+                </Button>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  {mapsHref ? (
-                    <a href={mapsHref} target="_blank" rel="noopener noreferrer" className="py-3.5 rounded-2xl bg-brand-600 text-white font-black text-sm flex items-center justify-center gap-2">
-                      <Navigation className="w-4 h-4" /> Navigate
-                    </a>
-                  ) : (
-                    <span />
+                <div className="space-y-2">
+                  {canArrive && nextStop && (
+                    <Button size="lg" block loading={busy} onClick={() => tripAction("SET_STOP", idx + 1)}>
+                      <MapPin aria-hidden className="w-5 h-5 shrink-0" />
+                      <span className="truncate">Arrived at {nextStop.name}</span>
+                    </Button>
                   )}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => confirm("Finish this trip and stop sharing location?") && tripAction("END").then((ok) => ok && say("Trip completed."))}
-                    className="py-3.5 rounded-2xl bg-slate-900 dark:bg-slate-700 text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    <Square className="w-4 h-4" /> End trip
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    {mapsHref ? (
+                      <a href={mapsHref} target="_blank" rel="noopener noreferrer" className={linkButton({ variant: "secondary", size: "lg" })}>
+                        <Navigation aria-hidden className="w-5 h-5" /> Navigate
+                      </a>
+                    ) : (
+                      <span />
+                    )}
+                    <Button variant="secondary" size="lg" disabled={busy} onClick={endTrip}>
+                      <Square aria-hidden className="w-5 h-5" /> End trip
+                    </Button>
+                  </div>
                 </div>
               )}
-            </section>
+            </Card>
+
+            {/* SOS: always visible, red, with a word */}
+            <Button variant="danger" size="lg" block onClick={() => setSosOpen(true)}>
+              <AlertTriangle aria-hidden className="w-5 h-5" /> SOS · Report a problem
+            </Button>
 
             {/* Stops */}
             {stops.length > 0 && (
-              <section className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-sm font-black mb-2 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-brand-600" /> Stops
-                </h3>
+              <Card>
+                <h2 className="text-base font-semibold mb-2 flex items-center gap-1.5">
+                  <MapPin aria-hidden className="w-4 h-4 text-primary" /> Stops
+                </h2>
                 <ol className="space-y-1">
                   {stops.map((s, i) => {
                     const done = running && i < idx;
                     const current = running && i === idx;
                     const pickups = duty?.manifest.filter((p) => p.boardingStopId === s.stopId && p.status !== "ABSENT").length || 0;
                     return (
-                      <li key={s.stopId} className={`flex items-center gap-3 p-2 rounded-xl ${current ? "bg-brand-50 dark:bg-brand-950/40" : ""}`}>
+                      <li
+                        key={s.stopId}
+                        aria-current={current ? "step" : undefined}
+                        className={cn("flex items-center gap-3 min-h-11 px-2 rounded-xl", current && "bg-brand-50 dark:bg-brand-950")}
+                      >
                         <span
-                          className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-black ${
-                            done ? "bg-emerald-600 text-white" : current ? "bg-brand-600 text-white" : "bg-slate-200 dark:bg-slate-800"
-                          }`}
+                          aria-hidden
+                          className={cn(
+                            "w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold",
+                            done ? "bg-success text-white dark:text-black" : current ? "bg-primary text-primary-foreground" : "bg-subtle text-muted-foreground"
+                          )}
                         >
-                          {done ? "✓" : i + 1}
+                          {done ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
                         </span>
-                        <span className={`flex-1 min-w-0 text-sm truncate ${done ? "text-slate-400 line-through" : "font-semibold"}`}>{s.name}</span>
-                        {current && distToNext !== null && <span className="text-xs font-mono font-bold text-brand-700 dark:text-brand-300 shrink-0">{distToNext > 999 ? `${(distToNext / 1000).toFixed(1)} km` : `${distToNext} m`}</span>}
-                        {pickups > 0 && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0">{pickups}</span>}
-                        {current && i < stops.length - 1 && (
-                          <button type="button" disabled={busy} onClick={() => tripAction("SET_STOP", i + 1)} className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-600 text-white disabled:opacity-50">
-                            Arrived
-                          </button>
+                        <span className={cn("flex-1 min-w-0 text-sm truncate", done ? "text-muted-foreground line-through" : "font-medium")}>
+                          {s.name}
+                          {done && <span className="sr-only"> (passed)</span>}
+                        </span>
+                        {current && <Badge tone="blue">Next</Badge>}
+                        {current && distToNext !== null && (
+                          <span className="text-sm font-semibold tabular-nums text-primary shrink-0">
+                            {distToNext > 999 ? `${(distToNext / 1000).toFixed(1)} km` : `${distToNext} m`}
+                          </span>
+                        )}
+                        {pickups > 0 && (
+                          <Badge className="shrink-0">
+                            {pickups} <span className="sr-only">to pick up</span>
+                          </Badge>
                         )}
                       </li>
                     );
                   })}
                 </ol>
-              </section>
+              </Card>
             )}
 
             {/* Cabin / Gate camera (Face ID boarding) */}
@@ -344,37 +366,36 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                 onGateDecision={refresh}
               />
             )}
-
-            <button
-              type="button"
-              onClick={() => setSosOpen(true)}
-              className="w-full py-3.5 rounded-2xl border-2 border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-black text-sm flex items-center justify-center gap-2"
-            >
-              <AlertTriangle className="w-4 h-4" /> Report a problem
-            </button>
           </>
         )}
       </main>
 
-      <Sheet open={sosOpen} onClose={() => setSosOpen(false)} title="Report to the transport office">
-          <div className="space-y-3 pb-[env(safe-area-inset-bottom)]">
-            <p className="text-xs text-slate-500">Your bus and current location are sent with the report.</p>
-            {[
-              { type: "BREAKDOWN" as const, label: "Bus breakdown", icon: Wrench },
-              { type: "TRAFFIC" as const, label: "Traffic jam / road blocked", icon: Clock },
-              { type: "MEDICAL" as const, label: "Medical emergency / accident", icon: ShieldAlert },
-            ].map(({ type, label, icon: Icon }) => (
-              <button key={type} type="button" onClick={() => sendSos(type)} className="w-full p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 font-bold text-sm flex items-center gap-2 text-left">
-                <Icon className="w-4 h-4 shrink-0" /> {label}
-              </button>
-            ))}
-          </div>
+      <Sheet open={sosOpen} onClose={() => setSosOpen(false)} title="SOS: report to the transport office">
+        <div className="space-y-3 pb-[env(safe-area-inset-bottom)]">
+          <p className="text-sm text-muted-foreground">Your bus and current location are sent with the report.</p>
+          {[
+            { type: "BREAKDOWN" as const, label: "Bus breakdown", icon: Wrench },
+            { type: "TRAFFIC" as const, label: "Traffic jam or road blocked", icon: Clock },
+            { type: "MEDICAL" as const, label: "Medical emergency or accident", icon: ShieldAlert },
+          ].map(({ type, label, icon: Icon }) => (
+            <Button key={type} variant="danger" size="lg" block className="justify-start" onClick={() => sendSos(type)}>
+              <Icon aria-hidden className="w-5 h-5 shrink-0" /> {label}
+            </Button>
+          ))}
+        </div>
       </Sheet>
 
       <MobileBottomNav navItems={navItems as any} />
       {running && (
-        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-6 left-4 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-600 text-white text-xs font-black shadow-xl">
-          <Radio className="w-3.5 h-3.5 animate-pulse" /> Sharing location
+        <div
+          role="status"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-6 left-4 z-40 inline-flex items-center gap-2 h-9 px-3 rounded-full bg-success text-white dark:text-black text-xs font-semibold shadow-sm"
+        >
+          <span aria-hidden className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-current opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
+          </span>
+          Sharing location
         </div>
       )}
     </div>

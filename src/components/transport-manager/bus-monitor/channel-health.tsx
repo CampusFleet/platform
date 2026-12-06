@@ -4,9 +4,9 @@ import { Badge, cn } from "@/components/ui";
 
 /** One mapping for every screen that shows recorder camera health. Colour is never the only signal: a text label goes with it. */
 export const CHANNEL_STATE_META: Record<ChannelHealthState, { label: string; tone: "green" | "red" | "neutral"; dot: string }> = {
-  LIVE: { label: "Signal", tone: "green", dot: "bg-emerald-500" },
-  NO_SIGNAL: { label: "No signal", tone: "red", dot: "bg-rose-500" },
-  UNKNOWN: { label: "Unknown", tone: "neutral", dot: "bg-gray-300 dark:bg-zinc-700" },
+  LIVE: { label: "Signal", tone: "green", dot: "bg-success" },
+  NO_SIGNAL: { label: "No signal", tone: "red", dot: "bg-danger" },
+  UNKNOWN: { label: "Unknown", tone: "neutral", dot: "bg-muted-foreground/40" },
 };
 
 export function ChannelHealthBadge({ channel }: { channel: RecorderChannel }) {

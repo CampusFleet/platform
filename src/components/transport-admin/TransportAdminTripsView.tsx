@@ -6,39 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { formatTime, formatDate } from "@/lib/utils";
 import { getTodayIST, isTripCutoffPassed } from "@/lib/time-manager";
-import {
-  Navigation,
-  CheckCircle2,
-  Users,
-  Clock,
-  Radio,
-  Plus,
-  X,
-  Home,
-  Building2,
-  ArrowRight,
-  CalendarDays,
-  Search,
-  Sparkles,
-  BusFront,
-  Check,
-  Trash2,
-  Shuffle,
-  GraduationCap,
-  UserPlus,
-  LayoutGrid,
-  ListFilter,
-  Table as TableIcon,
-  Layers,
-  Activity,
-  Calendar,
-  AlertCircle,
-  ExternalLink,
-  Shield,
-  User,
-  Info,
-  Lock,
-} from "lucide-react";
+import { CalendarDays, Clock, LayoutGrid, Plus, Search, Table as TableIcon } from "lucide-react";
+import { Button, Card, Field, Input, PageHeader, Segmented, Stat, cn, useConfirm, useToast } from "@/components/ui";
+import { TransportAdminTripsBusExplorer, TransportAdminTripsFeed } from "./TransportAdminTripsList";
+import { TransportAdminTripAllocationSheet, TransportAdminTripForm } from "./TransportAdminTripForm";
+import type { TripsCtx } from "./TransportAdminTripsShared";
 import type {
   Trip,
   Bus,
@@ -50,7 +22,6 @@ import type {
   Student,
   SpecialShiftAllocation,
 } from "@/lib/types";
-import { CustomDropdown } from "@/components/common/CustomDropdown";
 
 export interface TransportAdminTripsProps {
   initialTrips?: Trip[];
@@ -113,7 +84,8 @@ export default function TransportAdminTripsView({
   const [allocatingTrip, setAllocatingTrip] = useState<Trip | null>(null);
   const [studentSearch, setStudentSearch] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+  const toast = useToast();
+  const confirmDialog = useConfirm();
 
   const [newTrip, setNewTrip] = useState<{
     tripDate: string;
@@ -186,10 +158,7 @@ export default function TransportAdminTripsView({
     return Array.from(new Set(trips.map((t) => t.tripDate).filter(Boolean))).sort().reverse();
   }, [trips]);
 
-  const showToast = (msg: string) => {
-    setFeedbackToast(msg);
-    setTimeout(() => setFeedbackToast(null), 3500);
-  };
+  const showToast = (msg: string) => toast(msg);
 
   // Helper: Trip direction resolution
   const getTripDirection = (trip: Trip): TripDirection => {
@@ -366,13 +335,20 @@ export default function TransportAdminTripsView({
 
   // Delete Trip Handler
   const handleDeleteTrip = async (tripId: string, tripCode: string) => {
-    if (!confirm(`Are you sure you want to cancel and remove trip schedule ${tripCode}?`)) return;
+    const ok = await confirmDialog({
+      title: `Cancel trip ${tripCode}?`,
+      message: "The trip will be removed from the schedule.",
+      confirmLabel: "Cancel trip",
+      cancelLabel: "Keep trip",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await store.deleteTrip(tripId);
       setTrips(store.getTrips());
-      showToast(`✓ Trip ${tripCode} removed successfully.`);
+      showToast(`Trip ${tripCode} cancelled`);
     } catch (e: any) {
-      alert("Failed to delete trip: " + (e.message || "Unknown error"));
+      toast("Could not cancel the trip: " + (e.message || "Unknown error"), { tone: "error" });
     }
   };
 
@@ -390,7 +366,7 @@ export default function TransportAdminTripsView({
   const handleCreateTrip = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTrip.routeId || newTrip.busId <= 0) {
-      alert("Please select a Corridor Route and allocate an operational Bus.");
+      toast("Choose a route and a bus", { tone: "error" });
       return;
     }
     setIsSubmitting(true);
@@ -428,1377 +404,220 @@ export default function TransportAdminTripsView({
 
       setTrips(store.getTrips());
       setIsAddTripOpen(false);
-      showToast(`✓ Trip scheduled at ${shiftObj?.startTime || "departure time"}!`);
+      showToast(`Trip scheduled at ${shiftObj?.startTime || "the departure time"}`);
     } catch (err: any) {
-      alert("Error scheduling trip: " + (err.message || "Unknown error"));
+      toast("Could not schedule the trip: " + (err.message || "Unknown error"), { tone: "error" });
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const ctx: TripsCtx = {
+    buses,
+    routes,
+    shifts,
+    staff,
+    bookings,
+    allocations,
+    selectedDate,
+    getTripDirection,
+    getCorridorEndpoints,
+    getCleanBusNumber,
+    onDelete: handleDeleteTrip,
+    onAllocate: setAllocatingTrip,
+    onAddForBus: handleAddTripForBus,
+    onScheduleNew: () => setIsAddTripOpen(true),
+  };
+
+  const chip = (selected: boolean) =>
+    cn(
+      "shrink-0 h-10 px-3 rounded-xl text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      selected ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground hover:text-foreground"
+    );
+
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in pb-16">
-      {/* Toast Feedback */}
-      {feedbackToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-gray-700 flex items-center gap-2.5 text-xs font-bold animate-in slide-in-from-bottom-3">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{feedbackToast}</span>
-        </div>
-      )}
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+      <PageHeader
+        title="Trips"
+        description={`${dateScopedTrips.length} trips scheduled. Timetable, crew and bookings per run.`}
+        actions={
+          <>
+            <Link
+              href="/transport-admin/shifts"
+              className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Clock aria-hidden className="w-4 h-4" />
+              Shifts ({shifts.length})
+            </Link>
+            <Button onClick={() => setIsAddTripOpen(true)}>
+              <Plus aria-hidden className="w-4 h-4" />
+              Schedule trip
+            </Button>
+          </>
+        }
+      />
 
-      {/* Top Bar: Title & High-level actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-brand-100 dark:bg-brand-950/80 text-brand-600 dark:text-brand-400 flex items-center justify-center shadow-xs">
-              <Navigation className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                  Trip Schedules & Dispatch Hub
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300">
-                  {dateScopedTrips.length} Dispatched
-                </span>
-              </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Live run timetable, automated conductor telemetry, and vehicle route dispatches.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Shift Master Link */}
-          <Link
-            href="/transport-admin/shifts"
-            className="px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 text-gray-700 dark:text-gray-200 text-xs font-bold rounded-2xl flex items-center gap-2 shadow-xs transition-all"
-            title="Manage temporal shift schedules, cutoff times, and direction policies"
-          >
-            <Clock className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-            <span>Shift Master ({shifts.length})</span>
-          </Link>
-
-          {/* Schedule New Trip Button */}
-          <button
-            onClick={() => setIsAddTripOpen(true)}
-            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-black rounded-2xl flex items-center gap-2 shadow-lg shadow-brand-600/25 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Schedule New Trip</span>
-          </button>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat label="Buses in use" value={stats.activeBusesCount} hint={`of ${stats.totalBusesCount} buses`} />
+        <Stat label="Trips scheduled" value={stats.total} />
+        <Stat label="Passengers booked" value={stats.confirmedPassengers} hint={`${stats.utilizationRate}% of seats`} />
+        <Stat label="In progress" value={stats.inProgressTripsCount} hint="trips running now" />
       </div>
 
-      {/* KPI Overview Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
-            <BusFront className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Active Fleet</div>
-            <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">
-              {stats.activeBusesCount} <span className="text-xs text-gray-400 font-bold">/ {stats.totalBusesCount} Buses</span>
+      <Card className="space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 pb-4 border-b border-border">
+          <div className="min-w-0 space-y-1.5">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+              <CalendarDays aria-hidden className="w-4 h-4 text-primary" />
+              Date
+            </p>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 py-1" role="group" aria-label="Trip date">
+              <button type="button" aria-pressed={selectedDate === todayDate} onClick={() => setSelectedDate(todayDate)} className={chip(selectedDate === todayDate)}>
+                Today ({todayDate}) · <span className="tabular-nums">{trips.filter((t) => t.tripDate === todayDate).length}</span>
+              </button>
+              {availableDates
+                .filter((d) => d !== todayDate)
+                .slice(0, 3)
+                .map((d) => (
+                  <button key={d} type="button" aria-pressed={selectedDate === d} onClick={() => setSelectedDate(d)} className={chip(selectedDate === d)}>
+                    {d} · <span className="tabular-nums">{trips.filter((t) => t.tripDate === d).length}</span>
+                  </button>
+                ))}
+              <button type="button" aria-pressed={selectedDate === "ALL"} onClick={() => setSelectedDate("ALL")} className={chip(selectedDate === "ALL")}>
+                All dates · <span className="tabular-nums">{trips.length}</span>
+              </button>
             </div>
           </div>
-        </div>
-
-        <div className="p-4 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
-            <Activity className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Total Runs Scheduled</div>
-            <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">
-              {stats.total} Trips
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Users className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Passengers Booked</div>
-            <div className="text-2xl font-black text-gray-900 dark:text-white leading-tight">
-              {stats.confirmedPassengers} <span className="text-xs text-emerald-600 font-bold">({stats.utilizationRate}% Load)</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Radio className="w-6 h-6 animate-pulse" />
-          </div>
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-gray-400">Live Conductor Sync</div>
-            <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 leading-tight">
-              100% Live <span className="text-xs text-gray-400 font-bold font-mono">({stats.activeBusesCount} Consoles)</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Date Selector & Search Toolbar */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl p-4 sm:p-5 border border-gray-200/80 dark:border-gray-800 shadow-xs space-y-4">
-        {/* Date Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 text-xs font-black text-gray-700 dark:text-gray-300 mr-1">
-              <CalendarDays className="w-4 h-4 text-brand-600" />
-              <span>Shift Date:</span>
-            </div>
-
-            {/* Today Pill */}
-            <button
-              onClick={() => setSelectedDate(todayDate)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
-                selectedDate === todayDate
-                  ? "bg-brand-600 text-white shadow-sm shadow-brand-500/25 ring-2 ring-brand-400/40"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Today ({todayDate})</span>
-              <span className="ml-1 px-1.5 py-0.2 rounded-md text-xs bg-white/20">
-                {trips.filter((t) => t.tripDate === todayDate).length}
-              </span>
-            </button>
-
-            {/* Recent Dates */}
-            {availableDates
-              .filter((d) => d !== todayDate)
-              .slice(0, 3)
-              .map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setSelectedDate(d)}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    selectedDate === d
-                      ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-sm"
-                      : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
-                  }`}
-                >
-                  <span>{d}</span>
-                  <span className="ml-1 text-xs text-gray-400">
-                    ({trips.filter((t) => t.tripDate === d).length})
-                  </span>
-                </button>
-              ))}
-
-            {/* All Dates Toggle */}
-            <button
-              onClick={() => setSelectedDate("ALL")}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                selectedDate === "ALL"
-                  ? "bg-amber-600 text-white shadow-sm"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
-              }`}
-            >
-              <span>All Dates Archive ({trips.length})</span>
-            </button>
-          </div>
-
-          {/* Date Picker Input */}
-          <div className="flex items-center gap-2 text-xs font-bold text-gray-500">
-            <span>Pick Date:</span>
-            <input
+          <Field label="Pick a date" className="w-full sm:max-w-[12rem]">
+            <Input
               type="date"
               value={selectedDate === "ALL" ? "" : selectedDate}
               onChange={(e) => {
                 if (e.target.value) setSelectedDate(e.target.value);
               }}
-              className="px-2.5 py-1 text-xs rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-mono font-bold text-gray-800 dark:text-gray-200 outline-none focus:border-brand-500"
             />
+          </Field>
+        </div>
+
+        <div className="space-y-1.5 pb-4 border-b border-border min-w-0">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Clock aria-hidden className="w-4 h-4 text-primary" />
+            Shift
+          </p>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 py-1" role="group" aria-label="Shift">
+            <button type="button" aria-pressed={selectedShiftId === "ALL"} onClick={() => setSelectedShiftId("ALL")} className={chip(selectedShiftId === "ALL")}>
+              All shifts · <span className="tabular-nums">{dateScopedTrips.length}</span>
+            </button>
+            {shifts.map((s) => {
+              const shiftCount = dateScopedTrips.filter((t) => t.shiftId === s.id).length;
+              return (
+                <button key={s.id} type="button" aria-pressed={selectedShiftId === s.id} onClick={() => setSelectedShiftId(s.id)} className={chip(selectedShiftId === s.id)}>
+                  {s.name}
+                  {s.startTime && <span className="tabular-nums"> ({s.startTime})</span>} · <span className="tabular-nums">{shiftCount}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Dynamic Shift Filter Row (N Shifts from DB) */}
-        <div className="flex items-center gap-1.5 flex-wrap pt-1 pb-3 border-b border-gray-100 dark:border-gray-800">
-          <div className="flex items-center gap-1.5 text-xs font-black text-gray-700 dark:text-gray-300 mr-1">
-            <Clock className="w-3.5 h-3.5 text-brand-600" />
-            <span>Shift Slot:</span>
-          </div>
-
-          <button
-            onClick={() => setSelectedShiftId("ALL")}
-            className={`px-3 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer ${
-              selectedShiftId === "ALL"
-                ? "bg-brand-600 text-white shadow-xs"
-                : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-            }`}
-          >
-            All Shifts ({dateScopedTrips.length})
-          </button>
-
-          {shifts.map((s) => {
-            const shiftCount = dateScopedTrips.filter((t) => t.shiftId === s.id).length;
-            const isSelected = selectedShiftId === s.id;
-            const isOutbound = s.direction === "CAMPUS_TO_HOME";
-
-            return (
-              <button
-                key={s.id}
-                onClick={() => setSelectedShiftId(s.id)}
-                className={`px-3 py-1.5 text-xs font-black rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
-                  isSelected
-                    ? isOutbound
-                      ? "bg-brand-600 text-white shadow-xs"
-                      : "bg-brand-600 text-white shadow-xs"
-                    : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <span>{s.name}</span>
-                {s.startTime && (
-                  <span className="opacity-75 font-mono text-xs font-normal">
-                    ({s.startTime})
-                  </span>
-                )}
-                <span className="px-1.5 py-0.2 rounded-md text-xs bg-white/20 dark:bg-black/20 font-mono">
-                  {shiftCount}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Direction Tabs & View Mode Switcher */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Direction Filter Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              onClick={() => setSelectedDirection("ALL")}
-              className={`px-3 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer ${
-                selectedDirection === "ALL"
-                  ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-sm"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-              }`}
-            >
-              All Directions ({stats.total})
-            </button>
-
-            <button
-              onClick={() => setSelectedDirection("HOME_TO_CAMPUS")}
-              className={`px-3 py-1.5 text-xs font-black rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
-                selectedDirection === "HOME_TO_CAMPUS"
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900"
-              }`}
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span>Inbound ({stats.homeToCampus})</span>
-            </button>
-
-            <button
-              onClick={() => setSelectedDirection("CAMPUS_TO_HOME")}
-              className={`px-3 py-1.5 text-xs font-black rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
-                selectedDirection === "CAMPUS_TO_HOME"
-                  ? "bg-pink-600 text-white shadow-sm"
-                  : "bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 hover:bg-pink-100 dark:hover:bg-pink-900"
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Outbound ({stats.campusToHome})</span>
-            </button>
-
-            <button
-              onClick={() => setSelectedDirection("CAMPUS_TO_CAMPUS")}
-              className={`px-3 py-1.5 text-xs font-black rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
-                selectedDirection === "CAMPUS_TO_CAMPUS"
-                  ? "bg-purple-600 text-white shadow-sm"
-                  : "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900"
-              }`}
-            >
-              <Shuffle className="w-3.5 h-3.5" />
-              <span>Campus ⇄ Campus ({stats.campusToCampus})</span>
-            </button>
-          </div>
-
-          {/* View Mode & Layout Switcher */}
-          <div className="flex items-center gap-2">
-            {/* Feed vs Bus Explorer View Mode Switcher */}
-            <div className="p-1 rounded-2xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center">
-              <button
-                type="button"
-                onClick={() => setViewMode("FEED")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === "FEED"
-                    ? "bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-xs"
-                    : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <ListFilter className="w-3.5 h-3.5 text-brand-600" />
-                <span>Dispatches Feed</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode("BUS_EXPLORER")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === "BUS_EXPLORER"
-                    ? "bg-white dark:bg-gray-900 text-purple-600 dark:text-purple-400 shadow-xs"
-                    : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Bus Fleet Explorer</span>
-              </button>
-            </div>
-
-            {/* If in FEED mode: Sub-toggle for Cards vs Table */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 min-w-0">
+          <Segmented
+            label="Direction"
+            value={selectedDirection}
+            onChange={setSelectedDirection}
+            options={[
+              { value: "ALL", label: `All (${stats.total})` },
+              { value: "HOME_TO_CAMPUS", label: `Inbound (${stats.homeToCampus})` },
+              { value: "CAMPUS_TO_HOME", label: `Outbound (${stats.campusToHome})` },
+              { value: "CAMPUS_TO_CAMPUS", label: `Inter-campus (${stats.campusToCampus})` },
+            ]}
+            className="min-w-0"
+          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Segmented
+              label="View"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: "FEED", label: "Trips" },
+                { value: "BUS_EXPLORER", label: "By bus" },
+              ]}
+            />
             {viewMode === "FEED" && (
-              <div className="p-1 rounded-2xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center">
+              <div className="hidden sm:flex items-center gap-1" role="group" aria-label="Layout">
                 <button
                   type="button"
+                  aria-pressed={feedLayout === "CARDS"}
+                  aria-label="Card layout"
+                  title="Card layout"
                   onClick={() => setFeedLayout("CARDS")}
-                  className={`p-1.5 rounded-xl transition-all cursor-pointer ${
-                    feedLayout === "CARDS"
-                      ? "bg-white dark:bg-gray-900 text-brand-600 shadow-xs"
-                      : "text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-                  }`}
-                  title="Card View"
+                  className={cn(chip(feedLayout === "CARDS"), "w-10 px-0 inline-flex items-center justify-center")}
                 >
-                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <LayoutGrid aria-hidden className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
+                  aria-pressed={feedLayout === "TABLE"}
+                  aria-label="Table layout"
+                  title="Table layout"
                   onClick={() => setFeedLayout("TABLE")}
-                  className={`p-1.5 rounded-xl transition-all cursor-pointer ${
-                    feedLayout === "TABLE"
-                      ? "bg-white dark:bg-gray-900 text-brand-600 shadow-xs"
-                      : "text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-                  }`}
-                  title="Compact Table View"
+                  className={cn(chip(feedLayout === "TABLE"), "w-10 px-0 inline-flex items-center justify-center")}
                 >
-                  <TableIcon className="w-3.5 h-3.5" />
+                  <TableIcon aria-hidden className="w-4 h-4" />
                 </button>
               </div>
             )}
           </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by bus number, plate, corridor, driver, conductor, or trip code..."
-            className="w-full pl-10 pr-4 py-2.5 text-xs rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none focus:border-brand-500 font-bold"
-          />
-        </div>
-      </div>
-
-      {/* VIEW MODE 1: STREAMLINED DISPATCHES FEED */}
-      {viewMode === "FEED" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs font-bold text-gray-400">
-            <span>
-              Showing {filteredTrips.length} of {dateScopedTrips.length} scheduled services{" "}
-              {selectedDate !== "ALL" && `for ${selectedDate}`}
-            </span>
-            <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Conductor consoles automatically stream real-time updates</span>
-            </span>
+        <Field label="Search trips">
+          <div className="relative">
+            <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Bus, plate, route, driver, conductor or trip code"
+              autoComplete="off"
+              className="pl-9"
+            />
           </div>
+        </Field>
+      </Card>
 
-          {filteredTrips.length === 0 ? (
-            <div className="bg-white dark:bg-gray-900 rounded-3xl p-12 text-center border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 mx-auto flex items-center justify-center font-bold">
-                <Navigation className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-black text-gray-900 dark:text-white">
-                No Trip Schedules Found
-              </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                No departures match your current direction or search filter. Schedule a new trip to deploy service.
-              </p>
-              <button
-                onClick={() => setIsAddTripOpen(true)}
-                className="px-4 py-2.5 bg-brand-600 hover:bg-brand-500 text-white font-black text-xs rounded-2xl shadow-md transition-all cursor-pointer"
-              >
-                + Schedule New Trip
-              </button>
-            </div>
-          ) : feedLayout === "CARDS" ? (
-            /* CLEAN SENIOR DESIGN DISPATCH CARDS (No Nested Boxes) */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredTrips.map((trip) => {
-                const bus =
-                  buses.find((b) => b.id === trip.busId) ||
-                  buses[0] || { busNumber: "Campus Bus", capacity: 40, registrationNo: "" };
-                const route =
-                  routes.find((r) => r.id === trip.routeId) ||
-                  routes[0] || { name: "University Corridor", code: "R1" };
-                const shift =
-                  shifts.find((sh) => sh.id === trip.shiftId) ||
-                  shifts[0] || { name: "Regular Shift", startTime: "07:30", bookingCutoffMins: 30 };
-                const driver = staff.find((st) => st.id === trip.driverId);
-                const conductor = staff.find((st) => st.id === trip.conductorId);
-                const tripBookings = bookings.filter((b) => b.tripId === trip.id);
-                const confirmedCount = tripBookings.filter(
-                  (b) => b.status === "CONFIRMED" || b.status === "BOARDED"
-                ).length;
-                const waitlistCount = tripBookings.filter((b) => b.status === "WAITLISTED").length;
+      {viewMode === "FEED" && <TransportAdminTripsFeed trips={filteredTrips} totalForDate={dateScopedTrips.length} layout={feedLayout} ctx={ctx} />}
 
-                const dir = getTripDirection(trip);
-                const departureTime = shift?.startTime || "07:30";
-                const displayBusNumber = getCleanBusNumber(bus.busNumber);
-                const endpoints = getCorridorEndpoints(route.name, dir, route);
-                const isCutoff = isTripCutoffPassed(trip, shift);
+      {viewMode === "BUS_EXPLORER" && <TransportAdminTripsBusExplorer data={busExplorerData} ctx={ctx} />}
 
-                return (
-                  <div
-                    key={trip.id}
-                    className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200/90 dark:border-gray-800 shadow-sm hover:shadow-lg hover:border-brand-400 dark:hover:border-brand-500 transition-all duration-200 flex flex-col justify-between group"
-                  >
-                    <div className="space-y-3.5">
-                      {/* Top Row: Time, Shift, Direction & Actions */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold shrink-0">
-                            <Clock className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <div className="text-xl font-black text-gray-900 dark:text-white font-mono leading-tight">
-                              {formatTime(departureTime)}
-                            </div>
-                            <div className="text-xs font-bold text-gray-400 truncate max-w-[140px]">
-                              {shift?.name || "Shift Departure"}
-                            </div>
-                          </div>
-                        </div>
+      <TransportAdminTripForm
+        open={isAddTripOpen}
+        newTrip={newTrip}
+        setNewTrip={setNewTrip}
+        routes={routes}
+        shifts={shifts}
+        buses={buses}
+        staff={staff}
+        isSubmitting={isSubmitting}
+        onSubmit={handleCreateTrip}
+        onClose={() => setIsAddTripOpen(false)}
+      />
 
-                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
-                              dir === "HOME_TO_CAMPUS"
-                                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                                : dir === "CAMPUS_TO_HOME"
-                                ? "bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800"
-                                : "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
-                            }`}
-                          >
-                            {dir === "HOME_TO_CAMPUS"
-                              ? "Inbound"
-                              : dir === "CAMPUS_TO_HOME"
-                              ? "Outbound"
-                              : "Inter-Campus"}
-                          </span>
-
-                          {trip.isSpecial && (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-black bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300">
-                              Special
-                            </span>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteTrip(trip.id, trip.tripCode)}
-                            className="text-gray-300 hover:text-red-600 dark:text-gray-600 dark:hover:text-red-400 transition-colors p-1"
-                            title="Cancel Trip"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Route Corridor Flow Line (Clean, No Nested Boxes) */}
-                      <div className="pt-1">
-                        <div className="flex items-center gap-2 text-sm font-black text-gray-900 dark:text-white leading-snug">
-                          <span className="truncate">{endpoints.origin}</span>
-                          <ArrowRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                          <span className="truncate">{endpoints.destination}</span>
-                        </div>
-                        <div className="text-xs font-mono font-bold text-gray-400 mt-0.5">
-                          Ref: {trip.tripCode}
-                        </div>
-                      </div>
-
-                      {/* Vehicle & Crew Metadata Badges */}
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-600 dark:text-gray-300 pt-0.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 font-bold">
-                          <BusFront className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                          <span>{displayBusNumber}</span>
-                          {bus.registrationNo && (
-                            <span className="text-xs text-gray-400 font-mono">
-                              ({bus.registrationNo})
-                            </span>
-                          )}
-                        </span>
-
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 text-gray-700 dark:text-gray-300">
-                          <span className="text-gray-400 text-xs uppercase font-bold">Driver:</span>
-                          <span className="font-bold truncate max-w-[90px]">
-                            {driver?.fullName ? driver.fullName.split(" ")[0] : "Pool"}
-                          </span>
-                        </span>
-
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 text-gray-700 dark:text-gray-300">
-                          <span className="text-gray-400 text-xs uppercase font-bold">Conductor:</span>
-                          <span className="font-bold truncate max-w-[90px]">
-                            {conductor?.fullName ? conductor.fullName.split(" ")[0] : "Pool"}
-                          </span>
-                        </span>
-                      </div>
-
-                      {/* Live Passenger Load Bar */}
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                          <span className="text-gray-600 dark:text-gray-300">
-                            Bookings: <strong className="text-gray-900 dark:text-white">{confirmedCount}</strong> / {bus.capacity} seats
-                          </span>
-                          <span className="text-gray-500 font-mono text-xs">
-                            {Math.round((confirmedCount / (bus.capacity || 40)) * 100)}%
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              confirmedCount >= (bus.capacity || 40) ? "bg-amber-500" : "bg-brand-600"
-                            }`}
-                            style={{
-                              width: `${Math.min(100, (confirmedCount / (bus.capacity || 40)) * 100)}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Card Footer: Automated Real-time Status */}
-                    <div className="pt-3 mt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-gray-500">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                        <span className="text-emerald-700 dark:text-emerald-400">Live Sync</span>
-                        <span className="text-gray-300 dark:text-gray-700">•</span>
-                        <span>
-                          {isCutoff
-                            ? "Booking Closed (Past Cutoff)"
-                            : `Auto-Closes ${shift?.bookingCutoffMins ?? 30}m prior`}
-                        </span>
-                      </div>
-
-                      {(trip.isSpecial || shift?.isSpecial) && (
-                        <button
-                          type="button"
-                          onClick={() => setAllocatingTrip(trip)}
-                          className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-700 dark:text-amber-300 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1"
-                        >
-                          <GraduationCap className="w-3.5 h-3.5" />
-                          <span>Allocate ({allocations.filter((a) => a.shiftId === trip.shiftId).length})</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            /* COMPACT TABLE VIEW (Senior Transit Dispatch Table) */
-            <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-800 text-xs font-black uppercase tracking-wider text-gray-400">
-                    <tr>
-                      <th className="py-3 px-4">Departure & Shift</th>
-                      <th className="py-3 px-4">Direction</th>
-                      <th className="py-3 px-4">Route Corridor</th>
-                      <th className="py-3 px-4">Vehicle</th>
-                      <th className="py-3 px-4">Crew</th>
-                      <th className="py-3 px-4">Bookings</th>
-                      <th className="py-3 px-4">Automated Status</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800/60 font-semibold text-gray-700 dark:text-gray-300">
-                    {filteredTrips.map((trip) => {
-                      const bus =
-                        buses.find((b) => b.id === trip.busId) ||
-                        buses[0] || { busNumber: "Campus Bus", capacity: 40, registrationNo: "" };
-                      const route =
-                        routes.find((r) => r.id === trip.routeId) ||
-                        routes[0] || { name: "University Corridor", code: "R1" };
-                      const shift =
-                        shifts.find((sh) => sh.id === trip.shiftId) ||
-                        shifts[0] || { name: "Regular Shift", startTime: "07:30", bookingCutoffMins: 30 };
-                      const driver = staff.find((st) => st.id === trip.driverId);
-                      const conductor = staff.find((st) => st.id === trip.conductorId);
-                      const tripBookings = bookings.filter((b) => b.tripId === trip.id);
-                      const confirmedCount = tripBookings.filter(
-                        (b) => b.status === "CONFIRMED" || b.status === "BOARDED"
-                      ).length;
-
-                      const dir = getTripDirection(trip);
-                      const departureTime = shift?.startTime || "07:30";
-                      const displayBusNumber = getCleanBusNumber(bus.busNumber);
-                      const endpoints = getCorridorEndpoints(route.name, dir, route);
-                      const isCutoff = isTripCutoffPassed(trip, shift);
-
-                      return (
-                        <tr
-                          key={trip.id}
-                          className="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors"
-                        >
-                          {/* Departure & Shift */}
-                          <td className="py-3.5 px-4 font-mono">
-                            <div className="font-black text-sm text-gray-900 dark:text-white">
-                              {formatTime(departureTime)}
-                            </div>
-                            <div className="text-xs text-gray-400 font-sans">{shift?.name}</div>
-                          </td>
-
-                          {/* Direction */}
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
-                                dir === "HOME_TO_CAMPUS"
-                                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                                  : dir === "CAMPUS_TO_HOME"
-                                  ? "bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300"
-                                  : "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300"
-                              }`}
-                            >
-                              {dir === "HOME_TO_CAMPUS" ? "Inbound" : dir === "CAMPUS_TO_HOME" ? "Outbound" : "Inter-Campus"}
-                            </span>
-                          </td>
-
-                          {/* Corridor */}
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-1.5 font-bold text-gray-900 dark:text-white">
-                              <span>{endpoints.origin}</span>
-                              <ArrowRight className="w-3 h-3 text-gray-400 shrink-0" />
-                              <span>{endpoints.destination}</span>
-                            </div>
-                            <div className="text-xs text-gray-400 font-mono">{trip.tripCode}</div>
-                          </td>
-
-                          {/* Vehicle */}
-                          <td className="py-3.5 px-4">
-                            <div className="font-black text-gray-900 dark:text-white flex items-center gap-1">
-                              <BusFront className="w-3.5 h-3.5 text-purple-600" />
-                              <span>{displayBusNumber}</span>
-                            </div>
-                            {bus.registrationNo && (
-                              <div className="text-xs font-mono text-gray-400">{bus.registrationNo}</div>
-                            )}
-                          </td>
-
-                          {/* Crew */}
-                          <td className="py-3.5 px-4 text-xs">
-                            <div>
-                              <span className="text-gray-400">Dr:</span>{" "}
-                              <span className="font-bold">{driver?.fullName ? driver.fullName.split(" ")[0] : "Pool"}</span>
-                            </div>
-                            <div>
-                              <span className="text-gray-400">Cd:</span>{" "}
-                              <span className="font-bold">{conductor?.fullName ? conductor.fullName.split(" ")[0] : "Pool"}</span>
-                            </div>
-                          </td>
-
-                          {/* Bookings */}
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold text-gray-900 dark:text-white">
-                              {confirmedCount} / {bus.capacity}
-                            </div>
-                            <div className="w-16 h-1 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden mt-1">
-                              <div
-                                className="h-full bg-brand-600 rounded-full"
-                                style={{
-                                  width: `${Math.min(100, (confirmedCount / (bus.capacity || 40)) * 100)}%`,
-                                }}
-                              />
-                            </div>
-                          </td>
-
-                          {/* Status */}
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                              <span>Live Sync</span>
-                            </div>
-                            <div className="text-xs text-gray-400">
-                              {isCutoff ? "Booking Closed" : `Auto ${shift?.bookingCutoffMins ?? 30}m cutoff`}
-                            </div>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {(trip.isSpecial || shift?.isSpecial) && (
-                                <button
-                                  type="button"
-                                  onClick={() => setAllocatingTrip(trip)}
-                                  className="px-2 py-1 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-700 dark:text-amber-300 text-xs font-bold rounded-lg transition-all"
-                                >
-                                  Allocate
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteTrip(trip.id, trip.tripCode)}
-                                className="p-1.5 text-gray-300 hover:text-red-600 dark:text-gray-600 dark:hover:text-red-400 transition-colors rounded-lg"
-                                title="Cancel Trip"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* VIEW MODE 2: BUS FLEET EXPLORER */}
-      {viewMode === "BUS_EXPLORER" && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-                <BusFront className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                <span>Fleet Vehicle Explorer</span>
-              </h2>
-              <p className="text-xs text-gray-500">
-                Explore every vehicle in the fleet and inspect all assigned trip departures for{" "}
-                {selectedDate === "ALL" ? "all dates" : selectedDate}.
-              </p>
-            </div>
-            <span className="text-xs font-bold text-gray-400">
-              Showing {busExplorerData.length} Vehicles
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {busExplorerData.map(({ bus, trips: busTrips, allDateTrips, confirmedBookings, primaryDriver }) => {
-              const isBusActive = bus.status === "ACTIVE";
-
-              return (
-                <div
-                  key={bus.id}
-                  className="relative overflow-hidden p-6 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-xl hover:border-purple-400 dark:hover:border-purple-500 transition-all duration-300 flex flex-col justify-between group"
-                >
-                  <div className="space-y-4">
-                    {/* Top Bus Badge & Capacity Strip */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/50 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0 group-hover:scale-105 transition-transform">
-                          <BusFront className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <h3 className="text-xl font-black text-gray-900 dark:text-white leading-tight">
-                              {bus.busNumber}
-                            </h3>
-                            <span
-                              className={`w-2 h-2 rounded-full ${
-                                isBusActive ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
-                              }`}
-                            />
-                          </div>
-                          <p className="text-xs font-mono font-bold text-gray-400 mt-0.5">
-                            {bus.registrationNo || "Registration Pending"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col items-end">
-                        <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-full">
-                          {bus.capacity} Seats
-                        </span>
-                        <span className="text-xs text-gray-400 font-bold mt-1">
-                          {bus.status || "ACTIVE"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Driver & IoT GPS Info Strip */}
-                    <div className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-800 grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <span className="text-xs font-bold uppercase text-gray-400">Assigned Driver</span>
-                        <div className="font-bold text-gray-800 dark:text-gray-200 truncate mt-0.5">
-                          {primaryDriver?.fullName || "Pool Driver"}
-                        </div>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold uppercase text-gray-400">IoT Telematics</span>
-                        <div className="font-mono text-xs font-bold text-gray-700 dark:text-gray-300 truncate mt-0.5 flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>{bus.gpsDeviceId ? `GPS #${bus.gpsDeviceId}` : "Standard GPS"}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Today's Runs / Schedule Timeline for this Bus */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs font-bold text-gray-500">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-brand-600" />
-                          <span>Scheduled Departures ({busTrips.length})</span>
-                        </span>
-                        {busTrips.length > 0 && (
-                          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                            {confirmedBookings} Bookings
-                          </span>
-                        )}
-                      </div>
-
-                      {busTrips.length === 0 ? (
-                        <div className="p-4 rounded-2xl bg-gray-50/70 dark:bg-gray-800/30 border border-dashed border-gray-200 dark:border-gray-700 text-center space-y-2">
-                          <p className="text-xs text-gray-400 font-semibold">
-                            No departures scheduled for this vehicle on {selectedDate === "ALL" ? "today" : selectedDate}.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => handleAddTripForBus(bus.id)}
-                            className="px-3 py-1.5 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 text-brand-700 dark:text-brand-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
-                          >
-                            + Assign Run to {bus.busNumber}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
-                          {busTrips.map((trip) => {
-                            const route = routes.find((r) => r.id === trip.routeId);
-                            const shift = shifts.find((sh) => sh.id === trip.shiftId);
-                            const dir = getTripDirection(trip);
-                            const tripBookings = bookings.filter((b) => b.tripId === trip.id);
-                            const confirmedCount = tripBookings.filter(
-                              (b) => b.status === "CONFIRMED" || b.status === "BOARDED"
-                            ).length;
-                            const departureTime = shift?.startTime || "07:30";
-                            const endpoints = getCorridorEndpoints(route?.name || "University Corridor", dir, route);
-                            const isCutoff = isTripCutoffPassed(trip, shift);
-
-                            return (
-                              <div
-                                key={trip.id}
-                                className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-850 border border-gray-200 dark:border-gray-750 space-y-2 hover:border-brand-400 transition-all"
-                              >
-                                <div className="flex items-center justify-between gap-1.5">
-                                  <span
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
-                                      dir === "HOME_TO_CAMPUS"
-                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                        : dir === "CAMPUS_TO_HOME"
-                                        ? "bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-300"
-                                        : "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300"
-                                    }`}
-                                  >
-                                    {dir === "HOME_TO_CAMPUS" ? "Inbound" : dir === "CAMPUS_TO_HOME" ? "Outbound" : "Special"}
-                                  </span>
-
-                                  <span className="font-mono text-xs font-black text-brand-600 dark:text-brand-400">
-                                    {formatTime(departureTime)}
-                                  </span>
-                                </div>
-
-                                <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                                  {endpoints.origin} → {endpoints.destination}
-                                </div>
-
-                                {/* Mini occupancy bar */}
-                                <div className="space-y-1">
-                                  <div className="flex items-center justify-between text-xs font-bold text-gray-400">
-                                    <span>Load: {confirmedCount} / {bus.capacity}</span>
-                                    <span>{Math.round((confirmedCount / (bus.capacity || 40)) * 100)}%</span>
-                                  </div>
-                                  <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                                    <div
-                                      className="h-full bg-brand-600 rounded-full transition-all"
-                                      style={{
-                                        width: `${Math.min(100, (confirmedCount / (bus.capacity || 40)) * 100)}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-
-                                {/* Live Sync Status & Delete */}
-                                <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 dark:border-gray-700/60 text-xs">
-                                  <div className="flex items-center gap-1.5 text-xs font-bold">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-mono">Live Sync</span>
-                                    <span className="text-gray-400">•</span>
-                                    <span className="text-gray-500">
-                                      {isCutoff
-                                        ? "Cutoff Passed"
-                                        : `Auto ${shift?.bookingCutoffMins ?? 30}m cutoff`}
-                                    </span>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteTrip(trip.id, trip.tripCode)}
-                                    className="text-gray-400 hover:text-red-600 transition-colors p-1"
-                                    title="Cancel Run"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Card Bottom Quick Action */}
-                  <div className="pt-4 mt-4 border-t border-gray-100 dark:border-gray-800">
-                    <button
-                      type="button"
-                      onClick={() => handleAddTripForBus(bus.id)}
-                      className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-750 text-gray-800 dark:text-gray-200 text-xs font-black rounded-2xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ Schedule Trip for {bus.busNumber}</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* SCHEDULE NEW TRIP MODAL */}
-      {isAddTripOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-          <form
-            onSubmit={handleCreateTrip}
-            className="w-full max-w-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 sm:p-7 space-y-5 text-gray-900 dark:text-white shadow-2xl my-8 max-h-[90vh] overflow-y-auto"
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <div>
-                <h3 className="font-black text-lg flex items-center gap-2">
-                  <Plus className="w-5 h-5 text-brand-600" />
-                  <span>Schedule Departure Trip</span>
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Deploy a transit run instance for your selected vehicle, shift window, and corridor route.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddTripOpen(false)}
-                className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* STEP 1: Special Facility Classification */}
-            <div className="p-3.5 bg-yellow-50/80 dark:bg-yellow-950/30 rounded-2xl border border-yellow-200 dark:border-yellow-800/60 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-xl bg-yellow-100 dark:yellow-900 text-yellow-700 dark:text-yellow-300 flex items-center justify-center">
-                    <GraduationCap className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-black text-gray-900 dark:text-white">
-                      Special Facility / Exclusive Allocation
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      Restricts booking visibility to only admin-allocated students
-                    </div>
-                  </div>
-                </div>
-
-                <input
-                  type="checkbox"
-                  id="isSpecialToggle"
-                  checked={newTrip.isSpecial}
-                  onChange={(e) =>
-                    setNewTrip((prev) => ({
-                      ...prev,
-                      isSpecial: e.target.checked,
-                      facilityType: e.target.checked
-                        ? prev.facilityType === "REGULAR"
-                          ? "PLACEMENT_DRIVE"
-                          : prev.facilityType
-                        : "REGULAR",
-                    }))
-                  }
-                  className="w-4 h-4 text-yellow-600 rounded border-gray-300 focus:ring-yellow-500"
-                />
-              </div>
-
-              {newTrip.isSpecial && (
-                <div className="pt-2 border-t border-yellow-200/60 dark:border-yellow-800/40 flex items-center gap-4 text-xs font-bold">
-                  <label className="flex items-center gap-1.5 cursor-pointer text-gray-800 dark:text-gray-200">
-                    <input
-                      type="radio"
-                      name="facilityType"
-                      value="PLACEMENT_DRIVE"
-                      checked={newTrip.facilityType === "PLACEMENT_DRIVE"}
-                      onChange={() => setNewTrip((prev) => ({ ...prev, facilityType: "PLACEMENT_DRIVE" }))}
-                      className="text-yellow-600"
-                    />
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <GraduationCap className="w-3.5 h-3.5 text-brand-500" />
-                      Placement Drive
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer text-gray-800 dark:text-gray-200">
-                    <input
-                      type="radio"
-                      name="facilityType"
-                      value="EVENT"
-                      checked={newTrip.facilityType === "EVENT"}
-                      onChange={() => setNewTrip((prev) => ({ ...prev, facilityType: "EVENT" }))}
-                      className="text-yellow-600"
-                    />
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Building2 className="w-3.5 h-3.5 text-emerald-500" />
-                      Campus Event / Conclave
-                    </span>
-                  </label>
-                </div>
-              )}
-            </div>
-
-            {/* STEP 2: Service Date */}
-            <div className="space-y-2">
-              <label className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                1. Specify Departure Service Date *
-              </label>
-              <input
-                type="date"
-                required
-                value={newTrip.tripDate}
-                onChange={(e) => setNewTrip((prev) => ({ ...prev, tripDate: e.target.value }))}
-                className="w-full p-2.5 text-xs font-bold rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 outline-none focus:border-brand-500"
-              />
-            </div>
-
-            {/* STEP 3: Corridor Route, Shift & Bus Allocation */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  2. Corridor Route *
-                </label>
-                <CustomDropdown
-                  value={newTrip.routeId}
-                  onChange={(val) => setNewTrip((prev) => ({ ...prev, routeId: val }))}
-                  placeholder="-- Choose Corridor --"
-                  options={[
-                    { value: "", label: "-- Choose Corridor --" },
-                    ...routes.map((r) => ({
-                      value: r.id,
-                      label: r.name,
-                    })),
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  3. Assign to Shift *
-                </label>
-                <CustomDropdown
-                  value={newTrip.shiftId || shifts[0]?.id || ""}
-                  onChange={(val) => {
-                    setNewTrip((prev) => ({
-                      ...prev,
-                      shiftId: val,
-                    }));
-                  }}
-                  options={shifts.map((s) => ({
-                    value: s.id,
-                    label: `${s.name} (${s.startTime} - ${s.endTime}) [${s.shiftType}]`,
-                  }))}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  4. Allocate Fleet Bus *
-                </label>
-                <CustomDropdown
-                  value={newTrip.busId > 0 ? String(newTrip.busId) : ""}
-                  onChange={(val) => setNewTrip((prev) => ({ ...prev, busId: val ? Number(val) : -1 }))}
-                  placeholder="-- Choose Vehicle --"
-                  options={[
-                    { value: "", label: "-- Choose Vehicle --" },
-                    ...buses.map((b) => ({
-                      value: String(b.id),
-                      label: `Bus ${b.busNumber} • ${b.capacity} Seats (${b.registrationNo}) [${b.status}]`,
-                    })),
-                  ]}
-                />
-              </div>
-            </div>
-
-            {/* STEP 4: Crew Assignment (Optional) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Assign Driver (Optional)
-                </label>
-                <CustomDropdown
-                  value={newTrip.driverId}
-                  onChange={(val) => setNewTrip((prev) => ({ ...prev, driverId: val }))}
-                  placeholder="-- Select Driver --"
-                  options={[
-                    { value: "", label: "-- Select Driver --" },
-                    ...staff
-                      .filter((s) => s.role === "driver")
-                      .map((d) => ({
-                        value: d.id,
-                        label: `${d.fullName} (${d.phone})`,
-                      })),
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Assign Conductor (Optional)
-                </label>
-                <CustomDropdown
-                  value={newTrip.conductorId}
-                  onChange={(val) => setNewTrip((prev) => ({ ...prev, conductorId: val }))}
-                  placeholder="-- Select Conductor --"
-                  options={[
-                    { value: "", label: "-- Select Conductor --" },
-                    ...staff
-                      .filter((s) => s.role === "conductor" || s.role === "driver")
-                      .map((c) => ({
-                        value: c.id,
-                        label: `${c.fullName} (${c.phone})`,
-                      })),
-                  ]}
-                />
-              </div>
-            </div>
-
-            {/* Modal Bottom Actions */}
-            <div className="flex items-center gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-              <button
-                type="button"
-                onClick={() => setIsAddTripOpen(false)}
-                className="flex-1 py-3 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-750 rounded-2xl text-xs font-bold transition-all cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting || !newTrip.routeId || !newTrip.busId}
-                className="flex-1 py-3 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-2xl text-xs font-black shadow-lg shadow-brand-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {isSubmitting ? (
-                  <span>Deploying Schedule...</span>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4 stroke-[3]" />
-                    <span>Deploy Trip Schedule</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* SPECIAL FACILITY STUDENT ALLOCATION MODAL */}
-      {allocatingTrip && (() => {
-        const tripShift = shifts.find((s) => s.id === allocatingTrip.shiftId);
-        const tripRoute = routes.find((r) => r.id === allocatingTrip.routeId);
-        const tripBus = buses.find((b) => b.id === allocatingTrip.busId);
-        const shiftAllocations = allocations.filter((a) => a.shiftId === allocatingTrip.shiftId);
-        const allocatedStudentIds = new Set(shiftAllocations.map((a) => a.studentId));
-
-        const filteredStudents = students.filter((s) => {
-          const query = studentSearch.toLowerCase();
-          return (
-            s.fullName?.toLowerCase().includes(query) ||
-            s.email?.toLowerCase().includes(query) ||
-            s.studentIdCode?.toLowerCase().includes(query) ||
-            s.department?.toLowerCase().includes(query) ||
-            s.className?.toLowerCase().includes(query) ||
-            s.courseName?.toLowerCase().includes(query)
-          );
-        });
-
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-            <div className="w-full max-w-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 sm:p-7 space-y-5 text-gray-900 dark:text-white shadow-2xl my-8 max-h-[90vh] flex flex-col">
-              {/* Header */}
-              <div className="flex items-start justify-between border-b border-gray-100 dark:border-gray-800 pb-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="p-2 rounded-xl bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300">
-                      <GraduationCap className="w-5 h-5" />
-                    </span>
-                    <h3 className="font-black text-lg">
-                      Allocate Commuters to Special Facility
-                    </h3>
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                    <strong>{tripShift?.name || "Special Placement Shift"}</strong> • Route: {tripRoute?.name || "Campus Express"}
-                  </p>
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-yellow-50 dark:bg-yellow-950/60 text-yellow-800 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800">
-                      <Lock className="w-2.5 h-2.5 text-yellow-700 dark:text-yellow-400 shrink-0" />
-                      <span>Access Controlled: Only allocated students will see this shift on their portal.</span>
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAllocatingTrip(null);
-                    setStudentSearch("");
-                  }}
-                  className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Stats Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="p-3 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-200 dark:border-gray-700">
-                  <div className="text-xs uppercase font-bold text-gray-400">Total Allocated</div>
-                  <div className="text-lg font-black text-gray-900 dark:text-white">
-                    {shiftAllocations.length} Students
-                  </div>
-                </div>
-                <div className="p-3 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-200 dark:border-gray-700">
-                  <div className="text-xs uppercase font-bold text-gray-400">Bus Capacity</div>
-                  <div className="text-lg font-black text-gray-900 dark:text-white">
-                    {tripBus?.capacity || 40} Seats ({tripBus?.busNumber || "Bus"})
-                  </div>
-                </div>
-                <div className="p-3 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-200 dark:border-gray-700 col-span-2 sm:col-span-1">
-                  <div className="text-xs uppercase font-bold text-gray-400">Shift Code</div>
-                  <div className="text-sm font-mono font-bold text-gray-900 dark:text-white truncate">
-                    {allocatingTrip.tripCode}
-                  </div>
-                </div>
-              </div>
-
-              {/* Search Bar */}
-              <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search student by name, email, student ID, or course..."
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-yellow-500"
-                />
-              </div>
-
-              {/* Students List */}
-              <div className="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[360px]">
-                {filteredStudents.length === 0 ? (
-                  <div className="text-center py-8 text-xs text-gray-400 font-bold">
-                    No matching students found.
-                  </div>
-                ) : (
-                  filteredStudents.map((student) => {
-                    const isAllocated = allocatedStudentIds.has(student.id);
-                    return (
-                      <div
-                        key={student.id}
-                        className={`p-3 rounded-2xl border flex items-center justify-between gap-3 transition-all ${
-                          isAllocated
-                            ? "bg-yellow-50/70 dark:bg-yellow-950/30 border-yellow-300 dark:border-yellow-800"
-                            : "bg-gray-50 dark:bg-gray-800/40 border-gray-200 dark:border-gray-700/60"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
-                              isAllocated
-                                ? "bg-yellow-500 text-white"
-                                : "bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
-                            }`}
-                          >
-                            {student.fullName.charAt(0)}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="font-bold text-xs text-gray-900 dark:text-white truncate flex items-center gap-2">
-                              <span>{student.fullName}</span>
-                              {isAllocated && (
-                                <span className="px-1.5 py-0.5 text-xs font-black uppercase rounded bg-yellow-200 dark:bg-yellow-900 text-yellow-900 dark:text-yellow-200">
-                                  Allocated ✓
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-gray-400 font-mono truncate">
-                              ID: {student.studentIdCode || "Pending"}
-                              {student.email ? ` • ${student.email}` : ""} •{" "}
-                              {student.department || student.courseName} (Sem {student.semester})
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Action Button */}
-                        {isAllocated ? (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await store.removeStudentFromSpecialShift(allocatingTrip.shiftId, student.id);
-                              setAllocations([...store.getSpecialShiftAllocations()]);
-                              showToast(`Removed ${student.fullName} from facility allocation.`);
-                            }}
-                            className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400 text-xs font-bold rounded-xl border border-red-200 dark:border-red-900 transition-all shrink-0 cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await store.allocateStudentToSpecialShift(
-                                allocatingTrip.shiftId,
-                                student.id,
-                                allocatingTrip.id
-                              );
-                              setAllocations([...store.getSpecialShiftAllocations()]);
-                              showToast(`Allocated ${student.fullName} to ${tripShift?.name || "facility"}.`);
-                            }}
-                            className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-bold rounded-xl shadow-xs transition-all shrink-0 flex items-center gap-1 cursor-pointer"
-                          >
-                            <UserPlus className="w-3.5 h-3.5" />
-                            <span>Allocate +</span>
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {/* Modal Footer */}
-              <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAllocatingTrip(null);
-                    setStudentSearch("");
-                  }}
-                  className="px-5 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-bold text-xs rounded-2xl shadow-xs transition-all cursor-pointer"
-                >
-                  Done & Save Allocations
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      <TransportAdminTripAllocationSheet
+        allocatingTrip={allocatingTrip}
+        shifts={shifts}
+        routes={routes}
+        buses={buses}
+        students={students}
+        allocations={allocations}
+        setAllocations={setAllocations}
+        studentSearch={studentSearch}
+        setStudentSearch={setStudentSearch}
+        showToast={showToast}
+        onClose={() => {
+          setAllocatingTrip(null);
+          setStudentSearch("");
+        }}
+      />
     </div>
   );
 }

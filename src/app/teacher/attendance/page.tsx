@@ -113,9 +113,9 @@ export default async function TeacherAttendancePage() {
   const classes: AttendanceClassItem[] = allocatedClasses.map((c) => ({
     id: c.id,
     name: c.name,
-    course: c.course || "B.Tech CSE",
-    semester: c.semester || "Semester",
-    section: c.section || "A",
+    course: c.course || "",
+    semester: c.semester || "",
+    section: c.section || "",
     studentCount: studentCountByClass.get(c.id) || 0,
   }));
 
@@ -123,13 +123,13 @@ export default async function TeacherAttendancePage() {
     const att = attendanceMap.get(s.id);
     return {
       id: s.id,
-      name: s.full_name || "Student",
+      name: s.full_name || "",
       email: s.email,
       phone: s.phone,
       photoUrl: s.photo_url,
       classId: s.class_id,
       className: s.class_name,
-      stopName: s.primary_stop_name || "Assigned Stop",
+      stopName: s.primary_stop_name || "",
       busNumber: (att?.buses as any)?.bus_number || null,
       hasBoarded: Boolean(att),
       boardedAt: att?.scanned_at || null,

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { BusFront, Clock } from "lucide-react";
-import { Button, Sheet } from "@/components/ui";
+import { Alert, Button, Sheet } from "@/components/ui";
 
 type Pending = { busNumber: number | null; shiftName: string | null; departureTime: string | null; confirmBy: string | null };
 
@@ -20,6 +20,7 @@ export default function OutgoingSeatPrompt() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [ok, setOk] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,9 +42,11 @@ export default function OutgoingSeatPrompt() {
         body: JSON.stringify({ confirm }),
       });
       const data = await res.json();
+      setOk(Boolean(data.success));
       setMessage(data.success ? (confirm ? "Your seat home is kept." : "Seat released. Thanks for letting us know.") : data.error);
       setPending(null);
     } catch {
+      setOk(false);
       setMessage("Network error. Please try again.");
     } finally {
       setBusy(false);
@@ -51,11 +54,7 @@ export default function OutgoingSeatPrompt() {
   };
 
   if (message) {
-    return (
-      <div className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-        {message}
-      </div>
-    );
+    return <Alert tone={ok ? "success" : "danger"}>{message}</Alert>;
   }
 
   return (
@@ -76,24 +75,24 @@ export default function OutgoingSeatPrompt() {
     >
       {pending && (
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">You weren&apos;t on the morning bus.</p>
-          <div className="flex items-center gap-3 rounded-2xl bg-gray-50 dark:bg-zinc-900 p-3 min-w-0">
-            <div className="w-11 h-11 shrink-0 rounded-2xl bg-brand-600 text-white flex items-center justify-center">
+          <p className="text-sm text-muted-foreground">You weren&apos;t on the morning bus.</p>
+          <div className="flex items-center gap-3 rounded-xl bg-subtle p-3 min-w-0">
+            <div aria-hidden className="w-11 h-11 shrink-0 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
               <BusFront className="w-5 h-5" />
             </div>
             <div className="min-w-0 text-sm">
-              <div className="font-bold text-gray-900 dark:text-white truncate">
+              <div className="font-semibold text-foreground truncate">
                 {pending.busNumber ? `Bus ${pending.busNumber}` : "Your bus"}
                 {pending.shiftName ? ` · ${pending.shiftName}` : ""}
               </div>
-              {pending.departureTime && <div className="text-gray-600 dark:text-gray-300">Leaves at {fmt(pending.departureTime)}</div>}
+              {pending.departureTime && <div className="text-muted-foreground">Leaves at {fmt(pending.departureTime)}</div>}
             </div>
           </div>
           {pending.confirmBy && (
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
+            <p className="flex items-start gap-1.5 text-xs font-medium text-warning">
+              <Clock aria-hidden className="w-4 h-4 shrink-0" />
               Confirm by {fmt(pending.confirmBy)} or the seat goes to someone else.
-            </div>
+            </p>
           )}
         </div>
       )}

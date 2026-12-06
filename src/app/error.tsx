@@ -1,23 +1,34 @@
 "use client";
-
 import { useEffect } from "react";
+import { AlertTriangle } from "lucide-react";
 import { reportClientError } from "@/lib/client/report-error";
+import { Button, Card, EmptyState } from "@/components/ui";
 
 /** Shown instead of Next's blank "Application error" when a page crashes; the error is logged on the server. */
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     reportClientError(error, "app/error", error.digest);
   }, [error]);
+
   return (
     <div className="min-h-[60dvh] flex items-center justify-center p-4">
-      <div className="max-w-sm w-full text-center space-y-3 rounded-2xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6">
-        <h2 className="text-lg font-black">Something went wrong</h2>
-        <p className="text-sm text-gray-500">This screen hit an error. It has been reported. Your saved details are safe.</p>
-        <div className="flex gap-2 justify-center">
-          <button type="button" onClick={reset} className="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-bold">Try again</button>
-          <button type="button" onClick={() => window.location.reload()} className="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 text-sm font-bold">Reload</button>
-        </div>
-      </div>
+      <Card className="w-full max-w-sm" role="alert">
+        <EmptyState
+          className="px-2 py-4"
+          icon={<AlertTriangle className="w-6 h-6 text-danger" />}
+          title="Something went wrong"
+          action={
+            <div className="flex flex-col-reverse sm:flex-row gap-2 justify-center">
+              <Button variant="secondary" onClick={() => window.location.reload()}>
+                Reload page
+              </Button>
+              <Button onClick={reset}>Try again</Button>
+            </div>
+          }
+        >
+          This screen hit an error and we have been told about it. Your saved details are safe.
+        </EmptyState>
+      </Card>
     </div>
   );
 }

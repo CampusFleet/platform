@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Camera, KeyRound, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, Select, useConfirm, useToast } from "@/components/ui";
 
 interface DeviceRow {
   id: string;
@@ -37,6 +38,8 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
   const [issued, setIssued] = useState<{ mac: string; key: string; busNumber: number; keyVersion: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const confirmDialog = useConfirm();
+  const toast = useToast();
 
   const load = useCallback(async () => {
     const res = await fetch("/api/gate/devices", { cache: "no-store" });
@@ -77,95 +80,197 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
   };
 
   const revoke = async (id: string) => {
-    if (!confirm("Revoke this device? It will stop being able to send data immediately.")) return;
+    const ok = await confirmDialog({
+      title: "Revoke this device?",
+      message: "It will stop being able to send data immediately.",
+      confirmLabel: "Revoke device",
+      destructive: true,
+    });
+    if (!ok) return;
     await fetch(`/api/gate/devices?id=${id}`, { method: "DELETE" });
+    toast("Device revoked");
     load();
   };
 
-  return (
-    <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-          <Camera className="w-5 h-5 text-brand-600" /> Door cameras &amp; readers
-        </h2>
-        <button type="button" onClick={load} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700" title="Refresh">
-          <RefreshCw className="w-4 h-4" />
-        </button>
-      </div>
+  const statusBadge = (d: DeviceRow) =>
+    d.revoked_at ? (
+      <Badge>Revoked</Badge>
+    ) : d.online ? (
+      <Badge tone="green">
+        <Wifi aria-hidden className="w-3.5 h-3.5" /> Online
+      </Badge>
+    ) : (
+      <Badge>
+        <WifiOff aria-hidden className="w-3.5 h-3.5" /> Offline
+      </Badge>
+    );
 
-      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-        <input value={mac} onChange={(e) => setMac(e.target.value)} placeholder="MAC e.g. D8:3A:DD:12:34:56"
-          className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm font-mono" />
-        <select value={busId} onChange={(e) => setBusId(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm">
-          <option value="">Bus…</option>
-          {buses.map((b) => <option key={b.id} value={b.id}>Bus {b.busNumber}</option>)}
-        </select>
-        <select value={`${kind}:${door}`} onChange={(e) => { const [k, d] = e.target.value.split(":"); setKind(k as any); setDoor(d as any); }}
-          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm">
-          <option value="MDVR_STREAM:CABIN">Cabin MDVR (1 camera)</option>
-          <option value="PI_GATE:CABIN">Pi Camera — Cabin (1 camera)</option>
-          <option value="ESP32_RFID:BOTH">ESP32 RFID reader</option>
-        </select>
-        <button type="button" disabled={busy || !mac || !busId} onClick={() => pair()}
-          className="px-3 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold disabled:opacity-50">
+  const healthText = (d: DeviceRow) =>
+    (d.health?.cameras ? Object.entries(d.health.cameras).map(([k, v]) => `${k}:${v ? "ok" : "FAIL"}`).join(" ") : "—") +
+    (d.health?.gps ? ` · GPS ${d.health.gps.fix ? "fix" : "no fix"}` : "");
+
+  const actions = (d: DeviceRow) => (
+    <div className="flex items-center justify-end gap-2">
+      {d.kind !== "PHONE" && !d.revoked_at && d.bus_id && (
+        <IconButton
+          label={`Rotate key for ${d.device_mac}`}
+          icon={<KeyRound className="w-4 h-4" />}
+          onClick={() => pair(d.device_mac, d.bus_id!, d.door, d.kind)}
+        />
+      )}
+      {!d.revoked_at && (
+        <IconButton
+          label={`Revoke ${d.device_mac}`}
+          icon={<Trash2 className="w-4 h-4" />}
+          onClick={() => revoke(d.id)}
+          className="text-danger hover:bg-danger-soft"
+        />
+      )}
+    </div>
+  );
+
+  return (
+    <Card className="space-y-4">
+      <CardHeader
+        icon={<Camera className="w-5 h-5" />}
+        title="Door cameras and readers"
+        subtitle="Pair by MAC address, check health, rotate or revoke keys."
+        action={<IconButton label="Refresh devices" icon={<RefreshCw className="w-4 h-4" />} variant="secondary" onClick={load} />}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        <Field label="MAC address" className="lg:col-span-1">
+          <Input
+            value={mac}
+            onChange={(e) => setMac(e.target.value)}
+            placeholder="D8:3A:DD:12:34:56"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            className="font-mono"
+          />
+        </Field>
+        <Field label="Bus">
+          <Select value={busId} onChange={(e) => setBusId(e.target.value)}>
+            <option value="">Choose a bus</option>
+            {buses.map((b) => (
+              <option key={b.id} value={b.id}>
+                Bus {b.busNumber}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Device type">
+          <Select
+            value={`${kind}:${door}`}
+            onChange={(e) => {
+              const [k, d] = e.target.value.split(":");
+              setKind(k as any);
+              setDoor(d as any);
+            }}
+          >
+            <option value="MDVR_STREAM:CABIN">Cabin MDVR (1 camera)</option>
+            <option value="PI_GATE:CABIN">Pi camera, cabin (1 camera)</option>
+            <option value="ESP32_RFID:BOTH">ESP32 RFID reader</option>
+          </Select>
+        </Field>
+        <Button disabled={!mac || !busId} loading={busy} onClick={() => pair()}>
           Pair device
-        </button>
+        </Button>
       </div>
-      {error && <p className="text-xs text-rose-600">{error}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
 
       {issued && (
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 space-y-2">
-          <p className="text-sm font-bold text-amber-900 dark:text-amber-100 flex items-center gap-2">
-            <KeyRound className="w-4 h-4" /> Device key for {issued.mac} (Bus {issued.busNumber}, v{issued.keyVersion})
-          </p>
-          <code className="block break-all text-xs p-2 rounded-lg bg-white dark:bg-black border border-amber-200 dark:border-amber-900 select-all">{issued.key}</code>
-          <p className="text-xs text-amber-800 dark:text-amber-200">
-            Put this in the device config now (<code>/etc/campusfleet/agent.env</code> → <code>CF_DEVICE_KEY</code>). It is not shown again; re-pair to rotate it.
-          </p>
-          <button type="button" onClick={() => setIssued(null)} className="text-xs font-bold underline">I have saved it</button>
-        </div>
+        <Alert
+          tone="warning"
+          title={`Device key for ${issued.mac} (Bus ${issued.busNumber}, v${issued.keyVersion})`}
+        >
+          <div className="space-y-2">
+            <code className="block break-all text-xs p-2 rounded-lg bg-card border border-border text-foreground select-all">{issued.key}</code>
+            <p className="text-xs">
+              Put this in the device config now (<code>/etc/campusfleet/agent.env</code> → <code>CF_DEVICE_KEY</code>). It is not shown again; pair again to rotate it.
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => setIssued(null)}>
+              I have saved it
+            </Button>
+          </div>
+        </Alert>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead className="text-left text-slate-500">
-            <tr><th className="py-2">Device</th><th>Bus</th><th>Door</th><th>Status</th><th>Queue</th><th>Cameras / GPS</th><th>Last seen</th><th /></tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+      {devices.length === 0 ? (
+        <EmptyState icon={<Camera className="w-6 h-6" />} title="No devices paired yet">
+          Enter a MAC address and choose a bus above to pair the first device.
+        </EmptyState>
+      ) : (
+        <>
+          {/* Phones: stacked cards */}
+          <ul className="sm:hidden space-y-3">
             {devices.map((d) => (
-              <tr key={d.id} className={d.revoked_at ? "opacity-50" : ""}>
-                <td className="py-2 font-mono">{d.device_mac}<div className="text-xs text-slate-400">{d.kind} · key v{d.key_version} {d.firmware_version ? `· fw ${d.firmware_version}` : ""}</div></td>
-                <td>{d.busNumber ? `Bus ${d.busNumber}` : "—"}</td>
-                <td>{d.door}</td>
-                <td>
-                  {d.revoked_at ? "Revoked" : d.online
-                    ? <span className="inline-flex items-center gap-1 text-emerald-600"><Wifi className="w-3.5 h-3.5" /> Online</span>
-                    : <span className="inline-flex items-center gap-1 text-slate-500"><WifiOff className="w-3.5 h-3.5" /> Offline</span>}
-                </td>
-                <td>{d.health?.queueDepth ?? "—"}</td>
-                <td>
-                  {d.health?.cameras ? Object.entries(d.health.cameras).map(([k, v]) => `${k}:${v ? "ok" : "FAIL"}`).join(" ") : "—"}
-                  {d.health?.gps ? ` · GPS ${d.health.gps.fix ? "fix" : "no fix"}` : ""}
-                </td>
-                <td>{d.last_seen_at ? new Date(d.last_seen_at).toLocaleString() : "never"}</td>
-                <td className="text-right whitespace-nowrap">
-                  {d.kind !== "PHONE" && !d.revoked_at && d.bus_id && (
-                    <button type="button" title="Rotate key" onClick={() => pair(d.device_mac, d.bus_id!, d.door, d.kind)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                      <KeyRound className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  {!d.revoked_at && (
-                    <button type="button" title="Revoke" onClick={() => revoke(d.id)} className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950 text-rose-600">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </td>
-              </tr>
+              <li key={d.id} className={`rounded-xl border border-border p-3 space-y-2 min-w-0 ${d.revoked_at ? "opacity-60" : ""}`}>
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="min-w-0">
+                    <p className="font-mono text-sm text-foreground truncate">{d.device_mac}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {d.kind} · key v{d.key_version} {d.firmware_version ? `· fw ${d.firmware_version}` : ""}
+                    </p>
+                  </div>
+                  {statusBadge(d)}
+                </div>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  <dt className="text-muted-foreground">Bus</dt>
+                  <dd className="text-foreground">{d.busNumber ? `Bus ${d.busNumber}` : "—"}</dd>
+                  <dt className="text-muted-foreground">Door</dt>
+                  <dd className="text-foreground">{d.door}</dd>
+                  <dt className="text-muted-foreground">Queue</dt>
+                  <dd className="text-foreground tabular-nums">{d.health?.queueDepth ?? "—"}</dd>
+                  <dt className="text-muted-foreground">Cameras / GPS</dt>
+                  <dd className="text-foreground break-words">{healthText(d)}</dd>
+                  <dt className="text-muted-foreground">Last seen</dt>
+                  <dd className="text-foreground">{d.last_seen_at ? new Date(d.last_seen_at).toLocaleString() : "Never"}</dd>
+                </dl>
+                {actions(d)}
+              </li>
             ))}
-            {devices.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-slate-400">No devices paired yet.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </section>
+          </ul>
+
+          {/* sm and up: table */}
+          <div className="hidden sm:block overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted-foreground bg-subtle">
+                <tr>
+                  <th scope="col" className="py-2 px-2 font-medium">Device</th>
+                  <th scope="col" className="px-2 font-medium">Bus</th>
+                  <th scope="col" className="px-2 font-medium">Door</th>
+                  <th scope="col" className="px-2 font-medium">Status</th>
+                  <th scope="col" className="px-2 font-medium">Queue</th>
+                  <th scope="col" className="px-2 font-medium">Cameras / GPS</th>
+                  <th scope="col" className="px-2 font-medium">Last seen</th>
+                  <th scope="col" className="px-2"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {devices.map((d) => (
+                  <tr key={d.id} className={d.revoked_at ? "opacity-60" : ""}>
+                    <td className="py-2 px-2 font-mono">
+                      {d.device_mac}
+                      <div className="text-xs text-muted-foreground font-sans">
+                        {d.kind} · key v{d.key_version} {d.firmware_version ? `· fw ${d.firmware_version}` : ""}
+                      </div>
+                    </td>
+                    <td className="px-2">{d.busNumber ? `Bus ${d.busNumber}` : "—"}</td>
+                    <td className="px-2">{d.door}</td>
+                    <td className="px-2">{statusBadge(d)}</td>
+                    <td className="px-2 tabular-nums">{d.health?.queueDepth ?? "—"}</td>
+                    <td className="px-2 text-xs">{healthText(d)}</td>
+                    <td className="px-2 text-xs">{d.last_seen_at ? new Date(d.last_seen_at).toLocaleString() : "Never"}</td>
+                    <td className="px-2">{actions(d)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Card>
   );
 }

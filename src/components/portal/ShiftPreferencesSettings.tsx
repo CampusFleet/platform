@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Clock, ArrowDown, ArrowUp, Info } from "lucide-react";
-import { Button, Card, CardHeader, Select } from "@/components/ui";
+import { Clock } from "lucide-react";
+import { Alert, Button, Card, CardHeader, Field, Select, Skeleton } from "@/components/ui";
 
 /**
  * Settings → Shift Preferences. Below Seat Preferences.
@@ -20,7 +20,7 @@ interface ShiftOption {
 }
 
 function formatTime(t: string | null | undefined): string {
-  if (!t) return "—";
+  if (!t) return "Not set";
   const [h, m] = t.split(":").map(Number);
   if (!Number.isFinite(h)) return t;
   const suffix = h >= 12 ? "PM" : "AM";
@@ -97,90 +97,82 @@ export function ShiftPreferencesSettings() {
         subtitle="Pick a different bus shift than your class default. The boarding chart uses these when a trip exists."
       />
       {!loaded ? (
-        <div className="h-24 rounded-xl bg-gray-100 dark:bg-zinc-900 animate-pulse" />
-      ) : isTodayOff ? (
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
-          <p className="text-sm text-amber-800 dark:text-amber-300">Your class is off today. Shift preferences apply on working days.</p>
+        <div className="space-y-3" aria-busy="true">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
         </div>
+      ) : isTodayOff ? (
+        <Alert tone="warning">Your class is off today. Shift preferences apply on working days.</Alert>
       ) : (
         <div className="space-y-4">
-          {/* Teacher default info */}
           {(teacherIn || teacherOut) && (
-            <div className="p-3 rounded-xl bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 space-y-1">
-              <p className="text-xs font-bold text-brand-800 dark:text-brand-300 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5" /> Your class&apos;s default shifts (today)
-              </p>
+            <Alert tone="info" title="Your class's default shifts (today)">
               {teacherIn && (
-                <p className="text-xs text-brand-700 dark:text-brand-400">
-                  Pick-up: <strong>{teacherIn.name}</strong> at {formatTime(teacherIn.startTime)}
+                <p>
+                  Pick-up: <strong className="font-semibold text-foreground">{teacherIn.name}</strong> at {formatTime(teacherIn.startTime)}
                 </p>
               )}
               {teacherOut && (
-                <p className="text-xs text-brand-700 dark:text-brand-400">
-                  Drop-off: <strong>{teacherOut.name}</strong> at {formatTime(teacherOut.startTime)}
+                <p>
+                  Drop-off: <strong className="font-semibold text-foreground">{teacherOut.name}</strong> at {formatTime(teacherOut.startTime)}
                 </p>
               )}
-            </div>
+            </Alert>
           )}
 
-          {/* Incoming (earlier) preference */}
-          <div className="space-y-1.5">
-            <p className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-              <ArrowDown className="w-3.5 h-3.5 text-green-600" /> Preferred pick-up (earlier)
-            </p>
-            {eligibleIn.length === 0 ? (
-              <p className="text-xs text-gray-500">No earlier incoming shift is available.</p>
-            ) : (
+          {eligibleIn.length === 0 ? (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-foreground">Preferred pick-up (earlier)</p>
+              <p className="text-sm text-muted-foreground">No earlier incoming shift is available.</p>
+            </div>
+          ) : (
+            <Field label="Preferred pick-up (earlier)">
               <Select value={preferredIn} onChange={(e) => setPreferredIn(e.target.value)}>
                 <option value="">Use class default</option>
                 {eligibleIn.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} — {formatTime(s.startTime)}
+                    {s.name} · {formatTime(s.startTime)}
                   </option>
                 ))}
               </Select>
-            )}
-          </div>
+            </Field>
+          )}
 
-          {/* Outgoing (later) preference */}
-          <div className="space-y-1.5">
-            <p className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-              <ArrowUp className="w-3.5 h-3.5 text-orange-600" /> Preferred drop-off (later)
-            </p>
-            {eligibleOut.length === 0 ? (
-              <p className="text-xs text-gray-500">No later outgoing shift is available.</p>
-            ) : (
+          {eligibleOut.length === 0 ? (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-foreground">Preferred drop-off (later)</p>
+              <p className="text-sm text-muted-foreground">No later outgoing shift is available.</p>
+            </div>
+          ) : (
+            <Field label="Preferred drop-off (later)">
               <Select value={preferredOut} onChange={(e) => setPreferredOut(e.target.value)}>
                 <option value="">Use class default</option>
                 {eligibleOut.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} — {formatTime(s.startTime)}
+                    {s.name} · {formatTime(s.startTime)}
                   </option>
                 ))}
               </Select>
-            )}
-          </div>
-
-          {msg && (
-            <p className={`text-xs font-semibold ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`}>
-              {msg.text}
-            </p>
+            </Field>
           )}
 
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={save} loading={saving}>
+          {msg && <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert>}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={save} loading={saving}>
               Save preferences
             </Button>
             {hasPrefs && (
-              <Button size="sm" variant="ghost" onClick={clear}>
+              <Button variant="ghost" onClick={clear}>
                 Reset to default
               </Button>
             )}
           </div>
 
-          <p className="text-xs text-gray-500">
-            Your preference only works if a trip runs on your route for that shift. Otherwise you ride your class&apos;s default.
-            Incoming preference must be earlier than your class shift; outgoing must be later.
+          <p className="text-xs text-muted-foreground">
+            Your preference only works if a bus runs on your route for that shift. Otherwise you ride your class&apos;s default. Pick-up must be earlier than your
+            class shift; drop-off must be later.
           </p>
         </div>
       )}

@@ -32,7 +32,8 @@ export default async function StudentPortalPage() {
   ]);
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-3 sm:px-0 py-2 space-y-4">
+    <div className="w-full max-w-screen-sm mx-auto space-y-4">
+      <h1 className="sr-only">My Commute</h1>
       <OutgoingSeatPrompt />
       <CommuteHome ride={ride} live={live} dayOff={dayOff} dayName={dayName} />
     </div>

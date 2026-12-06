@@ -2,15 +2,16 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Armchair, BusFront, CalendarOff, Clock, LogOut, MapPin, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
+import { ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
 import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
-import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, cn } from "@/components/ui";
 
 /**
  * Student "My Commute" home. Data is the student's own ride (lib/students/ride.ts) rendered by the
  * server page; the live part (/api/students/ride/live) refreshes every 15 s while visible.
  * Stages: day off · no bus · ride (before / on board) · done for today.
+ * The pass card shows bus number, route, stop and time only: never a trip id or trip code.
  */
 
 const POLL_MS = 15_000;
@@ -20,6 +21,14 @@ function to12h(t: string | null) {
   const [h, m] = t.split(":").map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
+
+/** Link styled like the kit Button (the kit has no link variant yet). */
+const linkButton = {
+  primary: "bg-primary text-primary-foreground hover:bg-primary/90",
+  secondary: "bg-card border border-border text-foreground hover:bg-subtle",
+};
+const linkBase =
+  "inline-flex items-center justify-center gap-2 font-semibold min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export default function CommuteHome({
   ride: initialRide,
@@ -80,7 +89,7 @@ export default function CommuteHome({
   if (dayOff) {
     return (
       <Card>
-        <EmptyState icon={<CalendarOff className="w-8 h-8" />} title={`No bus today (${dayName.charAt(0) + dayName.slice(1).toLowerCase()})`}>
+        <EmptyState icon={<CalendarOff className="w-6 h-6" />} title={`No bus today (${dayName.charAt(0) + dayName.slice(1).toLowerCase()})`}>
           Your class timetable has no transport today. Check again tomorrow.
         </EmptyState>
       </Card>
@@ -91,15 +100,15 @@ export default function CommuteHome({
     return (
       <Card>
         <EmptyState
-          icon={<BusFront className="w-8 h-8" />}
+          icon={<BusFront className="w-6 h-6" />}
           title="No bus assigned yet"
           action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button size="sm" variant="secondary" onClick={refreshAll} loading={refreshing}>
-                <RefreshCw className="w-4 h-4" /> Check again
+            <div className="flex flex-col sm:flex-row justify-center gap-2">
+              <Button variant="secondary" onClick={refreshAll} loading={refreshing}>
+                <RefreshCw aria-hidden className="w-4 h-4" /> Check again
               </Button>
-              <Link href={teacher ? "/teacher/settings" : "/portal/settings"} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-brand-600">
-                <Settings className="w-4 h-4" /> {teacher ? "Set my bus" : "Check my pickup stop"}
+              <Link href={teacher ? "/teacher/settings" : "/portal/settings"} className={cn(linkBase, "h-11 px-4 rounded-xl text-sm text-primary hover:bg-subtle")}>
+                <Settings aria-hidden className="w-4 h-4" /> {teacher ? "Set my bus" : "Check my pickup stop"}
               </Link>
             </div>
           }
@@ -117,107 +126,136 @@ export default function CommuteHome({
   const gpsLive = Boolean(live.bus && live.bus.ageSeconds <= 180);
   const myStop = ride.stops.find((s) => s.id === ride.myStopId) || null;
   const atStop = to12h(myStop?.plannedTime ?? null);
+  const departs = to12h(ride.departureTime);
+  const seatText =
+    live.seat && (live.boarded || teacher) ? `Seat ${live.seat}` : live.boarded ? "On board" : teacher ? "Being assigned" : "Shown after check-in";
+
+  const status = done ? (
+    <Badge>Trip ended</Badge>
+  ) : cancelled ? (
+    <Badge tone="red">Cancelled</Badge>
+  ) : live.boarded ? (
+    <Badge tone="green" dot>On board</Badge>
+  ) : gpsLive ? (
+    <Badge tone="green" dot>Live</Badge>
+  ) : (
+    <Badge tone="blue">Scheduled</Badge>
+  );
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader
-          icon={<BusFront className="w-5 h-5" />}
-          title={ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"}
-          subtitle={[ride.busModel, ride.registrationNo].filter(Boolean).join(" · ") || undefined}
-          action={
-            done ? <Badge>Trip ended</Badge> : cancelled ? <Badge tone="red">Cancelled</Badge> : live.boarded ? <Badge tone="green" dot>On board</Badge> : gpsLive ? <Badge tone="green" dot>Live</Badge> : <Badge tone="blue">Scheduled</Badge>
-          }
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Info icon={<MapPin className="w-4 h-4 text-pink-500" />} label="Pickup stop" value={myStop?.name || "Not set"} sub={ride.myStopLandmark ? `Near ${ride.myStopLandmark}` : undefined} />
-          <Info
-            icon={<Clock className="w-4 h-4 text-brand-500" />}
-            label={ride.shiftName || "Shift"}
-            value={to12h(ride.departureTime) ? `Departs ${to12h(ride.departureTime)}` : "Time not set"}
-            sub={[atStop && `At your stop ${atStop}`, live.delayMinutes > 0 && `${live.delayMinutes} min late`].filter(Boolean).join(" · ") || undefined}
-          />
-          <Info
-            icon={<Armchair className="w-4 h-4 text-emerald-600" />}
-            label="Seat"
-            value={live.seat && (live.boarded || teacher) ? `Seat ${live.seat}` : live.boarded ? "On board" : teacher ? "Being assigned" : "Shown after check-in"}
-            sub={ride.routeName || undefined}
-          />
+      {/* Today's bus: the clearest thing on the screen. */}
+      <Card className="space-y-4">
+        <div className="flex items-start justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground truncate">{ride.shiftName || "Today's bus"}</p>
+            <h2 className="text-4xl font-black tabular-nums text-foreground leading-tight truncate">
+              {ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"}
+            </h2>
+            <p className="text-sm font-semibold text-foreground truncate">{ride.routeName || "Route not set"}</p>
+            {(ride.busModel || ride.registrationNo) && (
+              <p className="text-xs text-muted-foreground truncate">{[ride.busModel, ride.registrationNo].filter(Boolean).join(" · ")}</p>
+            )}
+          </div>
+          <div className="shrink-0">{status}</div>
         </div>
 
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="min-w-0 rounded-xl bg-subtle p-3">
+            <dt className="text-xs font-medium text-muted-foreground">Departs</dt>
+            <dd className="text-2xl font-bold tabular-nums text-foreground truncate">{departs ?? "Not set"}</dd>
+            {live.delayMinutes > 0 && <dd className="text-xs font-medium text-warning">{live.delayMinutes} min late</dd>}
+          </div>
+          <div className="min-w-0 rounded-xl bg-subtle p-3">
+            <dt className="text-xs font-medium text-muted-foreground">At your stop</dt>
+            <dd className="text-2xl font-bold tabular-nums text-foreground truncate">{atStop ?? "Not set"}</dd>
+          </div>
+          <div className="col-span-2 min-w-0 rounded-xl bg-subtle p-3">
+            <dt className="text-xs font-medium text-muted-foreground">Pickup stop</dt>
+            <dd className="text-base font-semibold text-foreground truncate">{myStop?.name || "Not set"}</dd>
+            {ride.myStopLandmark && <dd className="text-xs text-muted-foreground truncate">Near {ride.myStopLandmark}</dd>}
+          </div>
+          <div className="col-span-2 min-w-0 flex items-center justify-between gap-3 px-1">
+            <dt className="text-xs font-medium text-muted-foreground">Seat</dt>
+            <dd className="text-sm font-semibold text-foreground truncate">{seatText}</dd>
+          </div>
+        </dl>
+
         {!teacher && !live.boarded && !done && !cancelled && (
-          <p className="mt-3 text-xs text-gray-600 dark:text-gray-300">
-            {ways.length ? `When you board, ${joinWays(ways)}.` : "The conductor checks you in when you board."}
-          </p>
+          <p className="text-sm text-muted-foreground">{ways.length ? `When you board, ${joinWays(ways)}.` : "The conductor checks you in when you board."}</p>
         )}
-        {cancelled && <p className="mt-3 text-xs font-semibold text-rose-600">This trip was cancelled. Contact the transport office if you still need to travel.</p>}
+        {cancelled && (
+          <Alert tone="danger" title="This trip was cancelled">
+            Contact the transport office if you still need to travel.
+          </Alert>
+        )}
+
+        {!teacher && (
+          <Link href={locks.dynamicQr ? "/portal/qr/show" : "/portal/qr"} className={cn(linkBase, linkButton.primary, "w-full h-14 px-5 rounded-2xl text-base")}>
+            <QrCode aria-hidden className="w-5 h-5 shrink-0" />
+            <span className="truncate">{locks.dynamicQr ? "Show my QR pass" : "How to board"}</span>
+          </Link>
+        )}
       </Card>
 
-      <div className={teacher ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 sm:grid-cols-3 gap-3"}>
-        {!teacher && (
-        <Link href="/portal/radar" className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white min-w-0">
-          <span className="flex items-center gap-2 min-w-0">
-            <Navigation className="w-5 h-5 shrink-0" />
-            <span className="text-sm font-bold truncate">Live bus map</span>
-          </span>
-          <ArrowRight className="w-4 h-4 shrink-0" />
-        </Link>
-        )}
-        {!teacher && (
-        <Link href={locks.dynamicQr ? "/portal/qr/show" : "/portal/qr"} className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 min-w-0">
-          <span className="flex items-center gap-2 min-w-0">
-            <QrCode className="w-5 h-5 shrink-0 text-brand-600" />
-            <span className="text-sm font-bold truncate">{locks.dynamicQr ? "Show my QR pass" : "How to board"}</span>
-          </span>
-          <ArrowRight className="w-4 h-4 shrink-0 text-gray-400" />
-        </Link>
-        )}
+      <nav aria-label="More for today" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {!teacher && <RowLink href="/portal/radar" icon={<Navigation className="w-5 h-5 text-primary" />} title="Live bus map" />}
         {ride.conductor?.phone ? (
-          <a href={`tel:${ride.conductor.phone}`} className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 min-w-0">
-            <span className="flex items-center gap-2 min-w-0">
-              <Phone className="w-5 h-5 shrink-0 text-emerald-600" />
-              <span className="text-sm font-bold truncate">Call conductor{ride.conductor.name ? ` (${ride.conductor.name})` : ""}</span>
-            </span>
-            <ArrowRight className="w-4 h-4 shrink-0 text-gray-400" />
-          </a>
+          <RowLink
+            href={`tel:${ride.conductor.phone}`}
+            external
+            icon={<Phone className="w-5 h-5 text-success" />}
+            title={`Call conductor${ride.conductor.name ? ` (${ride.conductor.name})` : ""}`}
+          />
         ) : (
-          <div className="flex items-center gap-2 p-4 rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800 text-xs text-gray-500">
-            <Phone className="w-4 h-4 shrink-0" /> Conductor not assigned yet
+          <div className="flex items-center gap-3 min-h-[56px] px-4 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
+            <Phone aria-hidden className="w-5 h-5 shrink-0" /> Conductor not assigned yet
           </div>
         )}
-      </div>
+        {!teacher && (
+          <RowLink
+            href="/portal/leave-early"
+            icon={<LogOut className="w-5 h-5 text-warning" />}
+            title="Need to leave early?"
+            sub="Ask your teacher for an earlier bus home"
+            className="sm:col-span-2"
+          />
+        )}
+      </nav>
 
-      {!teacher && (
-        <Link href="/portal/leave-early" className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 min-w-0">
-          <span className="flex items-center gap-2 min-w-0">
-            <LogOut className="w-5 h-5 shrink-0 text-amber-600" />
-            <span className="min-w-0">
-              <span className="block text-sm font-bold truncate">Need to leave early?</span>
-              <span className="block text-xs text-gray-500 truncate">Ask your teacher for an earlier bus home</span>
-            </span>
-          </span>
-          <ArrowRight className="w-4 h-4 shrink-0 text-gray-400" />
-        </Link>
-      )}
       <div className="flex justify-end">
-        <Button size="sm" variant="ghost" onClick={refreshAll} loading={refreshing}>
-          <RefreshCw className="w-4 h-4" /> Refresh
+        <Button variant="ghost" onClick={refreshAll} loading={refreshing}>
+          <RefreshCw aria-hidden className="w-4 h-4" /> Refresh
         </Button>
       </div>
     </div>
   );
 }
 
-function Info({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
-  return (
-    <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 min-w-0">
-      <div className="text-xs text-gray-500 flex items-center gap-1.5 min-w-0">
-        {icon}
-        <span className="truncate">{label}</span>
-      </div>
-      <div className="text-sm font-bold mt-1 truncate">{value}</div>
-      {sub && <div className="text-xs text-gray-500 truncate">{sub}</div>}
-    </div>
+function RowLink({ href, icon, title, sub, external, className }: { href: string; icon: React.ReactNode; title: string; sub?: string; external?: boolean; className?: string }) {
+  const cls = cn(
+    "flex items-center justify-between gap-3 min-h-[56px] px-4 py-3 rounded-2xl bg-card border border-border shadow-sm hover:bg-subtle min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    className
+  );
+  const body = (
+    <>
+      <span className="flex items-center gap-3 min-w-0">
+        <span aria-hidden className="shrink-0">{icon}</span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-foreground truncate">{title}</span>
+          {sub && <span className="block text-xs text-muted-foreground truncate">{sub}</span>}
+        </span>
+      </span>
+      <ArrowRight aria-hidden className="w-4 h-4 shrink-0 text-muted-foreground" />
+    </>
+  );
+  return external ? (
+    <a href={href} className={cls}>
+      {body}
+    </a>
+  ) : (
+    <Link href={href} className={cls}>
+      {body}
+    </Link>
   );
 }

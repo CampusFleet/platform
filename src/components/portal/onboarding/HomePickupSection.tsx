@@ -2,15 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, Crosshair, MapPin, Search, X } from "lucide-react";
+import { Check, Crosshair, MapPin, Search, X } from "lucide-react";
 import type { Stop } from "@/lib/types";
 import { MapBoundary } from "@/components/maps/MapBoundary";
-import { Badge, Button, Card, CardHeader, cn, Field, Input } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, cn, Field, Input, Skeleton } from "@/components/ui";
 import type { CampusOption, HomeLocation, PickupOption } from "./form";
 
 const OnboardingPinMap = dynamic(() => import("@/components/maps/OnboardingPinMap"), {
   ssr: false,
-  loading: () => <div className="w-full h-[260px] rounded-2xl bg-gray-100 dark:bg-zinc-900 animate-pulse" />,
+  loading: () => <Skeleton className="w-full h-[260px] rounded-2xl" />,
 });
 
 interface Suggestion {
@@ -149,37 +149,42 @@ export function HomePickupSection({
         <div className="relative">
           <Field label="Home address" error={showErrors && !home ? "Choose your home location" : null}>
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <Input value={query} onChange={(e) => search(e.target.value)} placeholder="House, street, area, city" className="pl-9 pr-9" autoComplete="street-address" />
+              <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+              <Input value={query} onChange={(e) => search(e.target.value)} placeholder="House, street, area, city" className="pl-9 pr-11" type="text" inputMode="search" enterKeyHint="search" autoComplete="street-address" aria-autocomplete="list" aria-expanded={suggestions.length > 0} />
               {query && (
-                <button type="button" aria-label="Clear" onClick={() => { setQuery(""); setSuggestions([]); }} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800">
-                  <X className="w-4 h-4" />
+                <button
+                  type="button"
+                  aria-label="Clear address"
+                  onClick={() => { setQuery(""); setSuggestions([]); }}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 inline-flex items-center justify-center rounded-xl text-muted-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X aria-hidden className="w-4 h-4" />
                 </button>
               )}
             </div>
           </Field>
           {suggestions.length > 0 && (
-            <ul className="absolute z-20 left-0 right-0 mt-1 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl overflow-hidden">
+            <ul aria-label="Address suggestions" className="absolute z-20 left-0 right-0 mt-1 rounded-xl border border-border bg-card shadow-lg overflow-hidden">
               {suggestions.map((s, i) => (
                 <li key={`${s.latitude},${s.longitude},${i}`}>
-                  <button type="button" onClick={() => pick(s)} className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-zinc-800 min-w-0">
-                    <span className="block text-sm font-semibold truncate">{s.mainText || s.formattedAddress}</span>
-                    {s.secondaryText && <span className="block text-xs text-gray-500 truncate">{s.secondaryText}</span>}
+                  <button type="button" onClick={() => pick(s)} className="w-full text-left min-h-[44px] px-3 py-2.5 hover:bg-subtle focus-visible:outline-none focus-visible:bg-subtle min-w-0">
+                    <span className="block text-sm font-semibold text-foreground truncate">{s.mainText || s.formattedAddress}</span>
+                    {s.secondaryText && <span className="block text-xs text-muted-foreground truncate">{s.secondaryText}</span>}
                   </button>
                 </li>
               ))}
             </ul>
           )}
         </div>
-        {(notice || searching) && <p className="text-xs text-gray-500">{searching ? "Searching…" : notice}</p>}
+        {(notice || searching) && <p className="text-xs text-muted-foreground" role="status">{searching ? "Searching…" : notice}</p>}
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={gps} loading={locating}>
-            <Crosshair className="w-4 h-4" /> Use my location
+          <Button variant="secondary" onClick={gps} loading={locating}>
+            <Crosshair aria-hidden className="w-4 h-4" /> Use my location
           </Button>
           {!home && campus && (
-            <Button size="sm" variant="ghost" onClick={() => void reverse(campus.latitude, campus.longitude, "")}>
-              <MapPin className="w-4 h-4" /> Pick on map
+            <Button variant="ghost" onClick={() => void reverse(campus.latitude, campus.longitude, "")}>
+              <MapPin aria-hidden className="w-4 h-4" /> Pick on map
             </Button>
           )}
         </div>
@@ -198,22 +203,24 @@ export function HomePickupSection({
                 zoom={15}
               />
             </MapBoundary>
-            <p className="text-xs text-gray-500">Drag the pin to your exact gate if it is off.</p>
+            <p className="text-xs text-muted-foreground">Drag the pin to your exact gate if it is off, or search the address again.</p>
           </>
         )}
 
         {home && outOfServiceArea && !loadingOptions && (
-          <div className="flex gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>Your home is far from every bus stop. Pick the stop you can reach each day.</span>
-          </div>
+          <Alert tone="warning">Your home is far from every bus stop. Pick the stop you can reach each day.</Alert>
         )}
 
         {home && (
-          <div className="space-y-2" role="radiogroup" aria-label="Pickup stop">
-            <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Pickup stop</p>
-            {loadingOptions && options.length === 0 && <div className="h-16 rounded-xl bg-gray-100 dark:bg-zinc-900 animate-pulse" />}
-            {!loadingOptions && options.length === 0 && <p className="text-sm text-gray-500">No bus stops found for this campus.</p>}
+          <div className="space-y-2" role="radiogroup" aria-labelledby="pickup-stop-label" aria-busy={loadingOptions || undefined}>
+            <p id="pickup-stop-label" className="text-xs font-medium text-foreground">Pickup stop</p>
+            {loadingOptions && options.length === 0 && (
+              <>
+                <Skeleton className="h-16" />
+                <Skeleton className="h-16" />
+              </>
+            )}
+            {!loadingOptions && options.length === 0 && <p className="text-sm text-muted-foreground">No bus stops found for this campus. Move the pin closer to a bus route or contact the transport office.</p>}
             {options.map((o) => {
               const usable = Boolean(o.routeId);
               const active = o.stopId === stopId;
@@ -226,15 +233,20 @@ export function HomePickupSection({
                   disabled={!usable}
                   onClick={() => onStop(o.stopId)}
                   className={cn(
-                    "w-full text-left p-3 rounded-xl border flex items-start gap-3 min-w-0 transition",
-                    active ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30" : "border-gray-200 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-900",
-                    !usable && "opacity-50"
+                    "w-full text-left min-h-[56px] p-3 rounded-xl border flex items-start gap-3 min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active ? "border-primary bg-brand-50 dark:bg-brand-950/40" : "border-border bg-card hover:bg-subtle",
+                    !usable && "opacity-60"
                   )}
                 >
-                  <span className={cn("mt-0.5 w-4 h-4 rounded-full border-2 shrink-0", active ? "border-emerald-500 bg-emerald-500 shadow-[inset_0_0_0_2px_white] dark:shadow-[inset_0_0_0_2px_black]" : "border-gray-300 dark:border-zinc-600")} />
+                  <span
+                    aria-hidden
+                    className={cn("mt-0.5 w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center", active ? "border-primary bg-primary text-primary-foreground" : "border-input")}
+                  >
+                    {active && <Check className="w-3 h-3" />}
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold truncate">{o.name}</span>
-                    <span className="block text-xs text-gray-500 truncate">
+                    <span className="block text-sm font-semibold text-foreground truncate">{o.name}</span>
+                    <span className="block text-xs text-muted-foreground truncate">
                       {o.distanceKm < 1 ? `${Math.round(o.distanceKm * 1000)} m` : `${o.distanceKm.toFixed(1)} km`} away · about {o.walkMins} min walk
                       {o.routeName ? ` · ${o.routeName}` : ""}
                     </span>
@@ -243,16 +255,16 @@ export function HomePickupSection({
                     {!usable ? (
                       <Badge>No bus route</Badge>
                     ) : o.semesterFee != null ? (
-                      <span className="block text-sm font-black">₹{o.semesterFee.toLocaleString("en-IN")}</span>
+                      <span className="block text-sm font-bold tabular-nums text-foreground">₹{o.semesterFee.toLocaleString("en-IN")}</span>
                     ) : (
                       <Badge tone="amber">Fee not set</Badge>
                     )}
-                    {o.zoneName && <span className="block text-xs text-gray-500 max-w-[7rem] truncate">{o.zoneName}</span>}
+                    {o.zoneName && <span className="block text-xs text-muted-foreground max-w-[7rem] truncate">{o.zoneName}</span>}
                   </span>
                 </button>
               );
             })}
-            {showErrors && !stopId && <p className="text-xs font-semibold text-rose-600">Choose a pickup stop</p>}
+            {showErrors && !stopId && <p className="text-xs font-medium text-danger" role="alert">Choose a pickup stop</p>}
           </div>
         )}
       </div>

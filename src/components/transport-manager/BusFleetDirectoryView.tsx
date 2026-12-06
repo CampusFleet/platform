@@ -15,7 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { BusDirectoryItem } from "@/lib/manager/bus-monitor";
-import { Badge, Button, Card, EmptyState, Segmented, Stat } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Stat } from "@/components/ui";
 import MdvrRecordersPanel from "./MdvrRecordersPanel";
 import { CHANNEL_STATE_META, ChannelDot } from "./bus-monitor/channel-health";
 
@@ -82,39 +82,34 @@ export default function BusFleetDirectoryView({
 
   return (
     <div className="space-y-4 max-w-6xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-            Bus Monitor & CCTV Directory
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Select a bus to see its recorder health, live camera view, alerts and boarding roster.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/transport-manager/live">
-            <Button size="sm" variant="secondary">
-              <MapPin className="w-4 h-4" /> Live Radar
+      <PageHeader
+        title="Bus monitor"
+        description="Pick a bus to see its recorder health, live camera, alerts and boarding roster."
+        actions={
+          <>
+            <Link
+              href="/transport-manager/live"
+              className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-card border border-border text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <MapPin aria-hidden className="w-4 h-4" /> Live fleet
+            </Link>
+            <Button variant="secondary" onClick={refresh} loading={loading}>
+              {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
             </Button>
-          </Link>
-          <Button size="sm" variant="secondary" onClick={refresh} loading={loading}>
-            <RefreshCw className="w-4 h-4" /> Refresh
-          </Button>
-        </div>
-      </div>
-
+          </>
+        }
+      />
       {!migrationReady && (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200">
-          MDVR configuration tables are pending database migration (<code className="font-mono">20261130_mdvr_device_config.sql</code>). Live GPS, trips, alerts, and Face ID captures already load normally.
-        </div>
+        <Alert tone="warning" title="Recorder settings need a database update">
+          Apply <code className="font-mono">20261130_mdvr_device_config.sql</code>. Live GPS, trips, alerts and Face ID captures already load normally.
+        </Alert>
       )}
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <Stat label="Fleet Buses" value={stats.total} />
-        <Stat label="GPS Live" value={stats.gpsLive} hint="Fix ≤ 3 min" />
-        <Stat label="MDVR Linked" value={stats.mdvrReady} hint="Configured or active" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Buses" value={stats.total} />
+        <Stat label="GPS live" value={stats.gpsLive} hint="Position in the last 3 min" />
+        <Stat label="Recorder linked" value={stats.mdvrReady} hint="Set up or active" />
         <Stat
-          label="Active Alerts"
+          label="Open alerts"
           value={stats.activeAlerts}
           hint={stats.activeAlerts > 0 ? "Needs review" : "All clear"}
         />
@@ -122,38 +117,41 @@ export default function BusFleetDirectoryView({
 
       {migrationReady && <MdvrRecordersPanel buses={buses.map((b) => ({ id: b.id, busNumber: b.busNumber }))} onLinked={refresh} />}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <Segmented
+          label="Filter buses"
           value={filter}
           onChange={setFilter}
           options={[
             { value: "ALL", label: `All (${buses.length})` },
-            { value: "GPS_LIVE", label: `GPS Live (${stats.gpsLive})` },
-            { value: "MDVR_READY", label: `MDVR (${stats.mdvrReady})` },
+            { value: "GPS_LIVE", label: `GPS live (${stats.gpsLive})` },
+            { value: "MDVR_READY", label: `Recorder (${stats.mdvrReady})` },
             { value: "ALERTS", label: `Alerts (${buses.filter((b) => b.alerts.active > 0).length})` },
           ]}
         />
-        <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search bus, reg, route, MDVR ID..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
-        </div>
+        <Field label="Search buses" className="w-full sm:w-72">
+          <div className="relative">
+            <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Bus, plate, route, driver or recorder ID"
+              autoComplete="off"
+              className="pl-9"
+            />
+          </div>
+        </Field>
       </div>
 
       {filtered.length === 0 ? (
         <Card>
           <EmptyState
-            icon={<BusFront className="w-8 h-8" />}
+            icon={<BusFront className="w-5 h-5" />}
             title="No buses match"
             action={
               filter !== "ALL" || query ? (
                 <Button
-                  size="sm"
                   variant="secondary"
                   onClick={() => {
                     setFilter("ALL");
@@ -165,7 +163,7 @@ export default function BusFleetDirectoryView({
               ) : undefined
             }
           >
-            Adjust your filter or search query to see fleet buses.
+            Change the filter or search to see more buses.
           </EmptyState>
         </Card>
       ) : (
@@ -178,12 +176,12 @@ export default function BusFleetDirectoryView({
               <Link
                 key={bus.id}
                 href={`/transport-manager/buses/${bus.id}`}
-                className="group block rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-500 p-4 space-y-3 transition-colors min-w-0"
+                className="group block rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 p-4 space-y-3 transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-black text-gray-900 dark:text-white truncate">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-base font-semibold text-foreground truncate">
                         Bus {bus.busNumber}
                       </span>
                       {bus.activeTrip?.status === "IN_PROGRESS" && (
@@ -192,70 +190,71 @@ export default function BusFleetDirectoryView({
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs font-mono text-gray-500 truncate">
-                      {bus.registrationNo || "Not set"}
+                    <p className="text-xs text-muted-foreground truncate">
+                      {bus.registrationNo || "Plate not set"}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {bus.alerts.active > 0 && (
                       <Badge tone={bus.alerts.critical > 0 ? "red" : "amber"}>
-                        <ShieldAlert className="w-3 h-3" /> {bus.alerts.active}
+                        <ShieldAlert aria-hidden className="w-3 h-3" /> {bus.alerts.active} alert{bus.alerts.active > 1 ? "s" : ""}
                       </Badge>
                     )}
-                    <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-brand-500 transition-colors" />
+                    <ChevronRight aria-hidden className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
                   </div>
                 </div>
 
-                <div className="space-y-1 text-xs min-w-0">
-                  <p className="text-gray-700 dark:text-gray-300 font-semibold truncate">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-sm text-foreground font-medium truncate">
                     Route: {bus.routeName || "Not set"}
                   </p>
-                  <p className="text-gray-500 truncate">
+                  <p className="text-xs text-muted-foreground truncate">
                     Driver: {bus.driverName || "Not set"} · Conductor: {bus.conductorName || "Not set"}
                   </p>
                   {bus.activeTrip && (
-                    <p className="text-gray-500 truncate">
+                    <p className="text-xs text-muted-foreground truncate">
                       {[bus.activeTrip.startTime, bus.activeTrip.shiftName].filter(Boolean).join(" · ")} ·{" "}
                       {bus.activeTrip.boarded}/{bus.activeTrip.assigned} boarded
                     </p>
                   )}
                 </div>
 
-                <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 flex flex-wrap items-center gap-1.5 text-xs">
+                <div className="pt-3 border-t border-border flex flex-wrap items-center gap-1.5">
                   <Badge tone={gpsLive ? "green" : "neutral"} dot={gpsLive}>
                     {gpsLive ? `${Math.round(bus.gps!.speedKmh)} km/h` : "No GPS"}
                   </Badge>
 
                   <Badge tone={bus.mdvr.configured ? "blue" : "neutral"}>
-                    <Video className="w-3 h-3" />
-                    {bus.mdvr.deviceIdNo ? `MDVR #${bus.mdvr.deviceIdNo}` : bus.mdvr.configured ? "MDVR Ready" : "MDVR Not set"}
+                    <Video aria-hidden className="w-3 h-3" />
+                    {bus.mdvr.deviceIdNo ? `Recorder ${bus.mdvr.deviceIdNo}` : bus.mdvr.configured ? "Recorder ready" : "No recorder"}
                   </Badge>
 
                   {bus.mdvr.voltageV != null && (
                     <Badge tone={lowVoltage ? "amber" : "neutral"}>
-                      <Zap className="w-3 h-3" /> {bus.mdvr.voltageV.toFixed(1)}V
+                      <Zap aria-hidden className="w-3 h-3" /> {bus.mdvr.voltageV.toFixed(1)} V{lowVoltage ? " low" : ""}
                     </Badge>
                   )}
 
                   {bus.mdvr.signalDbm != null && (
                     <Badge tone="neutral">
-                      <Wifi className="w-3 h-3" /> {bus.mdvr.signalDbm} dBm
+                      <Wifi aria-hidden className="w-3 h-3" /> {bus.mdvr.signalDbm} dBm
                     </Badge>
                   )}
 
                   {bus.todayCaptures.total > 0 && (
                     <Badge tone="neutral">
-                      <Camera className="w-3 h-3" /> {bus.todayCaptures.matched}/{bus.todayCaptures.total}
+                      <Camera aria-hidden className="w-3 h-3" /> {bus.todayCaptures.matched}/{bus.todayCaptures.total} matched
                     </Badge>
                   )}
                 </div>
 
                 {bus.mdvr.channels && bus.mdvr.channels.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-gray-500">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
                     {bus.mdvr.channels.map((c) => (
                       <span key={c.id} className="inline-flex items-center gap-1" title={`${c.name}: ${CHANNEL_STATE_META[c.state].label}`}>
                         <ChannelDot state={c.state} className="w-1.5 h-1.5" />
                         {c.id}
+                        <span className="sr-only">: {CHANNEL_STATE_META[c.state].label}</span>
                       </span>
                     ))}
                   </div>

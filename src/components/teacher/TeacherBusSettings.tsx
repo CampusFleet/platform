@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { BusFront } from "lucide-react";
-import { Button, Card, CardHeader, Field, Select, cn } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, Field, Select, Skeleton, cn } from "@/components/ui";
 
 /**
  * Teacher Settings → bus. The teacher picks route, pickup stop, morning and evening shift and the
@@ -74,9 +74,16 @@ export function TeacherBusSettings({ userId }: { userId?: string } = {}) {
   return (
     <Card>
       <CardHeader icon={<BusFront className="w-5 h-5" />} title="My bus" subtitle="Teachers get the front seats on the bus." />
-      {error && <p className="text-sm text-gray-500">{error}</p>}
-      {!opt && !error && <div className="h-24 rounded-xl bg-gray-100 dark:bg-zinc-900 animate-pulse" />}
-      {opt && !opt.ready && <p className="text-sm text-amber-700 dark:text-amber-400">Bus booking for teachers is being set up. Please check again later.</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!opt && !error && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-busy="true">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+        </div>
+      )}
+      {opt && !opt.ready && <Alert tone="warning">Bus booking for teachers is being set up. Please check again later.</Alert>}
       {opt && opt.ready && (
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -105,9 +112,9 @@ export function TeacherBusSettings({ userId }: { userId?: string } = {}) {
               </Select>
             </Field>
           </div>
-          <div className="space-y-1.5">
-            <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Days</p>
-            <div className="flex flex-wrap gap-1.5">
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs font-medium text-foreground">Days</legend>
+            <div className="flex flex-wrap gap-2">
               {DAYS.map((d) => {
                 const on = days.includes(d);
                 return (
@@ -116,19 +123,23 @@ export function TeacherBusSettings({ userId }: { userId?: string } = {}) {
                     type="button"
                     aria-pressed={on}
                     onClick={() => setDays((cur) => (on ? cur.filter((x) => x !== d) : [...cur, d]))}
-                    className={cn("px-3 py-2 rounded-xl text-xs font-bold border", on ? "bg-brand-600 text-white border-brand-600" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800")}
+                    aria-label={d.charAt(0) + d.slice(1).toLowerCase()}
+                    className={cn(
+                      "h-11 min-w-11 px-3 rounded-xl text-sm font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      on ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border hover:bg-subtle"
+                    )}
                   >
                     {d.slice(0, 3)}
                   </button>
                 );
               })}
             </div>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="w-4 h-4 accent-brand-600" />
+          </fieldset>
+          <label className="flex items-center gap-3 min-h-11 text-sm text-foreground cursor-pointer">
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="w-5 h-5 accent-primary" />
             I use the bus
           </label>
-          {msg && <p className={`text-xs font-semibold ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`}>{msg.text}</p>}
+          {msg && <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert>}
           <Button onClick={save} loading={saving} disabled={!routeId || !stopId || (!inId && !outId) || days.length === 0}>
             Save bus settings
           </Button>

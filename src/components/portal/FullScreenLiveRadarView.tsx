@@ -7,13 +7,13 @@ import { ArrowLeft, Bus as BusIcon, Hand, LocateFixed, MapPin, Phone, Route as R
 import type { Route, Stop } from "@/lib/types";
 import type { CommuterCorridorMapHandle } from "@/components/maps/CommuterCorridorMap";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
-import { Badge, Button, Card, EmptyState, cn } from "@/components/ui";
+import { Alert, Badge, Button, EmptyState, IconButton, Skeleton, cn } from "@/components/ui";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 
 const CommuterCorridorMap = dynamic(() => import("@/components/maps/CommuterCorridorMap"), {
   ssr: false,
-  loading: () => <div className="w-full h-full bg-gray-100 dark:bg-zinc-900 animate-pulse" />,
+  loading: () => <Skeleton className="w-full h-full rounded-none" />,
 });
 
 /**
@@ -25,6 +25,14 @@ const CommuterCorridorMap = dynamic(() => import("@/components/maps/CommuterCorr
 const POLL_MS = 5000;
 const STALE_SECONDS = 180;
 const FALLBACK_KMH = 22; // used for "about N min" when the bus is moving slowly or stopped
+
+/** "07:45" or "07:45:00" → "7:45 AM". Display only. */
+function to12h(t: string | null | undefined) {
+  if (!t) return null;
+  const [h, m] = t.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return t;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
 
 function statusBadge(live: RideLive | null) {
   if (!live) return <Badge>Loading</Badge>;
@@ -144,13 +152,20 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
 
   if (!ride.hasRide) {
     return (
-      <div className="min-h-[100dvh] flex flex-col bg-gray-50 dark:bg-black">
+      <div className="min-h-[100dvh] flex flex-col bg-background">
         <TopBar title="Live bus" badge={null} />
         <div className="flex-1 flex items-center justify-center p-4">
           <EmptyState
-            icon={<BusIcon className="w-8 h-8" />}
+            icon={<BusIcon className="w-6 h-6" />}
             title="No bus for you today"
-            action={<Link href="/portal" className="text-sm font-bold text-brand-600">Go to My Commute</Link>}
+            action={
+              <Link
+                href="/portal"
+                className="inline-flex items-center justify-center h-11 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                Go to My Commute
+              </Link>
+            }
           >
             Your bus appears here once you have a seat on today&apos;s boarding chart.
           </EmptyState>
@@ -161,135 +176,149 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
 
   const haltText =
     live?.halt?.status === "PENDING" ? "Waiting for the crew to reply…" : live?.halt?.status === "APPROVED" ? "The crew will wait for you. Please hurry." : live?.halt?.status === "COMPLETED" ? "Wait request closed." : null;
+  const departs = to12h(ride.departureTime);
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-gray-50 dark:bg-black overflow-hidden">
+    <div className="h-[100dvh] flex flex-col bg-background overflow-hidden">
       <TopBar title={ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"} badge={statusBadge(live)} />
 
       <div className="relative flex-1 min-h-[220px]">
         <MapBoundary where="radar">
-        <CommuterCorridorMap
-          ref={mapRef}
-          homeCoords={ride.home}
-          assignedStop={mapMyStop}
-          assignedRoute={mapRoute}
-          allStops={mapStops}
-          busLocation={busLive ? { busId: ride.busId, ...busLive } : null}
-          busName={ride.busNumber ? `Bus ${ride.busNumber}` : "Bus"}
-          isTelematicsLive={Boolean(busLive)}
-          height="100%"
-          className="absolute inset-0"
-          hideInlineControls
-        />
+          <CommuterCorridorMap
+            ref={mapRef}
+            homeCoords={ride.home}
+            assignedStop={mapMyStop}
+            assignedRoute={mapRoute}
+            allStops={mapStops}
+            busLocation={busLive ? { busId: ride.busId, ...busLive } : null}
+            busName={ride.busNumber ? `Bus ${ride.busNumber}` : "Bus"}
+            isTelematicsLive={Boolean(busLive)}
+            height="100%"
+            className="absolute inset-0"
+            hideInlineControls
+          />
         </MapBoundary>
-        <div className="absolute right-3 bottom-3 flex flex-col gap-2 z-[500]">
-          <MapButton label="Show bus" onClick={() => mapRef.current?.recenterOnBus()} disabled={!busLive}><BusIcon className="w-5 h-5" /></MapButton>
-          <MapButton label="Show my stop" onClick={() => mapRef.current?.recenterOnStop(mapMyStop)} disabled={!mapMyStop}><MapPin className="w-5 h-5" /></MapButton>
-          <MapButton label="Show me" onClick={() => mapRef.current?.recenterOnGps()}><LocateFixed className="w-5 h-5" /></MapButton>
-          <MapButton label="Whole route" onClick={() => mapRef.current?.fitCorridorBounds()}><RouteIcon className="w-5 h-5" /></MapButton>
+        <div className="absolute right-3 bottom-6 flex flex-col gap-2 z-[500]">
+          <MapButton label="Show bus" onClick={() => mapRef.current?.recenterOnBus()} disabled={!busLive} icon={<BusIcon className="w-5 h-5" />} />
+          <MapButton label="Show my stop" onClick={() => mapRef.current?.recenterOnStop(mapMyStop)} disabled={!mapMyStop} icon={<MapPin className="w-5 h-5" />} />
+          <MapButton label="Show me" onClick={() => mapRef.current?.recenterOnGps()} icon={<LocateFixed className="w-5 h-5" />} />
+          <MapButton label="Whole route" onClick={() => mapRef.current?.fitCorridorBounds()} icon={<RouteIcon className="w-5 h-5" />} />
         </div>
       </div>
 
-      <div className="max-h-[48dvh] overflow-y-auto bg-white dark:bg-zinc-950 border-t border-gray-200 dark:border-zinc-800 rounded-t-3xl -mt-4 relative z-[600] pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-        <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-zinc-700 mx-auto mt-2" aria-hidden />
+      <section
+        aria-label="Trip details"
+        className="max-h-[48dvh] overflow-y-auto bg-card border-t border-border rounded-t-2xl -mt-4 relative z-[600] pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
+      >
+        <div className="w-10 h-1 rounded-full bg-border mx-auto mt-2" aria-hidden />
         <div className="px-4 pt-3 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-black truncate">{ride.shiftName || "Today's ride"}{ride.departureTime ? ` · ${ride.departureTime}` : ""}</p>
-              <p className="text-xs text-gray-500 truncate">{ride.routeName || "Route not set"}</p>
+              <p className="text-base font-semibold text-foreground truncate">
+                {ride.shiftName || "Today's ride"}
+                {departs ? ` · ${departs}` : ""}
+              </p>
+              <p className="text-sm text-muted-foreground truncate">{ride.routeName || "Route not set"}</p>
             </div>
-            <div className="text-right shrink-0">
+            <div className="text-right shrink-0" aria-live="polite">
               {live?.boarded ? (
                 <Badge tone="green">On board</Badge>
               ) : eta ? (
                 <>
-                  <p className="text-lg font-black leading-none">~{eta.mins} min</p>
-                  <p className="text-xs text-gray-500">to your stop</p>
+                  <p className="text-2xl font-bold tabular-nums text-foreground leading-none">~{eta.mins} min</p>
+                  <p className="text-xs text-muted-foreground">to your stop</p>
                 </>
               ) : null}
-              {live && live.delayMinutes > 0 && <p className="text-xs font-bold text-amber-600">{live.delayMinutes} min late</p>}
+              {live && live.delayMinutes > 0 && <p className="text-xs font-medium text-warning">{live.delayMinutes} min late</p>}
             </div>
           </div>
 
           {myStop && !live?.boarded && (
-            <p className="text-xs text-gray-600 dark:text-gray-300">
-              Your stop: <strong>{myStop.name}</strong>
-              {myStop.plannedTime ? ` · planned ${myStop.plannedTime}` : ""}
+            <p className="text-sm text-muted-foreground">
+              Your stop: <strong className="font-semibold text-foreground">{myStop.name}</strong>
+              {myStop.plannedTime ? ` · planned ${to12h(myStop.plannedTime)}` : ""}
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2">
-            {canAskToWait && (
-              <Button size="sm" variant="secondary" onClick={askToWait} loading={haltBusy}>
-                <Hand className="w-4 h-4" /> Ask bus to wait
-              </Button>
-            )}
-            {ride.conductor?.phone && (
-              <a href={`tel:${ride.conductor.phone}`} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700">
-                <Phone className="w-4 h-4" /> Call conductor
-              </a>
-            )}
-          </div>
-          {haltText && <p className="text-xs font-semibold text-brand-700 dark:text-brand-300" role="status">{haltText}</p>}
-          {live?.halt?.status === "REJECTED" && <p className="text-xs font-semibold text-rose-600">The crew could not wait this time.</p>}
-          {haltError && <p className="text-xs font-semibold text-rose-600" role="alert">{haltError}</p>}
+          {(canAskToWait || ride.conductor?.phone) && (
+            <div className="flex flex-wrap gap-2">
+              {canAskToWait && (
+                <Button variant="secondary" onClick={askToWait} loading={haltBusy}>
+                  <Hand aria-hidden className="w-4 h-4" /> Ask bus to wait
+                </Button>
+              )}
+              {ride.conductor?.phone && (
+                <a
+                  href={`tel:${ride.conductor.phone}`}
+                  className="inline-flex items-center gap-2 h-11 px-4 rounded-xl text-sm font-semibold bg-card border border-border text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Phone aria-hidden className="w-4 h-4 text-success" /> Call conductor
+                </a>
+              )}
+            </div>
+          )}
+          {haltText && <Alert tone={live?.halt?.status === "APPROVED" ? "success" : "info"}>{haltText}</Alert>}
+          {live?.halt?.status === "REJECTED" && <Alert tone="warning">The crew could not wait this time.</Alert>}
+          {haltError && <Alert tone="danger">{haltError}</Alert>}
 
-          <Card className="p-3 sm:p-3">
-            <ol className="space-y-0">
+          <div className="rounded-xl border border-border p-2">
+            <h2 className="sr-only">Stops</h2>
+            <ol>
               {stops.map((s, i) => {
                 const passed = i <= passedIndex && live?.status === "IN_PROGRESS";
                 const next = i === passedIndex + 1 && live?.status === "IN_PROGRESS";
                 const mine = s.id === ride.myStopId;
                 return (
-                  <li key={s.id} className="flex items-center gap-3 py-1.5 min-w-0">
-                    <span
-                      className={cn(
-                        "w-3 h-3 rounded-full border-2 shrink-0",
-                        passed ? "bg-gray-300 border-gray-300 dark:bg-zinc-700 dark:border-zinc-700" : next ? "bg-emerald-500 border-emerald-500 animate-pulse" : "border-gray-400",
-                        mine && !passed && "border-brand-600 bg-brand-600"
-                      )}
-                    />
-                    <button type="button" onClick={() => mapRef.current?.recenterOnStop(mapStops[i])} className={cn("flex-1 min-w-0 text-left text-sm truncate", passed && "text-gray-400", mine && "font-black")}>
-                      {s.name}
-                      {mine ? " (your stop)" : ""}
+                  <li key={s.id} className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => mapRef.current?.recenterOnStop(mapStops[i])}
+                      className="w-full flex items-center gap-3 min-h-[44px] px-2 rounded-lg text-left hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-w-0"
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "w-3 h-3 rounded-full border-2 shrink-0",
+                          passed ? "bg-border border-border" : next ? "bg-success border-success" : "border-muted-foreground",
+                          mine && !passed && "border-primary bg-primary"
+                        )}
+                      />
+                      <span className={cn("flex-1 min-w-0 text-sm truncate", passed ? "text-muted-foreground" : "text-foreground", mine && "font-semibold")}>
+                        {s.name}
+                        {mine ? " (your stop)" : ""}
+                      </span>
+                      {(passed || next) && <span className="shrink-0 text-xs font-medium text-muted-foreground">{passed ? "Passed" : "Next"}</span>}
+                      <span className="text-xs text-muted-foreground tabular-nums shrink-0">{to12h(s.plannedTime) || ""}</span>
                     </button>
-                    <span className="text-xs text-gray-500 shrink-0">{s.plannedTime || ""}</span>
                   </li>
                 );
               })}
-              {stops.length === 0 && <li className="text-sm text-gray-500">Stops for this route are not set yet.</li>}
+              {stops.length === 0 && <li className="p-2 text-sm text-muted-foreground">Stops for this route are not set yet.</li>}
             </ol>
-          </Card>
-          <p className="text-xs text-gray-400">Times are planned times. Arrival estimates use straight-line distance and the bus&apos;s current speed.</p>
+          </div>
+          <p className="text-xs text-muted-foreground">Times are planned times. Arrival estimates use straight-line distance and the bus&apos;s current speed.</p>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
 
 function TopBar({ title, badge }: { title: string; badge: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 bg-white/95 dark:bg-zinc-950/95 border-b border-gray-200 dark:border-zinc-800 z-[700]">
-      <Link href="/portal" aria-label="Back" className="p-2 -ml-1 rounded-xl hover:bg-gray-100 dark:hover:bg-zinc-800">
-        <ArrowLeft className="w-5 h-5" />
+    <div className="flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 bg-card/95 backdrop-blur border-b border-border z-[700]">
+      <Link
+        href="/portal"
+        aria-label="Back to My Commute"
+        className="w-11 h-11 -ml-1 shrink-0 rounded-xl inline-flex items-center justify-center text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft aria-hidden className="w-5 h-5" />
       </Link>
-      <h1 className="flex-1 min-w-0 text-base font-black truncate">{title}</h1>
+      <h1 className="flex-1 min-w-0 text-base font-semibold text-foreground truncate">{title}</h1>
       {badge}
     </div>
   );
 }
 
-function MapButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="w-11 h-11 rounded-full bg-white dark:bg-zinc-900 shadow-lg border border-gray-200 dark:border-zinc-700 flex items-center justify-center disabled:opacity-40"
-    >
-      {children}
-    </button>
-  );
+function MapButton({ label, onClick, disabled, icon }: { label: string; onClick: () => void; disabled?: boolean; icon: React.ReactNode }) {
+  return <IconButton label={label} icon={icon} onClick={onClick} disabled={disabled} variant="secondary" className="rounded-full shadow-sm" />;
 }

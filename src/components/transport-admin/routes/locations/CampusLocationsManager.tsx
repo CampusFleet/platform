@@ -11,40 +11,14 @@ import { WhereIsMyBusFlowchart } from "@/components/transit/WhereIsMyBusFlowchar
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-80 rounded-3xl bg-gray-100 dark:bg-gray-800 animate-pulse flex items-center justify-center text-xs text-gray-400 font-bold">
-      Loading Corridor GIS Map...
+    <div role="status" className="w-full h-80 rounded-2xl bg-subtle flex items-center justify-center text-sm text-muted-foreground">
+      Loading map…
     </div>
   ),
 });
 
-import {
-  Route as RouteIcon,
-  Plus,
-  MapPin,
-  Clock,
-  ShieldAlert,
-  Trash2,
-  Edit3,
-  BusFront,
-  Check,
-  Navigation,
-  ArrowUpDown,
-  Compass,
-  ArrowUp,
-  ArrowDown,
-  X,
-  Search,
-  RotateCcw,
-  Sparkles,
-  GitCommit,
-  GitBranch,
-  GitMerge,
-  Layers,
-  Sliders,
-  ChevronRight,
-  Info,
-  Building2,
-} from "lucide-react";
+import { Building2, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Badge, Button, Card, EmptyState, IconButton, PageHeader, useConfirm, useToast } from "@/components/ui";
 
 // Haversine geodesic distance in km
 function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -67,6 +41,8 @@ import { useRoutesContext } from "@/components/transport-admin/routes/RoutesCont
 
 export default function CampusLocationsManager() {
   const { routes, stops, buses, trips, campuses, selectedRouteId, setSelectedRouteId, showToast } = useRoutesContext();
+  const toast = useToast();
+  const confirmDialog = useConfirm();
 
 
   const handleOpenCreateCampusLocation = () => {
@@ -115,7 +91,7 @@ export default function CampusLocationsManager() {
   const handleSaveCampusLocation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!campusLocationFormData.name.trim() || !campusLocationFormData.code.trim()) {
-      alert("Please provide both Campus Name and Campus Code.");
+      toast("Enter a campus name and code", { tone: "error" });
       return;
     }
     setIsSavingCampusLocation(true);
@@ -128,7 +104,7 @@ export default function CampusLocationsManager() {
       setIsCampusModalOpen(false);
       setEditingCampus(null);
     } catch (err: any) {
-      alert("Error saving campus location: " + (err?.message || "Unknown error"));
+      toast("Could not save the campus: " + (err?.message || "Unknown error"), { tone: "error" });
     } finally {
       setIsSavingCampusLocation(false);
     }
@@ -136,24 +112,37 @@ export default function CampusLocationsManager() {
 
   const handleDeleteCampusLocation = async (campus: Campus) => {
     if (campuses.length <= 1) {
-      alert("Cannot delete the sole campus location in the system.");
+      toast("You cannot delete the only campus", { tone: "error" });
       return;
     }
-    if (!confirm(`Delete campus location "${campus.name}"? This action cannot be undone.`)) return;
+    const ok = await confirmDialog({
+      title: `Delete ${campus.name}?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Delete campus",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await store.deleteCampus(campus.id);
+      toast(`${campus.name} deleted`);
     } catch (err: any) {
-      alert("Error deleting campus: " + (err?.message || "Unknown error"));
+      toast("Could not delete the campus: " + (err?.message || "Unknown error"), { tone: "error" });
     }
   };
 
   const handleSetPrimaryCampus = async (campus: Campus) => {
     if (campus.isPrimary) return;
-    if (!confirm(`Set "${campus.name}" as the Primary Operational Hub?`)) return;
+    const ok = await confirmDialog({
+      title: `Make ${campus.name} the primary campus?`,
+      message: "The primary campus is the main hub for dispatch.",
+      confirmLabel: "Make primary",
+    });
+    if (!ok) return;
     try {
       await store.setPrimaryCampus(campus.id);
+      toast(`${campus.name} is now the primary campus`);
     } catch (err: any) {
-      alert("Error setting primary campus: " + (err?.message || "Unknown error"));
+      toast("Could not change the primary campus: " + (err?.message || "Unknown error"), { tone: "error" });
     }
   };
 
@@ -239,179 +228,98 @@ export default function CampusLocationsManager() {
   const [routeViewMode, setRouteViewMode] = useState<"FLOWCHART" | "MAP">("FLOWCHART");
 
   return (
-    <div className="space-y-6 animate-in fade-in pb-12">
-      {/* Main Header */}
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-2">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 bg-brand-600 text-white shadow-md shadow-brand-600/20`}>
-            <Building2 className="w-4 h-4" />
-            <span className="hidden sm:inline">Campus Locations</span>
-          </button>
-        </div>
-      </div>
+    <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      <PageHeader
+        title="Campus locations"
+        description="Campuses, bus depots and the primary dispatch hub."
+        actions={
+          <Button onClick={handleOpenCreateCampusLocation}>
+            <Plus aria-hidden className="w-4 h-4" />
+            Add campus
+          </Button>
+        }
+      />
 
-      {/* ============================================================= */}
-      {/* TAB 2: CAMPUS LOCATIONS (Institutional Campus CRUD)           */}
-      {/* ============================================================= */}
-      {true && (
-        <div className="space-y-5">
-          {/* Header */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-black text-gray-900 dark:text-white">Institutional Campus Locations</h3>
-              <p className="text-xs text-gray-400 mt-0.5">Manage university campuses, fleet depots, and primary dispatch hubs</p>
-            </div>
-            <button
-              onClick={handleOpenCreateCampusLocation}
-              className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-md transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Add New Campus Location</span>
-            </button>
-          </div>
-
-          {/* Campus Cards Grid */}
-          {campuses.length === 0 ? (
-            <div className="text-center py-16 space-y-3">
-              <Building2 className="w-12 h-12 mx-auto text-gray-300 dark:text-gray-600" />
-              <p className="text-sm font-bold text-gray-400">No campus locations configured yet</p>
-              <p className="text-xs text-gray-400">Add your first institutional campus to anchor all transit operations.</p>
-              <button
-                onClick={handleOpenCreateCampusLocation}
-                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl mx-auto"
-              >
-                + Add Campus Location
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {campuses.map(campus => (
-                <div
-                  key={campus.id}
-                  className={`relative p-5 rounded-3xl border shadow-sm space-y-4 flex flex-col justify-between transition-all hover:shadow-md ${campus.isPrimary
-                    ? "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"
-                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"
-                    }`}
-                >
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shadow-inner flex-shrink-0 ${campus.isPrimary
-                        ? "bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 text-brand-600 dark:text-brand-400"
-                        : "bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 text-green-600"
-                        }`}>
-                        <Building2 className="w-6 h-6" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {campus.isPrimary && (
-                            <span className="px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 text-xs font-bold uppercase tracking-wider border border-brand-500/30">
-                              ⭐ Primary Hub
-                            </span>
-                          )}
-                          <span className={`px-1.5 py-0.5 rounded-md text-xs font-mono font-bold ${campus.isActive !== false
-                            ? "bg-green-500/20 text-green-400 dark:text-green-300"
-                            : "bg-red-500/20 text-red-400"
-                            }`}>
-                            {campus.isActive !== false ? "Active" : "Inactive"}
-                          </span>
-                        </div>
-                        <h4 className={`font-black text-sm mt-0.5 truncate ${"text-gray-900 dark:text-white"
-                          }`}>
-                          {campus.name}
-                        </h4>
-                        <p className={`text-xs truncate ${"text-gray-400"
-                          }`}>
-                          {campus.address || campus.landmark || "No address set"}
-                        </p>
-                      </div>
-                    </div>
+      {campuses.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Building2 className="w-6 h-6" />}
+            title="No campuses yet"
+            action={
+              <Button onClick={handleOpenCreateCampusLocation}>
+                <Plus aria-hidden className="w-4 h-4" />
+                Add campus
+              </Button>
+            }
+          >
+            Add your first campus. Routes and stops are set up around it.
+          </EmptyState>
+        </Card>
+      ) : (
+        <ul className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {campuses.map((campus) => (
+            <li key={campus.id} className="min-w-0">
+              <Card className="h-full flex flex-col justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div aria-hidden className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-brand-50 dark:bg-brand-950/60 text-primary">
+                    <Building2 className="w-5 h-5" />
                   </div>
-
-                  {/* Stats Grid */}
-                  <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs ${campus.isPrimary ? "" : ""
-                    }`}>
-                    <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
-                      }`}>
-                      <span className="text-xs text-gray-400 block font-bold uppercase">Code</span>
-                      <span className={`font-mono font-black ${"text-brand-600 dark:text-brand-400"
-                        }`}>{campus.code}</span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {campus.isPrimary && (
+                        <Badge tone="blue">
+                          <Star aria-hidden className="w-3.5 h-3.5" /> Primary
+                        </Badge>
+                      )}
+                      <Badge tone={campus.isActive !== false ? "green" : "red"}>{campus.isActive !== false ? "Active" : "Inactive"}</Badge>
                     </div>
-                    <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
-                      }`}>
-                      <span className="text-xs text-gray-400 block font-bold uppercase">GPS</span>
-                      <span className={`font-mono font-bold text-xs ${"text-gray-600 dark:text-gray-300"
-                        }`}>
-                        {campus.latitude.toFixed(4)}°N
-                      </span>
-                    </div>
-                    <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
-                      }`}>
-                      <span className="text-xs text-gray-400 block font-bold uppercase">Fleet</span>
-                      <span className={`font-bold ${"text-green-600 dark:text-green-400"
-                        }`}>{campus.fleetCapacity || 50} buses</span>
-                    </div>
-                    <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
-                      }`}>
-                      <span className="text-xs text-gray-400 block font-bold uppercase">Bays</span>
-                      <span className={`font-bold ${"text-yellow-600 dark:text-yellow-400"
-                        }`}>{campus.parkingBays || 20} bays</span>
-                    </div>
-                  </div>
-
-                  {/* Geofence & Contact */}
-                  <div className={`grid grid-cols-2 gap-2 text-xs ${campus.isPrimary ? "" : ""
-                    }`}>
-                    <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
-                      }`}>
-                      <span className="text-xs text-gray-400 block font-bold uppercase">Geofence</span>
-                      <span className={`font-mono font-bold ${"text-pink-600 dark:text-pink-400"
-                        }`}>{campus.geofenceRadiusMeters}m radius</span>
-                    </div>
-                    <div className={`p-2.5 rounded-xl ${"bg-gray-50 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-700/50"
-                      }`}>
-                      <span className="text-xs text-gray-400 block font-bold uppercase">Landmark</span>
-                      <span className={`font-medium truncate block ${"text-gray-600 dark:text-gray-300"
-                        }`}>{campus.landmark || "—"}</span>
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className={`flex items-center gap-2 pt-3 border-t ${"border-gray-100 dark:border-gray-800"
-                    }`}>
-                    {!campus.isPrimary && (
-                      <button
-                        onClick={() => handleSetPrimaryCampus(campus)}
-                        className="px-2.5 py-1.5 rounded-xl text-xs font-bold border bg-yellow-50 dark:bg-yellow-950/40 text-yellow-700 dark:text-yellow-300 border-yellow-300 dark:border-yellow-800 hover:bg-yellow-100 dark:hover:bg-yellow-900/50 transition-all flex items-center gap-1"
-                        title="Set as Primary Hub"
-                      >
-                        ⭐ Set Primary
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleOpenEditCampusLocation(campus)}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all ${"bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"
-                        }`}
-                    >
-                      Edit Campus
-                    </button>
-                    {!campus.isPrimary && (
-                      <button
-                        onClick={() => handleDeleteCampusLocation(campus)}
-                        className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-all"
-                        title="Delete Campus"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
+                    <h2 className="text-base font-semibold text-foreground mt-1 truncate">{campus.name}</h2>
+                    <p className="text-xs text-muted-foreground truncate">{campus.address || campus.landmark || "Address not set"}</p>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { label: "Code", value: <span className="font-mono">{campus.code}</span> },
+                    { label: "GPS", value: <span className="font-mono tabular-nums">{campus.latitude.toFixed(4)}°N</span> },
+                    { label: "Fleet", value: campus.fleetCapacity != null ? `${campus.fleetCapacity} buses` : "Not set" },
+                    { label: "Bays", value: campus.parkingBays != null ? `${campus.parkingBays} bays` : "Not set" },
+                    { label: "Geofence", value: campus.geofenceRadiusMeters != null ? `${campus.geofenceRadiusMeters} m` : "Not set" },
+                    { label: "Landmark", value: campus.landmark || "—", wide: true },
+                  ].map((f) => (
+                    <div key={f.label} className={`p-2.5 rounded-xl bg-subtle min-w-0 ${(f as any).wide ? "col-span-2 sm:col-span-3" : ""}`}>
+                      <dt className="text-xs text-muted-foreground">{f.label}</dt>
+                      <dd className="text-sm font-medium text-foreground truncate">{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <div className="flex items-center gap-2 pt-3 border-t border-border">
+                  {!campus.isPrimary && (
+                    <Button variant="secondary" onClick={() => handleSetPrimaryCampus(campus)}>
+                      <Star aria-hidden className="w-4 h-4" />
+                      Make primary
+                    </Button>
+                  )}
+                  <Button variant="secondary" className="flex-1" onClick={() => handleOpenEditCampusLocation(campus)}>
+                    <Pencil aria-hidden className="w-4 h-4" />
+                    Edit
+                  </Button>
+                  {!campus.isPrimary && (
+                    <IconButton
+                      label={`Delete ${campus.name}`}
+                      icon={<Trash2 className="w-4 h-4" />}
+                      variant="secondary"
+                      className="text-danger hover:bg-danger-soft"
+                      onClick={() => handleDeleteCampusLocation(campus)}
+                    />
+                  )}
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

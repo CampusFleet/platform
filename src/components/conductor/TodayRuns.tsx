@@ -25,11 +25,11 @@ export function TodayRuns({
             key={t.id}
             aria-current={now ? "step" : undefined}
             className={cn(
-              "shrink-0 px-2.5 py-1.5 rounded-xl font-bold border",
-              now ? "bg-brand-600 text-white border-brand-600" : done ? "bg-gray-100 dark:bg-zinc-900 text-gray-400 border-gray-200 dark:border-zinc-800 line-through" : "bg-white dark:bg-zinc-950 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-zinc-800"
+              "shrink-0 px-3 py-1.5 rounded-xl font-medium border",
+              now ? "bg-primary text-primary-foreground border-primary" : done ? "bg-subtle text-muted-foreground border-border line-through" : "bg-card text-foreground border-border"
             )}
           >
-            {t.shift?.startTime ? <span className="font-mono">{t.shift.startTime.slice(0, 5)}</span> : null} {t.shift?.name || "Run"}
+            {t.shift?.startTime ? <span className="tabular-nums">{t.shift.startTime.slice(0, 5)}</span> : null} {t.shift?.name || "Run"}
             {now ? " · now" : done ? " · done" : ""}
           </li>
         );

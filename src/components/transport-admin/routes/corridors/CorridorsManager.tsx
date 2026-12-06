@@ -2,7 +2,9 @@
 
 import { RouteBuilderModal } from './RouteBuilderModal';
 import { ArrowRight, LayoutGrid, Map as MapIcon, Truck, Eye } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, PageHeader, cn, useConfirm, useToast } from '@/components/ui';
 import { AllocateBusModal } from './AllocateBusModal';
+import { CorridorsCampusList } from './CorridorsCampusList';
 import TransitStudioMap from "@/components/maps/TransitStudioMap";
 import Link from "next/link";
 import React, { useEffect, useState, useMemo } from "react";
@@ -16,8 +18,8 @@ import { WhereIsMyBusFlowchart } from "@/components/transit/WhereIsMyBusFlowchar
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-80 rounded-3xl bg-gray-100 dark:bg-gray-800 animate-pulse flex items-center justify-center text-xs text-gray-400 font-bold">
-      Loading Corridor GIS Map...
+    <div role="status" className="w-full h-80 rounded-2xl bg-subtle flex items-center justify-center text-sm text-muted-foreground">
+      Loading map…
     </div>
   ),
 });
@@ -71,6 +73,9 @@ import { useRoutesContext } from "@/components/transport-admin/routes/RoutesCont
 
 export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "create" }) {
   const { routes, stops, buses, trips, campuses, students = [], restZones = [], selectedRouteId, setSelectedRouteId, showToast } = useRoutesContext();
+  const toast = useToast();
+  const confirmDialog = useConfirm();
+  const toastError = (msg: string) => toast(msg, { tone: "error" });
 
   // Strictly filter for authentic student commuters — exclude drivers, conductors, crew, teachers, staff, or test accounts
   const commuterStudents = useMemo(() => {
@@ -136,7 +141,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     try {
       const campus = campuses.find(c => c.id === data.campusId) || selectedCampus;
       if (!campus) {
-        alert("Cannot deploy corridor without an active campus from the database.");
+        toastError("Add a campus before creating a corridor");
         return;
       }
       const campusTerminal = getTerminalStopForCampus(campus, stops);
@@ -216,10 +221,10 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         console.warn("Failed to persist corridor to DB:", e);
       }
 
-      alert(`Corridor "${data.name}" successfully created and deployed!`);
+      toast(`Corridor "${data.name}" created`);
       setSelectedRouteId(newRoute.id);
     } catch (err: any) {
-      alert("Error saving corridor: " + (err?.message || "Unknown error"));
+      toastError("Could not save the corridor: " + (err?.message || "Unknown error"));
     }
   };
 
@@ -355,7 +360,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   const handleSaveCampusLocation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!campusLocationFormData.name.trim() || !campusLocationFormData.code.trim()) {
-      alert("Please provide both Campus Name and Campus Code.");
+      toastError("Enter a campus name and code");
       return;
     }
     setIsSavingCampusLocation(true);
@@ -368,7 +373,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       setIsCampusModalOpen(false);
       setEditingCampus(null);
     } catch (err: any) {
-      alert("Error saving campus location: " + (err?.message || "Unknown error"));
+      toastError("Could not save the campus: " + (err?.message || "Unknown error"));
     } finally {
       setIsSavingCampusLocation(false);
     }
@@ -376,24 +381,26 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
 
   const handleDeleteCampusLocation = async (campus: Campus) => {
     if (campuses.length <= 1) {
-      alert("Cannot delete the sole campus location in the system.");
+      toastError("You cannot delete the only campus");
       return;
     }
-    if (!confirm(`Delete campus location "${campus.name}"? This action cannot be undone.`)) return;
+    const ok = await confirmDialog({ title: `Delete ${campus.name}?`, message: "This cannot be undone.", confirmLabel: "Delete campus", destructive: true });
+    if (!ok) return;
     try {
       await store.deleteCampus(campus.id);
     } catch (err: any) {
-      alert("Error deleting campus: " + (err?.message || "Unknown error"));
+      toastError("Could not delete the campus: " + (err?.message || "Unknown error"));
     }
   };
 
   const handleSetPrimaryCampus = async (campus: Campus) => {
     if (campus.isPrimary) return;
-    if (!confirm(`Set "${campus.name}" as the Primary Operational Hub?`)) return;
+    const ok = await confirmDialog({ title: `Make ${campus.name} the primary campus?`, confirmLabel: "Make primary" });
+    if (!ok) return;
     try {
       await store.setPrimaryCampus(campus.id);
     } catch (err: any) {
-      alert("Error setting primary campus: " + (err?.message || "Unknown error"));
+      toastError("Could not change the primary campus: " + (err?.message || "Unknown error"));
     }
   };
 
@@ -466,7 +473,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     e.preventDefault();
     if (!campusFormData) return;
     if (!campusFormData.name.trim()) {
-      alert("Please enter a valid Campus Terminal name.");
+      toastError("Enter a campus terminal name");
       return;
     }
     setIsSavingCampus(true);
@@ -502,7 +509,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       setIsEditCampusModalOpen(false);
       setCampusFormData(null);
     } catch (err: any) {
-      alert("Error saving campus terminal: " + (err?.message || "Unknown error"));
+      toastError("Could not save the campus terminal: " + (err?.message || "Unknown error"));
     } finally {
       setIsSavingCampus(false);
     }
@@ -526,7 +533,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   const handleSaveStop = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!stopFormData.name || !stopFormData.code) {
-      alert("Please provide both Stop Name and Station Code.");
+      toastError("Enter a stop name and code");
       return;
     }
 
@@ -573,8 +580,15 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   };
 
   const handleDeleteStop = async (stopId: string, stopName: string) => {
-    if (confirm(`Delete stop "${stopName}"? It will also be removed from any routes that use it.`)) {
+    const ok = await confirmDialog({
+      title: `Delete stop "${stopName}"?`,
+      message: "It will also be removed from every route that uses it.",
+      confirmLabel: "Delete stop",
+      destructive: true,
+    });
+    if (ok) {
       await store.deleteStop(stopId);
+      toast(`Stop "${stopName}" deleted`);
     }
   };
 
@@ -761,15 +775,15 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   const handleSaveRouteFromBuilder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!routeBuilderData.name || !routeBuilderData.code) {
-      alert("Please specify Route Name and Route Code.");
+      toastError("Enter a route name and code");
       return;
     }
     if (!routeBuilderData.startStopId || !routeBuilderData.endStopId) {
-      alert("Please select both a Start Stop (Origin) and End Stop (Destination).");
+      toastError("Choose a start stop and an end stop");
       return;
     }
     if (routeBuilderData.startStopId === routeBuilderData.endStopId && routeBuilderData.direction !== "CIRCULAR") {
-      alert("Start and End stop cannot be identical unless Direction is set to CIRCULAR Shuttle Loop.");
+      toastError("Start and end must differ unless the direction is a circular loop");
       return;
     }
 
@@ -834,8 +848,15 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   };
 
   const handleDeleteRoute = async (routeId: string, routeName: string) => {
-    if (confirm(`Delete corridor route "${routeName}"? Any active schedules on this route will be unassigned.`)) {
+    const ok = await confirmDialog({
+      title: `Delete corridor "${routeName}"?`,
+      message: "Schedules on this route will be unassigned.",
+      confirmLabel: "Delete corridor",
+      destructive: true,
+    });
+    if (ok) {
       await store.deleteRoute(routeId);
+      toast(`Corridor "${routeName}" deleted`);
     }
   };
 
@@ -866,17 +887,14 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     e.preventDefault();
     if (!activeRoute || !selectedBusToAllocate) return;
     await store.allocateBusToRoute(Number(selectedBusToAllocate), activeRoute.id);
-    alert(`Successfully allocated bus to Corridor ${activeRoute.name}!`);
+    toast(`Bus allocated to ${activeRoute.name}`);
     setIsAllocateBusModalOpen(false);
   };
 
   const handleToggleEmergencyOverride = () => {
     setIsOverrideActive(!isOverrideActive);
-    alert(
-      !isOverrideActive
-        ? "Emergency Route Override Activated: Drivers rerouted around congested corridor. High-priority push alerts dispatched to students."
-        : "Emergency Route Override Deactivated: Standard corridor stop sequence restored."
-    );
+    // Local flag only: no API call is made here (see report).
+    toast(!isOverrideActive ? "Emergency override turned on" : "Emergency override turned off", { tone: "info" });
   };
 
   // Active Route Coordinates for main view
@@ -902,163 +920,41 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   }, [stops, builderOrderedStopIds, stopPickerSearch]);
 
   return (
-    <div className="space-y-6 animate-in fade-in pb-12">
-      {/* Main Studio Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-3">
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <div className="px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 bg-brand-600 text-white shadow-lg shadow-brand-600/25">
-            <MapIcon className="w-4 h-4" />
-            <span>Transit Studio Google Map</span>
-          </div>
-
-          <button
-            onClick={handleToggleEmergencyOverride}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-              isOverrideActive
-                ? "bg-red-600 text-white animate-pulse"
-                : "bg-yellow-100 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-300 border border-yellow-300 dark:border-yellow-800"
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            {isOverrideActive ? "Override Active" : "Emergency Override"}
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href="/transport-admin/routes/corridors/create"
-            className="px-3 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Route</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* ============================================================= */}
-      {/* UNIVERSITY CAMPUS HUBS (CLICK TO SWITCH STUDIO ANCHOR)        */}
-      {/* ============================================================= */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>University Campus Hubs & Terminals</span>
-            </h2>
-            <p className="text-xs text-gray-500">
-              Corridor Anchor 1 is fixed at the selected Campus Terminal; Corridor Anchor 2 connects to the Overnight Fleet Depot & Rest Zone.
-            </p>
-          </div>
-          <span className="text-xs font-mono font-bold text-gray-400">
-            {campuses.length} Campuses Active
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {campuses.map(c => {
-            const isSelected = c.id === selectedCampusId;
-            const corridorsCount = routes.filter(
-              r => r.campusId === c.id || r.originCampusId === c.id || r.destinationCampusId === c.id
-            ).length;
-            const campusStudents = commuterStudents.filter(
-              s => s.campusId === c.id || (s.campus && s.campus.toLowerCase().includes(c.name.toLowerCase().slice(0, 4)))
-            );
-
-            return (
-              <div
-                key={c.id}
-                onClick={() => {
-                  setSelectedCampusId(c.id);
-                }}
-                className={`group p-5 rounded-3xl border transition-all duration-200 cursor-pointer relative overflow-hidden flex flex-col justify-between ${
-                  isSelected
-                    ? "bg-gradient-to-br from-brand-50/80 to-white dark:from-brand-950/30 dark:to-gray-900 border-brand-500 shadow-xl shadow-brand-500/10 ring-2 ring-brand-500/20"
-                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 shadow-sm hover:shadow-md"
-                }`}
+    <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      <PageHeader
+        title={mode === "create" ? "Create a corridor" : "Routes and corridors"}
+        description={mode === "create" ? "Set the stops in order and check the map." : "Pick a campus, then draw and manage its corridors on the map."}
+        actions={
+          <>
+            <Button
+              variant={isOverrideActive ? "danger" : "secondary"}
+              aria-pressed={isOverrideActive}
+              onClick={handleToggleEmergencyOverride}
+            >
+              <ShieldAlert aria-hidden className="w-4 h-4" />
+              {isOverrideActive ? "Override on" : "Emergency override"}
+            </Button>
+            {mode !== "create" && (
+              <Link
+                href="/transport-admin/routes/corridors/create"
+                className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <div>
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold text-xs ${
-                        isSelected
-                          ? "bg-brand-600 text-white shadow-md shadow-brand-600/30"
-                          : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                      }`}>
-                        <Building2 className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-xs uppercase font-bold text-gray-400 block">
-                            {c.code || "CAMPUS"}
-                          </span>
-                          {c.isPrimary && (
-                            <span className="bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400 text-xs font-bold px-1.5 py-0.2 rounded font-mono border border-amber-300 dark:border-amber-800">
-                              Primary Hub
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="font-black text-gray-900 dark:text-white text-base leading-snug group-hover:text-brand-600 transition-colors">
-                          {c.name}
-                        </h3>
-                      </div>
-                    </div>
+                <Plus aria-hidden className="w-4 h-4" />
+                Create route
+              </Link>
+            )}
+          </>
+        }
+      />
 
-                    {isSelected && (
-                      <span className="flex items-center gap-1 text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-100/80 dark:bg-brand-900/40 px-2 py-0.5 rounded-full border border-brand-200 dark:border-brand-800">
-                        <Check className="w-3 h-3" /> Active in Studio
-                      </span>
-                    )}
-                  </div>
+      <CorridorsCampusList
+        campuses={campuses}
+        routes={routes}
+        commuterStudents={commuterStudents}
+        selectedCampusId={selectedCampusId}
+        onSelect={setSelectedCampusId}
+      />
 
-                  <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 mb-4">
-                    {c.landmark || c.address || "Main Academic Complex & Transit Bay"}
-                  </p>
-
-                  {/* Fixed Corridor Anchors Info */}
-                  <div className="grid grid-cols-2 gap-2 mb-4 bg-gray-50 dark:bg-gray-800/60 p-2.5 rounded-2xl border border-gray-100 dark:border-gray-800 text-xs">
-                    <div>
-                      <span className="text-xs font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 block">
-                        Anchor 1 (Origin)
-                      </span>
-                      <span className="font-bold text-gray-800 dark:text-gray-200 truncate block">
-                        Campus Terminal
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-xs font-mono uppercase font-bold text-brand-600 dark:text-brand-400 block">
-                        Anchor 2 (Dest)
-                      </span>
-                      <span className="font-bold text-gray-800 dark:text-gray-200 truncate block">
-                        Rest Depot Area
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-800 text-xs">
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-gray-500 dark:text-gray-400 text-xs">
-                      <strong className="text-gray-900 dark:text-white">{corridorsCount}</strong> corridors
-                    </span>
-                    <span className="text-gray-300 dark:text-gray-700">•</span>
-                    <span className="font-mono text-gray-500 dark:text-gray-400 text-xs">
-                      <strong className="text-gray-900 dark:text-white">{campusStudents.length || commuterStudents.length}</strong> commuters
-                    </span>
-                  </div>
-
-                  <span className="text-brand-600 dark:text-brand-400 font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                    Open in Studio <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ============================================================= */}
-      {/* STUDIO VIEW OR DIRECTORY VIEW                                 */}
-      {/* ============================================================= */}
       {mode === "create" ? (
         <RouteBuilderModal
           isRouteBuilderOpen={true}
@@ -1085,22 +981,13 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
           builderMetrics={builderMetrics}
         />
       ) : selectedCampus ? (
-        <div className="space-y-3 pt-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2.5 w-2.5 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <h3 className="text-sm font-black text-gray-900 dark:text-white">
-                Transit Studio Google Map — {selectedCampus.name}
-              </h3>
-            </div>
-            <p className="text-xs text-gray-500 font-mono">
-              Road-snapped corridors with student demand walkability layer &amp; fare zone assignment
-            </p>
+        <section aria-labelledby="studio-title" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 id="studio-title" className="text-base font-semibold text-foreground">
+              Corridor map: {selectedCampus.name}
+            </h2>
+            <p className="text-xs text-muted-foreground">Road-snapped corridors, student walking demand and fare zones</p>
           </div>
-
           <TransitStudioMap
             campus={selectedCampus}
             campuses={campuses}
@@ -1113,17 +1000,25 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
             onSelectCampus={(c) => setSelectedCampusId(c.id)}
             onSaveCorridor={handleSaveCorridorFromStudio}
           />
-        </div>
+        </section>
       ) : (
-        <div className="p-12 text-center bg-white dark:bg-gray-900 rounded-3xl border-2 border-dashed border-gray-200 dark:border-gray-800 space-y-3">
-          <Building2 className="w-10 h-10 text-gray-300 mx-auto" />
-          <h3 className="font-bold text-gray-900 dark:text-white">No Campuses Found in Database</h3>
-          <p className="text-xs text-gray-500 max-w-sm mx-auto">
-            Please register or wait for campuses to sync from the PostgreSQL database table.
-          </p>
-        </div>
+        <Card>
+          <EmptyState
+            icon={<Building2 className="w-6 h-6" />}
+            title="No campuses yet"
+            action={
+              <Link
+                href="/transport-admin/routes/locations"
+                className="inline-flex items-center h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle"
+              >
+                Go to campuses
+              </Link>
+            }
+          >
+            Add a campus first, or wait for campuses to load.
+          </EmptyState>
+        </Card>
       )}
-
       <AllocateBusModal
         isAllocateBusModalOpen={isAllocateBusModalOpen}
         setIsAllocateBusModalOpen={setIsAllocateBusModalOpen}

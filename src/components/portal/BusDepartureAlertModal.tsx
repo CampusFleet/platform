@@ -7,16 +7,8 @@ import {
   playBoardingConfirmedChime,
   primeAudioContext,
 } from "@/lib/transit-sound";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Volume2,
-  VolumeX,
-  Footprints,
-  BusFront,
-  Clock,
-  ShieldAlert,
-} from "lucide-react";
+import { CheckCircle2, Volume2, VolumeX, Footprints, BusFront, Clock } from "lucide-react";
+import { Badge, Button } from "@/components/ui";
 import type { Booking, Trip, Bus } from "@/lib/types";
 
 interface BusDepartureAlertModalProps {
@@ -140,121 +132,86 @@ export default function BusDepartureAlertModal({
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-white dark:bg-black border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white rounded-xl p-6 shadow-xl space-y-5 overflow-hidden">
-        {/* Header with audio mute toggle */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-              Departure Alert
-            </span>
-          </div>
+  const busLine = [bus?.registrationNo, booking?.seatNumber ? `Seat ${booking.seatNumber}` : null].filter(Boolean).join(" · ");
 
-          <button
-            onClick={handleMuteToggle}
-            className="p-1.5 rounded-md bg-gray-100 dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800 transition-colors text-xs flex items-center gap-1.5 cursor-pointer"
-            title={isMuted ? "Unmute Alarm" : "Silence Alarm"}
-          >
-            {isMuted ? <VolumeX className="w-3.5 h-3.5 text-gray-500" /> : <Volume2 className="w-3.5 h-3.5 text-green-600 dark:text-green-400 animate-bounce" />}
-            <span>{isMuted ? "Muted" : "Ringing"}</span>
-          </button>
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 animate-in fade-in duration-200">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="departure-alert-title"
+        className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto bg-card border border-border text-foreground rounded-t-2xl sm:rounded-2xl px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:pb-5 shadow-lg space-y-4"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <Badge tone="amber" dot>
+            Departure alert
+          </Badge>
+          <Button variant="secondary" onClick={handleMuteToggle} aria-pressed={isMuted}>
+            {isMuted ? <VolumeX aria-hidden className="w-4 h-4" /> : <Volume2 aria-hidden className="w-4 h-4 text-success" />}
+            <span>{isMuted ? "Sound off" : "Silence alarm"}</span>
+          </Button>
         </div>
 
-        {/* Main Body */}
         {confirmedOnboard ? (
-          <div className="text-center py-6 space-y-3 animate-in zoom-in-95">
-            <div className="w-12 h-12 rounded-full bg-green-50 dark:bg-green-950/40 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-800 mx-auto flex items-center justify-center">
+          <div className="text-center py-4 space-y-2" role="status">
+            <div aria-hidden className="w-12 h-12 rounded-full bg-success-soft text-success mx-auto flex items-center justify-center">
               <CheckCircle2 className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Onboard Verified</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
-              Your status has been updated to <strong>Seated & Onboard</strong> in the conductor manifest.
-            </p>
+            <h2 id="departure-alert-title" className="text-base font-semibold text-foreground">
+              You&apos;re marked on board
+            </h2>
+            <p className="text-sm text-muted-foreground max-w-xs mx-auto">The conductor&apos;s list now shows you as seated.</p>
           </div>
         ) : graceSecondsLeft !== null ? (
-          <div className="text-center py-4 space-y-4 animate-in zoom-in-95">
-            <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 mx-auto flex items-center justify-center">
+          <div className="text-center space-y-4">
+            <div aria-hidden className="w-12 h-12 rounded-full bg-warning-soft text-warning mx-auto flex items-center justify-center">
               <Footprints className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-amber-700 dark:text-amber-300">Conductor Alerted: Holding 2 Mins</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                The driver has been notified that you are heading to the bus.
-              </p>
+              <h2 id="departure-alert-title" className="text-base font-semibold text-foreground">
+                The bus is waiting 2 minutes
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">The crew knows you are on your way.</p>
             </div>
-
-            {/* Countdown Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-mono text-lg font-bold">
-              <Clock className="w-4 h-4" />
-              <span>
-                {Math.floor(graceSecondsLeft / 60)}:
-                {String(graceSecondsLeft % 60).padStart(2, "0")}
+            <div
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-warning-soft text-warning text-2xl font-bold tabular-nums"
+              aria-label={`${Math.floor(graceSecondsLeft / 60)} minutes ${graceSecondsLeft % 60} seconds left`}
+            >
+              <Clock aria-hidden className="w-5 h-5" />
+              <span aria-hidden>
+                {Math.floor(graceSecondsLeft / 60)}:{String(graceSecondsLeft % 60).padStart(2, "0")}
               </span>
             </div>
-
-            <button
-              onClick={handleConfirmOnboard}
-              className="w-full py-2.5 px-4 rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium text-xs transition-colors"
-            >
-              I have arrived & seated
-            </button>
+            <Button block size="lg" variant="success" onClick={handleConfirmOnboard}>
+              <CheckCircle2 aria-hidden className="w-5 h-5" /> I&apos;m on the bus now
+            </Button>
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Bus Info Pill */}
-            <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-800 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center">
-                  <BusFront className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-gray-900 dark:text-white">
-                    {bus?.busNumber || "Campus Bus"}
-                  </div>
-                  <div className="text-xs text-gray-500 font-mono">
-                    {bus?.registrationNo || "Assigned"} • Seat: {booking?.seatNumber || "Reserved"}
-                  </div>
-                </div>
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-subtle min-w-0">
+              <div aria-hidden className="w-11 h-11 shrink-0 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
+                <BusFront className="w-5 h-5" />
               </div>
-              <span className="text-xs font-semibold uppercase px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                Departing Soon
-              </span>
+              <div className="min-w-0">
+                <div className="text-base font-semibold text-foreground truncate">{bus?.busNumber ? `Bus ${bus.busNumber}` : "Your bus"}</div>
+                {busLine && <div className="text-xs text-muted-foreground truncate">{busLine}</div>}
+              </div>
             </div>
 
-            {/* Urgent Question */}
-            <div className="text-center space-y-1 pt-1">
-              <h2 className="text-lg font-bold tracking-tight text-gray-900 dark:text-white">
-                Bus is Preparing to Roll Out
+            <div className="space-y-1">
+              <h2 id="departure-alert-title" className="text-xl font-bold text-foreground">
+                Your bus is about to leave
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Conductor is preparing the final departure manifest.
-              </p>
-              <div className="text-xs font-semibold text-gray-800 dark:text-gray-200 pt-2">
-                Are you currently onboard?
-              </div>
+              <p className="text-sm text-muted-foreground">The conductor is doing the final check. Are you on the bus?</p>
             </div>
 
-            {/* Action Buttons */}
-            <div className="space-y-2 pt-2">
-              <button
-                onClick={handleConfirmOnboard}
-                disabled={isSubmitting}
-                className="w-full py-2.5 px-4 rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Yes, I am already in the bus</span>
-              </button>
-
-              <button
-                onClick={handleRunningToBus}
-                disabled={isSubmitting}
-                className="w-full py-2.5 px-4 rounded-lg bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200 font-medium text-xs border border-gray-300 dark:border-gray-700 transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Footprints className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>Running to Bus (Hold 2 mins)</span>
-              </button>
+            <div className="space-y-2">
+              <Button block size="lg" variant="success" onClick={handleConfirmOnboard} disabled={isSubmitting}>
+                <CheckCircle2 aria-hidden className="w-5 h-5" /> Yes, I&apos;m on the bus
+              </Button>
+              <Button block size="lg" variant="secondary" onClick={handleRunningToBus} disabled={isSubmitting}>
+                <Footprints aria-hidden className="w-5 h-5 text-warning" /> I&apos;m coming, wait 2 minutes
+              </Button>
             </div>
           </div>
         )}

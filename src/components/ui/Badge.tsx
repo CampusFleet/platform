@@ -8,6 +8,12 @@ const TONES = {
   green: "bg-success-soft text-success border-success/30",
   amber: "bg-warning-soft text-warning border-warning/30",
   red: "bg-danger-soft text-danger border-danger/30",
+  brand: "bg-brand-50 text-brand-700 border-brand-200 dark:bg-brand-950 dark:text-brand-300 dark:border-brand-800",
+  // Token-named aliases (same looks as blue/green/amber/red).
+  info: "bg-info-soft text-info border-info/30",
+  success: "bg-success-soft text-success border-success/30",
+  warning: "bg-warning-soft text-warning border-warning/30",
+  danger: "bg-danger-soft text-danger border-danger/30",
 } as const;
 
 export function Badge({ tone = "neutral", dot, className, children }: { tone?: keyof typeof TONES; dot?: boolean; className?: string; children: React.ReactNode }) {

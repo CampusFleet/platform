@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, CreditCard, Loader2, Printer, ShieldCheck } from "lucide-react";
-import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
+import { CreditCard, Printer, ShieldCheck } from "lucide-react";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 /** Server-built view model from src/app/portal/payments/page.tsx. null means "not set". */
@@ -22,6 +22,7 @@ export interface PaymentsData {
 }
 
 const STATUS_TONE: Record<string, "green" | "red" | "amber"> = { APPROVED: "green", COMPLETED: "green", REJECTED: "red" };
+const STATUS_LABEL: Record<string, string> = { APPROVED: "Approved", COMPLETED: "Paid", REJECTED: "Rejected", PENDING: "Pending" };
 
 function daysLeft(expiry: string | null): number | null {
   if (!expiry) return null;
@@ -89,72 +90,65 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
   const left = daysLeft(data.expiry);
   const expired = data.expiry ? left === 0 : false;
 
+  const statusBadge = data.isActive ? (
+    <Badge tone="green" dot>Active{left != null ? ` · ${left} days left` : ""}</Badge>
+  ) : expired ? (
+    <Badge tone="amber" dot>Expired</Badge>
+  ) : (
+    <Badge tone="red" dot>Not active</Badge>
+  );
+
   return (
-    <div className="w-full max-w-2xl mx-auto px-3 sm:px-0 py-4 space-y-4 pb-24">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">Pass and payments</h1>
-          <p className="text-xs text-gray-500 mt-0.5">Semester bus pass, fees and receipts</p>
-        </div>
-        {data.isActive ? (
-          <Badge tone="green" dot>Active{left != null ? ` · ${left} days left` : ""}</Badge>
-        ) : expired ? (
-          <Badge tone="amber" dot>Expired</Badge>
-        ) : (
-          <Badge tone="red" dot>Not active</Badge>
-        )}
-      </div>
+    <div className="w-full max-w-screen-sm mx-auto space-y-4">
+      <PageHeader title="Pass and payments" description="Semester bus pass, fees and receipts" actions={statusBadge} />
 
       {verifying && (
-        <Card className="flex items-center gap-3">
-          <Loader2 className="w-5 h-5 animate-spin text-emerald-600 shrink-0" />
-          <span className="text-sm">Confirming your payment…</span>
-        </Card>
+        <Alert tone="info" title="Confirming your payment…">Keep this page open. It takes a few seconds.</Alert>
       )}
-      {notice && (
-        <div className={`p-3 rounded-xl border text-sm flex items-start gap-2 ${notice.ok ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-200" : "bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200"}`} role="status">
-          {notice.ok ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
-          <span>{notice.text}</span>
-        </div>
-      )}
+      {notice && <Alert tone={notice.ok ? "success" : "danger"}>{notice.text}</Alert>}
 
       <Card>
         <CardHeader icon={<ShieldCheck className="w-5 h-5" />} title="Semester pass" subtitle={data.fullName || undefined} />
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          <dt className="text-gray-500">Valid until</dt>
-          <dd className="font-semibold text-right">{data.expiry ? formatDate(data.expiry) : "Not set"}</dd>
-          <dt className="text-gray-500">Zone</dt>
-          <dd className="font-semibold text-right truncate">{data.zoneName || "Not set"}</dd>
-          <dt className="text-gray-500">Pickup stop</dt>
-          <dd className="font-semibold text-right truncate">{data.stopName || "Not set"}</dd>
-          <dt className="text-gray-500">Route</dt>
-          <dd className="font-semibold text-right truncate">{data.routeName || "Not set"}</dd>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+          <dt className="text-muted-foreground">Valid until</dt>
+          <dd className="font-semibold text-foreground text-right">{data.expiry ? formatDate(data.expiry) : "Not set"}</dd>
+          <dt className="text-muted-foreground">Zone</dt>
+          <dd className="font-semibold text-foreground text-right truncate">{data.zoneName || "Not set"}</dd>
+          <dt className="text-muted-foreground">Pickup stop</dt>
+          <dd className="font-semibold text-foreground text-right truncate">{data.stopName || "Not set"}</dd>
+          <dt className="text-muted-foreground">Route</dt>
+          <dd className="font-semibold text-foreground text-right truncate">{data.routeName || "Not set"}</dd>
         </dl>
         {data.isActive && (
-          <Button variant="secondary" size="sm" className="mt-4" onClick={() => window.print()}>
-            <Printer className="w-4 h-4" /> Print
+          <Button variant="secondary" className="mt-4" onClick={() => window.print()}>
+            <Printer aria-hidden className="w-4 h-4" /> Print
           </Button>
         )}
       </Card>
 
       <Card>
         <CardHeader icon={<CreditCard className="w-5 h-5" />} title="Fees" />
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          <dt className="text-gray-500">Semester fee</dt>
-          <dd className="font-semibold text-right">{data.fee != null ? formatCurrency(data.fee) : "Not set"}</dd>
-          <dt className="text-gray-500">Paid</dt>
-          <dd className="font-semibold text-right">{formatCurrency(data.paid)}</dd>
-          <dt className="text-gray-500">Due</dt>
-          <dd className="font-black text-right">{data.due != null ? formatCurrency(data.due) : "Not set"}</dd>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">
+          <dt className="text-muted-foreground">Semester fee</dt>
+          <dd className="font-semibold text-foreground text-right tabular-nums">{data.fee != null ? formatCurrency(data.fee) : "Not set"}</dd>
+          <dt className="text-muted-foreground">Paid</dt>
+          <dd className="font-semibold text-foreground text-right tabular-nums">{formatCurrency(data.paid)}</dd>
+          <dt className="text-muted-foreground">Due</dt>
+          <dd className="text-2xl font-bold text-foreground text-right tabular-nums">{data.due != null ? formatCurrency(data.due) : "Not set"}</dd>
         </dl>
-        {data.fee == null && <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">Your fee is not set yet. Contact the transport office.</p>}
+        {data.fee == null && (
+          <Alert tone="warning" className="mt-3">Your fee is not set yet. Contact the transport office.</Alert>
+        )}
         {data.due != null && data.due > 0 && (
-          <Button block variant="success" className="mt-4" onClick={pay} loading={paying} disabled={!data.studentId || verifying}>
+          <Button block size="lg" className="mt-4" onClick={pay} loading={paying} disabled={!data.studentId || verifying}>
             Pay {formatCurrency(data.due)}
           </Button>
         )}
         {!data.isActive && (
-          <Link href="/portal/onboarding" className="block mt-3 text-center text-xs font-bold text-brand-600 dark:text-brand-400">
+          <Link
+            href="/portal/onboarding"
+            className="mt-2 flex items-center justify-center h-11 rounded-xl text-sm font-semibold text-primary hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             Change details or pickup stop
           </Link>
         )}
@@ -163,19 +157,19 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
       <Card>
         <CardHeader title="Payment history" />
         {data.history.length === 0 ? (
-          <EmptyState title="No payments yet" />
+          <EmptyState title="No payments yet">Payments you make show here with their receipt number.</EmptyState>
         ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-zinc-900">
+          <ul className="divide-y divide-border">
             {data.history.map((h) => (
-              <li key={h.id} className="py-2.5 flex items-center justify-between gap-3 min-w-0">
+              <li key={h.id} className="py-3 flex items-center justify-between gap-3 min-w-0">
                 <div className="min-w-0">
-                  <div className="text-sm font-bold">{formatCurrency(h.amount)}</div>
-                  <div className="text-xs text-gray-500 truncate">
+                  <div className="text-sm font-semibold text-foreground tabular-nums">{formatCurrency(h.amount)}</div>
+                  <div className="text-xs text-muted-foreground truncate">
                     {h.createdAt ? new Date(h.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "Date not set"}
                     {h.reference ? ` · ${h.reference}` : ""}
                   </div>
                 </div>
-                <Badge tone={STATUS_TONE[h.status] || "amber"}>{h.status}</Badge>
+                <Badge tone={STATUS_TONE[h.status] || "amber"}>{STATUS_LABEL[h.status] ?? h.status}</Badge>
               </li>
             ))}
           </ul>

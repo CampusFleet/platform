@@ -2,16 +2,17 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Camera, CheckCircle2, CreditCard, Loader2, ScanFace, ShieldCheck } from "lucide-react";
-import { CONSENT_POINTS, CONSENT_SUMMARY } from "@/lib/biometrics-consent";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useAttendancePolicy } from "@/lib/attendance";
 import { saveOnboardingDraft, loadOnboardingDraft, clearOnboardingDraft } from "@/lib/onboarding-cache";
-import { Badge, Button, Card, CardHeader, cn } from "@/components/ui";
+import { Alert, Button, Card, Skeleton } from "@/components/ui";
 import {
   OnboardingHeader,
   DetailsSection,
   HomePickupSection,
   LiveFaceCapture,
+  PhotoFaceIdSection,
+  PaySummarySection,
   EMPTY_FORM,
   formProblems,
   semesterOf,
@@ -345,21 +346,21 @@ export default function StudentOnboardingPage() {
   // ── Screens ──────────────────────────────────────────────────────────────
   if (verify === "VERIFYING" || verify === "SUCCESS") {
     return (
-      <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-gray-50 dark:bg-black">
-        <Card className="w-full max-w-sm text-center space-y-3 py-8">
+      <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-background">
+        <Card className="w-full max-w-sm text-center space-y-3 py-8" role="status">
           {verify === "VERIFYING" ? (
             <>
-              <Loader2 className="w-10 h-10 mx-auto animate-spin text-emerald-600" />
-              <h2 className="text-lg font-black">Confirming your payment</h2>
-              <p className="text-sm text-gray-500">Please keep this page open.</p>
+              <span aria-hidden className="block w-10 h-10 mx-auto rounded-full border-4 border-primary border-t-transparent animate-spin" />
+              <h1 className="text-xl font-bold text-foreground">Confirming your payment</h1>
+              <p className="text-sm text-muted-foreground">Please keep this page open.</p>
             </>
           ) : (
             <>
-              <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-600" />
-              <h2 className="text-lg font-black">Your bus pass is active</h2>
-              <p className="text-sm text-gray-500">Opening My Commute…</p>
-              <Button variant="success" block onClick={() => (window.location.href = "/portal")}>
-                Open My Commute <ArrowRight className="w-4 h-4" />
+              <CheckCircle2 aria-hidden className="w-12 h-12 mx-auto text-success" />
+              <h1 className="text-xl font-bold text-foreground">Your bus pass is active</h1>
+              <p className="text-sm text-muted-foreground">Opening My Commute…</p>
+              <Button block size="lg" onClick={() => (window.location.href = "/portal")}>
+                Open My Commute <ArrowRight aria-hidden className="w-4 h-4" />
               </Button>
             </>
           )}
@@ -370,14 +371,27 @@ export default function StudentOnboardingPage() {
 
   if (!ready) {
     return (
-      <div className="min-h-[100dvh] flex flex-col items-center justify-center gap-3 p-4 bg-gray-50 dark:bg-black text-center">
+      <div className="min-h-[100dvh] bg-background">
         {loadError ? (
-          <>
-            <p className="text-sm text-gray-600 dark:text-gray-300">{loadError}</p>
-            <Button variant="secondary" onClick={() => window.location.reload()}>Reload</Button>
-          </>
+          <div className="max-w-md mx-auto p-4 pt-16">
+            <Alert
+              tone="danger"
+              title="Could not load the form"
+              action={
+                <Button variant="secondary" onClick={() => window.location.reload()}>
+                  Reload
+                </Button>
+              }
+            >
+              {loadError}
+            </Alert>
+          </div>
         ) : (
-          <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
+          <div className="max-w-2xl mx-auto px-3 sm:px-6 py-4 space-y-4" aria-busy="true" aria-label="Loading the form">
+            <Skeleton className="h-14" />
+            <Skeleton className="h-80 rounded-2xl" />
+            <Skeleton className="h-56 rounded-2xl" />
+          </div>
         )}
       </div>
     );
@@ -386,15 +400,20 @@ export default function StudentOnboardingPage() {
   const fee = selected?.semesterFee ?? null;
   const faceIdMissing = faceIdRequired && !faceIdDone;
   const canPay = formComplete && Boolean(photo) && !faceIdMissing && fee != null;
+  const payBlockedReason = !formComplete
+    ? `Still needed: ${[...problems.details, ...problems.home].join(", ")}.`
+    : !photo
+      ? "Take your pass photo first."
+      : faceIdMissing
+        ? "Set up Face ID first (step 2). The bus door cameras use it to check you in."
+        : "The fee for this stop is not set yet.";
 
   return (
-    <div className="min-h-[100dvh] bg-gray-50/80 dark:bg-black text-gray-900 dark:text-gray-100 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+    <div className="min-h-[100dvh] bg-background text-foreground pb-[calc(env(safe-area-inset-bottom)+8rem)]">
       <OnboardingHeader onBack={() => router.push("/portal")} />
 
-      <main className="w-full max-w-2xl mx-auto px-3 sm:px-6 py-4 space-y-4">
-        {verify === "ERROR" && error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-sm text-rose-800 dark:text-rose-200">{error}</div>
-        )}
+      <div className="w-full max-w-2xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+        {verify === "ERROR" && error && <Alert tone="danger" title="Payment not confirmed">{error}</Alert>}
 
         <DetailsSection form={form} set={set} campuses={campuses} academic={academic} showErrors={showErrors} />
 
@@ -410,125 +429,46 @@ export default function StudentOnboardingPage() {
           showErrors={showErrors}
         />
 
-        {/* 3. Pass photo (step 1) and Face ID (step 2, required while camera boarding is on) */}
-        <Card>
-          <CardHeader
-            icon={<Camera className="w-5 h-5" />}
-            title="3. Pass photo"
-            subtitle="Taken live with your front camera. Conductors check it when you board."
-            action={photo ? <Badge tone="green" dot>Done</Badge> : undefined}
-          />
-          <div className="flex items-start gap-4 min-w-0">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shrink-0 flex items-center justify-center">
-              {photo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo.preview} alt="Your pass photo" className="w-full h-full object-cover" />
-              ) : (
-                <Camera className="w-7 h-7 text-gray-400" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-xs text-gray-600 dark:text-gray-300">
-                <span className="font-bold">Step 1.</span> Centre your face and tap the button. You can check the photo and retake it.
-              </p>
-              <Button variant={photo ? "secondary" : "primary"} onClick={() => openCamera("photo")} loading={busy === "photo" && capture !== "faceid"} disabled={busy !== null}>
-                <Camera className="w-4 h-4" />
-                {photo ? "Retake photo" : "Take pass photo"}
-              </Button>
-            </div>
-          </div>
+        <PhotoFaceIdSection
+          photo={photo}
+          faceIdRequired={faceIdRequired}
+          faceIdDone={faceIdDone}
+          consent={consent}
+          onConsent={setConsent}
+          busy={busy}
+          capture={capture}
+          extraLook={extraLook}
+          openCamera={openCamera}
+        />
 
-          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-900 space-y-2.5">
-            <p className="text-sm font-black flex items-center gap-2">
-              <ScanFace className="w-4 h-4" /> Step 2. Face ID for boarding{faceIdRequired ? "" : " (optional)"}
-              {faceIdDone ? <Badge tone="green" dot>Set up</Badge> : faceIdRequired ? <Badge tone="amber">Required</Badge> : null}
-            </p>
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 w-4 h-4 accent-emerald-600 shrink-0" />
-              <span className="text-xs text-gray-700 dark:text-gray-300">{CONSENT_SUMMARY}</span>
-            </label>
-            <details className="text-xs text-gray-500">
-              <summary className="cursor-pointer font-semibold">How we use your face data</summary>
-              <ul className="list-disc pl-4 mt-1 space-y-1">
-                {CONSENT_POINTS.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </details>
-            <Button variant="secondary" onClick={() => openCamera("faceid")} disabled={!photo || !consent || busy !== null} loading={busy === "photo" && capture === "faceid"}>
-              <ScanFace className="w-4 h-4" /> {faceIdDone ? "Redo Face ID" : "Set up Face ID"}
-            </Button>
-            {!photo && <p className="text-xs text-gray-500">Take your pass photo first.</p>}
-            {faceIdDone && (
-              <div className="p-3 rounded-xl bg-brand-50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900 space-y-2">
-                <p className="text-xs text-brand-900 dark:text-brand-200">
-                  <span className="font-bold">Wear glasses?</span> Add a second scan with them {extraLook ? "on or off again" : "off (or on, if you scanned without them)"}. The door camera then knows both looks.
-                </p>
-                <Button size="sm" variant="secondary" onClick={() => openCamera("faceid", true)} disabled={busy !== null}>
-                  <ScanFace className="w-4 h-4" /> {extraLook ? "Add another look" : "Add a second look"}
-                </Button>
-                {extraLook && <Badge tone="green" dot>Second look saved</Badge>}
-              </div>
-            )}
-            {faceIdRequired ? (
-              <p className="text-xs text-gray-500">
-                Required: the bus door cameras check you in by face. Tick the consent box, then follow the head-turn prompt.
-              </p>
-            ) : (
-              <p className="text-xs text-gray-500">You can skip this. Boarding with your pass or the conductor still works.</p>
-            )}
-          </div>
-        </Card>
-
-        {/* 4. Summary and pay */}
-        <Card>
-          <CardHeader icon={<CreditCard className="w-5 h-5" />} title="4. Pay and activate" subtitle="Your pass works on the next trip after payment" />
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <dt className="text-gray-500">Pickup stop</dt>
-            <dd className="font-semibold text-right truncate">{selected?.name || "Not set"}</dd>
-            <dt className="text-gray-500">Route</dt>
-            <dd className="font-semibold text-right truncate">{selected?.routeName || "Not set"}</dd>
-            <dt className="text-gray-500">Zone</dt>
-            <dd className="font-semibold text-right truncate">{selected?.zoneName || "Not set"}</dd>
-            <dt className="text-gray-500">Semester fee</dt>
-            <dd className="font-black text-right">{fee != null ? `₹${fee.toLocaleString("en-IN")}` : "Not set"}</dd>
-          </dl>
-          {selected && fee == null && (
-            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">The fee for this stop is not set yet. Choose another stop or contact the transport office.</p>
-          )}
-          <p className="mt-3 text-xs text-gray-500 flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> The amount is checked again on our server before you pay with Razorpay.
-          </p>
-        </Card>
-      </main>
+        <PaySummarySection selected={selected} fee={fee} />
+      </div>
 
       {/* Sticky action bar */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-zinc-950/95 backdrop-blur border-t border-gray-200 dark:border-zinc-800">
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-border">
         <div className="max-w-2xl mx-auto px-3 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] space-y-2">
-          {error && verify !== "ERROR" && <p className="text-xs font-semibold text-rose-600" role="alert">{error}</p>}
+          {error && verify !== "ERROR" ? (
+            <p className="text-xs font-medium text-danger" role="alert">
+              {error}
+            </p>
+          ) : !canPay ? (
+            <p className="text-xs text-muted-foreground">{payBlockedReason}</p>
+          ) : null}
           <Button
             block
-            variant="success"
             size="lg"
             onClick={
               canPay
                 ? pay
                 : () => {
                     setShowErrors(true);
-                    setError(
-                      !formComplete
-                        ? `Still needed: ${[...problems.details, ...problems.home].join(", ")}.`
-                        : !photo
-                          ? "Take your pass photo first."
-                          : faceIdMissing
-                            ? "Set up Face ID first (step 2). The bus door cameras use it to check you in."
-                            : "The fee for this stop is not set yet."
-                    );
+                    setError(payBlockedReason);
                   }
             }
             loading={busy === "pay"}
             disabled={busy !== null}
-            className={cn(!canPay && "opacity-60")}
+            aria-disabled={!canPay || undefined}
+            className={!canPay ? "opacity-60" : undefined}
           >
             {fee != null ? `Pay ₹${fee.toLocaleString("en-IN")} and activate` : "Pay and activate"}
           </Button>

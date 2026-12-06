@@ -3,22 +3,8 @@
 import React, { useMemo, useState } from "react";
 import { Route, Stop, LiveBusLocation, Bus, Trip } from "@/lib/types";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
-import {
-  MapPin,
-  Clock,
-  Navigation,
-  Gauge,
-  RefreshCw,
-  Map as MapIcon,
-  CheckCircle2,
-  AlertTriangle,
-  Sparkles,
-  Zap,
-  BusFront,
-  ArrowDown,
-  ShieldCheck,
-  Flag,
-} from "lucide-react";
+import { MapPin, Clock, Navigation, RefreshCw, Map as MapIcon, CheckCircle2, BusFront, Flag, ExternalLink } from "lucide-react";
+import { Badge, Button, IconButton, cn } from "@/components/ui";
 
 export interface WhereIsMyBusFlowchartProps {
   route: Route;
@@ -79,8 +65,8 @@ export function WhereIsMyBusFlowchart({
           rs?.stop ||
           (stopsCatalog || []).find((s) => s.id === (rs?.stopId || rs?.stop_id)) || {
             id: rs?.stopId || rs?.stop_id || `stop-${idx}`,
-            name: rs?.name || `Station ${idx + 1}`,
-            code: rs?.code || `ST-${idx + 1}`,
+            name: rs?.name || `Stop ${idx + 1}`,
+            code: rs?.code || "",
             latitude: Number(rs?.latitude) || 29.38,
             longitude: Number(rs?.longitude) || 79.52,
             landmark: rs?.landmark || "",
@@ -163,354 +149,241 @@ export function WhereIsMyBusFlowchart({
 
   if (stops.length === 0) {
     return (
-      <div className="w-full p-8 text-center bg-white dark:bg-black text-gray-500 rounded-xl border border-gray-200 dark:border-gray-800 font-mono text-sm">
-        No station stops mapped to this transit corridor.
+      <div className="w-full p-6 text-center bg-card text-muted-foreground rounded-2xl border border-border text-sm">
+        No stops are mapped to this route yet.
       </div>
     );
   }
 
+  const totalKm = route.totalDistanceKm || stopDistances[stopDistances.length - 1] || null;
+  const departureLabel = /^\d{1,2}:\d{2}/.test(baseDepartureTime) ? formatTimeWithOffset(baseDepartureTime, 0) : null;
+  const summary = [bus?.busNumber ? `Bus ${bus.busNumber}` : null, totalKm ? `${totalKm} km` : null, departureLabel ? `Departs ${departureLabel}` : null].filter(Boolean);
+  const timeTone = isDelayed ? "text-warning" : "text-success";
+
   return (
-    <div className="w-full rounded-xl overflow-hidden bg-white dark:bg-black text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col font-sans select-none">
-      {/* ── Top Header Cockpit ── */}
-      <div className="bg-gray-50/70 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+    <div className="w-full rounded-2xl overflow-hidden bg-card text-foreground border border-border shadow-sm flex flex-col">
+      {/* Header */}
+      <div className="bg-subtle border-b border-border p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-800 text-xs font-mono font-semibold">
-                {route.code || "CORRIDOR-1"}
-              </span>
-              <h2 className="text-base sm:text-lg font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2">
-                <BusFront className="w-5 h-5 text-green-600 dark:text-green-500 shrink-0" />
-                <span>{route.name}</span>
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              {route.code && <Badge>{route.code}</Badge>}
+              <h2 className="text-base font-semibold text-foreground flex items-center gap-2 min-w-0">
+                <BusFront aria-hidden className="w-5 h-5 text-primary shrink-0" />
+                <span className="truncate">{route.name}</span>
               </h2>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
-              <span>{bus?.busNumber || "Campus Bus"}</span>
-              <span>•</span>
-              <span>{route.totalDistanceKm || stopDistances[stopDistances.length - 1] || 28} km Corridor</span>
-              <span>•</span>
-              <span>Departure {baseDepartureTime} AM</span>
-            </p>
+            {summary.length > 0 && <p className="text-xs text-muted-foreground">{summary.join(" · ")}</p>}
           </div>
 
-          {/* Quick Actions & Status Badge */}
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <span
-              className={`px-2.5 py-1 rounded-md text-xs font-medium tracking-wide flex items-center gap-1.5 border ${
-                liveSpeed > 0
-                  ? "bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800"
-                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  liveSpeed > 0 ? "bg-green-500 animate-ping" : "bg-amber-500"
-                }`}
-              />
-              {liveSpeed > 0 ? `In Transit • ${liveSpeed} km/h` : "Standby at Origin"}
-            </span>
-
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {liveSpeed > 0 ? (
+              <Badge tone="green" dot>
+                Moving · {liveSpeed} km/h
+              </Badge>
+            ) : (
+              <Badge tone="amber">Not moving</Badge>
+            )}
             {onToggleMapView && (
-              <button
-                onClick={onToggleMapView}
-                className="px-3 py-1 rounded-md bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-700 text-xs font-medium transition-colors flex items-center gap-1.5"
-                title="Switch between Flowchart and Map"
-              >
-                <MapIcon className="w-3.5 h-3.5 text-gray-500" />
-                <span>{isMapViewActive ? "Flowchart" : "Map View"}</span>
-              </button>
+              <Button variant="secondary" onClick={onToggleMapView} title="Switch between timeline and map">
+                <MapIcon aria-hidden className="w-4 h-4" />
+                <span>{isMapViewActive ? "Timeline" : "Map"}</span>
+              </Button>
             )}
           </div>
         </div>
       </div>
 
-      {/* ── Table Header (Arrival | Station | Departure) ── */}
-      <div className="grid grid-cols-12 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 text-xs uppercase tracking-wider font-semibold text-gray-500 dark:text-gray-400 px-3 sm:px-6 py-2.5">
-        <div className="col-span-3 text-left">Arrival</div>
-        <div className="col-span-6 text-center sm:text-left sm:pl-8">Station & Milestones</div>
-        <div className="col-span-3 text-right">Departure</div>
+      {/* Column labels */}
+      <div aria-hidden className="grid grid-cols-12 bg-subtle border-b border-border text-xs font-medium text-muted-foreground px-3 sm:px-6 py-2">
+        <div className="col-span-3 text-left">Arrives</div>
+        <div className="col-span-6 text-left pl-11">Stop</div>
+        <div className="col-span-3 text-right">Leaves</div>
       </div>
 
-      {/* ── Vertical Timeline Track (The "Where Is My Train" Rail) ── */}
-      <div className="relative py-4 px-2 sm:px-6 space-y-0 max-h-[580px] overflow-y-auto custom-scrollbar">
+      {/* Timeline */}
+      <ol className="relative py-3 px-2 sm:px-6 max-h-[580px] overflow-y-auto">
         {stops.map((rs, idx) => {
           const isPassed = idx < currentIndex;
           const isCurrent = idx === currentIndex;
-          const isUpcoming = idx > currentIndex;
           const isSelected = rs.stop?.id === selectedStopId;
           const isFirst = idx === 0;
           const isLast = idx === stops.length - 1;
 
-          // Compute scheduled & live times
           const scheduledArrival = formatTimeWithOffset(baseDepartureTime, rs.arrivalOffsetMinutes);
           const liveArrivalMins = rs.arrivalOffsetMinutes + delayMinutes;
           const liveArrival = formatTimeWithOffset(baseDepartureTime, liveArrivalMins);
+          const scheduledDeparture = formatTimeWithOffset(baseDepartureTime, rs.arrivalOffsetMinutes + (rs.bufferTimeMinutes || 2));
+          const liveDeparture = formatTimeWithOffset(baseDepartureTime, liveArrivalMins + (rs.bufferTimeMinutes || 2));
+          const distanceKm = stopDistances[idx];
+          const stopsAway = idx - currentIndex;
+          const name = rs.stop?.name || `Stop ${idx + 1}`;
 
-          const scheduledDeparture = formatTimeWithOffset(
-            baseDepartureTime,
-            rs.arrivalOffsetMinutes + (rs.bufferTimeMinutes || 2)
-          );
-          const liveDeparture = formatTimeWithOffset(
-            baseDepartureTime,
-            liveArrivalMins + (rs.bufferTimeMinutes || 2)
-          );
-
-          const distanceKm = stopDistances[idx] ?? rs.arrivalOffsetMinutes * 0.7;
-
-          return (
-            <React.Fragment key={rs.stopId || rs.stop?.id || idx}>
-              {/* If bus is moving between previous stop and this current stop, show live bus marker */}
-              {isCurrent && !isFirst && (
-                <div className="relative my-2 py-2.5 px-3 sm:px-4 bg-brand-50 dark:bg-brand-950/30 rounded-lg border border-brand-200 dark:border-brand-900/60 text-brand-900 dark:text-brand-100 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-sm">
-                      <BusFront className="w-3.5 h-3.5" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-brand-900 dark:text-brand-100 flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 font-mono text-xs font-bold">
-                          LIVE
-                        </span>
-                        <span>Approaching {rs.stop?.name || "Next Stop"}</span>
-                      </div>
-                      <p className="text-xs text-brand-700 dark:text-brand-300 mt-0.5">
-                        Speed: <strong>{liveSpeed} km/h</strong> • {isDelayed ? `${delayMinutes}m delay` : "On time"}
-                      </p>
-                    </div>
+          const rowInner = (
+            <>
+              {/* Arrival */}
+              <div className="col-span-3 text-left">
+                <div className="text-xs text-muted-foreground tabular-nums">{isFirst ? "Start" : scheduledArrival}</div>
+                {!isFirst && (
+                  <div className={cn("text-xs font-semibold tabular-nums", timeTone)}>
+                    {liveArrival}
+                    {isDelayed && <span className="block sm:inline sm:ml-1 font-normal">(+{delayMinutes} min)</span>}
                   </div>
+                )}
+              </div>
 
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={googleMapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="px-2.5 py-1 rounded-md bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-700 text-xs font-medium transition-colors flex items-center gap-1.5"
-                      title="Open driver's live GPS coordinates in Google Maps"
-                    >
-                      <svg className="w-3 h-3 text-red-500 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                      </svg>
-                      <span className="hidden sm:inline">Google Maps</span>
-                    </a>
+              {/* Spine + stop */}
+              <div className="col-span-6 flex items-center gap-3 relative min-w-0">
+                <div className="relative flex flex-col items-center justify-center shrink-0 w-8">
+                  {!isFirst && <div aria-hidden className={cn("w-1 h-6 -top-6 absolute", isPassed || isCurrent ? "bg-success" : "bg-border")} />}
+                  <div className="relative z-10">
+                    {isPassed ? (
+                      <span className="w-6 h-6 rounded-full bg-success-soft text-success border border-success/40 flex items-center justify-center">
+                        <CheckCircle2 aria-hidden className="w-4 h-4" />
+                        <span className="sr-only">Passed</span>
+                      </span>
+                    ) : isCurrent ? (
+                      <span className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">
+                        {idx + 1}
+                        <span className="sr-only">, next stop</span>
+                      </span>
+                    ) : isSelected ? (
+                      <span className="w-7 h-7 rounded-full bg-success text-white dark:text-black flex items-center justify-center">
+                        <MapPin aria-hidden className="w-4 h-4" />
+                      </span>
+                    ) : isLast ? (
+                      <span className="w-6 h-6 rounded-full bg-subtle border border-border flex items-center justify-center text-muted-foreground">
+                        <Flag aria-hidden className="w-3.5 h-3.5" />
+                      </span>
+                    ) : (
+                      <span className="w-6 h-6 rounded-full bg-card border border-border flex items-center justify-center text-xs font-medium text-muted-foreground">{idx + 1}</span>
+                    )}
                   </div>
+                  {!isLast && <div aria-hidden className={cn("w-1 h-6 -bottom-6 absolute", isPassed ? "bg-success" : "bg-border")} />}
                 </div>
-              )}
 
-              {/* ── Stop Row ── */}
-              <div
-                onClick={() => onSelectStop && rs.stop && onSelectStop(rs.stop)}
-                className={`grid grid-cols-12 items-center py-3 px-2 sm:px-3 rounded-lg transition-colors cursor-pointer relative ${
-                  isSelected
-                    ? "bg-green-50 dark:bg-green-950/30 border border-green-300 dark:border-green-800"
-                    : isPassed
-                    ? "opacity-60 hover:opacity-100 hover:bg-gray-50 dark:hover:bg-gray-900/50"
-                    : "hover:bg-gray-50 dark:hover:bg-gray-900/50"
-                }`}
-              >
-                {/* Left Column: Arrival Time */}
-                <div className="col-span-3 text-left space-y-0.5">
-                  <div className="text-xs font-mono text-gray-400">
-                    {isFirst ? "Origin" : scheduledArrival}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className={cn("text-sm font-medium truncate", isSelected ? "font-semibold text-success" : isPassed ? "text-muted-foreground" : "text-foreground")}>{name}</span>
+                    {isLast && <Badge>Campus</Badge>}
+                    {isSelected && <Badge tone="green">Your stop</Badge>}
                   </div>
-                  {!isFirst && (
-                    <div
-                      className={`text-xs font-mono font-bold ${
-                        isDelayed ? "text-amber-600 dark:text-amber-400" : "text-green-600 dark:text-green-400"
-                      }`}
-                    >
-                      {liveArrival}
-                      {isDelayed && (
-                        <span className="text-xs ml-1 block sm:inline font-sans font-normal">
-                          (+{delayMinutes}m)
-                        </span>
-                      )}
+                  {(distanceKm != null || rs.stop?.landmark) && (
+                    <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                      {[distanceKm != null ? `${distanceKm} km` : null, rs.stop?.landmark || null].filter(Boolean).join(" · ")}
                     </div>
                   )}
-                </div>
-
-                {/* Center Column: Spine Track + Station Info */}
-                <div className="col-span-6 flex items-center gap-3 sm:gap-4 relative">
-                  {/* Vertical Track Spine */}
-                  <div className="relative flex flex-col items-center justify-center shrink-0 w-8">
-                    {/* Upper Line */}
-                    {!isFirst && (
-                      <div
-                        className={`w-1 h-6 -top-6 absolute z-0 ${
-                          isPassed || isCurrent
-                            ? "bg-green-500"
-                            : "bg-gray-200 dark:bg-gray-800"
-                        }`}
-                      />
-                    )}
-
-                    {/* Station Node Badge */}
-                    <div className="relative z-10">
-                      {isPassed ? (
-                        <div className="w-5 h-5 rounded-full bg-green-50 dark:bg-green-950 text-green-600 dark:text-green-400 border border-green-400 dark:border-green-700 flex items-center justify-center">
-                          <CheckCircle2 className="w-3 h-3" />
-                        </div>
-                      ) : isCurrent ? (
-                        <div className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-sm">
-                          <span className="text-xs font-bold">{idx + 1}</span>
-                        </div>
-                      ) : isSelected ? (
-                        <div className="w-6 h-6 rounded-full bg-green-600 text-white ring-2 ring-green-300 dark:ring-green-800 flex items-center justify-center shadow-sm">
-                          <MapPin className="w-3 h-3" />
-                        </div>
-                      ) : isLast ? (
-                        <div className="w-5 h-5 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 flex items-center justify-center">
-                          <Flag className="w-2.5 h-2.5 text-gray-500 dark:text-gray-400" />
-                        </div>
-                      ) : (
-                        <div className="w-5 h-5 rounded-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 flex items-center justify-center text-xs font-medium text-gray-500">
-                          {idx + 1}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Lower Line */}
-                    {!isLast && (
-                      <div
-                        className={`w-1 h-6 -bottom-6 absolute z-0 ${
-                          isPassed
-                            ? "bg-green-500"
-                            : "bg-gray-200 dark:bg-gray-800"
-                        }`}
-                      />
-                    )}
-                  </div>
-
-                  {/* Station Name & Distance Details */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h4
-                        className={`text-xs sm:text-sm font-semibold truncate ${
-                          isSelected
-                            ? "text-green-800 dark:text-green-300 font-bold"
-                            : isPassed
-                            ? "text-gray-500 dark:text-gray-400"
-                            : "text-gray-900 dark:text-white"
-                        }`}
-                      >
-                        {rs.stop?.name || `Station ${idx + 1}`}
-                      </h4>
-                      {isLast && (
-                        <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                          Campus
-                        </span>
-                      )}
-                      {isSelected && (
-                        <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800 flex items-center gap-1">
-                          <Sparkles className="w-2.5 h-2.5" /> Your Stop
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-0.5 flex-wrap">
-                      <span className="font-mono">{distanceKm} km</span>
-                      <span>•</span>
-                      <span className="truncate max-w-[130px] sm:max-w-[200px]">
-                        {rs.stop?.landmark || `Bay ${String.fromCharCode(65 + (idx % 4))}`}
-                      </span>
-                    </div>
-
-                    {/* Specific alert for student pickup */}
-                    {isSelected && !isPassed && (
-                      <div className="mt-1.5 p-2 rounded-md bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 text-xs text-green-800 dark:text-green-300 font-medium flex items-center gap-2">
-                        <Clock className="w-3 h-3 text-green-600 dark:text-green-400 shrink-0" />
-                        <span>
-                          Arriving in ~{Math.max(1, (idx - currentIndex) * 8 + delayMinutes)} mins ({idx - currentIndex} stops away)
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Right Column: Departure Time */}
-                <div className="col-span-3 text-right space-y-0.5">
-                  <div className="text-xs font-mono text-gray-400">
-                    {isLast ? "End" : scheduledDeparture}
-                  </div>
-                  {!isLast && (
-                    <div
-                      className={`text-xs font-mono font-bold ${
-                        isDelayed ? "text-amber-600 dark:text-amber-400" : "text-green-600 dark:text-green-400"
-                      }`}
-                    >
-                      {liveDeparture}
-                    </div>
+                  {isSelected && !isPassed && stopsAway > 0 && (
+                    <p className="mt-1.5 text-xs font-medium text-success flex items-center gap-1.5">
+                      <Clock aria-hidden className="w-3.5 h-3.5 shrink-0" />
+                      {stopsAway === 1 ? "1 stop away" : `${stopsAway} stops away`}
+                    </p>
                   )}
                 </div>
               </div>
-            </React.Fragment>
+
+              {/* Departure */}
+              <div className="col-span-3 text-right">
+                <div className="text-xs text-muted-foreground tabular-nums">{isLast ? "End" : scheduledDeparture}</div>
+                {!isLast && <div className={cn("text-xs font-semibold tabular-nums", timeTone)}>{liveDeparture}</div>}
+              </div>
+            </>
+          );
+
+          const rowClass = cn(
+            "w-full grid grid-cols-12 items-center gap-1 min-h-[56px] py-3 px-2 sm:px-3 rounded-xl text-left transition-colors relative",
+            isSelected ? "bg-success-soft border border-success/40" : "hover:bg-subtle",
+            isPassed && !isSelected && "opacity-70 hover:opacity-100"
+          );
+
+          return (
+            <li key={rs.stopId || rs.stop?.id || idx}>
+              {/* Live bus marker between the previous stop and the next one */}
+              {isCurrent && !isFirst && (
+                <div className="my-2 p-3 bg-brand-50 dark:bg-brand-950/40 rounded-xl border border-border flex items-center justify-between gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span aria-hidden className="w-8 h-8 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                      <BusFront className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">Next stop: {rs.stop?.name || "Not set"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {liveSpeed} km/h · {isDelayed ? `${delayMinutes} min late` : "On time"}
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label="Open bus location in Google Maps"
+                    title="Open bus location in Google Maps"
+                    className="shrink-0 inline-flex items-center justify-center gap-1.5 h-11 min-w-[44px] px-3 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ExternalLink aria-hidden className="w-4 h-4" />
+                    <span className="hidden sm:inline">Google Maps</span>
+                  </a>
+                </div>
+              )}
+
+              {onSelectStop ? (
+                <button
+                  type="button"
+                  onClick={() => rs.stop && onSelectStop(rs.stop)}
+                  aria-pressed={isSelected}
+                  className={cn(rowClass, "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+                >
+                  {rowInner}
+                </button>
+              ) : (
+                <div className={rowClass}>{rowInner}</div>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      {/* ── Bottom Telematics Cockpit HUD ── */}
-      <div className="bg-gray-50/70 dark:bg-gray-950 border-t border-gray-200 dark:border-gray-800 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-        {/* Speedometer & Live Telemetry Dial */}
-        <div className="flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-start">
-          <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-center">
-            <div>
-              <span className="font-bold text-base font-mono text-gray-900 dark:text-white leading-none block">
-                {liveSpeed}
-              </span>
-              <span className="text-xs uppercase font-medium text-gray-400">
-                km/h
-              </span>
-            </div>
+      {/* Footer */}
+      <div className="bg-subtle border-t border-border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex flex-col items-center justify-center w-14 h-14 shrink-0 rounded-xl bg-card border border-border">
+            <span className="text-base font-bold tabular-nums text-foreground leading-none">{liveSpeed}</span>
+            <span className="text-xs text-muted-foreground">km/h</span>
           </div>
-
-          <div>
-            <div className="text-xs font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <Navigation className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
-              <span>
-                {currentIndex < stops.length
-                  ? `Approaching ${stops[currentIndex]?.stop?.name || "Next Stop"}`
-                  : "Arrived at Destination"}
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground flex items-center gap-1.5 min-w-0">
+              <Navigation aria-hidden className="w-4 h-4 text-primary shrink-0" />
+              <span className="truncate">
+                {currentIndex < stops.length ? `Next: ${stops[currentIndex]?.stop?.name || "Not set"}` : "Arrived"}
               </span>
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mt-0.5 font-mono">
-              <ShieldCheck className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
-              <span>Updated {lastRefreshedAt.toLocaleTimeString()}</span>
             </p>
+            <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">Updated {lastRefreshedAt.toLocaleTimeString()}</p>
           </div>
         </div>
 
-        {/* Refresh, Google Maps & Map View Toggle Buttons */}
-        <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end flex-wrap">
-          <button
+        <div className="flex items-center gap-2 flex-wrap">
+          <IconButton
+            variant="secondary"
+            label="Refresh"
             onClick={handleRefresh}
-            className="p-2 rounded-md bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 transition-colors"
-            title="Refresh Live Telematics"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-green-600" : ""}`} />
-          </button>
-
-          {/* Direct Google Maps Live GPS Link */}
+            icon={<RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin")} />}
+          />
           <a
             href={googleMapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3 py-2 rounded-md bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 font-medium text-xs border border-gray-300 dark:border-gray-700 transition-colors flex items-center gap-1.5"
-            title="Open live coordinates in Google Maps"
+            aria-label="Open bus location in Google Maps"
+            className="inline-flex items-center justify-center gap-1.5 h-11 min-w-[44px] px-3 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <svg className="w-3.5 h-3.5 text-red-500 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-            </svg>
+            <ExternalLink aria-hidden className="w-4 h-4" />
             <span className="hidden sm:inline">Google Maps</span>
           </a>
-
           {onToggleMapView && (
-            <button
-              onClick={onToggleMapView}
-              className="flex-1 sm:flex-initial px-3 py-2 rounded-md bg-green-600 hover:bg-green-700 text-white font-medium text-xs transition-colors flex items-center justify-center gap-1.5"
-            >
-              <MapIcon className="w-3.5 h-3.5" />
-              <span>{isMapViewActive ? "View Stop Timeline" : "View Satellite Map"}</span>
-            </button>
+            <Button onClick={onToggleMapView} className="flex-1 sm:flex-initial">
+              <MapIcon aria-hidden className="w-4 h-4" />
+              <span>{isMapViewActive ? "Show stop timeline" : "Show map"}</span>
+            </Button>
           )}
         </div>
       </div>

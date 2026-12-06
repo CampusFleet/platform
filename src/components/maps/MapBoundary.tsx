@@ -19,7 +19,7 @@ export class MapBoundary extends React.Component<{ children: React.ReactNode; fa
     if (this.state.failed) {
       return (
         this.props.fallback ?? (
-          <div className="w-full h-full min-h-[160px] rounded-2xl bg-gray-100 dark:bg-zinc-900 flex items-center justify-center text-center p-4 text-xs text-gray-500">
+          <div role="status" className="w-full h-full min-h-[160px] rounded-2xl bg-subtle border border-border flex items-center justify-center text-center p-4 text-sm text-muted-foreground">
             The map could not load. You can still search your address and pick a stop.
           </div>
         )

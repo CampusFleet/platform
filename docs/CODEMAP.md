@@ -871,10 +871,24 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 Rules: `design.md` (WCAG 2.2 AA, 44 px targets, type scale with a 12 px floor, tokens, review checklist). Rollout: `docs/PLAN.md` "Phase R".
 - Tokens: `src/app/globals.css` (`:root` / `.dark` HSL variables) mapped in `tailwind.config.ts`: `background`, `card`, `subtle`, `foreground`, `muted-foreground`, `border`, `input` (control borders, ≥ 3:1), `primary`, `ring`, `success|warning|danger|info` + `-soft`. Global `:focus-visible` outline, `scroll-padding` for the sticky header/bottom nav, `prefers-reduced-motion` override.
 - `src/components/ui` (import from `@/components/ui`):
-  - `Button` (variants primary, secondary, ghost, success, danger; sizes sm 36 px, md 44 px, lg 56 px; `loading` sets `aria-busy`), `IconButton` (`label` required).
+  - `Button` (variants primary, secondary, ghost, success, danger; sizes sm 36 px, md 44 px, lg 56 px; `loading` sets `aria-busy`), `IconButton` (`label` required), `LinkButton` (a `next/link` styled as a Button), `buttonClasses()`.
+  - `Switch` (role switch, writes On/Off), `Checkbox` (label row = 44 px target).
   - `Field` (label, hint, error; gives `Input`/`Select`/`Textarea` their id, `aria-describedby`, `aria-invalid`), `Input`, `Select`, `Textarea`.
-  - `Card`, `CardHeader` (h2), `PageHeader` (the page's h1 + actions), `Badge` (tones neutral/blue/green/amber/red), `Stat`, `Alert` (info/success/warning/danger banner), `Skeleton`, `EmptyState`, `SearchableDropdown`.
+  - `Card`, `CardHeader` (h2), `PageHeader` (the page's h1 + actions), `Badge` (tones neutral, brand, info|blue, success|green, warning|amber, danger|red), `Stat`, `Alert` (info/success/warning/danger banner), `Skeleton`, `EmptyState`, `SearchableDropdown`.
   - `Segmented`: tabs with arrow/Home/End keys, roving tab index, `label` for the tab list.
-  - `Sheet`: dialog / bottom sheet; labelled by title, Escape, focus in + Tab trap + focus return, `role="alertdialog"` option.
+  - `Sheet`: dialog / bottom sheet; labelled by title, Escape, focus in + Tab trap + focus return, `role="alertdialog"` option. Stacked sheets: only the top one handles Escape/Tab.
+  - `SearchableDropdown` (default export re-exported as `SearchableDropdown`, `DropdownOption`).
+- Layers: header z-40, fullscreen maps z-[45], sheets/dialogs z-50, toasts z-[60]. Brand: violet `brand-50…950` (CSS variables `--brand-*`); ranking in `design.md`.
+- Skip link "Skip to content" (first focusable in `UnifiedAppHeader`) targets `#main`; every portal layout's main element has `id="main"`.
+- How to rewrite a screen: `docs/REDESIGN_BRIEF.md`.
+
+### Frontend files added by the redesign (Phase R, Dec 2026; original exports kept)
+- Shell: `common/header/` (`AppsMenu`, `ProfileMenu`, `NavDrawer`, `Avatar`, `menu-styles.ts`), `common/settings/` (`ProfileSection`, `AppearanceSection`, `NotificationsSection`, `PrivacySection`, `DataSection`, `DangerZoneSection`, `SettingRow`). `MobileBottomNav` shows at most 5 slots (4 + More sheet).
+- Student: `portal/onboarding/PhotoFaceIdSection.tsx`, `PaySummarySection.tsx`.
+- Crew: `scanner/useQrPassScanner.ts` (all QRPassScanner logic), `scannerFeedback.ts`, `QRIdentityCheck.tsx`, `QRScanResult.tsx`, `QRBoardingQueue.tsx` (`QRPassScanner` gained optional `headerSlot`); `driver/gateCameraFeedback.ts`, `GateEventFeed.tsx`, `GateCameraStandby.tsx`; `conductor/crewStyles.ts`. `ConductorContext.showToast(msg, tone?)` now uses `useToast`.
+- Manager: `transport-manager/merges-types.ts`, `MergesSuggestionCards.tsx`, `MergesDispatchTab.tsx`, `MergesRecordsTabs.tsx`, `SecurityIncidentCard.tsx`. Hub no longer uses `common/HubDashboardView`.
+- Transport admin: `salary/` (`SalaryRoster`, `SalaryRoleDefaults`, `SalaryBatchRun`, `SalaryLedger`, `StaffDetailSheet`, `SalaryForms`, `shared`), `billing/` (`BillingApprovals`, `BillingLedger`, `BillingZones`, `ZoneFormSheet`), `fee-approvals/` (`FeeSubmissionList`, `FeeSheets`, `shared`), `classes/` (`ClassList`, `ClassDetail`, `ClassForms`), `TransportAdminTripsList`, `TransportAdminTripForm`, `TransportAdminTripsShared` (`resolveTrip`), `StaffCampusForms`, `RfidCardList`, `RfidCardSheets`, `ESP32ReaderSheets`, `TransportAdminBusForm`, `TransportAdminShiftForm`, `StaffMaintenanceSheets`, `routes/corridors/CorridorsCampusList`.
+- Admin / teacher / chat / auth: `admin/MaintenanceList.tsx`, `MaintenanceForm.tsx`; `teacher/TeacherScheduleDayCard.tsx`; `chat/ChatConversationList`, `ChatThreadHeader`, `ChatMessageBubble`, `ChatComposer`, `ChatPollSheet`, `ChatSettingsColumn`, `chatFormat.tsx`, `useChatPolls.ts`, `settings/SettingsHeader.tsx`; `auth/OtpInput.tsx` (one field, `autocomplete="one-time-code"`, paste works).
+- Maps: `TransitStudioToolbar`, `TransitStudioHub`, `TransitStudioPipeline`, `TransitStudioInspectors` (adds "Move to map centre" as a drag alternative), `TransitStudioDepotManager`, `useStudioDepots.ts`, `transitStudioRestZones.ts` (`deriveRestZonesFromDatabase`, re-exported from `TransitStudioMap`), `transitStudioUi.ts`.
   - `Feedback.tsx`: `FeedbackProvider` (in `src/app/layout.tsx`), `useToast()(message, { tone, action, durationMs })` (polite live region, above the bottom nav), `useConfirm()(opts) → Promise<boolean>` (destructive option). Use instead of `alert`/`confirm`.
 - Transport-manager helpers built on it: `transport-manager/bus-monitor/channel-health.tsx`.

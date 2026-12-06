@@ -1,50 +1,38 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  Banknote,
-  Building2,
-  Smartphone,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  Lock,
-  RefreshCw,
-  Receipt,
-  Calendar,
-  Sparkles,
-  CreditCard,
-  X,
-  ExternalLink,
-} from "lucide-react";
+import { Banknote, Building2, Lock, ShieldCheck, Smartphone } from "lucide-react";
 import { UserRole } from "@/lib/types";
+import { Badge, Button, Card, CardHeader, Field, Input, Segmented, Skeleton, Stat, useToast } from "@/components/ui";
 
 interface StaffPayoutCredentialsCardProps {
   currentUser: any;
   userRole: UserRole;
 }
 
-export function StaffPayoutCredentialsCard({
-  currentUser,
-  userRole,
-}: StaffPayoutCredentialsCardProps) {
-  // Only render for staff roles
-  const isStaffRole = [
-    "driver",
-    "conductor",
-    "transport_manager",
-    "transport_admin",
-    "admin",
-  ].includes(userRole);
+const STAFF_ROLES = ["driver", "conductor", "transport_manager", "transport_admin", "admin"];
 
-  if (!isStaffRole) return null;
+/** Salary payout details for staff (bank account or UPI). Students and teachers see nothing. */
+export function StaffPayoutCredentialsCard({ currentUser, userRole }: StaffPayoutCredentialsCardProps) {
+  // Role check happens before any hook runs (the hooks live in PayoutCard).
+  if (!STAFF_ROLES.includes(userRole)) return null;
+  return <PayoutCard currentUser={currentUser} />;
+}
 
+function payoutTone(status: string | null | undefined): "green" | "red" | "amber" {
+  const s = String(status || "").toUpperCase();
+  if (["PAID", "SUCCESS", "PROCESSED", "COMPLETED"].includes(s)) return "green";
+  if (["FAILED", "REVERSED", "REJECTED", "CANCELLED"].includes(s)) return "red";
+  return "amber";
+}
+
+function PayoutCard({ currentUser }: { currentUser: any }) {
+  const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [payouts, setPayouts] = useState<any[]>([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Form State
   const [payoutMethod, setPayoutMethod] = useState<"BANK_ACCOUNT" | "UPI">("BANK_ACCOUNT");
@@ -80,6 +68,7 @@ export function StaffPayoutCredentialsCard({
 
   useEffect(() => {
     fetchProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [staffId]);
 
   const handleSaveCredentials = async (e: React.FormEvent) => {
@@ -87,20 +76,20 @@ export function StaffPayoutCredentialsCard({
 
     if (payoutMethod === "BANK_ACCOUNT") {
       if (!bankAccount || bankAccount.length < 8) {
-        alert("Please enter a valid bank account number (at least 8 digits).");
+        toast("Enter a valid bank account number (at least 8 digits).", { tone: "error" });
         return;
       }
       if (bankAccount !== confirmBankAccount) {
-        alert("Bank account number and confirmation account number do not match.");
+        toast("The account numbers don't match.", { tone: "error" });
         return;
       }
       if (!bankIfsc || bankIfsc.length !== 11) {
-        alert("Please enter a valid 11-character bank IFSC code (e.g. SBIN0000726).");
+        toast("Enter a valid 11-character IFSC code (e.g. SBIN0000726).", { tone: "error" });
         return;
       }
     } else {
       if (!upiId || !upiId.includes("@")) {
-        alert("Please enter a valid UPI Virtual Payment Address (e.g. yourname@okhdfcbank).");
+        toast("Enter a valid UPI ID (e.g. yourname@okhdfcbank).", { tone: "error" });
         return;
       }
     }
@@ -124,333 +113,228 @@ export function StaffPayoutCredentialsCard({
 
       const data = await res.json();
       if (data.success) {
-        setToastMessage(data.message);
-        setTimeout(() => setToastMessage(null), 4000);
+        toast(data.message || "Payout details saved.", { tone: "success" });
         setIsEditing(false);
         setBankAccount("");
         setConfirmBankAccount("");
         setUpiId("");
         fetchProfile();
       } else {
-        alert(data.error || "Failed to update payout credentials.");
+        toast(data.error || "Failed to update payout credentials.", { tone: "error" });
       }
     } catch (err: any) {
-      alert("Error: " + err.message);
+      toast("Error: " + err.message, { tone: "error" });
     } finally {
       setSaving(false);
     }
   };
 
+  const hasTarget = profile?.payoutMethod === "UPI" ? Boolean(profile?.upiIdMasked) : Boolean(profile?.bankAccountMasked);
+
   return (
-    <div className="bg-white dark:bg-black border border-gray-200 dark:border-gray-800 rounded-none overflow-hidden space-y-6">
-      {/* Toast */}
-      {toastMessage && (
-        <div className="p-4 bg-emerald-600 text-white font-bold text-xs flex items-center justify-between">
-          <span>{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-white/80 hover:text-white cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+    <Card>
+      <CardHeader
+        title="Salary payouts"
+        subtitle="Your bank account or UPI ID for salary and bonuses."
+        icon={<Banknote className="w-5 h-5" />}
+        action={
+          <Button variant="secondary" onClick={() => setIsEditing(!isEditing)}>
+            {isEditing ? "Cancel" : "Update"}
+          </Button>
+        }
+      />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-6 border-b border-gray-100 dark:border-gray-800/60">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-brand-500/10 text-brand-600 dark:text-brand-400">
-            <Banknote className="w-5 h-5" />
+      <div className="space-y-5">
+        {loading && !profile ? (
+          <div aria-busy="true" aria-label="Loading salary details" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
           </div>
-          <div>
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white flex items-center gap-2">
-              <span>Salary & Automated Direct Deposit Payouts</span>
-              <span className="px-2 py-0.5 text-xs font-bold bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800 uppercase tracking-wider">
-                Razorpay Automated
-              </span>
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Configure your personal Bank Account or UPI VPA to receive scheduled salary and overtime bonuses.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {!isEditing ? (
-            <button
-              type="button"
-              onClick={() => setIsEditing(true)}
-              className="px-3.5 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold cursor-pointer transition-all"
-            >
-              Update Banking / UPI
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsEditing(false)}
-              className="px-3.5 py-1.5 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-xs font-semibold cursor-pointer"
-            >
-              Cancel
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="p-6 pt-0 space-y-6">
-        {/* Current Salary Benchmark Banner */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-800 text-xs">
-          <div>
-            <span className="text-gray-500 block text-xs font-bold uppercase tracking-wider">Assigned Base Pay</span>
-            <span className="text-lg font-black text-gray-900 dark:text-white font-mono mt-0.5 block">
-              ₹{(profile?.baseSalary || 20000).toLocaleString("en-IN")}
-            </span>
-            <span className="text-xs text-gray-400">Institutional benchmark</span>
-          </div>
-
-          <div>
-            <span className="text-gray-500 block text-xs font-bold uppercase tracking-wider">Pay Schedule</span>
-            <span className="text-lg font-black text-gray-900 dark:text-white font-mono mt-0.5 block capitalize">
-              {profile?.paymentFrequency || "MONTHLY"}
-            </span>
-            <span className="text-xs text-gray-400">Disbursed on scheduled cycle</span>
-          </div>
-
-          <div>
-            <span className="text-gray-500 block text-xs font-bold uppercase tracking-wider">Active Bonus / Incentive</span>
-            <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono mt-0.5 block">
-              {profile?.activeBonusAmount > 0 ? `+₹${profile.activeBonusAmount.toLocaleString("en-IN")}` : "No pending bonus"}
-            </span>
-            <span className="text-xs text-gray-400">{profile?.activeBonusReason || "Performance incentive"}</span>
-          </div>
-        </div>
-
-        {/* Existing Masked Credentials Preview */}
-        {!isEditing && (
-          <div className="p-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Current Direct Deposit Target
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Verified for Automated Razorpay Payouts</span>
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              {profile?.payoutMethod === "UPI" ? (
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-brand-50 dark:bg-brand-950 text-brand-600">
-                    <Smartphone className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-mono text-sm font-bold text-gray-900 dark:text-white">
-                      {profile?.upiIdMasked || "Active UPI VPA"}
-                    </div>
-                    <div className="text-xs text-gray-400">
-                      Primary Instant UPI Destination • {profile?.accountHolderName}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    <Building2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-mono text-sm font-bold text-gray-900 dark:text-white">
-                      {profile?.bankName || "Commercial Bank"}: {profile?.bankAccountMasked || "••••••••"}
-                    </div>
-                    <div className="text-xs text-gray-400">
-                      IFSC: {profile?.bankIfsc || "SBIN0000726"} • {profile?.accountHolderName}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="text-xs text-gray-400 flex items-center gap-1">
-                <Lock className="w-3 h-3" />
-                <span>Encrypted with AES-256-GCM at rest</span>
-              </div>
-            </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Stat
+              label="Base pay"
+              value={profile?.baseSalary ? `₹${Number(profile.baseSalary).toLocaleString("en-IN")}` : "Not set"}
+            />
+            <Stat
+              label="Pay schedule"
+              value={<span className="capitalize">{profile?.paymentFrequency ? String(profile.paymentFrequency).toLowerCase() : "Not set"}</span>}
+            />
+            <Stat
+              label="Bonus"
+              value={profile?.activeBonusAmount > 0 ? `+₹${profile.activeBonusAmount.toLocaleString("en-IN")}` : "None"}
+              hint={profile?.activeBonusAmount > 0 ? profile?.activeBonusReason || undefined : undefined}
+            />
           </div>
         )}
 
-        {/* Edit Form */}
-        {isEditing && (
-          <form onSubmit={handleSaveCredentials} className="p-5 border border-brand-200 dark:border-brand-900/60 bg-brand-50/20 dark:bg-brand-950/20 space-y-4">
-            <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
-              <span className="text-xs font-bold text-gray-700 dark:text-gray-300">Select Payout Method:</span>
-              <div className="inline-flex rounded-lg border border-gray-300 dark:border-gray-700 p-0.5 bg-white dark:bg-gray-900 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setPayoutMethod("BANK_ACCOUNT")}
-                  className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
-                    payoutMethod === "BANK_ACCOUNT" ? "bg-brand-600 text-white shadow-xs" : "text-gray-600 dark:text-gray-400"
-                  }`}
-                >
-                  Bank Account (IMPS/NEFT)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPayoutMethod("UPI")}
-                  className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
-                    payoutMethod === "UPI" ? "bg-brand-600 text-white shadow-xs" : "text-gray-600 dark:text-gray-400"
-                  }`}
-                >
-                  UPI VPA (Instant)
-                </button>
-              </div>
+        {!isEditing && (
+          <div className="p-4 rounded-xl bg-subtle space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Paid to</span>
+              {hasTarget ? (
+                <Badge tone="green">
+                  <ShieldCheck aria-hidden className="w-3.5 h-3.5" /> Saved
+                </Badge>
+              ) : (
+                <Badge>Not set</Badge>
+              )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Account Holder Name (as in bank records)
-              </label>
-              <input
-                type="text"
-                required
-                value={accountHolderName}
-                onChange={(e) => setAccountHolderName(e.target.value)}
-                placeholder="e.g. Narayan Singh Chhilwal"
-                className="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-xs dark:text-white"
-              />
-            </div>
-
-            {payoutMethod === "BANK_ACCOUNT" ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Bank Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={bankName}
-                    onChange={(e) => setBankName(e.target.value)}
-                    placeholder="e.g. State Bank of India, HDFC Bank"
-                    className="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-xs dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Bank IFSC Code
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={bankIfsc}
-                    onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
-                    placeholder="e.g. SBIN0000726"
-                    maxLength={11}
-                    className="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-xs font-mono uppercase dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Bank Account Number
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={bankAccount}
-                    onChange={(e) => setBankAccount(e.target.value)}
-                    placeholder="Enter full bank account number"
-                    className="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-xs font-mono dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Confirm Account Number
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={confirmBankAccount}
-                    onChange={(e) => setConfirmBankAccount(e.target.value)}
-                    placeholder="Re-enter bank account number"
-                    className="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-xs font-mono dark:text-white"
-                  />
+            {hasTarget ? (
+              <div className="flex items-center gap-3 min-w-0">
+                <span aria-hidden className="w-10 h-10 shrink-0 rounded-xl bg-card border border-border text-muted-foreground flex items-center justify-center">
+                  {profile?.payoutMethod === "UPI" ? <Smartphone className="w-5 h-5" /> : <Building2 className="w-5 h-5" />}
+                </span>
+                <div className="min-w-0">
+                  {profile?.payoutMethod === "UPI" ? (
+                    <>
+                      <p className="font-mono text-sm font-semibold text-foreground truncate">{profile.upiIdMasked}</p>
+                      <p className="text-xs text-muted-foreground truncate">UPI · {profile?.accountHolderName || "Name not set"}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-mono text-sm font-semibold text-foreground truncate">
+                        {profile?.bankName || "Bank not set"}: {profile.bankAccountMasked}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        IFSC {profile?.bankIfsc || "not set"} · {profile?.accountHolderName || "Name not set"}
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             ) : (
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  UPI Virtual Payment Address (VPA)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="e.g. 9876543210@paytm or username@okhdfcbank"
-                  className="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-xs font-mono dark:text-white"
-                />
-              </div>
+              <p className="text-sm text-muted-foreground">Add a bank account or UPI ID so your salary can be paid.</p>
             )}
 
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs text-gray-500 flex items-center gap-1">
-                <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Encrypted with AES-256-GCM. Masked in public UI.</span>
-              </span>
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Lock aria-hidden className="w-3.5 h-3.5" /> Stored encrypted. Only the last digits are shown.
+            </p>
+          </div>
+        )}
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold cursor-pointer"
+        {isEditing && (
+          <form onSubmit={handleSaveCredentials} className="space-y-4 p-4 rounded-xl border border-border">
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-foreground">Payout method</p>
+              <Segmented<"BANK_ACCOUNT" | "UPI">
+                label="Payout method"
+                value={payoutMethod}
+                onChange={setPayoutMethod}
+                options={[
+                  { value: "BANK_ACCOUNT", label: "Bank account (IMPS/NEFT)" },
+                  { value: "UPI", label: "UPI (instant)" },
+                ]}
+              />
+            </div>
+
+            <Field label="Account holder name (as in bank records)" required>
+              <Input type="text" required autoComplete="name" value={accountHolderName} onChange={(e) => setAccountHolderName(e.target.value)} />
+            </Field>
+
+            {payoutMethod === "BANK_ACCOUNT" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Bank name" required>
+                  <Input type="text" required autoComplete="off" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g. HDFC Bank" />
+                </Field>
+                <Field label="IFSC code" required hint="11 characters, e.g. SBIN0000726">
+                  <Input
+                    type="text"
+                    required
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    value={bankIfsc}
+                    onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
+                    maxLength={11}
+                    className="font-mono uppercase"
+                  />
+                </Field>
+                <Field label="Account number" required>
+                  <Input
+                    type="password"
+                    required
+                    autoComplete="off"
+                    inputMode="numeric"
+                    value={bankAccount}
+                    onChange={(e) => setBankAccount(e.target.value)}
+                    className="font-mono"
+                  />
+                </Field>
+                <Field
+                  label="Confirm account number"
+                  required
+                  error={confirmBankAccount && bankAccount !== confirmBankAccount ? "Doesn't match the account number" : null}
                 >
+                  <Input
+                    type="text"
+                    required
+                    autoComplete="off"
+                    inputMode="numeric"
+                    value={confirmBankAccount}
+                    onChange={(e) => setConfirmBankAccount(e.target.value)}
+                    className="font-mono"
+                  />
+                </Field>
+              </div>
+            ) : (
+              <Field label="UPI ID" required hint="e.g. 9876543210@paytm">
+                <Input
+                  type="text"
+                  required
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  className="font-mono"
+                />
+              </Field>
+            )}
+
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <Lock aria-hidden className="w-3.5 h-3.5" /> Stored encrypted.
+              </p>
+              <div className="flex flex-col-reverse sm:flex-row gap-2">
+                <Button variant="secondary" onClick={() => setIsEditing(false)}>
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
-                >
-                  {saving ? "Encrypting & Saving..." : "Save Credentials"}
-                </button>
+                </Button>
+                <Button type="submit" loading={saving}>
+                  {saving ? "Saving…" : "Save payout details"}
+                </Button>
               </div>
             </div>
           </form>
         )}
 
-        {/* Recent Payout History */}
         {payouts.length > 0 && (
-          <div className="space-y-2 pt-2">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
-              Recent Disbursement History
-            </span>
-
-            <div className="divide-y divide-gray-100 dark:divide-gray-800/80 border border-gray-200 dark:border-gray-800">
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-foreground">Recent payouts</h3>
+            <ul className="divide-y divide-border rounded-xl border border-border">
               {payouts.map((tx: any) => (
-                <div key={tx.id} className="p-3 text-xs flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <div className="font-bold font-mono text-gray-900 dark:text-white flex items-center gap-2">
-                      <span>{tx.payout_ref}</span>
-                      <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                        {tx.status}
-                      </span>
+                <li key={tx.id} className="p-3 flex items-start justify-between gap-3 min-w-0">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className="font-mono text-sm font-semibold text-foreground truncate">{tx.payout_ref}</span>
+                      <Badge tone={payoutTone(tx.status)}>{tx.status}</Badge>
                     </div>
-                    <div className="text-xs text-gray-400">
-                      Cycle: {tx.cycle_period} • {tx.recipient_masked}
-                    </div>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {tx.cycle_period} · {tx.recipient_masked}
+                    </p>
                   </div>
-
-                  <div className="text-right">
-                    <span className="font-mono font-black text-sm text-gray-900 dark:text-white">
-                      ₹{Number(tx.net_amount).toLocaleString("en-IN")}
-                    </span>
-                    <span className="block text-xs text-gray-400">
-                      {tx.paid_at ? new Date(tx.paid_at).toLocaleDateString() : "Processed"}
-                    </span>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold tabular-nums text-foreground">₹{Number(tx.net_amount).toLocaleString("en-IN")}</p>
+                    <p className="text-xs text-muted-foreground">{tx.paid_at ? new Date(tx.paid_at).toLocaleDateString() : "Processed"}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
       </div>
-    </div>
+    </Card>
   );
 }

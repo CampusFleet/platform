@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { LayoutGrid, GraduationCap, CheckCircle2, User, Users, Compass } from "lucide-react";
+import { LayoutGrid, GraduationCap, CheckCircle2, User, Users, DoorOpen, CircleUser } from "lucide-react";
+import { Button, Card, EmptyState, PageHeader, cn } from "@/components/ui";
 import { Booking, Student, Bus, Route, Shift } from "@/lib/types";
 import { generateSeatLayout, parseSeatLayout, getTeacherStartingSeats } from "@/lib/utils";
 import type { EnrichedPassenger } from "../ConductorContext";
@@ -144,41 +145,45 @@ export function SeatMapTab({
           .join("")
           .toUpperCase()
       : "";
+    const label = seatData.isBoarded
+      ? `Seat ${seatData.seatCode}: boarded by ${passengerName || "passenger"}`
+      : seatData.isConfirmed
+      ? `Seat ${seatData.seatCode}: reserved for ${passengerName || "passenger"}`
+      : isTeacherReserved
+      ? `Seat ${seatData.seatCode}: teacher seat`
+      : `Seat ${seatData.seatCode}: free`;
 
     return (
       <button
         key={seatData.seatCode}
+        type="button"
         onClick={() => onSelectSeat(seatData)}
-        className={`min-h-[48px] min-w-0 p-1.5 rounded-2xl font-mono text-xs font-black flex flex-col items-center justify-center transition-all cursor-pointer active:scale-95 shadow-sm border ${isPickTarget ? "ring-2 ring-amber-400 " : ""}${
+        aria-label={label}
+        title={label}
+        className={cn(
+          "min-h-12 min-w-0 p-1 rounded-xl text-xs font-semibold tabular-nums flex flex-col items-center justify-center border transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          isPickTarget && "ring-2 ring-warning",
           seatData.isBoarded
-            ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30 ring-2 ring-emerald-500/30"
+            ? "bg-success border-success text-white dark:text-black"
             : seatData.isConfirmed
-            ? "bg-brand-600 border-brand-500 text-white shadow-brand-600/30"
+            ? "bg-primary border-primary text-primary-foreground"
             : isTeacherReserved
-            ? "bg-purple-950/40 border-purple-800 text-purple-300"
-            : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-white"
-        }`}
-        title={
-          seatData.isBoarded
-            ? `Seat ${seatData.seatCode}: Boarded by ${passengerName || "Passenger"}`
-            : seatData.isConfirmed
-            ? `Seat ${seatData.seatCode}: Reserved for ${passengerName || "Passenger"}`
-            : isTeacherReserved
-            ? `Seat ${seatData.seatCode}: Teacher / Faculty Starting Seat`
-            : `Seat ${seatData.seatCode}: Available`
-        }
+            ? "bg-info-soft border-info/30 text-info"
+            : "bg-card border-border text-muted-foreground hover:bg-subtle hover:text-foreground"
+        )}
       >
-        <div className="flex items-center gap-1 leading-none">
+        <span className="flex items-center gap-0.5 leading-none">
           {seatData.isBoarded ? (
-            <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-          ) : isTeacherReserved && !seatData.isConfirmed ? (
-            <GraduationCap className="w-3.5 h-3.5 text-purple-400" />
+            <CheckCircle2 aria-hidden className="w-3.5 h-3.5 shrink-0" />
+          ) : seatData.isConfirmed ? (
+            <User aria-hidden className="w-3.5 h-3.5 shrink-0" />
+          ) : isTeacherReserved ? (
+            <GraduationCap aria-hidden className="w-3.5 h-3.5 shrink-0" />
           ) : null}
-          <span className="text-[11px] font-black">{seatData.seatCode}</span>
-        </div>
-
+          <span>{seatData.seatCode}</span>
+        </span>
         {initials && (
-          <span className="text-[8px] font-sans truncate max-w-[42px] opacity-90 mt-0.5 tracking-tighter">
+          <span aria-hidden className="text-xs font-medium truncate max-w-full opacity-90 mt-0.5">
             {initials}
           </span>
         )}
@@ -186,57 +191,45 @@ export function SeatMapTab({
     );
   };
 
-  return (
-    <div className="space-y-5 animate-in fade-in duration-200">
-      {/* ── TOP HEADER & LEGEND ── */}
-      <div className="bg-zinc-950 dark:bg-black border border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-black text-lg text-white flex items-center gap-2">
-              <LayoutGrid className="w-5 h-5 text-brand-400" />
-              <span>Interactive Visual Cabin Floorplan</span>
-            </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Top-down spatial view of {bus?.busNumber || "vehicle"}. Tap any seat to inspect passenger credentials or assign walk-ups.
-            </p>
-          </div>
+  const legend = [
+    { cls: "bg-success border-success text-white dark:text-black", Icon: CheckCircle2, label: `Boarded (${boardedCount})` },
+    { cls: "bg-primary border-primary text-primary-foreground", Icon: User, label: `Awaiting (${pendingCount})` },
+    { cls: "bg-info-soft border-info/30 text-info", Icon: GraduationCap, label: `Teacher (${effectiveTeacherCount})` },
+    { cls: "bg-card border-border text-muted-foreground", Icon: null, label: "Free" },
+  ];
 
-          {/* Real-time Legend */}
-          <div className="flex items-center gap-2.5 text-xs flex-wrap font-bold bg-zinc-900/90 p-3 rounded-2xl border border-zinc-800">
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-md bg-emerald-600 shadow-sm shadow-emerald-500/40" />
-              <span className="text-zinc-200">Boarded ({boardedCount})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-md bg-brand-600 shadow-sm shadow-brand-500/40" />
-              <span className="text-zinc-200">Awaiting ({pendingCount})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-md bg-purple-900 border border-purple-500" />
-              <span className="text-zinc-200">Faculty ({effectiveTeacherCount})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-md bg-zinc-800 border border-zinc-700" />
-              <span className="text-zinc-400">Available</span>
-            </div>
-          </div>
-        </div>
-      </div>
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Seat map"
+        description={`Bus ${bus?.busNumber || "not set"}. Tap a seat to see who sits there or to board a student.`}
+      />
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-foreground" aria-label="Seat colours">
+        {legend.map(({ cls, Icon, label }) => (
+          <li key={label} className="flex items-center gap-1.5">
+            <span aria-hidden className={cn("w-5 h-5 rounded-md border flex items-center justify-center", cls)}>
+              {Icon && <Icon className="w-3 h-3" />}
+            </span>
+            {label}
+          </li>
+        ))}
+      </ul>
 
       {/* ── STUDENTS ON THE CHART WITHOUT A SEAT ── */}
       {waiting.length > 0 && (
-        <div className="rounded-3xl border border-amber-300/60 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 space-y-3">
+        <Card className="space-y-3 border-warning/30 bg-warning-soft">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-black text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-              <Users className="w-4 h-4" /> On the chart, no seat yet ({waiting.length})
-            </h4>
+            <h2 className="text-base font-semibold text-foreground flex items-center gap-1.5 min-w-0">
+              <Users aria-hidden className="w-4 h-4 shrink-0 text-warning" />
+              <span className="truncate">No seat yet ({waiting.length})</span>
+            </h2>
             {pickedStudentId && (
-              <button type="button" onClick={() => onPickPassenger?.(null)} className="text-xs font-bold text-amber-800 dark:text-amber-300 underline">
+              <Button variant="secondary" onClick={() => onPickPassenger?.(null)}>
                 Cancel
-              </button>
+              </Button>
             )}
           </div>
-          <p className="text-xs text-amber-800/90 dark:text-amber-300/90">
+          <p className="text-sm text-muted-foreground" aria-live="polite">
             {pickedStudentId ? "Now tap a free seat to board this student there." : "Tap a student, then tap a free seat to board them."}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -246,92 +239,79 @@ export function SeatMapTab({
                 <button
                   key={p.studentId}
                   type="button"
+                  aria-pressed={picked}
                   onClick={() => onPickPassenger?.(picked ? null : p)}
-                  className={`flex items-center gap-2.5 p-2 rounded-2xl border text-left min-w-0 ${
-                    picked ? "bg-amber-500 border-amber-500 text-white" : "bg-white dark:bg-zinc-900 border-amber-200 dark:border-zinc-800"
-                  }`}
+                  className={cn(
+                    "flex items-center gap-3 p-2 min-h-14 rounded-xl border text-left min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    picked ? "bg-primary border-primary text-primary-foreground" : "bg-card border-border text-foreground hover:bg-subtle"
+                  )}
                 >
                   {p.photoUrl ? (
-                    <img src={p.photoUrl} alt="" className="w-9 h-9 rounded-xl object-cover shrink-0" />
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.photoUrl} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
                   ) : (
-                    <span className="w-9 h-9 rounded-xl bg-amber-200 dark:bg-amber-900 flex items-center justify-center text-xs font-black shrink-0">
+                    <span aria-hidden className="w-10 h-10 rounded-xl bg-subtle text-muted-foreground flex items-center justify-center text-xs font-semibold shrink-0">
                       {p.fullName.slice(0, 2).toUpperCase()}
                     </span>
                   )}
-                  <span className="min-w-0">
-                    <span className="block text-xs font-bold truncate">{p.fullName}</span>
-                    <span className={`block text-[11px] truncate ${picked ? "text-white/90" : "text-zinc-500"}`}>
-                      {[p.studentIdCode, p.boardingStopName].filter(Boolean).join(" · ") || "—"}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold truncate">{p.fullName}</span>
+                    <span className={cn("block text-xs truncate", picked ? "opacity-90" : "text-muted-foreground")}>
+                      {[p.studentIdCode, p.boardingStopName].filter(Boolean).join(" · ") || "Stop not set"}
                     </span>
                   </span>
+                  {picked && <CheckCircle2 aria-hidden className="w-5 h-5 shrink-0" />}
                 </button>
               );
             })}
           </div>
-        </div>
+        </Card>
       )}
 
-      {/* ── BUS CHASSIS COCKPIT MOCKUP ── */}
-      <div className="max-w-md mx-auto bg-black p-3 sm:p-7 rounded-[2rem] sm:rounded-[2.5rem] border-2 border-zinc-800 shadow-2xl space-y-6">
-        {/* Front Windshield & Driver Cab */}
-        <div className="relative rounded-2xl bg-zinc-900/90 border border-zinc-800 p-3.5 text-xs font-bold text-zinc-400 flex items-center justify-between shadow-inner">
-          <div className="flex items-center gap-2 text-emerald-400">
-            <span>🚪 Front Entry Door</span>
-          </div>
-          <div className="flex items-center gap-2 px-3 py-1 rounded-xl bg-amber-950/40 border border-amber-800/80 text-amber-300">
-            <span>👨‍✈️ Driver Cockpit</span>
-          </div>
+      {/* ── BUS FLOOR PLAN ── */}
+      <Card className="max-w-md mx-auto p-3 sm:p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-subtle">
+            <DoorOpen aria-hidden className="w-4 h-4" /> Front door
+          </span>
+          <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-subtle">
+            <CircleUser aria-hidden className="w-4 h-4" /> Driver
+          </span>
         </div>
 
-        {/* Center Aisle Seat Grid */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           {rows.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-500 font-mono">
-              Generating seat matrix for this vehicle...
-            </div>
+            <EmptyState icon={<LayoutGrid className="w-6 h-6" />} title="No seat layout">
+              This bus has no seats set up yet. Ask the transport office to add the layout.
+            </EmptyState>
           ) : (
             rows.map(row => (
               <div
                 key={row.rowNum}
-                className="grid gap-1.5 sm:gap-2.5 items-center"
+                className="grid gap-1.5 sm:gap-2 items-center"
                 style={{ gridTemplateColumns: `repeat(${totalGridCols}, minmax(0, 1fr))` }}
               >
-                {/* Left seats */}
                 {row.left.map((item, idx) =>
-                  item ? (
-                    renderSeatButton(item)
-                  ) : (
-                    <div key={`empty-left-${idx}`} className="w-full h-12" />
-                  )
+                  item ? renderSeatButton(item) : <div key={`empty-left-${idx}`} className="w-full h-12" />
                 )}
 
-                {/* Center Aisle Walkway OR Rear Bench Middle Seat */}
+                {/* Aisle, or the rear bench middle seat */}
                 {row.isLastRow && row.middle ? (
                   renderSeatButton(row.middle)
                 ) : (
-                  <div className="text-center text-[10px] text-zinc-700 font-mono select-none tracking-widest">
-                    ││
-                  </div>
+                  <div aria-hidden className="h-12 mx-auto w-px bg-border" />
                 )}
 
-                {/* Right seats */}
                 {row.right.map((item, idx) =>
-                  item ? (
-                    renderSeatButton(item)
-                  ) : (
-                    <div key={`empty-right-${idx}`} className="w-full h-12" />
-                  )
+                  item ? renderSeatButton(item) : <div key={`empty-right-${idx}`} className="w-full h-12" />
                 )}
               </div>
             ))
           )}
         </div>
 
-        {/* Rear Exit / Bench Indicator */}
-        <div className="text-center text-[10px] font-mono uppercase tracking-widest text-zinc-600 pt-2 border-t border-zinc-900">
-          ── Rear Passenger Cabin ──
-        </div>
-      </div>
+        <p className="text-center text-xs text-muted-foreground pt-2 border-t border-border">Back of the bus</p>
+      </Card>
     </div>
   );
 }

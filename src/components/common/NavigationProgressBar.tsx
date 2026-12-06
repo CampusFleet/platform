@@ -93,9 +93,9 @@ export function NavigationProgressBar() {
   if (!isNavigating && progress === 0) return null;
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-[99999] pointer-events-none h-[2.5px] bg-transparent">
+    <div aria-hidden className="fixed top-0 left-0 right-0 z-[99999] pointer-events-none h-0.5 bg-transparent">
       <div
-        className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 shadow-[0_0_10px_rgba(16,185,129,0.8)] transition-all duration-200 ease-out"
+        className="h-full bg-primary motion-safe:transition-all duration-200 ease-out"
         style={{
           width: `${progress}%`,
           opacity: progress === 100 ? 0 : 1,

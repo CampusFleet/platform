@@ -4,10 +4,11 @@ import React, { useEffect, useState } from "react";
 import { store } from "@/lib/client-store";
 import { Bus, VehicleStatus, Route, Trip } from "@/lib/types";
 import { parseSeatLayout, calculateBusCapacity } from "@/lib/utils";
-import { BusFront, Plus, Edit2, Trash2, ShieldAlert, CheckCircle2, Wrench, Search, MapPin, Sparkles, RefreshCw, QrCode, X } from "lucide-react";
+import { BusFront, Plus, Edit2, Trash2, Search, MapPin, QrCode, Printer } from "lucide-react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { CustomDropdown } from "@/components/common/CustomDropdown";
+import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Select, Sheet, useConfirm, useToast } from "@/components/ui";
+import { TransportAdminBusForm } from "./TransportAdminBusForm";
 
 export interface TransportAdminBusesProps {
   initialBuses?: Bus[];
@@ -29,6 +30,8 @@ export default function TransportAdminBusesView({
   const [allocatingBus, setAllocatingBus] = useState<Bus | null>(null);
   const [viewingQrBus, setViewingQrBus] = useState<Bus | null>(null);
   const [selectedRouteIdToAllocate, setSelectedRouteIdToAllocate] = useState("");
+  const toast = useToast();
+  const confirmDialog = useConfirm();
 
   const [formData, setFormData] = useState<{
     busNumber: number;
@@ -116,7 +119,7 @@ export default function TransportAdminBusesView({
   const handleCreateOrUpdateBus = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.busNumber <= 0 || !formData.registrationNo || !formData.gpsDeviceId) {
-      alert("Please fill all required fields and enter a valid vehicle number");
+      toast("Fill in all required fields and enter a valid bus number", { tone: "error" });
       return;
     }
 
@@ -128,6 +131,7 @@ export default function TransportAdminBusesView({
     if (editingBus) {
       await store.updateBus(editingBus.id, payload);
       setEditingBus(null);
+      setIsAddModalOpen(false);
     } else {
       await store.createBus(payload);
       setIsAddModalOpen(false);
@@ -173,8 +177,15 @@ export default function TransportAdminBusesView({
   };
 
   const handleDeleteBus = async (busId: number, busNumber: number) => {
-    if (confirm(`Are you sure you want to delete Bus ${busNumber}? This will unassign it from all active schedules.`)) {
+    const ok = await confirmDialog({
+      title: `Delete bus ${busNumber}?`,
+      message: "It will be unassigned from all active schedules.",
+      confirmLabel: "Delete bus",
+      destructive: true,
+    });
+    if (ok) {
       await store.deleteBus(busId);
+      toast(`Bus ${busNumber} deleted`);
     }
   };
 
@@ -182,7 +193,7 @@ export default function TransportAdminBusesView({
     e.preventDefault();
     if (!allocatingBus || !selectedRouteIdToAllocate) return;
     await store.allocateBusToRoute(allocatingBus.id, selectedRouteIdToAllocate);
-    alert(`Successfully allocated Bus ${allocatingBus.busNumber} to Route!`);
+    toast(`Bus ${allocatingBus.busNumber} allocated to the route`);
     setAllocatingBus(null);
   };
 
@@ -193,541 +204,251 @@ export default function TransportAdminBusesView({
       b.model.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const statusTone = (status: VehicleStatus): "green" | "amber" | "neutral" => (status === "ACTIVE" ? "green" : status === "MAINTENANCE" ? "amber" : "neutral");
+  const statusLabel = (status: VehicleStatus) =>
+    status === "ACTIVE" ? "Active" : status === "MAINTENANCE" ? "Maintenance" : status === "DECOMMISSIONED" ? "Decommissioned" : String(status);
+
   return (
-    <div className="space-y-6 animate-in fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-            <BusFront className="w-7 h-7 text-brand-600" />
-            Campus Bus Fleet Management
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            Production fleet administration: Add buses, configure seat layouts, allocate vehicles to campus routes & stops.
-          </p>
-        </div>
+    <div className="max-w-6xl mx-auto space-y-6">
+      <PageHeader
+        title="Bus fleet"
+        description="Add buses, set seat layouts and allocate buses to routes."
+        actions={
+          <Button onClick={handleOpenAddModal}>
+            <Plus aria-hidden className="w-4 h-4" />
+            Add bus
+          </Button>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleOpenAddModal}
-            className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-2xl flex items-center gap-2 shadow-md shadow-brand-600/20 transition-transform active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            Add New Vehicle
-          </button>
-        </div>
-      </div>
+      <Card className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <Field label="Search buses" className="w-full sm:max-w-sm">
+          <div className="relative">
+            <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Bus number, registration, model"
+              autoComplete="off"
+              className="pl-9"
+            />
+          </div>
+        </Field>
+        <p className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+          Showing {filteredBuses.length} of {buses.length} buses
+        </p>
+      </Card>
 
-      {/* Search & Filter bar */}
-      <div className="flex items-center justify-between bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
-        <div className="relative max-w-sm w-full">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search bus name, registration number..."
-            className="w-full text-xs pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none"
-          />
-        </div>
-
-        <div className="text-xs font-mono text-gray-500">
-          Showing {filteredBuses.length} of {buses.length} Fleet Vehicles
-        </div>
-      </div>
-
-      {/* Empty State Banner */}
       {buses.length === 0 && (
-        <div className="p-12 text-center bg-white dark:bg-gray-900 rounded-3xl border-2 border-dashed border-gray-200 dark:border-gray-800 space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 flex items-center justify-center mx-auto">
-            <BusFront className="w-8 h-8" />
-          </div>
-          <div>
-            <h3 className="font-black text-lg text-gray-900 dark:text-white">No Buses in Fleet</h3>
-            <p className="text-xs text-gray-500 max-w-sm mx-auto mt-1">
-              Start by adding your institution's buses to allocate them to routes, stops, and morning/evening shifts.
-            </p>
-          </div>
-          <button
-            onClick={handleOpenAddModal}
-            className="px-5 py-2.5 bg-brand-600 text-white font-bold text-xs rounded-2xl shadow-lg shadow-brand-600/20"
+        <Card>
+          <EmptyState
+            icon={<BusFront className="w-6 h-6" />}
+            title="No buses yet"
+            action={
+              <Button onClick={handleOpenAddModal}>
+                <Plus aria-hidden className="w-4 h-4" />
+                Add your first bus
+              </Button>
+            }
           >
-            + Add First Bus Vehicle
-          </button>
-        </div>
+            Add your buses so you can allocate them to routes, stops and shifts.
+          </EmptyState>
+        </Card>
       )}
 
-      {/* Bus Grid Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredBuses.map(bus => {
+      {buses.length > 0 && filteredBuses.length === 0 && (
+        <Card>
+          <EmptyState icon={<Search className="w-6 h-6" />} title="No buses match your search" action={<Button variant="secondary" onClick={() => setSearchQuery("")}>Clear search</Button>}>
+            Try a bus number, registration number or model.
+          </EmptyState>
+        </Card>
+      )}
+
+      <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filteredBuses.map((bus) => {
           // Find assigned trips and routes
-          const assignedTrips = trips.filter(t => t.busId === bus.id);
-          const assignedRouteIds = Array.from(new Set(assignedTrips.map(t => t.routeId)));
-          const assignedRoutes = routes.filter(r => assignedRouteIds.includes(r.id));
+          const assignedTrips = trips.filter((t) => t.busId === bus.id);
+          const assignedRouteIds = Array.from(new Set(assignedTrips.map((t) => t.routeId)));
+          const assignedRoutes = routes.filter((r) => assignedRouteIds.includes(r.id));
 
           return (
-            <div
-              key={bus.id}
-              className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-200 dark:border-gray-800 shadow-sm space-y-4 hover:border-brand-500/60 transition-all flex flex-col justify-between"
-            >
-              <div className="space-y-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">
-                      {bus.registrationNo}
-                    </span>
-                    <h3 className="font-bold text-base text-gray-900 dark:text-white mt-0.5">
-                      {bus.busNumber}
-                    </h3>
-                  </div>
-
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-black tracking-wide uppercase ${bus.status === "ACTIVE"
-                      ? "bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300"
-                      : "bg-yellow-100 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-300"
-                      }`}
-                  >
-                    {bus.status}
-                  </span>
-                </div>
-
-                <div className="text-xs text-gray-500">
-                  Model: <span className="font-semibold text-gray-800 dark:text-gray-200">{bus.model}</span>
-                </div>
-
-                {/* Capacity & Seat Config */}
-                <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-2xl text-xs">
-                  <div>
-                    <span className="text-xs uppercase text-gray-400 font-bold">Capacity</span>
-                    <div className="font-black text-gray-900 dark:text-white font-mono mt-0.5">
-                      {bus.capacity} Seats ({bus.seatLayout !== "NONE" ? bus.seatLayout : "Unassigned"}
-                      {bus.totalRows ? ` • ${bus.totalRows} Rows` : ""})
+            <li key={bus.id} className="min-w-0">
+              <Card className="h-full flex flex-col justify-between gap-4">
+                <div className="space-y-4 min-w-0">
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold text-foreground truncate">Bus {bus.busNumber}</h2>
+                      <p className="text-xs font-mono text-muted-foreground truncate">{bus.registrationNo}</p>
                     </div>
+                    <Badge tone={statusTone(bus.status)}>{statusLabel(bus.status)}</Badge>
                   </div>
-                  <div>
-                    <span className="text-xs uppercase text-gray-400 font-bold">GPS Device ID</span>
-                    <div className="font-bold text-gray-900 dark:text-white font-mono mt-0.5 truncate">
-                      {bus.gpsDeviceId}
-                    </div>
-                  </div>
-                </div>
 
-                {/* Assigned Corridor / Routes */}
-                <div className="p-3 bg-brand-50/60 dark:bg-brand-950/30 rounded-2xl border border-brand-100 dark:border-brand-900/40 space-y-1">
-                  <span className="text-xs font-bold uppercase text-brand-600 dark:text-brand-400 flex items-center gap-1">
-                    <MapPin className="w-3 h-3" /> Allocated Corridors ({assignedRoutes.length})
-                  </span>
-                  {assignedRoutes.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {assignedRoutes.map(r => (
-                        <span key={r.id} className="text-xs font-bold px-2 py-0.5 rounded-full bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-700">
-                          {r.name}
+                  <p className="text-sm text-muted-foreground truncate">
+                    Model: <span className="font-medium text-foreground">{bus.model || "Not set"}</span>
+                  </p>
+
+                  <dl className="grid grid-cols-2 gap-3 p-3 bg-subtle rounded-xl">
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">Capacity</dt>
+                      <dd className="text-sm font-semibold text-foreground tabular-nums">
+                        {bus.capacity} seats
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {bus.seatLayout !== "NONE" ? bus.seatLayout : "Layout not set"}
+                          {bus.totalRows ? ` · ${bus.totalRows} rows` : ""}
                         </span>
-                      ))}
+                      </dd>
                     </div>
-                  ) : (
-                    <div className="text-xs text-gray-400 italic">No routes allocated yet</div>
-                  )}
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">GPS device</dt>
+                      <dd className="text-sm font-mono text-foreground truncate">{bus.gpsDeviceId || "Not set"}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium text-foreground flex items-center gap-1">
+                      <MapPin aria-hidden className="w-3.5 h-3.5 text-primary" /> Routes ({assignedRoutes.length})
+                    </p>
+                    {assignedRoutes.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {assignedRoutes.map((r) => (
+                          <Badge key={r.id} className="max-w-full">
+                            <span className="truncate">{r.name}</span>
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">No routes allocated yet</p>
+                    )}
+                  </div>
+
+                  <dl className="text-xs space-y-1 pt-3 border-t border-border">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Insurance expiry</dt>
+                      <dd className="font-medium text-foreground">{bus.insuranceExpiry || "Not set"}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Maintenance due</dt>
+                      <dd className="font-medium text-foreground">{bus.maintenanceDueDate || "Not set"}</dd>
+                    </div>
+                  </dl>
                 </div>
 
-                {/* Compliance & Expiry */}
-                <div className="text-xs text-gray-500 space-y-1 pt-2 border-t border-gray-100 dark:border-gray-800">
-                  <div className="flex justify-between">
-                    <span>Insurance Expiry:</span>
-                    <span className="font-semibold text-gray-800 dark:text-gray-200">{bus.insuranceExpiry}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Maintenance Due:</span>
-                    <span className="font-semibold text-gray-800 dark:text-gray-200">{bus.maintenanceDueDate}</span>
-                  </div>
+                <div className="flex items-center gap-2 pt-3 border-t border-border">
+                  <Button variant="secondary" className="flex-1" onClick={() => setViewingQrBus(bus)}>
+                    <QrCode aria-hidden className="w-4 h-4" />
+                    QR
+                  </Button>
+                  <Button variant="secondary" className="flex-1" onClick={() => setAllocatingBus(bus)}>
+                    <MapPin aria-hidden className="w-4 h-4" />
+                    Allocate
+                  </Button>
+                  <IconButton label={`Edit bus ${bus.busNumber}`} icon={<Edit2 className="w-4 h-4" />} variant="secondary" onClick={() => handleEditClick(bus)} />
+                  <IconButton
+                    label={`Delete bus ${bus.busNumber}`}
+                    icon={<Trash2 className="w-4 h-4" />}
+                    variant="secondary"
+                    className="text-danger hover:bg-danger-soft"
+                    onClick={() => handleDeleteBus(bus.id, bus.busNumber)}
+                  />
                 </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
-                <button
-                  onClick={() => setViewingQrBus(bus)}
-                  className="flex-1 py-2 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/40 dark:hover:bg-brand-900/60 text-brand-600 dark:text-brand-400 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5"
-                  title="Print Boarding QR Code"
-                >
-                  <QrCode className="w-3.5 h-3.5" />
-                  QR
-                </button>
-
-                <button
-                  onClick={() => setAllocatingBus(bus)}
-                  className="flex-1 py-2 bg-gray-100 hover:bg-brand-50 dark:bg-gray-800 dark:hover:bg-brand-950/60 text-brand-600 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  Allocate Route
-                </button>
-
-                <button
-                  onClick={() => handleEditClick(bus)}
-                  className="p-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl"
-                  title="Edit Bus"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-
-                <button
-                  onClick={() => handleDeleteBus(bus.id, bus.busNumber)}
-                  className="p-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-600 rounded-xl"
-                  title="Delete Bus"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+              </Card>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      {/* Add / Edit Bus Modal */}
-      {(isAddModalOpen || editingBus) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <form
-            onSubmit={handleCreateOrUpdateBus}
-            className="w-full max-w-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 space-y-4 text-gray-900 dark:text-white shadow-2xl"
-          >
-            <h3 className="font-black text-lg">
-              {editingBus ? `Edit Bus ${editingBus.busNumber}` : "Add New Fleet Bus"}
-            </h3>
+      <TransportAdminBusForm
+        open={Boolean(isAddModalOpen || editingBus)}
+        editingBus={editingBus}
+        formData={formData}
+        setFormData={setFormData}
+        rowsCount={rowsCount}
+        leftColsCount={leftColsCount}
+        rightColsCount={rightColsCount}
+        hasRearBench={hasRearBench}
+        updateLayoutAndCapacity={updateLayoutAndCapacity}
+        onSubmit={handleCreateOrUpdateBus}
+        onCancel={() => {
+          setIsAddModalOpen(false);
+          setEditingBus(null);
+        }}
+      />
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-bold uppercase tracking-wider text-gray-400">Bus Number *</label>
-                <input
-                  type="number"
-                  required
-                  placeholder="e.g. 44"
-                  value={formData.busNumber > 0 ? formData.busNumber : ""}
-                  onChange={e => setFormData({ ...formData, busNumber: e.target.value ? Number(e.target.value) : -1 })}
-                  className="w-full p-2.5 mt-1 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none font-bold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold uppercase tracking-wider text-gray-400">Registration Number</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="DL-01-AX-4821"
-                    value={formData.registrationNo}
-                    onChange={e => setFormData({ ...formData, registrationNo: e.target.value })}
-                    className="w-full p-2.5 mt-1 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold uppercase tracking-wider text-gray-400">GPS Device IMEI / ID</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="GPS-TRK-901"
-                    value={formData.gpsDeviceId}
-                    onChange={e => setFormData({ ...formData, gpsDeviceId: e.target.value })}
-                    className="w-full p-2.5 mt-1 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Dynamic N x M Gangway Configuration & Chassis Rows */}
-              <div className="p-3.5 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-200 dark:border-gray-700/60 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="font-black text-xs uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-brand-500" />
-                    Chassis Length & Seating Grid (N x M)
-                  </label>
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">
-                    {leftColsCount}x{rightColsCount} ({rowsCount} Rows)
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="font-bold text-xs uppercase text-gray-400">Total Rows</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={35}
-                      value={rowsCount}
-                      onChange={e => {
-                        const val = Math.max(1, parseInt(e.target.value) || 1);
-                        updateLayoutAndCapacity(val, leftColsCount, rightColsCount, hasRearBench);
-                      }}
-                      className="w-full p-2 mt-1 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-bold text-center outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-xs uppercase text-gray-400">Left Column (N)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={4}
-                      value={leftColsCount}
-                      onChange={e => {
-                        const val = Math.max(1, parseInt(e.target.value) || 1);
-                        updateLayoutAndCapacity(rowsCount, val, rightColsCount, hasRearBench);
-                      }}
-                      className="w-full p-2 mt-1 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-bold text-center outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-xs uppercase text-gray-400">Right Column (M)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={4}
-                      value={rightColsCount}
-                      onChange={e => {
-                        const val = Math.max(1, parseInt(e.target.value) || 1);
-                        updateLayoutAndCapacity(rowsCount, leftColsCount, val, hasRearBench);
-                      }}
-                      className="w-full p-2 mt-1 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-bold text-center outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Common Presets */}
-                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                  <span className="text-xs font-bold text-gray-400 uppercase">Presets:</span>
-                  {[
-                    { label: "2x2 Standard", l: 2, r: 2 },
-                    { label: "3x2 High Cap", l: 3, r: 2 },
-                    { label: "2x3 High Cap", l: 2, r: 3 },
-                    { label: "1x2 Shuttle", l: 1, r: 2 },
-                    { label: "3x3 Wide-body", l: 3, r: 3 },
-                  ].map(preset => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => updateLayoutAndCapacity(rowsCount, preset.l, preset.r, hasRearBench)}
-                      className={`px-2 py-0.5 rounded-lg text-xs font-bold transition-all ${leftColsCount === preset.l && rightColsCount === preset.r
-                        ? "bg-brand-600 text-white"
-                        : "bg-gray-200/70 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300"
-                        }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Rear bench middle seat checkbox */}
-                <label className="flex items-center gap-2 pt-1 text-xs cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={hasRearBench}
-                    onChange={e => updateLayoutAndCapacity(rowsCount, leftColsCount, rightColsCount, e.target.checked)}
-                    className="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-gray-300"
-                  />
-                  <span className="text-gray-700 dark:text-gray-300 font-medium text-xs">
-                    Continuous Rear Bench (+1 center middle seat across gangway in back row)
-                  </span>
-                </label>
-
-                {/* Live Computed Capacity Banner with optional override */}
-                <div className="p-2.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900/50 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-brand-900 dark:text-brand-300">
-                      Total Physical Capacity:
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={120}
-                      value={formData.capacity}
-                      onChange={e => setFormData({ ...formData, capacity: parseInt(e.target.value) || 0 })}
-                      className="ml-2 w-16 p-1 text-center font-mono font-black text-xs text-brand-700 dark:text-brand-300 bg-white dark:bg-gray-800 rounded-lg border border-brand-200 dark:border-brand-800"
-                    />
-                    <span className="ml-1 text-xs text-brand-700 dark:text-brand-300 font-bold">Seats</span>
-                  </div>
-                  <span className="text-xs text-brand-700/80 dark:text-brand-400/80 font-medium">
-                    {rowsCount} rows × {leftColsCount + rightColsCount} cols {hasRearBench && rowsCount > 1 ? "+ 1 rear seat" : ""}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold uppercase tracking-wider text-gray-400">Bus Model / Make</label>
-                <input
-                  type="text"
-                  value={formData.model}
-                  onChange={e => setFormData({ ...formData, model: e.target.value })}
-                  className="w-full p-2.5 mt-1 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold uppercase tracking-wider text-gray-400">Insurance Expiry</label>
-                  <input
-                    type="date"
-                    value={formData.insuranceExpiry}
-                    onChange={e => setFormData({ ...formData, insuranceExpiry: e.target.value })}
-                    className="w-full p-2.5 mt-1 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold uppercase tracking-wider text-gray-400">Vehicle Status</label>
-                  <CustomDropdown
-                    value={formData.status}
-                    onChange={val => setFormData({ ...formData, status: val as VehicleStatus })}
-                    options={[
-                      { value: "ACTIVE", label: "ACTIVE (Operational)" },
-                      { value: "MAINTENANCE", label: "MAINTENANCE (Workshop)" },
-                      { value: "DECOMMISSIONED", label: "DECOMMISSIONED" },
-                    ]}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsAddModalOpen(false);
-                  setEditingBus(null);
-                }}
-                className="flex-1 py-2.5 bg-gray-100 dark:bg-gray-800 text-xs font-bold rounded-xl"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-md"
-              >
-                {editingBus ? "Save Changes" : "Create Fleet Bus"}
-              </button>
-            </div>
+      <Sheet
+        open={allocatingBus != null}
+        onClose={() => setAllocatingBus(null)}
+        title="Allocate bus to a route"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAllocatingBus(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="allocate-bus-route-form" disabled={!selectedRouteIdToAllocate}>
+              Allocate
+            </Button>
+          </div>
+        }
+      >
+        {allocatingBus && (
+          <form id="allocate-bus-route-form" onSubmit={handleAllocateRoute} className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Bus {allocatingBus.busNumber} ({allocatingBus.registrationNo})
+            </p>
+            <Field label="Route">
+              <Select value={selectedRouteIdToAllocate} onChange={(e) => setSelectedRouteIdToAllocate(e.target.value)}>
+                <option value="">Choose a route</option>
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.stops.length} stops
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </form>
-        </div>
-      )}
+        )}
+      </Sheet>
 
-      {/* Allocate Bus to Route Modal */}
-      {allocatingBus && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <form
-            onSubmit={handleAllocateRoute}
-            className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 space-y-4 text-gray-900 dark:text-white shadow-2xl"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center">
-                <MapPin className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-black text-base">Allocate Vehicle to Corridor</h3>
-                <p className="text-xs text-gray-500">{allocatingBus.busNumber} ({allocatingBus.registrationNo})</p>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <label className="font-bold uppercase tracking-wider text-gray-400">Select Transit Corridor / Route</label>
-              <CustomDropdown
-                value={selectedRouteIdToAllocate}
-                onChange={val => setSelectedRouteIdToAllocate(val)}
-                placeholder="-- Choose Campus Route --"
-                options={[
-                  { value: "", label: "-- Choose Campus Route --" },
-                  ...routes.map(r => ({
-                    value: r.id,
-                    label: `${r.name} • ${r.stops.length} Stops`,
-                  })),
-                ]}
+      <Sheet open={viewingQrBus != null} onClose={() => setViewingQrBus(null)} title="Bus boarding QR" className="sm:max-w-sm">
+        {viewingQrBus && (
+          <div className="text-center space-y-5">
+            <div className="bg-white p-4 rounded-2xl inline-block border border-border">
+              <QRCodeSVG
+                value={JSON.stringify({ type: "BUS_QR", busId: viewingQrBus.id })}
+                size={200}
+                bgColor="#ffffff"
+                fgColor="#000000"
+                level="H"
+                title={`Bus ${viewingQrBus.busNumber} boarding QR code`}
               />
             </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setAllocatingBus(null)}
-                className="flex-1 py-2.5 bg-gray-100 dark:bg-gray-800 text-xs font-bold rounded-xl"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!selectedRouteIdToAllocate}
-                className="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl"
-              >
-                Confirm Allocation
-              </button>
+            <div>
+              <p className="text-2xl font-bold text-foreground tabular-nums">Bus {viewingQrBus.busNumber}</p>
+              <p className="text-sm font-mono text-muted-foreground mt-1">{viewingQrBus.registrationNo}</p>
+              <p className="text-sm text-muted-foreground mt-3">
+                Print this QR code and stick it on the bus door. Students scan it with the CampusFleet app to mark attendance.
+              </p>
             </div>
-          </form>
-        </div>
-      )}
-
-      {/* View Bus QR Modal */}
-      {viewingQrBus && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
-            <div className="flex justify-between items-center p-5 border-b border-gray-100 dark:border-gray-800">
-              <h3 className="font-black text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                <QrCode className="w-5 h-5 text-brand-500" />
-                Bus Boarding QR
-              </h3>
-              <button
-                onClick={() => setViewingQrBus(null)}
-                className="p-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-full transition-colors text-gray-500"
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <Button variant="secondary" className="flex-1" onClick={() => setViewingQrBus(null)}>
+                  Close
+                </Button>
+                <Button className="flex-1" onClick={() => window.print()}>
+                  <Printer aria-hidden className="w-4 h-4" />
+                  Print bus QR
+                </Button>
+              </div>
+              <Link
+                href={`/transport-admin/buses/${viewingQrBus.id}/seat-qrs`}
+                className="inline-flex items-center justify-center h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-6 text-center space-y-6">
-              <div className="bg-white p-4 rounded-3xl inline-block shadow-md border border-gray-100">
-                <QRCodeSVG
-                  value={JSON.stringify({ type: "BUS_QR", busId: viewingQrBus.id })}
-                  size={200}
-                  bgColor="#ffffff"
-                  fgColor="#000000"
-                  level="H"
-                />
-              </div>
-
-              <div>
-                <h4 className="font-black text-xl text-gray-900 dark:text-white">
-                  {viewingQrBus.busNumber}
-                </h4>
-                <p className="text-sm font-mono text-gray-500 mt-1">
-                  {viewingQrBus.registrationNo}
-                </p>
-                <p className="text-xs text-gray-400 mt-4 max-w-xs mx-auto">
-                  Print this QR code and paste it on the bus door. Students will scan this with their CampusFleet app to securely mark their attendance.
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-3 pt-2">
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setViewingQrBus(null)}
-                    className="flex-1 py-3 text-sm font-bold bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-2xl transition-all"
-                  >
-                    Close
-                  </button>
-                  <button
-                    onClick={() => window.print()}
-                    className="flex-1 py-3 text-sm font-bold bg-brand-600 hover:bg-brand-500 text-white rounded-2xl transition-all shadow-md shadow-brand-600/20"
-                  >
-                    Print Bus QR
-                  </button>
-                </div>
-                <Link
-                  href={`/transport-admin/buses/${viewingQrBus.id}/seat-qrs`}
-                  className="w-full py-3 text-sm font-bold bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/30 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 rounded-2xl transition-all shadow-sm text-center"
-                >
-                  Print Seat QRs ({viewingQrBus.capacity} Seats)
-                </Link>
-              </div>
+                Print seat QR codes ({viewingQrBus.capacity} seats)
+              </Link>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Sheet>
     </div>
   );
 }

@@ -15,6 +15,14 @@ const SIZES = {
   lg: "h-14 px-5 text-base rounded-2xl",
 } as const;
 
+/** Classes of a Button, for elements that must stay links or labels (see LinkButton). */
+export function buttonClasses({ variant = "primary", size = "md", block, className }: { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES; block?: boolean; className?: string } = {}) {
+  return cn(BASE, VARIANTS[variant], SIZES[size], block && "w-full", className);
+}
+
+const BASE =
+  "inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap select-none transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none aria-disabled:opacity-50 aria-disabled:pointer-events-none min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: keyof typeof VARIANTS;
   size?: keyof typeof SIZES;
@@ -33,13 +41,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap select-none transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        VARIANTS[variant],
-        SIZES[size],
-        block && "w-full",
-        className
-      )}
+      className={buttonClasses({ variant, size, block, className })}
       {...rest}
     >
       {loading && <span aria-hidden className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" />}

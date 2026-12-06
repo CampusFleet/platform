@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Armchair, Users } from "lucide-react";
-import { Button, Card, CardHeader, Field, Segmented, Select } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, Field, Segmented, Select, Skeleton } from "@/components/ui";
 
 /**
  * Settings → seat preferences. The boarding chart assigns every seat; these preferences (row,
@@ -104,12 +104,17 @@ export function SeatPreferencesSettings() {
     <Card>
       <CardHeader icon={<Armchair className="w-5 h-5" />} title="Seat preferences" subtitle="Your seat is assigned by the boarding chart. It uses these when it can." />
       {!loaded ? (
-        <div className="h-24 rounded-xl bg-gray-100 dark:bg-zinc-900 animate-pulse" />
+        <div className="space-y-3" aria-busy="true">
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+          <Skeleton className="h-11 w-40" />
+        </div>
       ) : (
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Row</p>
+            <p className="text-xs font-medium text-foreground">Row</p>
             <Segmented
+              label="Row"
               value={row}
               onChange={(v) => setRow(v as Row)}
               options={[
@@ -121,8 +126,9 @@ export function SeatPreferencesSettings() {
             />
           </div>
           <div className="space-y-1.5">
-            <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Seat</p>
+            <p className="text-xs font-medium text-foreground">Seat</p>
             <Segmented
+              label="Seat"
               value={pos}
               onChange={(v) => setPos(v as Pos)}
               options={[
@@ -132,57 +138,78 @@ export function SeatPreferencesSettings() {
               ]}
             />
           </div>
-          {msg && <p className={`text-xs font-semibold ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`}>{msg.text}</p>}
-          <Button size="sm" onClick={save} loading={saving}>Save preferences</Button>
+          {msg && <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert>}
+          <Button onClick={save} loading={saving}>
+            Save preferences
+          </Button>
 
-          <div className="pt-4 border-t border-gray-100 dark:border-zinc-900 space-y-3">
-            <p className="text-sm font-black flex items-center gap-2"><Users className="w-4 h-4" /> Seat partner</p>
+          <section className="pt-4 border-t border-border space-y-3" aria-labelledby="seat-partner">
+            <h3 id="seat-partner" className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Users aria-hidden className="w-4 h-4" /> Seat partner
+            </h3>
             {active ? (
-              <div className="flex items-center justify-between gap-3 min-w-0">
-                <p className="text-sm min-w-0 truncate">You sit with <strong>{otherName(active)}</strong>.</p>
-                <Button size="sm" variant="secondary" loading={busy === "UNLINK_PARTNER"} onClick={() => partnerAction("UNLINK_PARTNER", { requestId: active.id })}>Remove</Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <p className="text-sm text-foreground min-w-0 truncate">
+                  You sit with <strong className="font-semibold">{otherName(active)}</strong>.
+                </p>
+                <Button variant="secondary" loading={busy === "UNLINK_PARTNER"} onClick={() => partnerAction("UNLINK_PARTNER", { requestId: active.id })}>
+                  Remove
+                </Button>
               </div>
             ) : (
               <>
                 {incoming.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between gap-2 min-w-0 p-3 rounded-xl bg-brand-50 dark:bg-brand-950/40">
-                    <p className="text-sm min-w-0 truncate"><strong>{r.sender_name || "A classmate"}</strong> wants to sit with you.</p>
-                    <div className="flex gap-1.5 shrink-0">
-                      <Button size="sm" variant="success" loading={busy === "ACCEPT_REQUEST"} onClick={() => partnerAction("ACCEPT_REQUEST", { requestId: r.id })}>Accept</Button>
-                      <Button size="sm" variant="ghost" loading={busy === "DECLINE_REQUEST"} onClick={() => partnerAction("DECLINE_REQUEST", { requestId: r.id })}>Decline</Button>
+                  <div key={r.id} className="space-y-2 p-3 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-border min-w-0">
+                    <p className="text-sm text-foreground min-w-0">
+                      <strong className="font-semibold">{r.sender_name || "A classmate"}</strong> wants to sit with you.
+                    </p>
+                    <div className="flex gap-2">
+                      <Button loading={busy === "ACCEPT_REQUEST"} onClick={() => partnerAction("ACCEPT_REQUEST", { requestId: r.id })}>
+                        Accept
+                      </Button>
+                      <Button variant="ghost" loading={busy === "DECLINE_REQUEST"} onClick={() => partnerAction("DECLINE_REQUEST", { requestId: r.id })}>
+                        Decline
+                      </Button>
                     </div>
                   </div>
                 ))}
                 {outgoing.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between gap-2 min-w-0">
-                    <p className="text-sm min-w-0 truncate">Waiting for <strong>{r.receiver_name || "your classmate"}</strong> to accept.</p>
-                    <Button size="sm" variant="ghost" loading={busy === "CANCEL_REQUEST"} onClick={() => partnerAction("CANCEL_REQUEST", { requestId: r.id })}>Cancel</Button>
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <p className="text-sm text-foreground min-w-0 truncate">
+                      Waiting for <strong className="font-semibold">{r.receiver_name || "your classmate"}</strong> to accept.
+                    </p>
+                    <Button variant="ghost" loading={busy === "CANCEL_REQUEST"} onClick={() => partnerAction("CANCEL_REQUEST", { requestId: r.id })}>
+                      Cancel
+                    </Button>
                   </div>
                 ))}
-                {outgoing.length === 0 && (
-                  classmates.length === 0 ? (
-                    <p className="text-xs text-gray-500">No other students ride your bus yet.</p>
+                {outgoing.length === 0 &&
+                  (classmates.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No other students ride your bus yet.</p>
                   ) : (
-                    <div className="flex items-end gap-2">
+                    <div className="flex items-end gap-2 min-w-0">
                       <Field label="Choose someone on your bus" className="flex-1 min-w-0">
                         <Select value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
                           <option value="">Select a classmate</option>
                           {classmates.map((c) => (
-                            <option key={c.id} value={c.id}>{c.className ? `${c.name} · ${c.className}` : c.name}</option>
+                            <option key={c.id} value={c.id}>
+                              {c.className ? `${c.name} · ${c.className}` : c.name}
+                            </option>
                           ))}
                         </Select>
                       </Field>
-                      <Button size="md" disabled={!partnerId} loading={busy === "SEND_REQUEST"} onClick={() => partnerAction("SEND_REQUEST", { receiverId: partnerId })}>
+                      <Button disabled={!partnerId} loading={busy === "SEND_REQUEST"} onClick={() => partnerAction("SEND_REQUEST", { receiverId: partnerId })}>
                         Invite
                       </Button>
                     </div>
-                  )
-                )}
+                  ))}
               </>
             )}
-            {partnerMsg && <p className={`text-xs font-semibold ${partnerMsg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`}>{partnerMsg.text}</p>}
-            <p className="text-[11px] text-gray-500">Only students on your bus are listed. You are seated together from the next boarding chart, if two seats side by side are free.</p>
-          </div>
+            {partnerMsg && <Alert tone={partnerMsg.ok ? "success" : "danger"}>{partnerMsg.text}</Alert>}
+            <p className="text-xs text-muted-foreground">
+              Only students on your bus are listed. You are seated together from the next boarding chart, if two seats side by side are free.
+            </p>
+          </section>
         </div>
       )}
     </Card>

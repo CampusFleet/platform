@@ -5,8 +5,8 @@ import type { BusSecurityIncident } from "@/lib/types";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Autonomous Transit Security Center | Transport Manager",
-  description: "Real-time threat monitoring, unauthorized intruder interception, and autonomous biometric gate forensics.",
+  title: "Security | Transport Manager",
+  description: "Boarding alerts from cameras and Face ID, with evidence and actions.",
 };
 
 export const dynamic = "force-dynamic";

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { store } from "@/lib/client-store";
+import { useToast } from "@/components/ui";
 import { Route, Stop, Bus, Campus, Trip, Student, RestZone } from "@/lib/types";
 
 interface RoutesContextValue {
@@ -78,10 +79,11 @@ export function RoutesProvider({
     return unsub;
   }, [selectedRouteId]);
 
+  const toast = useToast();
   const showToast = (msg: string) => {
-    if (typeof window !== "undefined") {
-      alert(msg); // Placeholder for a proper toast if needed
-    }
+    // Errors in this module start with "Error", "Failed" or "Please"; everything else is a result.
+    const isError = /^(error|failed|please|could not|cannot)/i.test(msg.replace(/^[^A-Za-z]+/, ""));
+    toast(msg.replace(/^✓\s*/, ""), { tone: isError ? "error" : "success" });
   };
 
   return (

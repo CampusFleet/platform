@@ -9,6 +9,7 @@ import {
   Star,
   Copy,
   Trash2,
+  Pencil,
 } from "lucide-react";
 
 export const EMOJI_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -23,6 +24,7 @@ interface MessageActionsMenuProps {
   onPin?: () => void;
   onStar?: () => void;
   onCopy: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
   isMe?: boolean;
 }
@@ -37,6 +39,7 @@ export function MessageActionsMenu({
   onPin,
   onStar,
   onCopy,
+  onEdit,
   onDelete,
   isMe = false,
 }: MessageActionsMenuProps) {
@@ -55,8 +58,14 @@ export function MessageActionsMenu({
       }
     };
 
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+
     if (isOpen) {
       document.addEventListener("mousedown", handleOutsideClick);
+      document.addEventListener("keydown", handleKey);
+      requestAnimationFrame(() => menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus());
 
       // Measure layout on next frame to prevent overflow
       requestAnimationFrame(() => {
@@ -81,125 +90,74 @@ export function MessageActionsMenu({
         }
       });
     }
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
+  // Actions without a handler are hidden: they would only close the menu.
+  const items: { key: string; label: string; Icon: typeof Copy; run?: () => void; danger?: boolean }[] = [
+    { key: "reply", label: "Reply", Icon: CornerUpLeft, run: onReply },
+    { key: "forward", label: "Forward", Icon: Share2, run: onForward },
+    { key: "select", label: "Select", Icon: CheckSquare, run: onSelect },
+    { key: "pin", label: "Pin message", Icon: Pin, run: onPin },
+    { key: "star", label: "Star message", Icon: Star, run: onStar },
+    { key: "copy", label: "Copy text", Icon: Copy, run: onCopy },
+    { key: "edit", label: "Edit", Icon: Pencil, run: onEdit },
+    { key: "delete", label: isMe ? "Delete" : "Delete for me", Icon: Trash2, run: onDelete, danger: true },
+  ];
+
   return (
     <div
       ref={menuRef}
-      className={`absolute ${
-        alignRight ? "right-0" : "left-0"
-      } ${
+      role="menu"
+      aria-label="Message actions"
+      className={`absolute ${alignRight ? "right-0" : "left-0"} ${
         openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
-      } z-50 w-52 bg-white dark:bg-gray-950 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 p-1.5 animate-in fade-in zoom-in-95 duration-100 text-left select-none`}
+      } z-50 w-60 max-w-[calc(100vw-2rem)] bg-card rounded-2xl shadow-lg border border-border p-1.5 text-left select-none`}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Top Emoji Quick Reaction Bar (Matching Screenshot 5) */}
-      <div className="flex items-center justify-between px-2 py-1.5 pb-2 mb-1 border-b border-gray-100 dark:border-gray-800">
+      <div className="grid grid-cols-6 gap-0.5 pb-1.5 mb-1 border-b border-border" role="group" aria-label="Reactions">
         {EMOJI_REACTIONS.map((emoji) => (
           <button
             key={emoji}
             type="button"
+            role="menuitem"
+            aria-label={`React ${emoji}`}
             onClick={() => {
               onReact(emoji);
               onClose();
             }}
-            className="text-base hover:scale-125 transition-transform p-0.5 cursor-pointer"
+            className="h-11 rounded-xl text-lg hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {emoji}
           </button>
         ))}
       </div>
 
-      {/* Menu Actions */}
       <div className="space-y-0.5">
-        <button
-          type="button"
-          onClick={() => {
-            onReply();
-            onClose();
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-        >
-          <CornerUpLeft className="w-3.5 h-3.5 text-gray-500" />
-          <span>Reply</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onForward?.();
-            onClose();
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-        >
-          <Share2 className="w-3.5 h-3.5 text-gray-500" />
-          <span>Forward</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onSelect?.();
-            onClose();
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-        >
-          <CheckSquare className="w-3.5 h-3.5 text-gray-500" />
-          <span>Select</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onPin?.();
-            onClose();
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-        >
-          <Pin className="w-3.5 h-3.5 text-gray-500" />
-          <span>Pin message</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onStar?.();
-            onClose();
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-        >
-          <Star className="w-3.5 h-3.5 text-gray-500" />
-          <span>Star message</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onCopy();
-            onClose();
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-        >
-          <Copy className="w-3.5 h-3.5 text-gray-500" />
-          <span>Copy</span>
-        </button>
-
-        {onDelete && (
-          <button
-            type="button"
-            onClick={() => {
-              onDelete();
-              onClose();
-            }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{isMe ? "Delete" : "Delete for me"}</span>
-          </button>
-        )}
+        {items
+          .filter((it) => it.run)
+          .map((it) => (
+            <button
+              key={it.key}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                it.run?.();
+                onClose();
+              }}
+              className={`w-full flex items-center gap-3 h-11 px-3 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                it.danger ? "text-danger hover:bg-danger-soft" : "text-foreground hover:bg-subtle"
+              }`}
+            >
+              <it.Icon aria-hidden className={`w-4 h-4 ${it.danger ? "" : "text-muted-foreground"}`} />
+              <span>{it.label}</span>
+            </button>
+          ))}
       </div>
     </div>
   );

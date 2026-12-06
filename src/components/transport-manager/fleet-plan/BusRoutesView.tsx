@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { BusFront, MapPinned, Route as RouteIcon, Users } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Field, Select, Sheet } from "@/components/ui";
+import { Alert, Badge, Button, EmptyState, Field, Select, Sheet } from "@/components/ui";
 import type { FleetPlan, PlanBus } from "@/lib/manager/fleet-plan";
 import { NotReady, Notice, PageHead, Stat, Toolbar, useFleetPlan } from "./shared";
 
@@ -40,7 +40,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-0 py-2 space-y-4">
+    <div className="max-w-5xl mx-auto py-2 space-y-4">
       <PageHead title="Bus routes" subtitle="Which route each bus runs. The daily plan creates every run from this.">
         <Stat label="Buses in service" value={active.length} />
         <Stat label="On a route" value={plan.buses.filter((b) => b.routeId).length} />
@@ -50,16 +50,15 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
       <Notice notice={notice} onClose={() => setNotice(null)} />
 
       {uncovered.length > 0 && (
-        <Card className="border-amber-200 dark:border-amber-900">
-          <div className="text-sm font-black text-amber-800 dark:text-amber-300 mb-2">Routes with riders but no bus</div>
-          <ul className="flex flex-wrap gap-2">
+        <Alert tone="warning" title="Routes with riders but no bus">
+          <ul className="mt-2 flex flex-wrap gap-2">
             {uncovered.map((r) => (
               <li key={r.id}>
                 <Badge tone="amber">{r.name} · {r.riders} riders</Badge>
               </li>
             ))}
           </ul>
-        </Card>
+        </Alert>
       )}
 
       <Toolbar<Filter>
@@ -88,12 +87,12 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
                 <button
                   type="button"
                   onClick={() => open(b)}
-                  className="w-full text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-400 transition-colors min-w-0"
+                  className="w-full text-left p-4 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="min-w-0">
-                      <div className="text-base font-black">Bus {b.number}</div>
-                      <div className="text-xs text-gray-500 truncate">
+                      <div className="text-base font-semibold text-foreground">Bus {b.number}</div>
+                      <div className="text-xs text-muted-foreground truncate">
                         {b.registrationNo || "Registration not set"}{b.capacity ? ` · ${b.capacity} seats` : ""}
                       </div>
                     </div>
@@ -106,11 +105,11 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
                     )}
                   </div>
                   <div className="mt-3 flex items-center gap-2 text-sm min-w-0">
-                    <RouteIcon className="w-4 h-4 shrink-0 text-brand-600" />
-                    <span className="truncate font-semibold">{route || "Not assigned"}</span>
+                    <RouteIcon aria-hidden className="w-4 h-4 shrink-0 text-primary" />
+                    <span className="truncate font-semibold text-foreground min-w-0">{route || "Not assigned"}</span>
                     {r && (
-                      <span className="ml-auto text-xs text-gray-500 shrink-0 flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5" /> {r.riders}/{seatsOn(r.id)}
+                      <span className="ml-auto text-xs text-muted-foreground shrink-0 flex items-center gap-1">
+                        <Users aria-hidden className="w-3.5 h-3.5" /> {r.riders}/{seatsOn(r.id)}<span className="sr-only"> riders per seats</span>
                       </span>
                     )}
                   </div>
@@ -157,8 +156,8 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
                 ))}
               </Select>
             </Field>
-            <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-900 text-xs text-gray-600 dark:text-gray-300 space-y-1">
-              <p className="flex gap-2"><MapPinned className="w-4 h-4 shrink-0" />The change applies from the next daily plan (00:05 IST).</p>
+            <div className="p-3 rounded-xl bg-subtle text-sm text-muted-foreground space-y-1">
+              <p className="flex gap-2"><MapPinned aria-hidden className="w-4 h-4 shrink-0 mt-0.5" />The change applies from the next daily plan (00:05 IST).</p>
               {editing.today.length > 0 && (
                 <p>
                   Today this bus has {editing.today.length} run{editing.today.length === 1 ? "" : "s"} with riders booked. They stay as they are; change them on

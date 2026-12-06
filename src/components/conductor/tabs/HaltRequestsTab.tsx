@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Hand, MapPin, Phone, X } from "lucide-react";
 import { useConductorContext } from "../ConductorContext";
-import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui";
+import { linkButton } from "../crewStyles";
 import { calculateDistanceKm } from "@/lib/utils";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 
@@ -69,86 +70,101 @@ export default function HaltRequestsTab() {
       showToast(status === "APPROVED" ? "The student was told the bus will wait." : status === "REJECTED" ? "The student was told the bus cannot wait." : "Request closed.");
       await refreshLiveState();
     } catch (e) {
-      showToast((e as Error).message);
+      showToast((e as Error).message, "error");
     } finally {
       setBusy(null);
     }
   };
 
   if (!activeTrip) {
-    return <EmptyState className="mt-10" icon={<Hand className="w-6 h-6" />} title="No trip right now" />;
+    return (
+      <EmptyState className="mt-10" icon={<Hand className="w-6 h-6" />} title="No trip right now">
+        Wait requests appear here once you have a trip for today.
+      </EmptyState>
+    );
   }
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader
-          icon={<Hand className="w-5 h-5" />}
-          title="Wait requests"
-          subtitle="Students who asked the bus to wait for them"
-          action={pendingCount > 0 ? <Badge tone="amber" dot>{pendingCount} waiting</Badge> : <Badge tone="green">None</Badge>}
-        />
-        {requests.length === 0 && <p className="text-sm text-gray-500">No requests on this run.</p>}
+      <PageHeader
+        title="Wait requests"
+        description="Students who asked the bus to wait for them"
+        actions={pendingCount > 0 ? <Badge tone="amber" dot>{pendingCount} waiting</Badge> : <Badge tone="green">None waiting</Badge>}
+      />
+      {requests.length === 0 ? (
+        <Card>
+          <EmptyState icon={<Hand className="w-6 h-6" />} title="No requests on this run">
+            You will hear a chime when a student asks the bus to wait.
+          </EmptyState>
+        </Card>
+      ) : (
         <ul className="space-y-2">
           {requests.map((r) => {
             const phone = duty?.manifest.find((p) => p.studentId === r.studentId)?.phone || null;
             const km = bus && Number.isFinite(r.latitude) ? calculateDistanceKm(bus.latitude, bus.longitude, r.latitude, r.longitude) : null;
             const left = r.status === "APPROVED" ? Math.max(0, HOLD_SECONDS - Math.round((now - new Date(r.updatedAt).getTime()) / 1000)) : null;
+            const tone = r.status === "PENDING" ? "amber" : r.status === "APPROVED" ? "green" : r.status === "REJECTED" ? "red" : "neutral";
             return (
-              <li key={r.studentId} className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 flex items-start gap-3 min-w-0">
-                {r.studentPhoto ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={getSafePhotoUrl(r.studentPhoto)} alt="" className="w-11 h-11 rounded-xl object-cover shrink-0" />
-                ) : (
-                  <div className="w-11 h-11 rounded-xl bg-gray-100 dark:bg-zinc-900 shrink-0" />
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <p className="text-sm font-black truncate">{r.studentName}</p>
-                    <Badge tone={r.status === "PENDING" ? "amber" : r.status === "APPROVED" ? "green" : r.status === "REJECTED" ? "red" : "neutral"}>{r.status.toLowerCase()}</Badge>
+              <li key={r.studentId} className="p-3 rounded-2xl bg-card border border-border shadow-sm space-y-3 min-w-0">
+                <div className="flex items-start gap-3 min-w-0">
+                  {r.studentPhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={getSafePhotoUrl(r.studentPhoto)} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
+                  ) : (
+                    <div aria-hidden className="w-12 h-12 rounded-xl bg-subtle shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <p className="text-base font-semibold truncate">{r.studentName}</p>
+                      <Badge tone={tone} className="shrink-0">{r.status.charAt(0) + r.status.slice(1).toLowerCase()}</Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="tabular-nums">Asked {new Date(r.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+                      {km != null && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin aria-hidden className="w-4 h-4" /> {km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`} from the bus
+                        </span>
+                      )}
+                    </p>
+                    {left != null && (
+                      <p className="text-sm font-semibold text-success tabular-nums">
+                        Holding · {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} left
+                      </p>
+                    )}
                   </div>
-                  <p className="text-xs text-gray-500 flex flex-wrap items-center gap-x-2">
-                    <span>{new Date(r.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
-                    {km != null && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3 h-3" /> {km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`} from the bus
-                      </span>
-                    )}
-                    {left != null && <span className="font-bold text-emerald-700 dark:text-emerald-400">holding · {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {r.status === "PENDING" && (
-                      <>
-                        <Button size="sm" variant="success" loading={busy === r.studentId} onClick={() => act(r.studentId, "APPROVED")}>
-                          <Check className="w-4 h-4" /> Wait
-                        </Button>
-                        <Button size="sm" variant="secondary" disabled={busy === r.studentId} onClick={() => act(r.studentId, "REJECTED")}>
-                          <X className="w-4 h-4" /> Can't wait
-                        </Button>
-                      </>
-                    )}
-                    {r.status === "APPROVED" && (
-                      <Button size="sm" variant="secondary" loading={busy === r.studentId} onClick={() => act(r.studentId, "COMPLETED")}>
-                        Done
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {r.status === "PENDING" && (
+                    <>
+                      <Button variant="success" className="flex-1" loading={busy === r.studentId} onClick={() => act(r.studentId, "APPROVED")}>
+                        <Check aria-hidden className="w-4 h-4" /> Wait
                       </Button>
-                    )}
-                    {Number.isFinite(r.latitude) && (
-                      <a className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-brand-600" href={`https://www.google.com/maps?q=${r.latitude},${r.longitude}`} target="_blank" rel="noreferrer">
-                        <MapPin className="w-4 h-4" /> Map
-                      </a>
-                    )}
-                    {phone && (
-                      <a className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700" href={`tel:${phone}`}>
-                        <Phone className="w-4 h-4" /> Call
-                      </a>
-                    )}
-                  </div>
+                      <Button variant="secondary" className="flex-1" disabled={busy === r.studentId} onClick={() => act(r.studentId, "REJECTED")}>
+                        <X aria-hidden className="w-4 h-4" /> Can&apos;t wait
+                      </Button>
+                    </>
+                  )}
+                  {r.status === "APPROVED" && (
+                    <Button variant="secondary" className="flex-1" loading={busy === r.studentId} onClick={() => act(r.studentId, "COMPLETED")}>
+                      Done
+                    </Button>
+                  )}
+                  {Number.isFinite(r.latitude) && (
+                    <a className={linkButton({ variant: "secondary" })} href={`https://www.google.com/maps?q=${r.latitude},${r.longitude}`} target="_blank" rel="noreferrer">
+                      <MapPin aria-hidden className="w-4 h-4" /> Map
+                    </a>
+                  )}
+                  {phone && (
+                    <a className={linkButton({ variant: "secondary" })} href={`tel:${phone}`} aria-label={`Call ${r.studentName}`}>
+                      <Phone aria-hidden className="w-4 h-4 text-success" /> Call
+                    </a>
+                  )}
                 </div>
               </li>
             );
           })}
         </ul>
-      </Card>
+      )}
     </div>
   );
 }

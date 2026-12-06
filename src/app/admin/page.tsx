@@ -8,38 +8,38 @@ export const metadata: Metadata = {
 
 const adminModules: HubModule[] = [
   {
-    title: "Staff Payroll & Salaries",
-    description: "Automate daily, weekly, or monthly salary payouts for staff via Razorpay. Configure base pay, bonuses, and banking/UPI credentials.",
+    title: "Staff payroll",
+    description: "Set pay, bonuses and bank or UPI details, and schedule salary payouts.",
     icon: Banknote,
     href: "/admin/salary"
   },
   {
-    title: "Maintenance Desk",
-    description: "Review fleet service requests, manage mechanics, and track repair status.",
+    title: "Maintenance",
+    description: "Review repair requests and track their status.",
     icon: Wrench,
     href: "/admin/maintenance"
   },
   {
-    title: "Accounts & Roles",
-    description: "Manage administrators, configure user roles, and view institutional audit logs.",
+    title: "Accounts and roles",
+    description: "Add staff, change roles and remove accounts.",
     icon: Users,
     href: "/admin/users"
   },
   {
-    title: "Campuses & Zones",
-    description: "Configure university campus branches, GPS geofences, arrival gates, and transit corridor fare zones.",
+    title: "Campuses and zones",
+    description: "Set campus locations, arrival gates and fare zones.",
     icon: Building2,
     href: "/admin/campuses"
   },
   {
     title: "Transport Admin Desk",
-    description: "Switch to Transport Admin to manage bus fees, student passes, and office desk records.",
+    description: "Bus fees, student passes and office records.",
     icon: Building2,
     href: "/transport-admin"
   },
   {
     title: "Transport Manager Console",
-    description: "Switch to Transport Manager to oversee buses, driver assignments, routes, and trips.",
+    description: "Buses, crew, routes and schedules.",
     icon: Compass,
     href: "/transport-manager"
   }
@@ -48,8 +48,8 @@ const adminModules: HubModule[] = [
 export default function AdminPage() {
   return (
     <HubDashboardView 
-      title="Master Admin Hub" 
-      subtitle="Select an administration module to manage the platform."
+      title="Admin" 
+      subtitle="Choose what you want to manage."
       modules={adminModules}
     />
   );

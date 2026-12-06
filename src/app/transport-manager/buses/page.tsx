@@ -6,7 +6,7 @@ import { getBusDirectory } from "@/lib/manager/bus-monitor";
 import BusFleetDirectoryView from "@/components/transport-manager/BusFleetDirectoryView";
 
 export const metadata: Metadata = {
-  title: "Bus Monitor & CCTV | Transport Manager",
+  title: "Bus monitor | Transport Manager",
 };
 export const dynamic = "force-dynamic";
 

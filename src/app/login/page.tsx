@@ -8,31 +8,14 @@ import { redirectIfSignedIn, replaceLocation } from "@/lib/client/auth-navigatio
 import { UserRole, Stop, Campus } from "@/lib/types";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import BusLoadingScreen from "@/components/common/BusLoadingScreen";
-import {
-  BusFront,
-  ShieldCheck,
-  Mail,
-  CheckCircle2,
-  Lock,
-  ArrowRight,
-  Sparkles,
-  AlertCircle,
-  Key,
-  GraduationCap,
-  Navigation,
-  LayoutDashboard,
-  Users,
-  MapPin,
-  Compass,
-  Check,
-  Building,
-  Home,
-  User,
-} from "lucide-react";
+import { BusFront, ShieldCheck, Mail, CheckCircle2, ArrowRight, Sparkles, Navigation, Check } from "lucide-react";
+import { Alert, Button, Field, Input, useToast } from "@/components/ui";
+import { GoogleMark, OtpInput } from "@/components/auth/OtpInput";
 import { authService } from "@/lib/auth-service";
 import { CustomDropdown } from "@/components/common/CustomDropdown";
 
 export default function LoginPage() {
+  const toast = useToast();
   const [authStep, setAuthStep] = useState<"LOGIN_FORM" | "EMAIL_OTP" | "ONBOARDING" | "SUCCESS">("LOGIN_FORM");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState<string[]>(["", "", "", "", "", ""]);
@@ -130,7 +113,7 @@ export default function LoginPage() {
 
   const handleDetectGPSLocation = () => {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser");
+      toast("Location is not available in this browser. Type your area instead.", { tone: "error" });
       return;
     }
     setIsLocating(true);
@@ -315,324 +298,223 @@ export default function LoginPage() {
     }
   };
 
-  const handleOtpChange = (index: number, val: string) => {
-    if (val.length > 1) val = val[0];
-    const newOtp = [...otp];
-    newOtp[index] = val;
-    setOtp(newOtp);
-
-    if (val && index < 5) {
-      const nextInput = document.getElementById(`otp-input-${index + 1}`);
-      nextInput?.focus();
-    }
-  };
-
   return (
-    <div className="min-h-screen flex selection:bg-brand-500 selection:text-white bg-gray-50 dark:bg-gray-950">
-      
-      {/* LEFT SIDE: Brand & Imagery (PC Only) */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-gray-900 flex-col justify-between overflow-hidden">
-        {/* Clean Flat Background */}
-        <div className="absolute inset-0 z-0 bg-brand-900" />
+    <div className="min-h-dvh flex selection:bg-brand-500 selection:text-white bg-background">
+      {/* Brand panel (desktop only) */}
+      <div className="hidden lg:flex lg:w-1/2 bg-brand-900 flex-col justify-between p-12">
+        <Link href="/" className="inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span aria-hidden className="w-12 h-12 rounded-2xl bg-brand-600 flex items-center justify-center text-white">
+            <BusFront className="w-6 h-6" />
+          </span>
+          <span className="text-2xl font-bold text-white">
+            Campus<span className="text-brand-300">Fleet</span>
+          </span>
+        </Link>
 
-        {/* Content */}
-        <div className="relative z-20 p-12 flex flex-col h-full justify-between">
-          <div>
-            <Link href="/" className="inline-flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-brand-600 flex items-center justify-center text-white shadow-xl shadow-brand-500/20">
-                <BusFront className="w-6 h-6" />
-              </div>
-              <span className="text-2xl font-black tracking-tight text-white">
-                Campus<span className="text-brand-400">Fleet</span>
-              </span>
-            </Link>
-          </div>
-
-          <div className="space-y-6">
-            <h1 className="text-5xl font-black text-white leading-tight tracking-tight">
-              The future of <br/>
-              <span className="text-brand-400">
-                campus mobility.
-              </span>
-            </h1>
-            <p className="text-gray-400 text-lg max-w-md font-medium">
-              A unified smart transit system connecting students, parents, drivers, and administrators.
-            </p>
-            
-            <div className="flex gap-4 pt-4">
-              <div className="flex items-center gap-2 text-sm text-gray-300 bg-white/5 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
-                <ShieldCheck className="w-4 h-4 text-green-400" />
-                <span>Enterprise Grade Security</span>
-              </div>
-            </div>
-          </div>
+        <div className="space-y-4 max-w-md">
+          <p className="text-4xl font-bold text-white leading-tight">
+            Campus buses, <span className="text-brand-300">in one place.</span>
+          </p>
+          <p className="text-base text-brand-100">
+            Passes, live bus tracking and trip tools for students, staff, crew and admins.
+          </p>
+          <p className="inline-flex items-center gap-2 text-sm text-brand-100">
+            <ShieldCheck aria-hidden className="w-4 h-4" />
+            Sign in with your institution account
+          </p>
         </div>
       </div>
 
-      {/* RIGHT SIDE: Auth Flow (Both PC & Mobile) */}
-      <div className="flex-1 flex flex-col relative w-full lg:w-1/2">
-        {/* Mobile Header (Hidden on PC) */}
-        <header className="lg:hidden absolute top-0 w-full px-6 h-20 flex items-center justify-between z-20">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-md">
+      {/* Sign-in flow */}
+      <div className="flex-1 flex flex-col w-full lg:w-1/2 min-w-0">
+        <header className="flex items-center justify-between px-4 sm:px-6 h-16">
+          <Link href="/" className="flex items-center gap-2 rounded-xl lg:invisible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span aria-hidden className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
               <BusFront className="w-5 h-5" />
-            </div>
-            <span className="text-xl font-black tracking-tight text-gray-900 dark:text-white">
-              Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
+            </span>
+            <span className="text-lg font-bold text-foreground">
+              Campus<span className="text-primary">Fleet</span>
             </span>
           </Link>
           <ThemeToggle />
         </header>
 
-        {/* Floating Theme Toggle (PC Only) */}
-        <div className="hidden lg:block absolute top-6 right-8 z-20">
-          <ThemeToggle />
-        </div>
-
-        <main className="flex-1 flex items-center justify-center p-6 pt-24 lg:pt-6">
+        <main id="main" className="flex-1 flex items-start sm:items-center justify-center px-4 py-6 sm:p-6">
           {isLoading && (
             <BusLoadingScreen
               fullScreen={true}
               message={
                 authStep === "EMAIL_OTP"
-                  ? "Verifying OTP code and loading transit profile..."
+                  ? "Checking your code…"
                   : authStep === "ONBOARDING"
-                  ? "Saving primary stop & configuring campus hub..."
-                  : "Authenticating & querying institutional database..."
+                  ? "Saving your stop…"
+                  : "Signing you in…"
               }
-              subtitle="Graphic Era Hill University Smart Fleet Gateway"
+              subtitle="Graphic Era Hill University"
             />
           )}
 
-          <div className="w-full max-w-md animate-in fade-in slide-in-from-bottom-8 duration-700">
-            {/* Context Header */}
-            <div className="mb-8 space-y-2">
-              <h2 className="text-3xl font-black tracking-tight text-gray-900 dark:text-white">
-                {authStep === "LOGIN_FORM" ? "Welcome back" :
-                 authStep === "EMAIL_OTP" ? "Verify identity" :
-                 authStep === "ONBOARDING" ? "Complete profile" : "Verified!"}
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">
-                {authStep === "LOGIN_FORM" ? "Sign in to access your dashboard." :
+          <div className="w-full max-w-md space-y-6">
+            <div className="space-y-1">
+              <h1 className="text-xl sm:text-2xl font-bold text-foreground">
+                {authStep === "LOGIN_FORM" ? "Sign in" :
+                 authStep === "EMAIL_OTP" ? "Enter your code" :
+                 authStep === "ONBOARDING" ? "Set up your profile" : "Signed in"}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {authStep === "LOGIN_FORM" ? "Use Google or a code sent to your email." :
                  authStep === "EMAIL_OTP" ? "We sent a 6-digit code to your email." :
-                 authStep === "ONBOARDING" ? "Tell us where you commute from." : "Redirecting securely..."}
+                 authStep === "ONBOARDING" ? "Tell us where you board the bus." : "Opening your dashboard…"}
               </p>
             </div>
 
-            {errorMessage && (
-              <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/30 rounded-2xl text-sm text-red-600 dark:text-red-400 flex items-start gap-3 animate-in shake">
-                <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                <span className="font-medium">{errorMessage}</span>
-              </div>
-            )}
+            {errorMessage && <Alert tone="danger">{errorMessage}</Alert>}
 
-            {/* STEP 1: Main Login Form */}
+            {/* Step 1: sign-in options */}
             {authStep === "LOGIN_FORM" && (
-              <div className="space-y-6">
-                {/* Google SSO */}
-                <button
-                  onClick={handleGoogleLogin}
-                  disabled={isLoading}
-                  className="w-full py-4 px-4 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-900 dark:text-white font-bold text-sm rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-center gap-3 transition-all active:scale-[0.98] group"
-                >
-                  <svg className="w-5 h-5 transition-transform group-hover:scale-110" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.35 24 12 24Z" />
-                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.98 0 12s.45 3.82 1.25 5.42l4.03-3.15Z" />
-                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98Z" />
-                  </svg>
+              <div className="space-y-5">
+                <Button variant="secondary" block size="lg" onClick={handleGoogleLogin} disabled={isLoading}>
+                  <GoogleMark className="w-5 h-5" />
                   <span>Continue with Google</span>
-                </button>
+                </Button>
 
-                <div className="relative flex items-center justify-center my-6">
-                  <div className="border-t border-gray-200 dark:border-gray-800 w-full" />
-                  <span className="bg-gray-50 dark:bg-gray-950 px-4 text-xs font-bold text-gray-400 absolute">
-                    or use institutional email
-                  </span>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" aria-hidden />
+                  <span>or use your institution email</span>
+                  <span className="h-px flex-1 bg-border" aria-hidden />
                 </div>
 
-                {/* Email Form */}
                 <form onSubmit={handleSendOtp} className="space-y-4">
-                  <div>
-                    <div className="relative group">
-                      <Mail className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-brand-500" />
-                      <input
-                        type="email"
-                        required
-                        placeholder="name@gehu.ac.in"
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
-                        className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all font-medium placeholder:font-normal"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isLoading || !email}
-                    className="w-full py-4 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold text-sm rounded-2xl shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-                  >
-                    <span>Send Login Code</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                  <Field label="Email address">
+                    <Input
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      required
+                      placeholder="name@gehu.ac.in"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                    />
+                  </Field>
+                  <Button type="submit" block size="lg" disabled={isLoading || !email}>
+                    <span>Send sign-in code</span>
+                    <ArrowRight aria-hidden className="w-4 h-4" />
+                  </Button>
                 </form>
               </div>
             )}
 
-            {/* STEP 2: Email OTP Input */}
+            {/* Step 2: email code */}
             {authStep === "EMAIL_OTP" && (
-              <form onSubmit={handleVerifyOtp} className="space-y-6">
-                <div className="p-4 bg-gray-100 dark:bg-gray-900/50 rounded-2xl border border-gray-200 dark:border-gray-800 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center flex-shrink-0">
-                    <Mail className="w-5 h-5 text-brand-600 dark:text-brand-400" />
-                  </div>
-                  <div className="overflow-hidden">
-                    <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Code sent to</p>
-                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{email}</p>
+              <form onSubmit={handleVerifyOtp} className="space-y-5">
+                <div className="flex items-center gap-3 rounded-2xl bg-card border border-border p-3 min-w-0">
+                  <span aria-hidden className="w-10 h-10 rounded-full bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center shrink-0">
+                    <Mail className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">Code sent to</p>
+                    <p className="text-sm font-semibold text-foreground truncate">{email}</p>
                   </div>
                 </div>
 
-                <div className="flex justify-between gap-3">
-                  {otp.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      id={`otp-input-${idx}`}
-                      type="text"
-                      maxLength={1}
-                      value={digit}
-                      onChange={e => handleOtpChange(idx, e.target.value)}
-                      className="w-12 h-16 sm:w-14 sm:h-16 text-center font-mono font-black text-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all shadow-sm"
-                    />
-                  ))}
-                </div>
+                <OtpInput value={otp} onChange={setOtp} autoFocus hint="Paste the code or let your phone fill it in." />
 
-                <div className="space-y-3">
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="w-full py-4 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-brand-600/25 transition-all active:scale-[0.98]"
-                  >
-                    {isLoading ? "Verifying..." : "Verify & Continue"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAuthStep("LOGIN_FORM")}
-                    className="w-full text-center text-sm text-gray-500 hover:text-gray-900 dark:hover:text-white font-bold transition-colors"
-                  >
+                <div className="space-y-2">
+                  <Button type="submit" block size="lg" disabled={isLoading}>
+                    {isLoading ? "Verifying…" : "Verify and continue"}
+                  </Button>
+                  <Button variant="ghost" block onClick={() => setAuthStep("LOGIN_FORM")}>
                     Use a different email
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
 
-            {/* STEP 3: Required Details & Nearest Stop Selection */}
+            {/* Step 3: name, campus and boarding stop */}
             {authStep === "ONBOARDING" && (
               <form onSubmit={handleCompleteOnboarding} className="space-y-5">
-                {/* Full Name */}
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-1.5 block">
-                    Full Name
-                  </label>
-                  <div className="relative group">
-                    <User className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-brand-500" />
-                    <input
-                      type="text"
-                      required
-                      placeholder="Aditya Pandey"
-                      value={onboardingName}
-                      onChange={e => setOnboardingName(e.target.value)}
-                      className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all font-bold"
-                    />
-                  </div>
-                </div>
+                <Field label="Full name" required>
+                  <Input
+                    type="text"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    value={onboardingName}
+                    onChange={e => setOnboardingName(e.target.value)}
+                  />
+                </Field>
 
-                {/* Campus Selection */}
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-1.5 block">
-                    Enrolled Campus
-                  </label>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-foreground">Campus</span>
                   <CustomDropdown
                     value={onboardingCampusId}
                     onChange={val => setOnboardingCampusId(val)}
-                    placeholder="Select Campus"
+                    placeholder="Select campus"
                     options={campuses.map(c => ({
                       value: c.id,
-                      label: `${c.name}${c.isPrimary ? " • (Main Hub)" : ""}`,
+                      label: `${c.name}${c.isPrimary ? " (main campus)" : ""}`,
                     }))}
                   />
                 </div>
 
-                {/* Home Location / Neighborhood */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1">
-                      Home Area
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleDetectGPSLocation}
-                      disabled={isLocating}
-                      className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:text-brand-700 flex items-center gap-1.5 bg-brand-50 dark:bg-brand-900/20 px-2 py-1 rounded-full transition-colors"
-                    >
-                      <Navigation className="w-3 h-3" />
-                      <span>{isLocating ? "Locating..." : "Auto-Detect"}</span>
-                    </button>
-                  </div>
-
-                  <div className="relative group">
-                    <Home className="w-5 h-5 text-gray-400 absolute left-4 top-4 transition-colors group-focus-within:text-brand-500" />
-                    <input
+                <div className="space-y-2">
+                  <Field label="Home area" hint={detectedDistanceText ? undefined : "Type your area to filter stops, or use your location."}>
+                    <Input
                       type="text"
-                      placeholder="e.g. Laldant, Mukhani, Lalkuan..."
+                      name="home-area"
+                      autoComplete="address-level3"
+                      placeholder="e.g. Laldant, Mukhani, Lalkuan"
                       value={homeLocation}
                       onChange={e => {
                         setHomeLocation(e.target.value);
                         setDetectedDistanceText(null);
                       }}
-                      className="w-full text-sm pl-12 pr-4 py-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all font-medium"
                     />
-                  </div>
+                  </Field>
+                  <Button variant="secondary" size="md" onClick={handleDetectGPSLocation} loading={isLocating}>
+                    <Navigation aria-hidden className="w-4 h-4" />
+                    <span>{isLocating ? "Finding you…" : "Use my location"}</span>
+                  </Button>
                   {detectedDistanceText && (
-                    <p className="text-xs font-bold text-green-600 dark:text-green-400 mt-2 ml-1 flex items-center gap-1">
-                      <Check className="w-3 h-3" /> {detectedDistanceText}
+                    <p role="status" className="text-xs font-medium text-success flex items-start gap-1">
+                      <Check aria-hidden className="w-4 h-4 shrink-0" /> <span className="min-w-0">{detectedDistanceText}</span>
                     </p>
                   )}
                 </div>
 
-                {/* Nearest Stop Selector */}
-                <div className="pt-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 ml-1 mb-2 block">
-                    Select Boarding Stop
-                  </label>
+                <div className="space-y-2">
+                  <span className="block text-xs font-medium text-foreground">Boarding stop</span>
 
                   {recommendedStops.length > 0 && (
-                    <div className="mb-3 space-y-2">
-                      <span className="text-xs text-brand-600 dark:text-brand-400 font-bold flex items-center gap-1 ml-1">
-                        <Sparkles className="w-3 h-3" /> Smart Recommendations
-                      </span>
-                      <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium text-primary flex items-center gap-1">
+                        <Sparkles aria-hidden className="w-4 h-4" /> Suggested stops
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {recommendedStops.slice(0, 2).map((rec: any) => {
                           const st = stops.find(s => s.id === rec.stopId);
                           if (!st) return null;
                           const isSelected = selectedStopId === st.id;
                           return (
-                            <div
+                            <button
+                              type="button"
                               key={st.id}
+                              aria-pressed={isSelected}
                               onClick={() => setSelectedStopId(st.id)}
-                              className={`p-3 rounded-2xl border text-sm cursor-pointer transition-all ${
-                                isSelected
-                                  ? "bg-brand-50 dark:bg-brand-900/20 border-brand-500 shadow-sm shadow-brand-500/10"
-                                  : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700"
+                              className={`min-h-11 p-3 rounded-xl border text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                                isSelected ? "bg-brand-50 dark:bg-brand-950 border-primary" : "bg-card border-border hover:bg-subtle"
                               }`}
                             >
-                              <div className="font-bold text-gray-900 dark:text-white truncate">
-                                {st.name}
-                              </div>
-                              <div className="text-xs text-gray-500 font-medium flex items-center justify-between mt-1.5">
-                                <span>~{rec.walkingDistanceKm}km</span>
-                                <span className="text-brand-600 dark:text-brand-400 font-bold">{rec.busCount} buses</span>
-                              </div>
-                            </div>
+                              <span className="flex items-center gap-1.5 font-semibold text-foreground min-w-0">
+                                {isSelected && <Check aria-hidden className="w-4 h-4 shrink-0 text-primary" />}
+                                <span className="truncate">{st.name}</span>
+                              </span>
+                              <span className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                <span>~{rec.walkingDistanceKm} km walk</span>
+                                <span>{rec.busCount} buses</span>
+                              </span>
+                            </button>
                           );
                         })}
                       </div>
@@ -642,7 +524,7 @@ export default function LoginPage() {
                   <CustomDropdown
                     value={selectedStopId}
                     onChange={val => setSelectedStopId(val)}
-                    placeholder="Select Nearest Boarding Stop"
+                    placeholder="Select your nearest stop"
                     options={filteredNearestStops.map(st => ({
                       value: st.id,
                       label: `${st.name} (${st.code})`,
@@ -651,38 +533,29 @@ export default function LoginPage() {
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-4 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] mt-4"
-                >
-                  <span>{isLoading ? "Saving Profile..." : "Complete Setup"}</span>
-                  {!isLoading && <ArrowRight className="w-4 h-4" />}
-                </button>
+                <Button type="submit" block size="lg" disabled={isLoading}>
+                  <span>{isLoading ? "Saving…" : "Finish setup"}</span>
+                  {!isLoading && <ArrowRight aria-hidden className="w-4 h-4" />}
+                </Button>
               </form>
             )}
 
-            {/* STEP 4: Success Screen */}
+            {/* Step 4: done */}
             {authStep === "SUCCESS" && (
-              <div className="text-center py-12 space-y-4 animate-in zoom-in-95 duration-500">
-                <div className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center mx-auto shadow-xl shadow-green-500/10">
-                  <CheckCircle2 className="w-10 h-10" />
+              <div role="status" className="text-center py-10 space-y-3">
+                <div aria-hidden className="w-16 h-16 rounded-full bg-success-soft text-success flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h3 className="font-black text-2xl text-gray-900 dark:text-white">Access Granted</h3>
-                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  Securely routing you to your dashboard...
-                </p>
+                <p className="text-base font-semibold text-foreground">You are signed in</p>
+                <p className="text-sm text-muted-foreground">Opening your dashboard…</p>
               </div>
             )}
           </div>
         </main>
-        
-        {/* Simple Footer */}
-        <div className="p-6 text-center">
-          <p className="text-xs font-medium text-gray-400 dark:text-gray-600">
-            © {new Date().getFullYear()} CampusFleet • Protected by Enterprise SSO
-          </p>
-        </div>
+
+        <footer className="p-6 text-center">
+          <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} CampusFleet</p>
+        </footer>
       </div>
     </div>
   );

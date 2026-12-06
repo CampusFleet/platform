@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, BellRing, BusFront, CheckCircle2, Phone, RotateCcw, Search, Users, X } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, BellRing, CheckCircle2, Phone, QrCode, RotateCcw, Users, VolumeX, X } from "lucide-react";
 import { Booking, Student, Stop, Bus, Route, Shift } from "@/lib/types";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useConductorContext, type EnrichedPassenger, type BusDepartureAlert } from "../ConductorContext";
 import { GateOccupancyCard } from "../GateOccupancyCard";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Segmented, Sheet, Stat, Textarea, cn } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Sheet, Stat, Textarea, cn } from "@/components/ui";
+import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "../crewStyles";
 
 interface ManifestTabProps {
   tripBookings: (EnrichedPassenger | Booking)[];
@@ -120,7 +122,7 @@ export function ManifestTab({
     stopMap.get(b.boardingStopId || "")?.name || (b as EnrichedPassenger).boardingStopName || "";
   const capacity = bus?.capacity || 0;
   const occupancy = capacity ? Math.min(100, Math.round((boardedCount / capacity) * 100)) : null;
-  const load = occupancy == null ? null : occupancy >= 90 ? { tone: "red" as const, label: "Full", bar: "bg-rose-500" } : occupancy >= 70 ? { tone: "amber" as const, label: "Busy", bar: "bg-amber-500" } : { tone: "green" as const, label: "Normal", bar: "bg-emerald-500" };
+  const load = occupancy == null ? null : occupancy >= 90 ? { tone: "red" as const, label: "Full", bar: "bg-danger" } : occupancy >= 70 ? { tone: "amber" as const, label: "Busy", bar: "bg-warning" } : { tone: "green" as const, label: "Normal", bar: "bg-success" };
   const outside = outsideCount !== undefined ? outsideCount : pendingCount;
   const filtersOn = selectedStopId !== "ALL" || statusFilter !== "ALL" || !!searchQuery;
 
@@ -131,83 +133,58 @@ export function ManifestTab({
     setRecallOpen(false);
   };
 
+  const openRecall = () => {
+    setRecallMessage(`${bus?.busNumber ? `Bus ${bus.busNumber}` : "Your bus"} is about to leave. Please come back and confirm you are on board.`);
+    setRecallOpen(true);
+  };
+
   return (
     <div className="space-y-4">
+      <PageHeader
+        title="Passenger manifest"
+        description={[bus?.busNumber ? `Bus ${bus.busNumber}` : "Bus not set", route?.name || "Route not set", shift?.name, shift?.startTime && `Departs ${shift.startTime}`].filter(Boolean).join(" · ")}
+        actions={load && <Badge tone={load.tone}>{load.label}</Badge>}
+      />
+
       {bus?.id ? <GateOccupancyCard busId={Number(bus.id)} capacity={capacity || undefined} /> : null}
 
       {(duty?.pastStopAlerts?.length ?? 0) > 0 && (
-        <div className="p-3.5 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 space-y-1.5">
-          <p className="text-xs font-black text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>{duty!.pastStopAlerts.length} student(s) still detected onboard past scheduled stop</span>
-          </p>
-          <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-300">
+        <Alert tone="warning" title={`${duty!.pastStopAlerts.length} student(s) still on board past their stop`}>
+          <ul className="space-y-0.5">
             {duty!.pastStopAlerts.map((a) => (
               <li key={a.studentId} className="truncate">
-                <strong>{a.fullName}</strong> · expected drop: {a.expectedStopName} (now at {a.currentStopName})
+                {a.fullName}: drop at {a.expectedStopName}, now at {a.currentStopName}
               </li>
             ))}
           </ul>
+        </Alert>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <Stat label="Boarded" value={`${boardedCount} / ${tripBookings.length}`} hint={occupancy != null ? `${occupancy}% of seats` : undefined} />
+        <Stat label="Awaiting" value={pendingCount} />
+        <Stat label="Waitlist" value={waitlistCount} />
+        <Stat label="Seats" value={capacity || "Not set"} hint={bus?.registrationNo} />
+      </div>
+      {load && (
+        <div className="h-2 rounded-full bg-subtle overflow-hidden" role="img" aria-label={`${occupancy}% of seats taken`}>
+          <div className={cn("h-full rounded-full transition-all", load.bar)} style={{ width: `${occupancy}%` }} />
         </div>
       )}
 
-      <Card className="space-y-3">
-        <CardHeader
-          icon={<BusFront className="w-5 h-5" />}
-          title={bus?.busNumber ? `Bus ${bus.busNumber}` : "Bus not set"}
-          subtitle={[route?.name || "Route not set", shift?.name, shift?.startTime && `Departs ${shift.startTime}`].filter(Boolean).join(" · ")}
-          action={load && <Badge tone={load.tone}>{load.label}</Badge>}
-        />
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <Stat label="Boarded" value={`${boardedCount} / ${tripBookings.length}`} hint={occupancy != null ? `${occupancy}% of seats` : undefined} />
-          <Stat label="Awaiting" value={pendingCount} />
-          <Stat label="Waitlist" value={waitlistCount} />
-          <Stat label="Seats" value={capacity || "Not set"} hint={bus?.registrationNo} />
-        </div>
-        {load && (
-          <div className="h-2 rounded-full bg-gray-100 dark:bg-zinc-800 overflow-hidden">
-            <div className={cn("h-full rounded-full transition-all", load.bar)} style={{ width: `${occupancy}%` }} />
+      {activeDepartureAlert ? (
+        <Alert tone="danger" title="Departure alarm is ringing">
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            <Badge tone="green">{onboardConfirmedCount} in the bus</Badge>
+            <Badge tone="amber">{runningCount} running (2 min hold)</Badge>
+            <Badge>{outside} not back</Badge>
           </div>
-        )}
-
-        <div className={cn("p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3", activeDepartureAlert ? "border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30" : "border-gray-200 dark:border-zinc-800")}>
-          <div className="min-w-0 flex-1 text-xs text-gray-600 dark:text-gray-400 space-y-1">
-            <p className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <BellRing className="w-4 h-4 shrink-0 text-amber-500" />
-              <span className="truncate">{activeDepartureAlert ? "Departure alarm is ringing" : "Departure alarm"}</span>
-            </p>
-            {activeDepartureAlert ? (
-              <div className="flex flex-wrap gap-1.5">
-                <Badge tone="green">{onboardConfirmedCount} in the bus</Badge>
-                <Badge tone="amber">{runningCount} running (2 min hold)</Badge>
-                <Badge>{outside} not back</Badge>
-              </div>
-            ) : (
-              <p>Rings the phones of riders who are not on the bus yet.</p>
-            )}
-          </div>
-          {activeDepartureAlert ? (
-            <Button variant="secondary" size="sm" className="shrink-0" onClick={async () => onDismissDepartureAlert && (await onDismissDepartureAlert())}>
-              Stop alarm
-            </Button>
-          ) : (
-            <Button
-              variant="danger"
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                setRecallMessage(`${bus?.busNumber ? `Bus ${bus.busNumber}` : "Your bus"} is about to leave. Please come back and confirm you are on board.`);
-                setRecallOpen(true);
-              }}
-            >
-              Sound alarm ({outside})
-            </Button>
-          )}
-        </div>
-      </Card>
+        </Alert>
+      ) : null}
 
       {stopSummaries.length > 0 && (
         <Segmented
+          label="Filter by stop"
           value={selectedStopId}
           onChange={setSelectedStopId}
           options={[
@@ -217,7 +194,7 @@ export function ManifestTab({
               label: (
                 <span className="flex items-center gap-1.5">
                   <span className="truncate max-w-[10rem]">{s.name}</span>
-                  <span className="opacity-70">{s.boarded}/{s.total}</span>
+                  <span className="opacity-80 tabular-nums">{s.boarded}/{s.total}</span>
                 </span>
               ),
             })),
@@ -227,6 +204,7 @@ export function ManifestTab({
 
       <Card className="space-y-3">
         <Segmented<StatusFilter>
+          label="Filter by status"
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -237,23 +215,29 @@ export function ManifestTab({
             { value: "ROAMING", label: `Roaming (${roamingCount})` },
           ]}
         />
-        <div className="relative">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search name, ID, seat, stop" className="pl-10 pr-10" />
-          {searchQuery && (
-            <button type="button" aria-label="Clear search" onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        <Field label="Search passengers">
+          <div className="relative">
+            <Input
+              type="search"
+              inputMode="search"
+              autoComplete="off"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Name, ID, seat or stop"
+              className="pr-12"
+            />
+            {searchQuery && (
+              <IconButton label="Clear search" size="sm" icon={<X className="w-4 h-4" />} onClick={() => setSearchQuery("")} className="absolute right-1 top-1/2 -translate-y-1/2" />
+            )}
+          </div>
+        </Field>
 
         {filteredPassengers.length === 0 ? (
           <EmptyState
-            className="border-0"
             icon={<Users className="w-6 h-6" />}
             title="No passengers"
             action={filtersOn && (
-              <Button variant="secondary" size="sm" onClick={() => { setSelectedStopId("ALL"); setStatusFilter("ALL"); setSearchQuery(""); }}>
+              <Button variant="secondary" onClick={() => { setSelectedStopId("ALL"); setStatusFilter("ALL"); setSearchQuery(""); }}>
                 Clear filters
               </Button>
             )}
@@ -279,15 +263,16 @@ export function ManifestTab({
                   key={b.id || `passenger-${b.studentId}`}
                   className={cn(
                     "p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3 min-w-0",
-                    isBoarded ? "border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20" : isAbsent ? "border-gray-200 dark:border-zinc-800 opacity-60" : "border-gray-200 dark:border-zinc-800"
+                    isBoarded ? "border-success/30 bg-success-soft" : isAbsent ? "border-border opacity-70" : "border-border"
                   )}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div
                       className={cn(
-                        "w-11 h-11 shrink-0 rounded-xl flex items-center justify-center px-1 text-center text-xs font-black leading-tight",
-                        isBoarded ? "bg-emerald-600 text-white" : isWaitlisted ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300" : "bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300"
+                        "w-12 h-12 shrink-0 rounded-xl flex items-center justify-center px-1 text-center text-xs font-bold leading-tight tabular-nums",
+                        isBoarded ? "bg-success text-white dark:text-black" : isWaitlisted ? "bg-warning-soft text-warning" : "bg-brand-50 dark:bg-brand-950 text-primary"
                       )}
+                      aria-label={`Seat ${seat}`}
                     >
                       <span className="line-clamp-2 break-all">{seat}</span>
                     </div>
@@ -301,17 +286,17 @@ export function ManifestTab({
                         onError={(ev) => {
                           if (ev.currentTarget.src !== photo) ev.currentTarget.src = photo;
                         }}
-                        className="w-11 h-11 rounded-xl object-cover shrink-0"
+                        className="w-12 h-12 rounded-xl object-cover shrink-0"
                       />
                     ) : (
-                      <div title="No photo on file. Check their ID card." className="w-11 h-11 shrink-0 rounded-xl border border-dashed border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 flex flex-col items-center justify-center">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        <span className="text-xs font-bold leading-none mt-0.5">Check ID</span>
+                      <div title="No photo on file. Check their ID card." className="w-12 h-12 shrink-0 rounded-xl border border-dashed border-warning bg-warning-soft text-warning flex flex-col items-center justify-center">
+                        <AlertTriangle aria-hidden className="w-4 h-4" />
+                        <span className="text-xs font-medium leading-none mt-0.5">Check ID</span>
                       </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="text-sm font-black truncate">{name}</p>
+                        <p className="text-sm font-semibold truncate">{name}</p>
                         {isTeacher && <Badge tone="blue" className="shrink-0">Teacher</Badge>}
                         {b.status === "ALIGHTED" && <Badge tone="green" className="shrink-0">Alighted</Badge>}
                         {b.roamingStatus === "ONBOARD_CONFIRMED" ? (
@@ -322,11 +307,11 @@ export function ManifestTab({
                           <Badge className="shrink-0">Roaming</Badge>
                         ) : null}
                       </div>
-                      <p className="text-xs text-gray-500 truncate">
+                      <p className="text-xs text-muted-foreground truncate">
                         {[idCode, stopName(b) || "Stop not set", s?.department, s?.semester && `Sem ${s.semester}`].filter(Boolean).join(" · ")}
                       </p>
                       {b.boardedAt && (
-                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                        <p className="text-xs font-medium text-success truncate">
                           Boarded {time(b.boardedAt)}
                           {e.unlockedBy && ` · ${boardedVia(e.unlockedBy)}`}
                         </p>
@@ -336,25 +321,23 @@ export function ManifestTab({
 
                   <div className="flex items-center gap-2 shrink-0 justify-end">
                     {phone && (
-                      <a href={`tel:${phone}`} aria-label={`Call ${name}`} className="p-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 text-emerald-600">
-                        <Phone className="w-4 h-4" />
+                      <a href={`tel:${phone}`} aria-label={`Call ${name}`} title={`Call ${name}`} className={linkButton({ variant: "secondary", className: "w-11 px-0" })}>
+                        <Phone aria-hidden className="w-4 h-4 text-success" />
                       </a>
                     )}
                     {isBoarded ? (
                       <>
-                        <Badge tone="green" className="py-1.5 px-3">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Boarded
+                        <Badge tone="green" className="h-11 px-3 text-sm">
+                          <CheckCircle2 aria-hidden className="w-4 h-4" /> Boarded
                         </Badge>
-                        <Button variant="secondary" size="sm" aria-label="Undo, mark not boarded" title="Undo" onClick={() => onMarkAttendance(b.studentId, "ABSENT")}>
-                          <RotateCcw className="w-4 h-4" />
-                        </Button>
+                        <IconButton label={`Undo, mark ${name} not boarded`} variant="secondary" icon={<RotateCcw className="w-4 h-4" />} onClick={() => onMarkAttendance(b.studentId, "ABSENT")} />
                       </>
                     ) : (
                       <>
-                        <Button variant="success" size="sm" className="min-h-[44px] flex-1 sm:flex-initial px-5" onClick={() => onMarkAttendance(b.studentId, "BOARDED")}>
-                          <CheckCircle2 className="w-4 h-4" /> Board
+                        <Button variant="success" className="flex-1 sm:flex-initial px-5" onClick={() => onMarkAttendance(b.studentId, "BOARDED")}>
+                          <CheckCircle2 aria-hidden className="w-4 h-4" /> Board
                         </Button>
-                        <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => onMarkAttendance(b.studentId, "ABSENT")}>
+                        <Button variant="secondary" onClick={() => onMarkAttendance(b.studentId, "ABSENT")}>
                           Absent
                         </Button>
                       </>
@@ -367,18 +350,36 @@ export function ManifestTab({
         )}
       </Card>
 
+      <div className={THUMB_BAR_SPACER} />
+      <div className={THUMB_BAR}>
+        <div className={THUMB_BAR_INNER}>
+          <Link href="/conductor/scanner" className={linkButton({ variant: "secondary", size: "lg", className: "flex-1" })}>
+            <QrCode aria-hidden className="w-5 h-5" /> Scan pass
+          </Link>
+          {activeDepartureAlert ? (
+            <Button variant="secondary" size="lg" className="flex-1" onClick={async () => onDismissDepartureAlert && (await onDismissDepartureAlert())}>
+              <VolumeX aria-hidden className="w-5 h-5" /> Stop alarm
+            </Button>
+          ) : (
+            <Button variant="danger" size="lg" className="flex-1" onClick={openRecall}>
+              <BellRing aria-hidden className="w-5 h-5" /> Alarm ({outside})
+            </Button>
+          )}
+        </div>
+      </div>
+
       <Sheet
         open={recallOpen}
         onClose={() => setRecallOpen(false)}
         title="Sound departure alarm"
         footer={
           <div className="flex gap-2">
-            <Button variant="secondary" block onClick={() => setRecallOpen(false)}>Cancel</Button>
-            <Button variant="danger" block loading={sendingRecall} onClick={sendRecall}>Ring {outside} phones</Button>
+            <Button variant="secondary" size="lg" block onClick={() => setRecallOpen(false)}>Cancel</Button>
+            <Button variant="danger" size="lg" block loading={sendingRecall} onClick={sendRecall}>Ring {outside} phones</Button>
           </div>
         }
       >
-        <div className="space-y-3 text-sm text-gray-600 dark:text-gray-400">
+        <div className="space-y-3 text-sm text-muted-foreground">
           <p>
             {outside} riders not on the bus will hear an alarm and can answer &ldquo;I&apos;m in the bus&rdquo; or &ldquo;Running to the bus&rdquo; (2 min hold).
           </p>

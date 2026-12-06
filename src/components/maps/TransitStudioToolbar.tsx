@@ -1,0 +1,160 @@
+"use client";
+
+import React from "react";
+import {
+  Check, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2, Minimize2, Navigation, Plus,
+  RotateCcw, Route as RouteIcon, Sliders, X,
+} from "lucide-react";
+import { Button, cn, IconButton } from "@/components/ui";
+
+type SetBool = React.Dispatch<React.SetStateAction<boolean>>;
+type StudioMode = "ADD_STOP" | "INSPECT" | "VIEW";
+
+export interface TransitStudioToolbarProps {
+  dockRef: React.RefObject<HTMLDivElement>;
+  /** Corridor settings panel (popover or sheet), rendered next to its toggle button. */
+  hub: React.ReactNode;
+  isHubExpanded: boolean;
+  setIsHubExpanded: SetBool;
+  name: string;
+  code: string;
+  routeMetrics: { distanceKm: number; durationMins: number };
+  isSidebarOpen: boolean;
+  setIsSidebarOpen: SetBool;
+  studioStops: unknown[];
+  isToolsExpanded: boolean;
+  setIsToolsExpanded: SetBool;
+  studioMode: StudioMode;
+  setStudioMode: React.Dispatch<React.SetStateAction<StudioMode>>;
+  isDemandVisible: boolean;
+  setIsDemandVisible: SetBool;
+  demandMetrics: { walkable: number; moderate: number; underserved: number };
+  handleReverseRoute: () => void;
+  isFullscreen: boolean;
+  setIsFullscreen: SetBool;
+  isSaving: boolean;
+  handleSave: () => void;
+  onClose?: () => void;
+}
+
+/** Toolbar over the studio map: corridor settings, stops drawer, map tools and save. 44 px controls. */
+export function TransitStudioToolbar({
+  hub,
+  dockRef,
+  isHubExpanded,
+  setIsHubExpanded,
+  name,
+  code,
+  routeMetrics,
+  isSidebarOpen,
+  setIsSidebarOpen,
+  studioStops,
+  isToolsExpanded,
+  setIsToolsExpanded,
+  studioMode,
+  setStudioMode,
+  isDemandVisible,
+  setIsDemandVisible,
+  demandMetrics,
+  handleReverseRoute,
+  isFullscreen,
+  setIsFullscreen,
+  isSaving,
+  handleSave,
+  onClose,
+}: TransitStudioToolbarProps) {
+  // Wraps on narrow screens; the stops drawer sits below its measured height (see dockRef).
+  return (
+    <div ref={dockRef} className="absolute top-3 inset-x-3 z-30 flex flex-wrap items-start gap-2 pointer-events-none">
+      <div className="pointer-events-auto relative flex flex-wrap items-center gap-2 min-w-0">
+        <Button
+          variant={isHubExpanded ? "primary" : "secondary"}
+          className="shadow-sm max-w-full"
+          aria-expanded={isHubExpanded}
+          aria-haspopup="dialog"
+          onClick={() => setIsHubExpanded((prev) => !prev)}
+        >
+          <RouteIcon aria-hidden className="w-4 h-4 shrink-0" />
+          <span className="truncate max-w-[9rem] sm:max-w-[14rem]">
+            {name} ({code})
+          </span>
+          <span className="text-xs font-medium tabular-nums opacity-80">{routeMetrics.distanceKm} km</span>
+          <ChevronDown aria-hidden className={cn("w-4 h-4 shrink-0 transition-transform duration-200", isHubExpanded && "rotate-180")} />
+        </Button>
+
+        <Button
+          variant={isSidebarOpen ? "primary" : "secondary"}
+          className="shadow-sm"
+          aria-pressed={isSidebarOpen}
+          onClick={() => setIsSidebarOpen((prev) => !prev)}
+        >
+          <Navigation aria-hidden className="w-4 h-4" />
+          Stops ({studioStops.length})
+        </Button>
+
+        {hub}
+      </div>
+
+      {/* Map tools */}
+      <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-card border border-border shadow-sm p-1 min-w-0">
+        {!isToolsExpanded ? (
+          <Button variant="ghost" aria-expanded={false} onClick={() => setIsToolsExpanded(true)}>
+            <Sliders aria-hidden className="w-4 h-4 text-primary" />
+            Map tools
+            <ChevronDown aria-hidden className="w-4 h-4 text-muted-foreground" />
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant={studioMode === "ADD_STOP" ? "primary" : "ghost"}
+              aria-pressed={studioMode === "ADD_STOP"}
+              onClick={() => setStudioMode((prev) => (prev === "ADD_STOP" ? "VIEW" : "ADD_STOP"))}
+            >
+              <Plus aria-hidden className="w-4 h-4" />
+              {studioMode === "ADD_STOP" ? "Tap a road to add" : "Add stops"}
+            </Button>
+
+            <Button variant="ghost" aria-pressed={isDemandVisible} onClick={() => setIsDemandVisible((prev) => !prev)}>
+              {isDemandVisible ? <Eye aria-hidden className="w-4 h-4 text-success" /> : <EyeOff aria-hidden className="w-4 h-4" />}
+              Students
+            </Button>
+
+            <div className="hidden 2xl:flex items-center gap-3 px-3 h-11 rounded-xl bg-subtle text-xs font-medium tabular-nums">
+              <span className="flex items-center gap-1 text-success">
+                <span aria-hidden className="w-2 h-2 rounded-full bg-success" />
+                {demandMetrics.walkable} within 500 m
+              </span>
+              <span className="flex items-center gap-1 text-warning">
+                <span aria-hidden className="w-2 h-2 rounded-full bg-warning" />
+                {demandMetrics.moderate} moderate
+              </span>
+              <span className="flex items-center gap-1 text-danger">
+                <span aria-hidden className="w-2 h-2 rounded-full bg-danger" />
+                {demandMetrics.underserved} far
+              </span>
+            </div>
+
+            <IconButton label="Hide map tools" icon={<ChevronUp className="w-4 h-4" />} aria-expanded onClick={() => setIsToolsExpanded(false)} />
+          </>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className="pointer-events-auto flex items-center gap-2 ml-auto">
+        <IconButton variant="secondary" className="shadow-sm" label="Reverse stop order" icon={<RotateCcw className="w-4 h-4" />} onClick={handleReverseRoute} />
+        <IconButton
+          variant="secondary"
+          className="shadow-sm"
+          label={isFullscreen ? "Exit full screen" : "Full screen"}
+          icon={isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          onClick={() => setIsFullscreen((prev) => !prev)}
+        />
+        <Button className="shadow-sm" loading={isSaving} onClick={handleSave}>
+          {!isSaving && <Check aria-hidden className="w-4 h-4" />}
+          {isSaving ? "Saving…" : "Save corridor"}
+        </Button>
+        {onClose && <IconButton variant="secondary" className="shadow-sm" label="Close studio" icon={<X className="w-4 h-4" />} onClick={onClose} />}
+      </div>
+    </div>
+  );
+}

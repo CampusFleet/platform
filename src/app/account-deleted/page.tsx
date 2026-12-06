@@ -4,39 +4,32 @@ import { CheckCircle, ArrowRight } from "lucide-react";
 
 export default function AccountDeletedPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-black p-4">
-      <div className="max-w-md w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-500">
-        <div className="p-8 sm:p-10 text-center space-y-6">
-          <div className="mx-auto w-16 h-16 bg-red-50 dark:bg-red-950/30 rounded-full flex items-center justify-center mb-6">
-            <CheckCircle className="w-8 h-8 text-red-600 dark:text-red-500" />
+    <main id="main" className="min-h-dvh flex items-center justify-center bg-background p-4">
+      <div className="max-w-md w-full bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+        <div className="p-6 sm:p-8 text-center space-y-5">
+          <div aria-hidden className="mx-auto w-16 h-16 bg-success-soft text-success rounded-full flex items-center justify-center">
+            <CheckCircle className="w-8 h-8" />
           </div>
-          
-          <div className="space-y-3">
-            <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 dark:text-white tracking-tight">
-              Account Deleted
-            </h1>
-            <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400 leading-relaxed">
-              Your account and all associated data have been permanently removed from our servers. We're sorry to see you go!
+          <div className="space-y-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground">Account deleted</h1>
+            <p className="text-sm text-muted-foreground">
+              Your account and its data have been permanently removed.
             </p>
           </div>
-
-          <div className="pt-6">
-            <Link 
-              href="/login"
-              className="inline-flex items-center justify-center w-full sm:w-auto px-8 py-3 bg-gray-900 dark:bg-white text-white dark:text-black font-medium rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 dark:focus:ring-white group"
-            >
-              Return to Login
-              <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto h-11 px-6 bg-primary text-primary-foreground text-sm font-semibold rounded-xl hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Back to sign in
+            <ArrowRight aria-hidden className="w-4 h-4" />
+          </Link>
         </div>
-        
-        <div className="bg-gray-50 dark:bg-gray-900/50 px-8 py-4 border-t border-gray-100 dark:border-gray-800 text-center">
-          <p className="text-xs text-gray-500 dark:text-gray-500">
-            If you deleted your account by mistake, you will need to register for a new one.
+        <div className="bg-subtle px-6 py-4 border-t border-border text-center">
+          <p className="text-xs text-muted-foreground">
+            Deleted by mistake? You will need to sign up again.
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

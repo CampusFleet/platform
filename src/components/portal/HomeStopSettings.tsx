@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Alert, Button, Skeleton } from "@/components/ui";
 import { HomePickupSection, type HomeLocation, type PickupOption } from "@/components/portal/onboarding";
 
 /**
@@ -66,8 +66,20 @@ export function HomeStopSettings() {
     return () => ctrl.abort();
   }, [lat, lng, campusId, loaded]);
 
-  if (!loaded) return <div className="h-40 rounded-2xl bg-gray-100 dark:bg-zinc-900 animate-pulse" />;
-  if (loadError) return <p className="text-sm text-gray-500">{loadError}</p>;
+  if (!loaded)
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-40" />
+        <Skeleton className="h-11 w-40" />
+      </div>
+    );
+  if (loadError)
+    return (
+      <Alert tone="danger" title="Could not load your pickup stop" action={<Button variant="secondary" onClick={() => window.location.reload()}>Try again</Button>}>
+        {loadError}
+      </Alert>
+    );
 
   const selected = options.find((o) => o.stopId === stopId) || null;
   const otherZone = zoneLocked && selected && selected.zoneId !== zoneId;
@@ -97,8 +109,8 @@ export function HomeStopSettings() {
   return (
     <div className="space-y-3">
       {zoneLocked && (
-        <p className="text-xs text-gray-500 flex items-start gap-1.5">
-          <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+        <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+          <Lock aria-hidden className="w-4 h-4 shrink-0" />
           Your pass is paid, so you can only pick stops in your current zone. For another zone, contact the transport office.
         </p>
       )}
@@ -120,9 +132,9 @@ export function HomeStopSettings() {
         showErrors={false}
         title="Home and pickup stop"
       />
-      {otherZone && <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">This stop is in a different zone from your paid pass.</p>}
-      {msg && <p className={`text-xs font-semibold ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`} role="status">{msg.text}</p>}
-      <Button variant="success" onClick={save} loading={saving} disabled={!dirty || !home || !stopId || Boolean(otherZone)}>
+      {otherZone && <Alert tone="warning">This stop is in a different zone from your paid pass. Pick a stop in your zone.</Alert>}
+      {msg && <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert>}
+      <Button block className="sm:w-auto" onClick={save} loading={saving} disabled={!dirty || !home || !stopId || Boolean(otherZone)}>
         Save home and stop
       </Button>
     </div>

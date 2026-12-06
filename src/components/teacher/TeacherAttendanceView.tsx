@@ -2,21 +2,8 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import {
-  Users,
-  CheckCircle2,
-  XCircle,
-  Search,
-  Filter,
-  ArrowLeft,
-  BusFront,
-  Clock,
-  MapPin,
-  RefreshCw,
-  X,
-  ChevronRight,
-  GraduationCap,
-} from "lucide-react";
+import { Users, CheckCircle2, XCircle, Search, ArrowLeft, BusFront, MapPin, RefreshCw, X } from "lucide-react";
+import { Badge, Button, Card, EmptyState, IconButton, Input, PageHeader, Segmented, Stat } from "@/components/ui";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 
@@ -114,276 +101,192 @@ export default function TeacherAttendanceView({
     }
   };
 
+  const formatTime = (iso?: string | null) =>
+    iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+
+  const StatusBadge = ({ boarded }: { boarded: boolean }) =>
+    boarded ? (
+      <Badge tone="green">
+        <CheckCircle2 aria-hidden className="w-3.5 h-3.5" /> Boarded
+      </Badge>
+    ) : (
+      <Badge>
+        <XCircle aria-hidden className="w-3.5 h-3.5" /> Not boarded
+      </Badge>
+    );
+
   return (
-    <div className="min-h-screen bg-slate-50/60 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 pb-20">
+    <div className="min-h-dvh bg-background text-foreground pb-20">
       <UnifiedAppHeader
         portalTitle="CampusFleet"
-        portalSubtitle="Faculty Transit & Attendance Desk"
+        portalSubtitle="Teacher desk"
         navLinks={[
-          { href: "/teacher", label: "Teacher Desk" },
+          { href: "/teacher", label: "Teacher desk" },
           { href: "/teacher/attendance", label: "Attendance" },
-          { href: "/teacher/schedule", label: "Schedule Shift" },
-          { href: "/teacher/gate-passes", label: "Gate Passes" },
-          { href: "/teacher/commute", label: "My Commute" },
+          { href: "/teacher/schedule", label: "Timetable" },
+          { href: "/teacher/gate-passes", label: "Gate passes" },
+          { href: "/teacher/commute", label: "My commute" },
         ]}
       />
+      <main id="main" className="max-w-6xl mx-auto py-6 px-4 sm:px-6 space-y-5">
+        <PageHeader
+          back={
+            <Link
+              href="/teacher"
+              className="inline-flex items-center gap-1.5 h-11 -ml-2 px-2 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowLeft aria-hidden className="w-4 h-4" />
+              Teacher desk
+            </Link>
+          }
+          title="Attendance and arrivals"
+          description="Students in your classes who boarded a bus today."
+          actions={
+            <Button variant="secondary" onClick={handleRefresh} loading={isRefreshing}>
+              {!isRefreshing && <RefreshCw aria-hidden className="w-4 h-4" />}
+              Refresh
+            </Button>
+          }
+        />
 
-      <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 space-y-6">
-        {/* Back Link Breadcrumb */}
-        <div className="flex items-center justify-between">
-          <Link
-            href="/teacher"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Teacher Desk</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Refresh Arrivals</span>
-          </button>
+        <div className="grid grid-cols-3 gap-3">
+          <Stat label="Students" value={stats.total} />
+          <Stat label="Boarded" value={stats.present} />
+          <Stat label="Not boarded" value={stats.absent} />
         </div>
 
-        {/* Page Banner Header */}
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-7 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/60">
-                <CheckCircle2 className="w-4 h-4" />
-              </span>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                Class Attendance & Bus Arrival Ledger
-              </h1>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-2xl leading-relaxed">
-              Verify which students in your assigned classes have boarded their morning campus buses and safely reached the university.
-            </p>
-          </div>
-
-          {/* Quick Metrics */}
-          <div className="flex items-center gap-2 self-start sm:self-center">
-            <div className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-800 text-center">
-              <span className="text-xs text-slate-400 font-bold block uppercase">Total</span>
-              <span className="text-base font-black text-slate-900 dark:text-white">{stats.total}</span>
-            </div>
-            <div className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 text-center">
-              <span className="text-xs text-emerald-600 font-bold block uppercase">Present</span>
-              <span className="text-base font-black text-emerald-700 dark:text-emerald-300">{stats.present}</span>
-            </div>
-            <div className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 text-center">
-              <span className="text-xs text-rose-600 font-bold block uppercase">Absent</span>
-              <span className="text-base font-black text-rose-700 dark:text-rose-300">{stats.absent}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Filter Controls Card */}
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 rounded-2xl shadow-xs space-y-3">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            {/* Class Selector Dropdown / Pills */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Section:
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedClassId("ALL")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  selectedClassId === "ALL"
-                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                    : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-200"
-                }`}
-              >
-                All Sections
-              </button>
-              {initialClasses.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelectedClassId(c.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    selectedClassId === c.id
-                      ? "bg-brand-600 text-white"
-                      : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-200"
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-
-            {/* Status Segment Filter & Search */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("ALL")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    statusFilter === "ALL"
-                      ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-xs"
-                      : "text-slate-500 hover:text-slate-900"
-                  }`}
-                >
-                  All ({stats.total})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("PRESENT")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    statusFilter === "PRESENT"
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : "text-slate-500 hover:text-emerald-600"
-                  }`}
-                >
-                  Present ({stats.present})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("ABSENT")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    statusFilter === "ABSENT"
-                      ? "bg-rose-600 text-white shadow-xs"
-                      : "text-slate-500 hover:text-rose-600"
-                  }`}
-                >
-                  Absent ({stats.absent})
-                </button>
-              </div>
-
-              {/* Search Box */}
-              <div className="relative w-full sm:w-56">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search student or bus..."
-                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+        <Card className="space-y-3">
+          {initialClasses.length > 0 && (
+            <Segmented
+              label="Class"
+              value={selectedClassId}
+              onChange={setSelectedClassId}
+              options={[{ value: "ALL", label: "All classes" }, ...initialClasses.map((c) => ({ value: c.id, label: c.name }))]}
+            />
+          )}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <Segmented
+              label="Boarding status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "ALL", label: `All (${stats.total})` },
+                { value: "PRESENT", label: `Boarded (${stats.present})` },
+                { value: "ABSENT", label: `Not boarded (${stats.absent})` },
+              ]}
+            />
+            <div className="relative w-full sm:max-w-xs sm:ml-auto">
+              <label htmlFor="attendance-search" className="sr-only">Search students</label>
+              <Search aria-hidden className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="attendance-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Student, bus or stop"
+                className="pl-10 pr-12"
+              />
+              {searchQuery && (
+                <IconButton label="Clear search" icon={<X className="w-4 h-4" />} onClick={() => setSearchQuery("")} className="absolute right-0 top-0" />
+              )}
             </div>
           </div>
-        </div>
+        </Card>
 
-        {/* Student Attendance Table / Ledger Card */}
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-xs overflow-hidden">
+        <Card className="p-0 sm:p-0 overflow-hidden" aria-busy={isRefreshing}>
           {filteredArrivals.length === 0 ? (
-            <div className="py-12 text-center space-y-2">
-              <Users className="w-10 h-10 text-slate-300 dark:text-zinc-700 mx-auto" />
-              <div className="text-sm font-bold text-slate-700 dark:text-zinc-300">
-                No matching students found
-              </div>
-              <p className="text-xs text-slate-400">
-                Try selecting a different filter or check back once the morning shifts begin.
-              </p>
-            </div>
+            <EmptyState icon={<Users className="w-6 h-6" />} title="No matching students">
+              Change the filters, or refresh after the morning buses arrive.
+            </EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-zinc-800/50 border-b border-slate-200 dark:border-zinc-800 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3 px-4">Student</th>
-                    <th className="py-3 px-4">Class Section</th>
-                    <th className="py-3 px-4">Assigned Stop</th>
-                    <th className="py-3 px-4">Transit Coach</th>
-                    <th className="py-3 px-4">Scan Time</th>
-                    <th className="py-3 px-4 text-right">Attendance Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                  {filteredArrivals.map((student) => {
-                    const isBoarded = student.hasBoarded;
-                    return (
-                      <tr
-                        key={student.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-zinc-800/40 transition-colors"
-                      >
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
+            <>
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="bg-subtle border-b border-border text-xs font-medium text-muted-foreground">
+                      <th scope="col" className="py-3 px-4">Student</th>
+                      <th scope="col" className="py-3 px-4">Class</th>
+                      <th scope="col" className="py-3 px-4">Stop</th>
+                      <th scope="col" className="py-3 px-4">Bus</th>
+                      <th scope="col" className="py-3 px-4">Boarded at</th>
+                      <th scope="col" className="py-3 px-4 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredArrivals.map((student) => (
+                      <tr key={student.id} className="hover:bg-subtle/60 transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-3 min-w-0">
                             <img
                               src={getSafePhotoUrl(student.photoUrl)}
-                              alt={student.name}
-                              className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-zinc-700 bg-slate-100"
+                              alt=""
+                              className="w-9 h-9 shrink-0 rounded-full object-cover border border-border bg-subtle"
                             />
-                            <div>
-                              <div className="font-bold text-slate-900 dark:text-white">
-                                {student.name}
-                              </div>
-                              <div className="text-xs text-slate-400 truncate max-w-[150px]">
-                                {student.email || student.phone || "Student Commuter"}
+                            <div className="min-w-0">
+                              <div className="font-semibold text-foreground truncate">{student.name || "Name not set"}</div>
+                              <div className="text-xs text-muted-foreground truncate max-w-[12rem]">
+                                {student.email || student.phone || "No contact"}
                               </div>
                             </div>
                           </div>
                         </td>
-
-                        <td className="py-3.5 px-4 font-semibold text-slate-700 dark:text-zinc-300">
-                          {student.className || "Class Section"}
-                        </td>
-
-                        <td className="py-3.5 px-4 text-slate-600 dark:text-zinc-400">
-                          <span className="flex items-center gap-1 truncate max-w-[140px]">
-                            <MapPin className="w-3 h-3 text-slate-400 flex-shrink-0" />
-                            {student.stopName || "Designated Stop"}
+                        <td className="py-3 px-4 text-foreground">{student.className || "Not set"}</td>
+                        <td className="py-3 px-4 text-muted-foreground">
+                          <span className="flex items-center gap-1 min-w-0 max-w-[12rem]">
+                            <MapPin aria-hidden className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{student.stopName || "Not set"}</span>
                           </span>
                         </td>
-
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-4">
                           {student.busNumber ? (
-                            <span className="inline-flex items-center gap-1 font-bold text-brand-700 dark:text-brand-300">
-                              <BusFront className="w-3.5 h-3.5" />
-                              {student.busNumber}
+                            <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                              <BusFront aria-hidden className="w-4 h-4 text-primary" />
+                              Bus {student.busNumber}
                             </span>
                           ) : (
-                            <span className="text-slate-400 font-normal">--</span>
+                            <span className="text-muted-foreground">None</span>
                           )}
                         </td>
-
-                        <td className="py-3.5 px-4 text-slate-500 font-mono text-xs">
-                          {student.boardedAt
-                            ? new Date(student.boardedAt).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : "--"}
-                        </td>
-
-                        <td className="py-3.5 px-4 text-right">
-                          {isBoarded ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Boarded / Present
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
-                              <XCircle className="w-3 h-3" />
-                              Not Boarded
-                            </span>
-                          )}
+                        <td className="py-3 px-4 text-muted-foreground tabular-nums">{formatTime(student.boardedAt) ?? "None"}</td>
+                        <td className="py-3 px-4 text-right">
+                          <StatusBadge boarded={student.hasBoarded} />
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <ul className="md:hidden divide-y divide-border">
+                {filteredArrivals.map((student) => (
+                  <li key={student.id} className="p-4 flex items-start gap-3 min-w-0">
+                    <img
+                      src={getSafePhotoUrl(student.photoUrl)}
+                      alt=""
+                      className="w-10 h-10 shrink-0 rounded-full object-cover border border-border bg-subtle"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-sm font-semibold text-foreground truncate">{student.name || "Name not set"}</span>
+                        <StatusBadge boarded={student.hasBoarded} />
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {student.className || "Class not set"} · {student.stopName || "Stop not set"}
+                      </p>
+                      {student.hasBoarded && (
+                        <p className="text-xs text-foreground">
+                          {student.busNumber ? `Bus ${student.busNumber}` : "Bus not recorded"}
+                          {formatTime(student.boardedAt) ? ` · ${formatTime(student.boardedAt)}` : ""}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-        </div>
-      </div>
+        </Card>
+      </main>
     </div>
   );
 }

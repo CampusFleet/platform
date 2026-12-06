@@ -4,6 +4,8 @@ import React from "react";
 import { useConductorContext } from "@/components/conductor/ConductorContext";
 import { BusQrTab } from "@/components/conductor/tabs/BusQrTab";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
+import { EmptyState } from "@/components/ui";
+import { QrCode } from "lucide-react";
 
 export default function BusQrPage() {
   const { activeTrip, bus, route } = useConductorContext();
@@ -25,9 +27,9 @@ export default function BusQrPage() {
 
   if (!activeTrip) {
     return (
-      <div className="p-8 text-center text-zinc-500 font-mono">
-        No active trip selected. Please select a bus from the top bar.
-      </div>
+      <EmptyState className="mt-10" icon={<QrCode className="w-6 h-6" />} title="No trip right now">
+        The bus QR appears here once you have a trip for today.
+      </EmptyState>
     );
   }
 

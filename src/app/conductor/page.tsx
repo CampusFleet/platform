@@ -1,87 +1,126 @@
 "use client";
 
 import React from "react";
-import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
-import { QrCode, FileText, LayoutGrid, ShieldCheck, AlertTriangle, Bus, Lock } from "lucide-react";
+import Link from "next/link";
+import { QrCode, FileText, LayoutGrid, ShieldCheck, AlertTriangle, Lock, ChevronRight, BellRing } from "lucide-react";
 import { useConductorContext } from "@/components/conductor/ConductorContext";
-import { Stat } from "@/components/ui";
+import { Alert, Badge, PageHeader, Stat } from "@/components/ui";
+import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "@/components/conductor/crewStyles";
+import { useAttendancePolicy } from "@/lib/attendance";
 
+/** Conductor hub: today's run at a glance, then the tools. "Scan a pass" sits in thumb reach. */
 export default function ConductorHubPage() {
   const { duty, bus, route, shift, activeTrip, tripBookings, boardedCount, outsideCount, unseatedCount, absentCount, pendingHaltRequests, activeDepartureAlert } =
     useConductorContext();
+  const { rules } = useAttendancePolicy();
   const trip = duty?.trip;
 
-  const modules: HubModule[] = [
+  const modules: { title: string; description: string; icon: React.ElementType; href: string; badge?: React.ReactNode }[] = [
     {
-      title: "Passenger Manifest",
-      description: activeDepartureAlert ? "🚨 Departure alarm is ringing on outside students' phones." : "Today's boarding chart with photos, stops and status.",
+      title: "Passenger manifest",
+      description: "Today's boarding chart with photos, stops and status.",
       icon: FileText,
       href: "/conductor/manifest",
+      badge: activeDepartureAlert ? (
+        <Badge tone="red">
+          <BellRing aria-hidden className="w-3.5 h-3.5" /> Alarm on
+        </Badge>
+      ) : undefined,
     },
-    { title: "Pass Scanner", description: "Scan a student's live QR pass.", icon: QrCode, href: "/conductor/scanner" },
-    { title: "Live Seat Map", description: "Seats taken, free, and students still waiting for a seat.", icon: LayoutGrid, href: "/conductor/seat-map" },
+    { title: "Live seat map", description: "Seats taken, free, and students still waiting for a seat.", icon: LayoutGrid, href: "/conductor/seat-map" },
     {
-      title: "SOS & Late Halts",
-      description: pendingHaltRequests > 0 ? `⚠ ${pendingHaltRequests} student(s) asking the bus to wait` : "Requests from late students.",
+      title: "Wait requests",
+      description: "Late students asking the bus to wait.",
       icon: AlertTriangle,
       href: "/conductor/late-requests",
+      badge: pendingHaltRequests > 0 ? <Badge tone="amber" dot>{pendingHaltRequests} waiting</Badge> : undefined,
     },
-    { title: "Attendance Audit", description: "Every boarding record for this trip.", icon: ShieldCheck, href: "/conductor/audit" },
+    { title: "Attendance audit", description: "Every boarding record for this trip.", icon: ShieldCheck, href: "/conductor/audit" },
   ];
 
   const capacity = bus?.capacity || 0;
   const pct = capacity ? Math.min(100, Math.round((boardedCount / capacity) * 100)) : 0;
-  const statusLabel =
-    activeTrip?.status === "IN_PROGRESS" ? "● On the road" : activeTrip?.status === "COMPLETED" ? "Completed" : "Not started";
+  const status =
+    activeTrip?.status === "IN_PROGRESS"
+      ? { tone: "green" as const, label: "On the road", dot: true }
+      : activeTrip?.status === "COMPLETED"
+        ? { tone: "neutral" as const, label: "Completed", dot: false }
+        : { tone: "amber" as const, label: "Not started", dot: false };
+  const alerts = duty?.pastStopAlerts ?? [];
 
   return (
-    <div className="space-y-6">
-      <section className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700">
-            <Bus className="w-7 h-7" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xl sm:text-2xl font-black tracking-tight">Bus {bus?.busNumber}</span>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700">
-                {statusLabel}
-              </span>
-              {trip?.manifestLocked && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900">
-                  <Lock className="w-3 h-3" /> Chart final
+    <div className="space-y-5">
+      <PageHeader
+        title={bus?.busNumber ? `Bus ${bus.busNumber}` : "Conductor hub"}
+        description={
+          [shift?.name, shift?.startTime && `${shift.startTime}–${shift.endTime}`, route?.name].filter(Boolean).join(" · ") || undefined
+        }
+        actions={
+          <>
+            <Badge tone={status.tone} dot={status.dot}>{status.label}</Badge>
+            {trip?.manifestLocked && (
+              <Badge tone="amber">
+                <Lock aria-hidden className="w-3.5 h-3.5" /> Chart final
+              </Badge>
+            )}
+          </>
+        }
+      />
+      {trip?.driverName && <p className="-mt-3 text-sm text-muted-foreground truncate">Driver: {trip.driverName}</p>}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <Stat label="On chart" value={tripBookings.length - absentCount} />
+        <Stat label="Boarded" value={boardedCount} hint={capacity ? `${pct}% of seats` : undefined} />
+        <Stat label="Not boarded" value={outsideCount} />
+        <Stat label="No seat yet" value={unseatedCount} />
+      </div>
+
+      {alerts.length > 0 && (
+        <Alert tone="warning" title={`${alerts.length} student(s) still on board past their stop`}>
+          <ul className="space-y-0.5">
+            {alerts.map((a) => (
+              <li key={a.studentId} className="truncate">
+                {a.fullName}: drop at {a.expectedStopName}, now at {a.currentStopName}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
+      <nav aria-label="Conductor tools">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {modules.map(({ title, description, icon: Icon, href, badge }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border shadow-sm min-w-0 hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span aria-hidden className="w-11 h-11 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
                 </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-0.5 truncate">
-              {[shift?.name, shift?.startTime && `${shift.startTime}–${shift.endTime}`, route?.name].filter(Boolean).join(" • ")}
-            </p>
-            {trip?.driverName && <p className="text-xs text-slate-500 mt-0.5 truncate">Driver: {trip.driverName}</p>}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {[
-            { label: "On chart", value: tripBookings.length - absentCount },
-            { label: "Boarded", value: `${boardedCount}${capacity ? ` (${pct}%)` : ""}` },
-            { label: "Not boarded", value: outsideCount },
-            { label: "No seat yet", value: unseatedCount },
-          ].map((s) => (
-            <Stat key={s.label} label={s.label} value={s.value} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="text-base font-semibold text-foreground truncate">{title}</span>
+                    {badge}
+                  </span>
+                  <span className="block text-sm text-muted-foreground truncate">{description}</span>
+                </span>
+                <ChevronRight aria-hidden className="w-5 h-5 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
           ))}
-        </div>
-        {(duty?.pastStopAlerts?.length ?? 0) > 0 && (
-          <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span className="truncate">
-              <strong>{duty!.pastStopAlerts.length} student(s)</strong> still onboard past drop-off stop:{" "}
-              {duty!.pastStopAlerts.map((a) => a.fullName).join(", ")}
-            </span>
-          </div>
-        )}
-      </section>
+        </ul>
+      </nav>
 
-      <HubDashboardView title="Conductor Hub" subtitle={shift ? `${shift.name}` : ""} modules={modules} />
+      <div className={THUMB_BAR_SPACER} />
+      <div className={THUMB_BAR}>
+        <div className={THUMB_BAR_INNER}>
+          <Link href="/conductor/scanner" className={linkButton({ size: "lg", block: true })}>
+            <QrCode aria-hidden className="w-5 h-5" />
+            {rules.conductorScannerRole === "PRIMARY" ? "Scan a pass" : "Scan a pass (backup)"}
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

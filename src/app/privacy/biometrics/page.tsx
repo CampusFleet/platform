@@ -9,10 +9,10 @@ export const metadata: Metadata = {
 
 export default function BiometricPrivacyNotice() {
   return (
-    <main className="max-w-2xl mx-auto px-5 py-10 text-slate-800 dark:text-slate-200 space-y-6">
+    <main id="main" className="max-w-2xl mx-auto px-4 sm:px-5 py-10 text-foreground space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-black">Face ID for university buses — privacy notice</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-xl sm:text-2xl font-bold">Face ID for university buses — privacy notice</h1>
+        <p className="text-sm text-muted-foreground">
           Notice version {CONSENT_VERSION} · Purpose code {CONSENT_PURPOSE} · Data Fiduciary: Graphic Era Hill University (transport
           department), operated through Campus Fleet.
         </p>
@@ -25,7 +25,7 @@ export default function BiometricPrivacyNotice() {
       </ul>
 
       <section className="space-y-2 text-sm leading-relaxed">
-        <h2 className="text-lg font-bold">Retention</h2>
+        <h2 className="text-base font-semibold">Retention</h2>
         <ul className="list-disc pl-5 space-y-1">
           <li>Door-camera face crops: deleted automatically after {EVIDENCE_RETENTION_DAYS} days.</li>
           <li>Face of an unregistered person: kept at most 24 hours, only to recognise them leaving the bus.</li>
@@ -38,7 +38,7 @@ export default function BiometricPrivacyNotice() {
       </section>
 
       <section className="space-y-2 text-sm leading-relaxed">
-        <h2 className="text-lg font-bold">Your choices</h2>
+        <h2 className="text-base font-semibold">Your choices</h2>
         <p>
           Face ID is optional. You can always board using your digital pass, RFID card or a conductor scan. To withdraw consent and
           delete your face data, open <strong>Settings → Face ID &amp; privacy</strong> in the student portal. Deletion takes effect
@@ -51,7 +51,7 @@ export default function BiometricPrivacyNotice() {
       </section>
 
       <section className="space-y-2 text-sm leading-relaxed">
-        <h2 className="text-lg font-bold">Security</h2>
+        <h2 className="text-base font-semibold">Security</h2>
         <p>
           Templates are created only on university-controlled servers in India from photos you or the bus cameras provide; the app
           never accepts a template computed on a phone. Bus devices authenticate with individual keys. Face data is not shared with

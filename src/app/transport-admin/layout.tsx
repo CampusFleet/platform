@@ -180,7 +180,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const isHubRoot = pathname === "/transport-admin";
 
   return (
-    <div className={`min-h-[100dvh] bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col ${isHubRoot ? "pb-6" : "pb-16 md:pb-6"} overflow-x-clip transition-colors`}>
+    <div className={`min-h-[100dvh] bg-background text-foreground flex flex-col ${isHubRoot ? "pb-6" : "pb-16 md:pb-6"} overflow-x-clip transition-colors`}>
       
       <UnifiedAppHeader
         role="transport_admin"
@@ -196,7 +196,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       />
 
       {/* Main Content Viewport */}
-      <main className="flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8">
+      <main id="main" tabIndex={-1} className="flex-1 w-full min-w-0 mx-auto p-4 sm:p-6 lg:p-8 focus:outline-none">
         {children}
       </main>
 

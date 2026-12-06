@@ -33,76 +33,76 @@ export default function TransportManagerLayout({ children }: { children: React.R
   // 1. Define sub-portal link definitions for each Transport Manager card
   const subPortals = {
     live: {
-      title: "Live Fleet Radar",
-      subtitle: "Multi-Bus God-View & Conductor Perspective Mirror",
+      title: "Live fleet",
+      subtitle: "Where every bus is right now",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/live", label: "Live Fleet Radar", shortLabel: "Live", icon: Radio },
-        { href: "/transport-manager/buses", label: "Bus Monitor", shortLabel: "Buses", icon: Video },
+        { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
+        { href: "/transport-manager/buses", label: "Bus monitor", shortLabel: "Buses", icon: Video },
       ],
     },
     buses: {
-      title: "Bus Monitor & CCTV",
-      subtitle: "MDVR Live 720p Feed, 1080p Clips, Alerts & Boarding Roster",
+      title: "Bus monitor",
+      subtitle: "Cameras, recordings, alerts and boarding",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/buses", label: "Bus Monitor", shortLabel: "Buses", icon: Video },
-        { href: "/transport-manager/live", label: "Live Radar", shortLabel: "Live", icon: Radio },
+        { href: "/transport-manager/buses", label: "Bus monitor", shortLabel: "Buses", icon: Video },
+        { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
         { href: "/transport-manager/security", label: "Security", shortLabel: "Security", icon: ShieldAlert },
       ],
     },
     trips: {
-      title: "Today's Trips",
-      subtitle: "Corridor Flowchart & Stop Bus Allocation",
+      title: "Today's trips",
+      subtitle: "Dispatch board and crew",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/trips", label: "Today's Trips", shortLabel: "Trips", icon: Navigation },
-        { href: "/transport-manager/bus-routes", label: "Bus Routes", shortLabel: "Routes", icon: Navigation },
-        { href: "/transport-manager/crew", label: "Bus Crew", shortLabel: "Crew", icon: Users },
+        { href: "/transport-manager/trips", label: "Today's trips", shortLabel: "Trips", icon: Navigation },
+        { href: "/transport-manager/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Navigation },
+        { href: "/transport-manager/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
       ],
     },
     drivers: {
-      title: "Assign Drivers",
-      subtitle: "Crew Dispatch & Role Qualifications",
+      title: "Crew and routes",
+      subtitle: "Who drives which bus on which route",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/crew", label: "Bus Crew", shortLabel: "Crew", icon: Users },
-        { href: "/transport-manager/bus-routes", label: "Bus Routes", shortLabel: "Routes", icon: Navigation },
-        { href: "/transport-manager/teachers", label: "Teachers on the Bus", shortLabel: "Teachers", icon: Users },
+        { href: "/transport-manager/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
+        { href: "/transport-manager/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Navigation },
+        { href: "/transport-manager/teachers", label: "Teachers on the bus", shortLabel: "Teachers", icon: Users },
       ],
     },
     demand: {
-      title: "Passenger Demand",
-      subtitle: "Route Seat Demand & Sizing Analytics",
+      title: "Passenger demand",
+      subtitle: "Seat demand per route",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/demand", label: "Route Demand", shortLabel: "Demand", icon: BarChart3 },
+        { href: "/transport-manager/demand", label: "Route demand", shortLabel: "Demand", icon: BarChart3 },
       ],
     },
     combine: {
-      title: "Combine Buses",
-      subtitle: "Attendance-Reconciled Bus Disassembly & Route Stitching",
+      title: "Combine buses",
+      subtitle: "Merge lightly used buses",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/combine-buses", label: "Combine Buses", shortLabel: "Combine", icon: GitMerge },
+        { href: "/transport-manager/combine-buses", label: "Combine buses", shortLabel: "Combine", icon: GitMerge },
       ],
     },
     security: {
-      title: "Autonomous Transit Security Center",
-      subtitle: "Real-Time Intruder Interception & Gate Biometrics Forensics",
+      title: "Security",
+      subtitle: "Boarding alerts and Face ID",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/security", label: "Security Center", shortLabel: "Security", icon: ShieldAlert },
-        { href: "/transport-manager/face-metrics", label: "Face ID Metrics", shortLabel: "Metrics", icon: BarChart3 },
-        { href: "/transport-manager/live", label: "Live Fleet Radar", shortLabel: "Live", icon: Radio },
+        { href: "/transport-manager/security", label: "Security", shortLabel: "Security", icon: ShieldAlert },
+        { href: "/transport-manager/face-metrics", label: "Face ID metrics", shortLabel: "Metrics", icon: BarChart3 },
+        { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
       ],
     },
   };
 
   // 2. Determine active sub-portal navigation based on pathname (empty on hub root to avoid duplicating card access)
   let currentNavLinks: any[] = [];
-  let currentTitle = "Transport Manager Logistics";
-  let currentSubtitle = "Fleet Logistics & Bus Operations";
+  let currentTitle = "Transport manager";
+  let currentSubtitle = "Fleet and bus operations";
 
   if (pathname.startsWith("/transport-manager/live")) {
     currentNavLinks = subPortals.live.items;
@@ -137,7 +137,7 @@ export default function TransportManagerLayout({ children }: { children: React.R
   const isHubRoot = pathname === "/transport-manager";
 
   return (
-    <div className={`min-h-[100dvh] bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col ${isHubRoot ? "pb-6" : "pb-16 md:pb-6"} overflow-x-clip transition-colors`}>
+    <div className={`min-h-[100dvh] bg-background text-foreground flex flex-col ${isHubRoot ? "pb-6" : "pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-6"} overflow-x-clip`}>
       <SecurityThreatAlertBanner />
       <UnifiedAppHeader
         role="transport_manager"
@@ -145,14 +145,14 @@ export default function TransportManagerLayout({ children }: { children: React.R
         portalSubtitle={currentSubtitle}
         navLinks={currentNavLinks}
         mobilePrimaryAction={{
-          label: "Transport Admin Desk",
+          label: "Transport admin",
           href: "/transport-admin",
-          subtitle: "Switch to Transport Admin (if authorized)",
+          subtitle: "Switch to transport admin (if allowed)",
           icon: Home,
         }}
       />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
+      <main id="main" className="flex-1 w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
         {children}
       </main>
 

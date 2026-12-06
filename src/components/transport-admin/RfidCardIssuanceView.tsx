@@ -2,31 +2,11 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import {
-  Radio,
-  Search,
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-  Trash2,
-  UserCheck,
-  UserPlus,
-  Plus,
-  X,
-  MapPin,
-  Lock,
-  Zap,
-  Check,
-  Cpu,
-  User,
-  Settings,
-  Wifi,
-  Laptop,
-  ArrowRight,
-} from "lucide-react";
+import { Cpu, Plus, Radio, Settings } from "lucide-react";
 import type { Student, Stop, Route, Bus } from "@/lib/types";
-import { getSafePhotoUrl } from "@/lib/image-utils";
-import { CustomDropdown } from "@/components/common/CustomDropdown";
+import { Alert, Badge, Button, PageHeader, useConfirm, useToast } from "@/components/ui";
+import { RfidCardList } from "./RfidCardList";
+import { RfidAssignSheet, RfidDeviceSheet, RfidManualUidSheet, StudentPhotoBadge } from "./RfidCardSheets";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 
 export interface RfidCardIssuanceViewProps {
@@ -36,7 +16,7 @@ export interface RfidCardIssuanceViewProps {
   initialBuses?: Bus[];
 }
 
-interface DetectedCard {
+export interface DetectedCard {
   rfidCardId: string;
   busId: number;
   busNumber?: number;
@@ -50,46 +30,6 @@ interface HardwareStatus {
   busNumber: number;
   isMapped: boolean;
   lastSeen: string;
-}
-
-function StudentPhotoBadge({
-  photoUrl,
-  name,
-  className = "w-7 h-7 rounded-lg",
-}: {
-  photoUrl?: string | null;
-  name: string;
-  className?: string;
-}) {
-  const [hasError, setHasError] = useState(false);
-  const safeUrl = getSafePhotoUrl(photoUrl);
-
-  const initials = (name || "S")
-    .split(" ")
-    .filter(Boolean)
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
-  if (!safeUrl || hasError) {
-    return (
-      <div
-        className={`${className} flex items-center justify-center bg-gradient-to-br from-brand-600 to-brand-700 text-white font-black text-xs shadow-sm select-none shrink-0 border border-brand-400/30`}
-      >
-        {initials || "S"}
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={safeUrl}
-      alt={name}
-      onError={() => setHasError(true)}
-      className={`${className} object-cover bg-gray-100 shrink-0 border border-gray-200 dark:border-gray-700`}
-    />
-  );
 }
 
 export default function RfidCardIssuanceView({
@@ -138,11 +78,11 @@ export default function RfidCardIssuanceView({
   const [isSavingDevice, setIsSavingDevice] = useState(false);
 
   // Toast notification
-  const [toast, setToast] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
+  const toast = useToast();
+  const confirmDialog = useConfirm();
 
   const showToast = (type: "success" | "error" | "info", message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
+    toast(message.replace(/^✓\s*/, ""), { tone: type });
   };
 
 function formatTimeAgo(isoString?: string | null): string {
@@ -274,7 +214,13 @@ function formatTimeAgo(isoString?: string | null): string {
   // Delete card from student (Unlink)
   const handleDeleteStudentCard = async (student: Student) => {
     if (!student.rfidCardId) return;
-    if (!confirm(`Are you sure you want to delete and unlink RFID card [${student.rfidCardId}] from ${student.fullName}?`)) return;
+    const ok = await confirmDialog({
+      title: `Unlink card ${student.rfidCardId}?`,
+      message: `${student.fullName} will no longer be able to board with this card.`,
+      confirmLabel: "Unlink card",
+      destructive: true,
+    });
+    if (!ok) return;
 
     const oldCard = student.rfidCardId;
     // Optimistic instant UI update
@@ -472,737 +418,145 @@ function formatTimeAgo(isoString?: string | null): string {
     );
   }
 
+  const openDeviceSheet = () => {
+    const defaultBus = hardwareStatus?.busId && hardwareStatus.busId > 0 ? hardwareStatus.busId : buses.length > 0 ? buses[0].id : -1;
+    setSelectedBusForDevice(defaultBus);
+    const matchedBus = buses.find((b) => b.id === defaultBus);
+    setDeviceIdInput(matchedBus?.rfidDeviceId || hardwareStatus?.deviceId || "");
+    setDeviceModalOpen(true);
+  };
+
+  const hardwareLabel = isHardwareActive
+    ? hardwareStatus?.isMapped && hardwareStatus?.busNumber && hardwareStatus?.busId > 0
+      ? `Reader online · Bus ${hardwareStatus.busNumber}`
+      : `Reader online (${hardwareStatus?.deviceId || "connected"})`
+    : hardwareStatus?.isMapped && hardwareStatus?.busNumber && hardwareStatus?.busId > 0
+    ? `Reader offline · Bus ${hardwareStatus.busNumber}`
+    : "Reader offline";
+  const hardwareSub = hardwareStatus?.deviceId
+    ? `${hardwareStatus.deviceId} · ${isHardwareActive ? "active now" : `last seen ${formatTimeAgo(hardwareStatus.lastSeen)}`}`
+    : "Tap to pair readers";
+
+  const tapTime = (card: DetectedCard) =>
+    mounted && card.scannedAt ? new Date(card.scannedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--";
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-bold animate-in slide-in-from-top-2 ${
-            toast.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800"
-              : toast.type === "error"
-              ? "bg-rose-50 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-800"
-              : "bg-brand-50 dark:bg-brand-950/80 text-brand-800 dark:text-brand-200 border-brand-300 dark:border-brand-800"
-          }`}
-        >
-          {toast.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-          ) : toast.type === "error" ? (
-            <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
-          ) : (
-            <Zap className="w-4 h-4 text-brand-600 flex-shrink-0" />
-          )}
-          <span>{toast.message}</span>
-        </div>
-      )}
-
-      {/* Policy Notification Banner if RFID is not primary */}
+    <div className="space-y-6 max-w-6xl mx-auto">
       {!policyRules.isRfidIssuancePrimary && (
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5">
-            <Radio className="w-4 h-4 text-amber-500 shrink-0" />
-            <div>
-              <span className="font-bold text-amber-800 dark:text-amber-200 block">
-                Policy Notice: Institutional Attendance is set to {policyRules.modeLabel}
-              </span>
-              <span className="text-xs text-amber-700 dark:text-amber-300">
-                RFID card issuance is currently in Pre-Enrollment / Standby mode. Cards mapped here will be stored in readiness.
-              </span>
-            </div>
-          </div>
-          <Link
-            href="/transport-admin/transit"
-            className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shrink-0"
-          >
-            Change Policy
-          </Link>
-        </div>
+        <Alert
+          tone="warning"
+          title={`Attendance is set to ${policyRules.modeLabel}`}
+          action={
+            <Link href="/transport-admin/transit" className="inline-flex items-center h-11 px-3 rounded-xl bg-card border border-border text-sm font-semibold text-foreground hover:bg-subtle">
+              Change policy
+            </Link>
+          }
+        >
+          Card issuance is on standby. Cards you pair here are stored for later.
+        </Alert>
       )}
 
-      {/* Primary Mode Switcher: RFID Cards vs ESP32 Readers */}
-      <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-fit">
-        <div className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black bg-white dark:bg-gray-900 text-brand-600 dark:text-brand-400 shadow-sm transition-all">
-          <Radio className="w-4 h-4" />
-          <span>RFID Smart Cards</span>
-          {unmappedCards.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-black animate-pulse">
-              {unmappedCards.length} New
-            </span>
-          )}
-        </div>
+      <nav aria-label="Hardware desk" className="flex gap-2">
+        <span aria-current="page" className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium">
+          <Radio aria-hidden className="w-4 h-4" />
+          RFID cards
+          {unmappedCards.length > 0 && <span className="px-1.5 rounded-full bg-white/20 text-xs tabular-nums">{unmappedCards.length} new</span>}
+        </span>
         <Link
           href="/transport-admin/esp32"
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-card border border-border text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Cpu className="w-4 h-4" />
-          <span>ESP32 Bus Readers</span>
+          <Cpu aria-hidden className="w-4 h-4" />
+          ESP32 readers
         </Link>
-      </div>
+      </nav>
 
-      {/* Clean Modern Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-brand-600 text-white shadow-md shadow-brand-500/20">
-              <Radio className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                RFID Smart Cards
-              </h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                New taps from ESP32 appear at the top. Assign cards to students or delete cards with 1 click.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamic ESP32 Hardware Status & Quick Add */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => {
-              const defaultBus = (hardwareStatus?.busId && hardwareStatus.busId > 0) ? hardwareStatus.busId : (buses.length > 0 ? buses[0].id : -1);
-              setSelectedBusForDevice(defaultBus);
-              const matchedBus = buses.find((b) => b.id === defaultBus);
-              setDeviceIdInput(matchedBus?.rfidDeviceId || hardwareStatus?.deviceId || "");
-              setDeviceModalOpen(true);
-            }}
-            className="group flex items-center gap-2.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-750 px-3.5 py-2 rounded-2xl border border-gray-200 dark:border-gray-700 transition-all text-left shadow-sm active:scale-95 cursor-pointer"
-            title="Click to view and configure ESP32 IoT hardware bus mapping"
-          >
-            <span className="relative flex h-2.5 w-2.5 shrink-0">
-              {isHardwareActive && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              )}
-              <span
-                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  isHardwareActive ? "bg-emerald-500" : "bg-gray-400"
-                }`}
-              ></span>
-            </span>
-            <div className="flex flex-col">
-              <span className="text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-                {isHardwareActive
-                  ? (hardwareStatus?.isMapped && hardwareStatus?.busNumber && hardwareStatus?.busId > 0
-                      ? `ESP32 Online • Bus ${hardwareStatus.busNumber}`
-                      : `ESP32 Active (${hardwareStatus?.deviceId || "Connected"})`)
-                  : (hardwareStatus?.isMapped && hardwareStatus?.busNumber && hardwareStatus?.busId > 0
-                      ? `ESP32 Offline • Bus ${hardwareStatus.busNumber}`
-                      : "ESP32 Standby (Offline)")}
+      <PageHeader
+        title="RFID cards"
+        description="New taps from the reader appear at the top. Assign a card to a student or remove it."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={openDeviceSheet}
+              className="flex items-center gap-2.5 min-h-11 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-subtle text-left transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Badge tone={isHardwareActive ? "green" : "neutral"} dot={isHardwareActive}>
+                {isHardwareActive ? "Online" : "Offline"}
+              </Badge>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-foreground truncate">{hardwareLabel}</span>
+                <span className="block text-xs text-muted-foreground font-mono truncate">{hardwareSub}</span>
               </span>
-              <span className="text-xs text-gray-400 font-mono">
-                {hardwareStatus?.deviceId
-                  ? `Hardware: ${hardwareStatus.deviceId} • ${isHardwareActive ? "Active now" : `Last seen ${formatTimeAgo(hardwareStatus.lastSeen)}`}`
-                  : "Click to map readers"}
-              </span>
-            </div>
-            <Settings className="w-3.5 h-3.5 text-gray-400 group-hover:text-brand-600 transition-colors ml-1 shrink-0" />
-          </button>
-
-          <button
-            onClick={() => setManualModalOpen(true)}
-            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-xs font-bold shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Enter UID</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Table Card */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-        {/* Toolbar: Search + Filter Tabs */}
-        <div className="p-4 sm:p-5 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {/* Tabs */}
-          <div className="flex items-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-2xl w-fit">
-            <button
-              onClick={() => setActiveTab("ALL")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === "ALL"
-                  ? "bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              All Cards ({unmappedCards.length + assignedCardsList.length})
+              <Settings aria-hidden className="w-4 h-4 text-muted-foreground shrink-0" />
             </button>
-            <button
-              onClick={() => setActiveTab("DETECTED")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === "DETECTED"
-                  ? "bg-white dark:bg-gray-900 text-amber-600 dark:text-amber-400 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-              <span>New Taps ({unmappedCards.length})</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("ASSIGNED")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === "ASSIGNED"
-                  ? "bg-white dark:bg-gray-900 text-emerald-600 dark:text-emerald-400 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              Assigned ({assignedCardsList.length})
-            </button>
-          </div>
+            <Button onClick={() => setManualModalOpen(true)}>
+              <Plus aria-hidden className="w-4 h-4" />
+              Enter UID
+            </Button>
+          </>
+        }
+      />
 
-          {/* Search Box */}
-          <div className="relative max-w-xs w-full">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="Search UID, student name, email, student ID..."
-              className="w-full text-xs pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none text-gray-900 dark:text-white"
-            />
-          </div>
-        </div>
+      <RfidCardList
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        unmappedCount={unmappedCards.length}
+        assignedCount={assignedCardsList.length}
+        filterQuery={filterQuery}
+        setFilterQuery={setFilterQuery}
+        filteredUnmapped={filteredUnmapped}
+        filteredAssigned={filteredAssigned}
+        stops={stops}
+        tapTime={tapTime}
+        onAssign={handleOpenAssignModal}
+        onDismissTap={handleDeleteUnmappedCard}
+        onUnlink={handleDeleteStudentCard}
+      />
 
-        {/* Clean Unified List Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-gray-50 dark:bg-gray-800/60 uppercase font-bold text-gray-400 border-b border-gray-200 dark:border-gray-800">
-              <tr>
-                <th className="p-3.5">RFID Card UID</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5">Assigned Student</th>
-                <th className="p-3.5">Student ID</th>
-                <th className="p-3.5">Class & Department</th>
-                <th className="p-3.5">Pickup Bus Stop</th>
-                <th className="p-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {/* 1. NEWLY DETECTED UNMAPPED CARDS FROM ESP32 (APPEAR FIRST AT THE TOP OF THE LIST) */}
-              {(activeTab === "ALL" || activeTab === "DETECTED") &&
-                filteredUnmapped.map((card) => (
-                  <tr
-                    key={card.rfidCardId}
-                    className="bg-amber-50/40 dark:bg-amber-950/20 hover:bg-amber-50/70 dark:hover:bg-amber-950/40 transition-colors"
-                  >
-                    {/* Card UID with energetic pulse badge */}
-                    <td className="p-3.5">
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100 font-mono font-black text-xs">
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                        </span>
-                        <span>{card.rfidCardId}</span>
-                      </div>
-                    </td>
+      <RfidAssignSheet
+        open={assignModalOpen}
+        cardUid={activeCardToAssign}
+        results={searchResultsForModal}
+        selected={selectedStudentForAssign}
+        onSelect={(stu) => {
+          setSelectedStudentForAssign(stu);
+          setStudentIdInput(stu.studentIdCode || "");
+        }}
+        search={studentSearchInput}
+        setSearch={setStudentSearchInput}
+        studentIdInput={studentIdInput}
+        setStudentIdInput={setStudentIdInput}
+        isSubmitting={isSubmitting}
+        onConfirm={handleConfirmAssign}
+        onClose={() => setAssignModalOpen(false)}
+      />
 
-                    {/* Status */}
-                    <td className="p-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 text-xs font-black uppercase tracking-wider">
-                        New Tap • Pending
-                      </span>
-                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
-                        <span>{card.busNumber || card.busId}</span>
-                        <span className="mx-1">•</span>
-                        <span suppressHydrationWarning>
-                          {mounted && card.scannedAt
-                            ? new Date(card.scannedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                            : "--:--"}
-                        </span>
-                        {card.deviceId && (
-                          <span className="ml-1 text-xs text-gray-400 font-mono">({card.deviceId})</span>
-                        )}
-                      </div>
-                    </td>
+      <RfidManualUidSheet
+        open={manualModalOpen}
+        value={manualUidInput}
+        setValue={setManualUidInput}
+        onNext={handleConfirmManualCard}
+        onClose={() => setManualModalOpen(false)}
+      />
 
-                    {/* Student Placeholder */}
-                    <td className="p-3.5 text-gray-400 italic">
-                      Not assigned yet
-                    </td>
-                    <td className="p-3.5 text-gray-400">—</td>
-                    <td className="p-3.5 text-gray-400">—</td>
-                    <td className="p-3.5 text-gray-400">—</td>
-
-                    {/* Actions: Assign Student or Delete */}
-                    <td className="p-3.5 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleOpenAssignModal(card.rfidCardId)}
-                          className="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-1.5 transition-all active:scale-95"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>Assign Student</span>
-                        </button>
-                        <button
-                          onClick={() => handleDeleteUnmappedCard(card.rfidCardId)}
-                          className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                          title="Dismiss / Delete tap"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-              {/* 2. ASSIGNED REGISTERED CARDS */}
-              {(activeTab === "ALL" || activeTab === "ASSIGNED") &&
-                filteredAssigned.map((student) => {
-                  const stop = stops.find((st) => st.id === student.primaryStopId);
-                  return (
-                    <tr
-                      key={student.id}
-                      className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors"
-                    >
-                      {/* Card UID */}
-                      <td className="p-3.5">
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-brand-50 dark:bg-brand-950/70 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 font-mono font-black text-xs">
-                          <Radio className="w-3 h-3 text-brand-600" />
-                          <span>{student.rfidCardId}</span>
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td className="p-3.5">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                            student.transportAccessSuspended
-                              ? "bg-rose-100 text-rose-700 border-rose-300"
-                              : "bg-emerald-100 text-emerald-700 border-emerald-300"
-                          }`}
-                        >
-                          {student.transportAccessSuspended ? "SUSPENDED" : "ACTIVE"}
-                        </span>
-                      </td>
-
-                      {/* Student Info */}
-                      <td className="p-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <StudentPhotoBadge
-                            photoUrl={student.photoUrl}
-                            name={student.fullName}
-                            className="w-8 h-8 rounded-xl"
-                          />
-                          <div>
-                            <div className="font-bold text-gray-900 dark:text-white">
-                              {student.fullName}
-                            </div>
-                            <div className="text-xs text-gray-400">{student.email}</div>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Student ID */}
-                      <td className="p-3.5 font-mono font-bold text-gray-700 dark:text-gray-300">
-                        {student.studentIdCode || "—"}
-                      </td>
-
-                      {/* Class */}
-                      <td className="p-3.5 text-gray-600 dark:text-gray-400">
-                        <div>{student.className || "General"}</div>
-                        <div className="text-xs opacity-75">{student.department}</div>
-                      </td>
-
-                      {/* Stop */}
-                      <td className="p-3.5 text-gray-600 dark:text-gray-400">
-                        {stop?.name || "Main Campus Corridor"}
-                      </td>
-
-                      {/* Actions: Reassign or Delete Card */}
-                      <td className="p-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleOpenAssignModal(student.rfidCardId!, student.id)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors"
-                          >
-                            Reassign
-                          </button>
-                          <button
-                            onClick={() => handleDeleteStudentCard(student)}
-                            className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
-                            title="Delete / Unlink Card"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-
-              {filteredUnmapped.length === 0 && filteredAssigned.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="p-8 text-center text-gray-400 text-xs">
-                    No RFID cards match your search. Tap an RFID card on the ESP32 reader to see it appear here live!
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ── MODAL: ASSIGN STUDENT TO CARD ────────────────────────────────────── */}
-      {assignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-5 animate-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-brand-100 dark:bg-brand-950 text-brand-600 rounded-xl">
-                  <Radio className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-gray-900 dark:text-white">
-                    Assign Card: <span className="font-mono text-brand-600 dark:text-brand-400">{activeCardToAssign}</span>
-                  </h3>
-                  <p className="text-xs text-gray-500">Select a student from the directory</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setAssignModalOpen(false)}
-                className="p-1 rounded-xl text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Student Search */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                Search Student (Name, Email, Student ID, or Course)
-              </label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-                <input
-                  type="text"
-                  value={studentSearchInput}
-                  onChange={(e) => setStudentSearchInput(e.target.value)}
-                  placeholder="Type student name, email, student ID, or course..."
-                  className="w-full text-xs font-semibold pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
-                />
-              </div>
-
-              {/* Student Results List */}
-              <div className="max-h-48 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800 border border-gray-100 dark:border-gray-800 rounded-2xl">
-                {searchResultsForModal.map((stu) => {
-                  const isSelected = selectedStudentForAssign?.id === stu.id;
-                  return (
-                    <div
-                      key={stu.id}
-                      onClick={() => {
-                        setSelectedStudentForAssign(stu);
-                        setStudentIdInput(stu.studentIdCode || "");
-                      }}
-                      className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
-                        isSelected
-                          ? "bg-brand-50 dark:bg-brand-950/60"
-                          : "hover:bg-gray-50 dark:hover:bg-gray-800/40"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <StudentPhotoBadge
-                          photoUrl={stu.photoUrl}
-                          name={stu.fullName}
-                          className="w-7 h-7 rounded-lg shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                            {stu.fullName}
-                          </div>
-                          <div className="text-xs text-gray-500 font-mono truncate">
-                            ID: {stu.studentIdCode || "Pending"}{stu.email ? ` • ${stu.email}` : ""} • {stu.className || stu.department}
-                          </div>
-                        </div>
-                      </div>
-                      {isSelected && <Check className="w-4 h-4 text-brand-600 shrink-0" />}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Student ID Confirmation */}
-            {selectedStudentForAssign && (
-              <div className="space-y-1.5 p-3 rounded-2xl bg-brand-50/50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900/40">
-                <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                  Student ID
-                </label>
-                <input
-                  type="text"
-                  value={studentIdInput}
-                  onChange={(e) => setStudentIdInput(e.target.value)}
-                  placeholder="e.g. 230111075 or PV-23620010"
-                  className="w-full text-xs font-semibold px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none"
-                />
-              </div>
-            )}
-
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-              <button
-                type="button"
-                onClick={() => setAssignModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmAssign}
-                disabled={isSubmitting || !selectedStudentForAssign}
-                className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Check className="w-3.5 h-3.5" />
-                )}
-                <span>Confirm & Assign Card</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── MODAL: MANUALLY ENTER CARD UID ───────────────────────────────────── */}
-      {manualModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <h3 className="font-black text-sm text-gray-900 dark:text-white">
-                Enter RFID Card UID
-              </h3>
-              <button
-                onClick={() => setManualModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                Card UID (Hexadecimal)
-              </label>
-              <input
-                type="text"
-                value={manualUidInput}
-                onChange={(e) => setManualUidInput(e.target.value.toUpperCase())}
-                placeholder="e.g. 23BDEB2C"
-                className="w-full text-sm font-mono font-bold tracking-wider px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 uppercase"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setManualModalOpen(false)}
-                className="px-3.5 py-2 text-xs font-bold text-gray-500"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmManualCard}
-                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Next: Select Student</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── MODAL: ESP32 HARDWARE DEVICE MAPPING ─────────────────────────────── */}
-      {deviceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="flex items-start justify-between border-b border-gray-100 dark:border-gray-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
-                  <Cpu className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-base text-gray-900 dark:text-white">
-                    IoT Hardware Reader Mapping
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Map ESP32 terminals to campus buses dynamically without reflashing firmware.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setDeviceModalOpen(false)}
-                className="p-1.5 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Live Reporting Status Banner */}
-            {hardwareStatus && (
-              <div className="p-3 rounded-2xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800/60 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span
-                      className={`animate-ping absolute inline-flex h-full w-full rounded-full ${
-                        isHardwareActive ? "bg-emerald-400 opacity-75" : "bg-amber-400 opacity-50"
-                      }`}
-                    ></span>
-                    <span
-                      className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                        isHardwareActive ? "bg-emerald-500" : "bg-amber-500"
-                      }`}
-                    ></span>
-                  </span>
-                  <span className="font-bold text-gray-800 dark:text-gray-200">
-                    Latest Active Device: <span className="font-mono text-brand-600 dark:text-brand-400">{hardwareStatus.deviceId}</span>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeviceIdInput(hardwareStatus.deviceId);
-                  }}
-                  className="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-black"
-                >
-                  Use This Device ID
-                </button>
-              </div>
-            )}
-
-            {/* Pairing Form */}
-            <div className="bg-gray-50 dark:bg-gray-800/60 p-4 rounded-2xl border border-gray-200 dark:border-gray-700/80 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Select Bus Asset */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                    Select Bus Asset
-                  </label>
-                  <CustomDropdown
-                    size="sm"
-                    value={selectedBusForDevice > 0 ? String(selectedBusForDevice) : ""}
-                    onChange={(val) => {
-                      const num = val ? Number(val) : -1;
-                      setSelectedBusForDevice(num);
-                      const matched = buses.find((b) => b.id === num);
-                      setDeviceIdInput(matched?.rfidDeviceId || "");
-                    }}
-                    placeholder="Select Bus Asset"
-                    options={buses.map((b) => ({
-                      value: String(b.id),
-                      label: `Bus ${b.busNumber} (${b.registrationNo}) ${b.rfidDeviceId ? `• [${b.rfidDeviceId}]` : "• [Unpaired]"}`,
-                    }))}
-                  />
-                </div>
-
-                {/* Device Hardware ID or MAC */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                    ESP32 Device ID / MAC Address
-                  </label>
-                  <input
-                    type="text"
-                    value={deviceIdInput}
-                    onChange={(e) => setDeviceIdInput(e.target.value)}
-                    placeholder="e.g. 24:6F:28:AB:12:CD or ESP32-BUS-44"
-                    className="w-full text-xs font-mono font-bold px-3 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <button
-                  type="button"
-                  onClick={() => setDeviceIdInput("")}
-                  className="text-xs text-rose-500 hover:text-rose-600 font-bold"
-                >
-                  Clear / Unbind Reader
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveDeviceMapping}
-                  disabled={isSavingDevice || !selectedBusForDevice}
-                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  {isSavingDevice ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Check className="w-3.5 h-3.5" />
-                  )}
-                  <span>Save Hardware Pairing</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Fleet Bus Pairing Table */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-black text-gray-500 uppercase tracking-wider">
-                Fleet Reader Registry ({buses.length} Buses)
-              </h4>
-              <div className="border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden max-h-56 overflow-y-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-gray-100 dark:bg-gray-800/80 text-xs font-black uppercase text-gray-500">
-                      <th className="p-2.5">Bus Asset</th>
-                      <th className="p-2.5">Paired ESP32 ID</th>
-                      <th className="p-2.5">Live Status</th>
-                      <th className="p-2.5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {buses.map((b) => {
-                      const isLive = isHardwareActive && hardwareStatus?.busId === b.id;
-                      return (
-                        <tr key={b.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
-                          <td className="p-2.5 font-bold text-gray-900 dark:text-white">
-                            Bus {b.busNumber}
-                            <span className="block text-xs text-gray-400 font-normal">
-                              {b.registrationNo}
-                            </span>
-                          </td>
-                          <td className="p-2.5 font-mono text-xs">
-                            {b.rfidDeviceId ? (
-                              <span className="px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 font-bold border border-brand-200 dark:border-brand-800">
-                                {b.rfidDeviceId}
-                              </span>
-                            ) : (
-                              <span className="text-gray-400 italic">Not paired</span>
-                            )}
-                          </td>
-                          <td className="p-2.5">
-                            {isLive ? (
-                              <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                Live Now
-                              </span>
-                            ) : b.rfidDeviceId ? (
-                              <span className="text-xs text-gray-400">Standby</span>
-                            ) : (
-                              <span className="text-xs text-gray-400">—</span>
-                            )}
-                          </td>
-                          <td className="p-2.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedBusForDevice(b.id);
-                                setDeviceIdInput(b.rfidDeviceId || "");
-                              }}
-                              className="px-2.5 py-1 text-xs font-bold text-brand-600 hover:text-brand-700 hover:bg-brand-50 dark:hover:bg-brand-900/30 rounded-lg"
-                            >
-                              Edit
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <RfidDeviceSheet
+        open={deviceModalOpen}
+        hardwareStatus={hardwareStatus}
+        isHardwareActive={isHardwareActive}
+        buses={buses}
+        selectedBus={selectedBusForDevice}
+        onSelectBus={(busId) => {
+          setSelectedBusForDevice(busId);
+          const matched = buses.find((b) => b.id === busId);
+          setDeviceIdInput(matched?.rfidDeviceId || "");
+        }}
+        deviceIdInput={deviceIdInput}
+        setDeviceIdInput={setDeviceIdInput}
+        isSaving={isSavingDevice}
+        onSave={handleSaveDeviceMapping}
+        onClose={() => setDeviceModalOpen(false)}
+      />
     </div>
   );
 }

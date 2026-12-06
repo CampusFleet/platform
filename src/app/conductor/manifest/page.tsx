@@ -3,6 +3,8 @@
 import React from "react";
 import { useConductorContext } from "@/components/conductor/ConductorContext";
 import { ManifestTab } from "@/components/conductor/tabs/ManifestTab";
+import { EmptyState } from "@/components/ui";
+import { FileText } from "lucide-react";
 
 export default function ManifestPage() {
   const { 
@@ -15,9 +17,9 @@ export default function ManifestPage() {
 
   if (!activeTrip) {
     return (
-      <div className="p-8 text-center text-zinc-500 font-mono">
-        No active trip selected. Please select a bus from the top bar to view manifest.
-      </div>
+      <EmptyState className="mt-10" icon={<FileText className="w-6 h-6" />} title="No trip right now">
+        The manifest appears here once you have a trip for today.
+      </EmptyState>
     );
   }
 
@@ -37,10 +39,10 @@ export default function ManifestPage() {
       const data = await res.json();
       if (res.ok && data.success) {
         const student = students.find(s => s.id === studentId || s.userId === studentId);
-        showToast(`🎒 Seat held for ${student?.fullName || "Student"}! Roaming Campus without bag on seat.`);
+        showToast(`Seat held for ${student?.fullName || "the student"}. They can walk around campus until the bus leaves.`);
       }
     } catch {
-      showToast("Failed to mark roaming hold.");
+      showToast("Could not hold the seat. Try again.", "error");
     }
   };
 

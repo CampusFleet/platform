@@ -3,7 +3,7 @@ import StaffSalaryManagementView from "@/components/transport-admin/StaffSalaryM
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Staff Payroll & Automated Salary Disbursements | CampusFleet",
+  title: "Staff pay | CampusFleet",
 };
 
 export const dynamic = "force-dynamic";

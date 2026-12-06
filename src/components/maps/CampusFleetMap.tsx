@@ -202,7 +202,8 @@ export default function CampusFleetMap(props: CampusFleetMapProps) {
     return (
       <div
         style={{ height: props.height || "400px" }}
-        className="w-full flex items-center justify-center rounded-2xl bg-gray-100 dark:bg-zinc-900 text-xs font-semibold text-gray-500 text-center p-4"
+        role="status"
+        className="w-full flex items-center justify-center rounded-2xl bg-subtle border border-border text-sm text-muted-foreground text-center p-4"
       >
         Map unavailable: {error || "Google Maps key (NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) is not set."}
       </div>

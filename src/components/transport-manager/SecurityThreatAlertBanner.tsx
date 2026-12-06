@@ -2,18 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import {
-  ShieldAlert,
-  AlertTriangle,
-  Volume2,
-  VolumeX,
-  X,
-  ExternalLink,
-  CheckCircle,
-  Eye,
-  Radio,
-  MapPin,
-} from "lucide-react";
+import { ShieldAlert, Volume2, VolumeX, X, CheckCircle, Eye, MapPin } from "lucide-react";
+import { Badge, Button, IconButton } from "@/components/ui";
 import type { BusSecurityIncident } from "@/lib/types";
 
 export function SecurityThreatAlertBanner() {
@@ -128,87 +118,62 @@ export function SecurityThreatAlertBanner() {
     }
   };
 
+  const typeLabel = (() => {
+    const t = latestIncident.incidentType.replace(/_/g, " ").toLowerCase();
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  })();
+  const severityLabel = latestIncident.severity.charAt(0) + latestIncident.severity.slice(1).toLowerCase();
+
   return (
     <aside
-      aria-label="Critical Security Threat Alert"
-      className="sticky top-0 z-50 bg-gradient-to-r from-rose-900 via-rose-800 to-red-950 text-white px-4 py-2.5 shadow-2xl border-b-2 border-rose-500 animate-in slide-in-from-top-2 duration-300"
+      aria-label="Security alert"
+      role="alert"
+      className="sticky top-0 z-50 bg-danger-soft text-foreground px-4 py-2.5 shadow-sm border-b border-danger/40"
     >
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-        {/* Left: Incident info & pulsing siren icon */}
-        <div className="flex items-center gap-3">
-          <div className="relative shrink-0">
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
-            </span>
-            <div className="p-2 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-300">
-              <ShieldAlert className="w-5 h-5 animate-pulse text-rose-400" />
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative shrink-0" aria-hidden>
+            <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-danger animate-pulse" />
+            <div className="w-10 h-10 rounded-xl bg-card border border-danger/30 text-danger flex items-center justify-center">
+              <ShieldAlert className="w-5 h-5" />
             </div>
           </div>
-
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-600 text-white">
-                {latestIncident.severity} ALERT
-              </span>
-              <span className="text-sm font-black text-rose-100">
-                {latestIncident.incidentType.replace(/_/g, " ")}
-              </span>
-              <span className="text-xs text-rose-200/80 font-mono">
-                • Bus {latestIncident.busNumber || latestIncident.busId}
-              </span>
+              <Badge tone="red">{severityLabel} alert</Badge>
+              <span className="text-sm font-semibold text-foreground">{typeLabel}</span>
+              <span className="text-sm text-muted-foreground">· Bus {latestIncident.busNumber || latestIncident.busId}</span>
             </div>
-            <p className="text-xs text-rose-200/90 flex items-center gap-1.5 mt-0.5">
-              <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              <span>
-                Detected at <strong>{latestIncident.stopName || "Route Stop"}</strong> (
+            <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5 mt-0.5">
+              <MapPin aria-hidden className="w-3.5 h-3.5 text-danger shrink-0" />
+              <span className="min-w-0">
+                Seen at <strong className="font-semibold text-foreground">{latestIncident.stopName || "a stop not on record"}</strong> (
                 {latestIncident.latitude.toFixed(4)}, {latestIncident.longitude.toFixed(4)})
               </span>
               {activeIncidents.length > 1 && (
-                <span className="font-bold underline ml-1 text-white">
-                  +{activeIncidents.length - 1} more active
-                </span>
+                <span className="font-semibold text-foreground">+{activeIncidents.length - 1} more open</span>
               )}
             </p>
           </div>
         </div>
-
-        {/* Right: Actions */}
-        <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-end">
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-end">
+          <IconButton
+            variant="secondary"
             onClick={() => setIsMuted(!isMuted)}
-            className="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 border border-rose-700/60 text-rose-200 transition-colors"
-            title={isMuted ? "Unmute alarm siren" : "Mute alarm siren"}
-          >
-            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-amber-300" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleAcknowledgeQuick(latestIncident.id)}
-            className="px-3 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-600 text-xs font-bold text-rose-100 rounded-xl transition-all active:scale-95 flex items-center gap-1.5"
-          >
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Acknowledge</span>
-          </button>
-
+            aria-pressed={isMuted}
+            label={isMuted ? "Unmute alarm sound" : "Mute alarm sound"}
+            icon={isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          />
+          <Button variant="secondary" onClick={() => handleAcknowledgeQuick(latestIncident.id)}>
+            <CheckCircle aria-hidden className="w-4 h-4 text-success" /> Acknowledge
+          </Button>
           <Link
             href="/transport-manager/security"
-            className="px-3 py-1.5 bg-white text-rose-950 hover:bg-rose-50 text-xs font-black rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1.5"
+            className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-danger text-white dark:text-black hover:bg-danger/90 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Eye className="w-3.5 h-3.5 text-rose-700" />
-            <span>Open Security Center</span>
+            <Eye aria-hidden className="w-4 h-4" /> Open security
           </Link>
-
-          <button
-            type="button"
-            onClick={() => setIsDismissed(true)}
-            className="p-1.5 text-rose-300 hover:text-white rounded-lg hover:bg-rose-900/40 transition-colors"
-            title="Minimize alert banner"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <IconButton onClick={() => setIsDismissed(true)} label="Hide alert banner" icon={<X className="w-4 h-4" />} />
         </div>
       </div>
     </aside>

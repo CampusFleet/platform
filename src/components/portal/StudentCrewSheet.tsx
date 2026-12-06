@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Phone, ShieldAlert } from "lucide-react";
 import type { PublicRide } from "@/lib/students/ride";
-import { Sheet } from "@/components/ui";
+import { Alert, Sheet, Skeleton } from "@/components/ui";
 
 /**
  * "Contact crew" sheet for students: today's bus and the conductor actually assigned to it
@@ -26,33 +26,44 @@ export function StudentCrewSheet({ open, onClose }: { open: boolean; onClose: ()
 
   return (
     <Sheet open={open} onClose={onClose} title="Contact your bus">
-      {!ride && !error && <div className="h-20 rounded-xl bg-gray-100 dark:bg-zinc-900 animate-pulse" />}
-      {error && <p className="text-sm text-gray-500">Could not load your bus. Try again in a moment.</p>}
-      {ride && !ride.hasRide && <p className="text-sm text-gray-500">You have no bus today, so there is no crew to contact.</p>}
+      {!ride && !error && (
+        <div className="space-y-2" aria-busy="true">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-12" />
+        </div>
+      )}
+      {error && <Alert tone="danger">Could not load your bus. Try again in a moment.</Alert>}
+      {ride && !ride.hasRide && <p className="text-sm text-muted-foreground">You have no bus today, so there is no crew to contact.</p>}
       {ride?.hasRide && (
         <div className="space-y-3">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-gray-500">Bus</dt>
-            <dd className="font-semibold text-right">{ride.busNumber ? `Bus ${ride.busNumber}` : "Not set"}</dd>
-            <dt className="text-gray-500">Shift</dt>
-            <dd className="font-semibold text-right truncate">{ride.shiftName || "Not set"}</dd>
-            <dt className="text-gray-500">Route</dt>
-            <dd className="font-semibold text-right truncate">{ride.routeName || "Not set"}</dd>
-            <dt className="text-gray-500">Your stop</dt>
-            <dd className="font-semibold text-right truncate">{stop?.name || "Not set"}</dd>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+            <dt className="text-muted-foreground">Bus</dt>
+            <dd className="font-semibold text-foreground text-right">{ride.busNumber ? `Bus ${ride.busNumber}` : "Not set"}</dd>
+            <dt className="text-muted-foreground">Shift</dt>
+            <dd className="font-semibold text-foreground text-right truncate">{ride.shiftName || "Not set"}</dd>
+            <dt className="text-muted-foreground">Route</dt>
+            <dd className="font-semibold text-foreground text-right truncate">{ride.routeName || "Not set"}</dd>
+            <dt className="text-muted-foreground">Your stop</dt>
+            <dd className="font-semibold text-foreground text-right truncate">{stop?.name || "Not set"}</dd>
           </dl>
           {ride.conductor?.phone ? (
-            <a href={`tel:${ride.conductor.phone}`} className="flex items-center gap-3 p-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">
-              <Phone className="w-5 h-5 shrink-0" />
+            <a
+              href={`tel:${ride.conductor.phone}`}
+              className="flex items-center justify-center gap-2 h-14 px-5 rounded-2xl bg-success text-white dark:text-black font-semibold text-base min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Phone aria-hidden className="w-5 h-5 shrink-0" />
               <span className="truncate">Call conductor{ride.conductor.name ? ` · ${ride.conductor.name}` : ""}</span>
             </a>
           ) : (
-            <p className="text-sm text-gray-500">No conductor is assigned to this trip yet.</p>
+            <p className="text-sm text-muted-foreground">No conductor is assigned to your bus yet.</p>
           )}
         </div>
       )}
-      <a href="tel:112" className="mt-4 flex items-center gap-3 p-3 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-bold text-sm">
-        <ShieldAlert className="w-5 h-5 shrink-0" /> Emergency: call 112
+      <a
+        href="tel:112"
+        className="mt-4 flex items-center gap-3 h-11 px-4 rounded-xl border border-danger/40 text-danger font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ShieldAlert aria-hidden className="w-5 h-5 shrink-0" /> Emergency: call 112
       </a>
     </Sheet>
   );

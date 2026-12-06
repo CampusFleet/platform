@@ -790,7 +790,7 @@ export default function GoogleTransitMap({
 
   return (
     <div
-      className={`relative w-full rounded-3xl overflow-hidden shadow-inner border border-zinc-200 dark:border-zinc-800 z-0 flex flex-col ${
+      className={`relative w-full rounded-2xl overflow-hidden border border-border bg-subtle z-0 flex flex-col ${
         height === "100%" ? "h-full min-h-[350px] flex-1" : ""
       }`}
       style={{

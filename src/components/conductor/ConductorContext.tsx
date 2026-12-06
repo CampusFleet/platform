@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Trip, Bus, Route, Booking, Student, Stop, Shift, AttendanceRecord, HaltRequest } from "@/lib/types";
 import type { CrewDuty, DutyPassenger, DutyTrip } from "@/lib/crew/duty";
+import { useToast } from "@/components/ui";
 
 /**
  * Conductor state. Single source: GET /api/crew/duty (the trip the transport manager assigned
@@ -98,7 +99,8 @@ interface ConductorContextValue {
 
   selectedTripId: string;
   setSelectedTripId: (id: string) => void;
-  showToast: (msg: string) => void;
+  /** Result message via the app toast (design.md section 8). Default tone: success. */
+  showToast: (msg: string, tone?: "success" | "error" | "info") => void;
   markAttendance: (studentId: string, status: "BOARDED" | "ABSENT" | "NO_SHOW", method?: string, notes?: string, seat?: string) => Promise<boolean>;
   refreshLiveState: () => Promise<void>;
   isSyncing: boolean;
@@ -251,14 +253,14 @@ export function ConductorProvider({
   const [selectedTripId, setSelectedTripIdState] = useState(initialDuty?.trip?.id || "");
   const [isSyncing, setIsSyncing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const prevHalts = useRef(initialDuty?.pendingHaltRequests || 0);
   const selectedRef = useRef(selectedTripId);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  }, []);
+  const toast = useToast();
+  const showToast = useCallback(
+    (msg: string, tone: "success" | "error" | "info" = "success") => toast(msg, { tone }),
+    [toast]
+  );
 
   const refreshLiveState = useCallback(async () => {
     setIsSyncing(true);
@@ -355,15 +357,15 @@ export function ConductorProvider({
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          showToast(data.error || "Could not save attendance.");
+          showToast(data.error || "Could not save attendance.", "error");
           return false;
         }
         const name = duty?.manifest.find((p) => p.studentId === studentId)?.fullName || "Student";
-        showToast(status === "BOARDED" ? `✓ ${name} boarded${seat ? ` · Seat ${seat}` : ""}` : `${name} marked absent`);
+        showToast(status === "BOARDED" ? `${name} boarded${seat ? ` · Seat ${seat}` : ""}` : `${name} marked absent`, status === "BOARDED" ? "success" : "info");
         await refreshLiveState();
         return true;
       } catch {
-        showToast("Network error. Try again.");
+        showToast("Network error. Try again.", "error");
         return false;
       }
     },
@@ -395,8 +397,8 @@ export function ConductorProvider({
       const ok = await roaming({ action: "TRIGGER_DEPARTURE_ALERT", message });
       if (ok) {
         chime("sos");
-        showToast(`🚨 Departure alarm sent to ${derived.outsideCount} students outside the bus`);
-      } else showToast("Could not send the departure alarm.");
+        showToast(`Departure alarm sent to ${derived.outsideCount} students outside the bus.`);
+      } else showToast("Could not send the departure alarm.", "error");
       return ok;
     },
     [roaming, showToast, derived.outsideCount]
@@ -463,13 +465,6 @@ export function ConductorProvider({
 
   return (
     <ConductorContext.Provider value={value}>
-      {toast && (
-        <div className="fixed top-[calc(env(safe-area-inset-top)+4.5rem)] inset-x-0 z-[100] flex justify-center px-4 pointer-events-none">
-          <div className="max-w-sm w-full p-3.5 bg-emerald-950/95 border border-emerald-500/40 text-emerald-100 rounded-2xl text-xs font-bold text-center shadow-2xl">
-            {toast}
-          </div>
-        </div>
-      )}
       {children}
     </ConductorContext.Provider>
   );

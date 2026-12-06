@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
-import { Badge, Button, Segmented, Stat } from "@/components/ui";
+import { Badge, Button, PageHeader, Segmented, Stat } from "@/components/ui";
 import { BusOverviewTab } from "./BusOverviewTab";
 import { BusLiveFeedTab } from "./BusLiveFeedTab";
 import { BusRecordingsTab } from "./BusRecordingsTab";
@@ -71,44 +71,38 @@ export default function BusCommandCenterView({
 
   return (
     <div className="space-y-4 max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+      <PageHeader
+        back={
           <Link
             href="/transport-manager/buses"
-            className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline"
+            className="inline-flex items-center gap-1.5 h-11 -ml-1 px-1 rounded-xl text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> All Buses
+            <ArrowLeft aria-hidden className="w-4 h-4" /> All buses
           </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-              Bus {detail.bus.busNumber}
-            </h1>
-            <Badge tone="neutral">{detail.bus.registrationNo || "Not set"}</Badge>
-            <Badge tone={gpsLive ? "green" : "neutral"} dot={gpsLive}>
-              {gpsLive ? `GPS Live (${Math.round(detail.gps!.speedKmh)} km/h)` : "No GPS"}
-            </Badge>
-            {openAlerts > 0 && <Badge tone="red">{openAlerts} Active Alert{openAlerts > 1 ? "s" : ""}</Badge>}
-          </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-            Route: {detail.bus.routeName || "Not set"} · Driver: {detail.crew.driverName || "Not set"}
-          </p>
-        </div>
-
-        <Button size="sm" variant="secondary" onClick={refresh} loading={loading}>
-          <RefreshCw className="w-4 h-4" /> Refresh
-        </Button>
+        }
+        title={`Bus ${detail.bus.busNumber}`}
+        description={`Route: ${detail.bus.routeName || "Not set"} · Driver: ${detail.crew.driverName || "Not set"}`}
+        actions={
+          <Button variant="secondary" onClick={refresh} loading={loading}>
+            {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
+          </Button>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="neutral">{detail.bus.registrationNo || "Registration not set"}</Badge>
+        <Badge tone={gpsLive ? "green" : "neutral"} dot={gpsLive}>
+          {gpsLive ? `GPS live · ${Math.round(detail.gps!.speedKmh)} km/h` : "No GPS"}
+        </Badge>
+        {openAlerts > 0 && <Badge tone="red">{openAlerts} open alert{openAlerts > 1 ? "s" : ""}</Badge>}
       </div>
-
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <Stat
-          label="MDVR Unit"
+          label="Recorder"
           value={detail.mdvr ? `#${detail.mdvr.deviceIdNo}` : "Not set"}
-          hint={detail.mdvr?.voltageV != null ? `${detail.mdvr.voltageV.toFixed(1)}V` : "HasH 4-CH"}
+          hint={detail.mdvr?.voltageV != null ? `${detail.mdvr.voltageV.toFixed(1)} V` : "Voltage not reported"}
         />
         <Stat
-          label="4G / SD Card"
+          label="4G signal / SD card"
           value={detail.mdvr?.signalDbm != null ? `${detail.mdvr.signalDbm} dBm` : "Not set"}
           hint={
             detail.mdvr?.sdUsedGb != null && detail.mdvr?.sdTotalGb != null
@@ -117,7 +111,7 @@ export default function BusCommandCenterView({
           }
         />
         <Stat
-          label="Face ID Today"
+          label="Face ID today"
           value={`${detail.captureStats.matched}/${detail.captureStats.total}`}
           hint={`${detail.captureStats.unauthorized} unknown`}
         />
@@ -127,14 +121,14 @@ export default function BusCommandCenterView({
           hint={`${detail.incidents.length} recorded`}
         />
         <Stat
-          label="Roster Today"
+          label="Boarded today"
           value={`${detail.roster.filter((r) => r.status === "BOARDED" || r.status === "ALIGHTED").length}/${detail.roster.length}`}
-          hint="Boarded / Booked"
+          hint="Boarded / booked"
         />
       </div>
 
-      {/* Tab Bar */}
       <Segmented
+        label="Bus sections"
         value={tab}
         onChange={setTab}
         options={[
@@ -142,7 +136,7 @@ export default function BusCommandCenterView({
           { value: "live", label: "Live camera" },
           { value: "alerts", label: `Alerts (${openAlerts})` },
           { value: "recordings", label: "Recordings" },
-{ value: "roster", label: `Roster (${detail.roster.length})` },
+        { value: "roster", label: `Roster (${detail.roster.length})` },
         ]}
       />
 

@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Camera, Check, RefreshCw, ScanFace, X, ArrowUp, ArrowDown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, RefreshCw, ScanFace, X, ArrowUp, ArrowDown } from "lucide-react";
 import { getFaceLandmarker } from "@/lib/face-landmarker-loader";
 import { CONSENT_VERSION } from "@/lib/biometrics-consent";
 import { CLIENT_POSE, PITCH_MAX, PITCH_MIN, framingIssue, headBox, isTurned, pitchRatio, signedYawRatio, type Point2D, type TurnSide } from "@/lib/face/pose";
-import { Button, cn } from "@/components/ui";
+import { Button, IconButton, cn } from "@/components/ui";
 
 /**
  * Live camera capture for onboarding. Camera only, no file upload. Two separate steps:
@@ -235,7 +235,7 @@ export function LiveFaceCapture({
     } catch (e) {
       fail((e as Error).message);
     }
-  }, [fail, go, stop]);
+  }, [append, fail, go, stop]);
 
   const loop = useCallback(() => {
     let last = 0;
@@ -446,23 +446,31 @@ export function LiveFaceCapture({
       <div className="flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2">
         <div className="flex items-center gap-2 min-w-0">
           {mode === "photo" ? <Camera className="w-5 h-5 shrink-0" /> : <ScanFace className="w-5 h-5 shrink-0" />}
-          <span className="text-sm font-bold truncate">{mode === "photo" ? "Step 1 · Pass photo" : "Step 2 · Face ID"}</span>
+          <h2 className="text-base font-semibold truncate">{mode === "photo" ? "Step 1 · Pass photo" : "Step 2 · Face ID"}</h2>
         </div>
-        <button type="button" onClick={() => { stop(); onClose(); }} aria-label="Close" className="p-2 -mr-2 rounded-full hover:bg-white/10">
-          <X className="w-5 h-5" />
-        </button>
+        <IconButton
+          label="Close camera"
+          onClick={() => { stop(); onClose(); }}
+          icon={<X className="w-5 h-5" />}
+          className="-mr-2 rounded-full text-white hover:bg-white/10 focus-visible:ring-white focus-visible:ring-offset-black"
+        />
       </div>
 
       {mode === "faceid" && live && (
-        <div className="flex gap-1.5 px-6 pb-2" aria-hidden>
-          {faceSteps.map((s, i) => (
-            <div key={s} className={cn("h-1 flex-1 rounded-full", i < stepIndex ? "bg-emerald-400" : i === stepIndex ? "bg-white" : "bg-white/20")} />
-          ))}
+        <div className="px-6 pb-2">
+          <p className="sr-only">
+            Step {stepIndex + 1} of {faceSteps.length}
+          </p>
+          <div className="flex gap-1.5" aria-hidden>
+            {faceSteps.map((s, i) => (
+              <div key={s} className={cn("h-1 flex-1 rounded-full", i < stepIndex ? "bg-success" : i === stepIndex ? "bg-white" : "bg-white/20")} />
+            ))}
+          </div>
         </div>
       )}
 
       <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 gap-5">
-        <div className="relative w-full max-w-[300px] max-h-[55dvh] aspect-[3/4] rounded-[40%] overflow-hidden bg-zinc-900 transition-shadow" style={{ boxShadow: `0 0 0 4px ${ring}` }}>
+        <div className="relative w-full max-w-[300px] max-h-[55dvh] aspect-[3/4] rounded-[40%] overflow-hidden bg-white/10 transition-shadow" style={{ boxShadow: `0 0 0 4px ${ring}` }}>
           <video ref={videoRef} autoPlay playsInline muted className={cn("absolute inset-0 w-full h-full object-cover -scale-x-100", review && "invisible")} />
           {review && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -471,23 +479,23 @@ export function LiveFaceCapture({
           {(phase === "TURN" || phase === "TURN2") && turn && (() => {
             const side = phase === "TURN" ? turn : turn === "LEFT" ? "RIGHT" : "LEFT";
             return (
-              <div className={cn("absolute top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50", side === "LEFT" ? "left-2" : "right-2")}>
+              <div aria-hidden className={cn("absolute top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50", side === "LEFT" ? "left-2" : "right-2")}>
                 {side === "LEFT" ? <ArrowLeft className="w-6 h-6" /> : <ArrowRight className="w-6 h-6" />}
               </div>
             );
           })()}
           {(phase === "UP" || phase === "DOWN") && (
-            <div className={cn("absolute left-1/2 -translate-x-1/2 p-2 rounded-full bg-black/50", phase === "UP" ? "top-2" : "bottom-14")}>
+            <div aria-hidden className={cn("absolute left-1/2 -translate-x-1/2 p-2 rounded-full bg-black/50", phase === "UP" ? "top-2" : "bottom-14")}>
               {phase === "UP" ? <ArrowUp className="w-6 h-6" /> : <ArrowDown className="w-6 h-6" />}
             </div>
           )}
           {(phase === "STARTING" || phase === "SAVING") && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+            <div aria-hidden className="absolute inset-0 flex items-center justify-center bg-black/50">
               <RefreshCw className="w-8 h-8 animate-spin" />
             </div>
           )}
           {phase === "DONE" && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center">
+            <div aria-hidden className="absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-success text-white flex items-center justify-center">
               <Check className="w-6 h-6" />
             </div>
           )}
@@ -495,15 +503,18 @@ export function LiveFaceCapture({
 
         <div className="text-center min-h-[4rem] max-w-xs" aria-live="polite">
           {phase === "ERROR" ? (
-            <p className="text-sm text-rose-300 font-semibold">{error}</p>
+            <p className="text-sm font-semibold text-white flex items-start justify-center gap-2" role="alert">
+              <AlertTriangle aria-hidden className="w-5 h-5 shrink-0 text-warning" />
+              <span>{error}</span>
+            </p>
           ) : phase === "REVIEW" ? (
-            <p className="text-base font-bold">Is your face clear and in focus?</p>
+            <p className="text-base font-semibold">Is your face clear and in focus?</p>
           ) : phase === "DONE" ? (
-            <p className="text-base font-bold">{mode === "photo" ? "Pass photo saved" : "Face ID is set up"}</p>
+            <p className="text-base font-semibold">{mode === "photo" ? "Pass photo saved" : "Face ID is set up"}</p>
           ) : (
             <>
-              <p className="text-lg font-bold leading-snug">{hint}</p>
-              {live && <p className="text-xs text-white/60 mt-1">Good light on your face, no cap or mask. Hold the phone at eye level.</p>}
+              <p className="text-xl font-bold">{hint}</p>
+              {live && <p className="text-sm text-white/70 mt-1">Good light on your face, no cap or mask. Hold the phone at eye level.</p>}
             </>
           )}
         </div>
@@ -517,29 +528,29 @@ export function LiveFaceCapture({
               onClick={() => void shoot()}
               disabled={!ready || shooting}
               aria-label="Take photo"
-              className="w-[72px] h-[72px] rounded-full border-4 border-white flex items-center justify-center disabled:opacity-40"
+              className="w-[72px] h-[72px] rounded-full border-4 border-white flex items-center justify-center disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             >
-              <span className={cn("w-14 h-14 rounded-full", ready ? "bg-white" : "bg-white/40", shooting && "animate-pulse")} />
+              <span aria-hidden className={cn("w-14 h-14 rounded-full", ready ? "bg-white" : "bg-white/40", shooting && "opacity-70")} />
             </button>
           </div>
         )}
         {phase === "REVIEW" && (
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={retake}>
-              <RefreshCw className="w-4 h-4" /> Retake
+            <Button variant="secondary" size="lg" onClick={retake}>
+              <RefreshCw aria-hidden className="w-4 h-4" /> Retake
             </Button>
-            <Button variant="success" onClick={() => void savePhoto()}>
-              <Check className="w-4 h-4" /> Use photo
+            <Button variant="success" size="lg" onClick={() => void savePhoto()}>
+              <Check aria-hidden className="w-4 h-4" /> Use photo
             </Button>
           </div>
         )}
         {phase === "ERROR" && (
-          <Button block variant="secondary" onClick={() => void start()}>
-            <RefreshCw className="w-4 h-4" /> Try again
+          <Button block size="lg" variant="secondary" onClick={() => void start()}>
+            <RefreshCw aria-hidden className="w-4 h-4" /> Try again
           </Button>
         )}
         {phase === "DONE" && (
-          <Button block variant="success" onClick={onClose}>
+          <Button block size="lg" variant="success" onClick={onClose}>
             Continue
           </Button>
         )}

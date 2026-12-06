@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Film } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
-import { Badge, Button, Card, CardHeader, EmptyState, Input } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/ui";
 
 interface Recording {
   channel: string;
@@ -54,27 +54,28 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
         subtitle="Video stored on the bus recorder's disk. The bus must be switched on to search it."
       />
       {!detail.mdvr ? (
-        <p className="text-xs text-gray-500">Link this bus&apos;s recorder on the Buses page first.</p>
+        <EmptyState icon={<Film className="w-5 h-5" />} title="No recorder linked">
+          Link this bus&apos;s recorder on the bus monitor page first.
+        </EmptyState>
       ) : (
         <div className="space-y-3">
           <div className="flex items-end gap-2">
-            <label className="block min-w-0 flex-1 sm:flex-none sm:w-48 space-y-1">
-              <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Day</span>
+            <Field label="Day" className="flex-1 sm:flex-none sm:w-48">
               <Input type="date" value={date} max={todayIst()} onChange={(e) => setDate(e.target.value)} />
-            </label>
-            <Button size="sm" onClick={load} loading={loading} disabled={!date}>
+            </Field>
+            <Button onClick={load} loading={loading} disabled={!date}>
               Search
             </Button>
           </div>
-          {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+          {error && <Alert tone="danger" title="Could not search the recorder">{error}</Alert>}
           {items && items.length === 0 && (
-            <EmptyState icon={<Film className="w-7 h-7" />} title="No video on the recorder for this day">
+            <EmptyState icon={<Film className="w-5 h-5" />} title="No video on the recorder for this day">
               The disk may have been overwritten, or the bus was off all day.
             </EmptyState>
           )}
           {Array.from(byChannel.entries()).map(([ch, list]) => (
             <div key={ch} className="space-y-1.5 min-w-0">
-              <p className="text-xs font-black text-gray-900 dark:text-white truncate">
+              <p className="text-sm font-semibold text-foreground truncate">
                 {ch} · {names.get(ch) ?? ch}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -86,7 +87,7 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
               </div>
             </div>
           ))}
-          <p className="text-xs text-gray-500">Times are IST. Playing recorded video in CampusFleet comes next; for now play it in Lagaam.</p>
+          <p className="text-xs text-muted-foreground">Times are IST. Playing recorded video in CampusFleet comes next; for now play it in Lagaam.</p>
         </div>
       )}
     </Card>

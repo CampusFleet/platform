@@ -5,7 +5,7 @@ import Hls from "hls.js";
 import { AlertCircle, Camera, Radio, Settings2, Video } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
 import { CHANNEL_STATE_META, ChannelDot, ChannelHealthBadge, healthAgeText } from "./channel-health";
-import { Badge, Button, Card, CardHeader, cn } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, cn } from "@/components/ui";
 
 
 function HlsVideoPlayer({ src }: { src: string }) {
@@ -71,8 +71,8 @@ function HlsVideoPlayer({ src }: { src: string }) {
         className="w-full h-full object-contain bg-black"
       />
       {streamError && (
-        <div className="absolute inset-x-4 bottom-4 rounded-xl bg-black/80 border border-rose-500/40 px-3 py-2 text-xs text-rose-200 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+        <div role="alert" className="absolute inset-x-4 bottom-4 rounded-xl bg-black/80 border border-white/20 px-3 py-2 text-sm text-white flex items-center gap-2">
+          <AlertCircle aria-hidden className="w-4 h-4 shrink-0" />
           <span>{streamError}</span>
         </div>
       )}
@@ -160,9 +160,9 @@ export function BusLiveFeedTab({
         />
 
         {/* Channel Switcher */}
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Cameras">
           {detail.mdvr && channels.length === 0 && (
-            <p className="text-xs text-gray-500">Channel list not loaded from Lagaam yet. Open Buses → Lagaam recorders → Show to refresh it.</p>
+            <p className="text-sm text-muted-foreground">Camera list not loaded from Lagaam yet. Open Bus monitor → Lagaam recorders → Show to refresh it.</p>
           )}
           {channels.map((ch) => {
             
@@ -172,28 +172,29 @@ export function BusLiveFeedTab({
                 key={ch.id}
                 type="button"
                 onClick={() => setActiveCh(ch.id)}
+                aria-pressed={selected}
                 className={cn(
-                  "shrink-0 px-3 py-2 rounded-xl border text-left transition-colors min-w-[120px] max-w-[calc(100vw-2rem)]",
+                  "shrink-0 min-h-11 px-3 py-2 rounded-xl border text-left transition-colors min-w-[120px] max-w-[calc(100vw-2rem)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   selected
-                    ? "bg-brand-600 text-white border-brand-600"
-                    : "bg-gray-50 dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-800 dark:text-gray-200 hover:border-brand-400"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card border-border text-foreground hover:border-primary/50"
                 )}
               >
-                <div className="text-xs font-black flex items-center justify-between gap-2">
+                <div className="text-sm font-semibold flex items-center justify-between gap-2">
                   <span>{ch.id}</span>
                   <ChannelDot state={ch.state} />
                 </div>
-                <div className={cn("text-xs truncate mt-0.5", selected ? "text-brand-100" : "text-gray-500")}>
+                <div className={cn("text-xs truncate mt-0.5", selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
                   {ch.name}
                 </div>
-                <div className={cn("text-xs mt-0.5", selected ? "text-brand-100" : "text-gray-500")}>{CHANNEL_STATE_META[ch.state].label}</div>
+                <div className={cn("text-xs mt-0.5", selected ? "text-primary-foreground/80" : "text-muted-foreground")}>{CHANNEL_STATE_META[ch.state].label}</div>
               </button>
             );
           })}
         </div>
 
         {/* Viewport */}
-        <div className="rounded-2xl overflow-hidden border border-gray-200 dark:border-zinc-800 bg-black aspect-video max-h-[55dvh] w-full flex items-center justify-center">
+        <div className="rounded-2xl overflow-hidden border border-border bg-black aspect-video max-h-[55dvh] w-full flex items-center justify-center">
           {resolvedChannelUrl && !noSignal ? (
             isDirectVideo ? (
               <HlsVideoPlayer key={resolvedChannelUrl} src={resolvedChannelUrl} />
@@ -207,36 +208,36 @@ export function BusLiveFeedTab({
               />
             )
           ) : (
-            <div className="p-6 text-center max-w-md space-y-3 text-gray-300">
-              <div className="mx-auto w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-brand-400">
+            <div className="p-6 text-center max-w-md space-y-3 text-white/80">
+              <div aria-hidden className="mx-auto w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-white">
                 {noSignal ? (
-                  <AlertCircle className="w-6 h-6 text-amber-400" />
+                  <AlertCircle className="w-6 h-6" />
                 ) : (
                   <Radio className="w-6 h-6" />
                 )}
               </div>
-              <h3 className="text-sm font-black text-white">
+              <h3 className="text-base font-semibold text-white">
                 {noSignal
                   ? `${activeCh} reports no camera signal`
                   : detail.mdvr
                     ? liveError || `Live view of ${activeCh} is off`
                     : "No Lagaam recorder linked to this bus"}
               </h3>
-              <p className="text-xs text-gray-400 leading-relaxed">
+              <p className="text-sm text-white/70">
                 {noSignal
-                  ? `Pick another channel, or connect a camera to ${activeCh} on the recorder.`
+                  ? `Pick another camera, or connect a camera to ${activeCh} on the recorder.`
                   : detail.mdvr
                     ? "Starts the recorder's live stream over HTTPS. The bus must be switched on."
-                    : "Link the recorder on the Buses page (Lagaam recorders → Link)."}
+                    : "Link the recorder on the bus monitor page (Lagaam recorders → Link)."}
               </p>
               <div className="pt-1">
                 {detail.mdvr && active && !noSignal ? (
-                  <Button size="sm" onClick={startLive} loading={starting}>
-                    <Radio className="w-3.5 h-3.5" /> Start live view
+                  <Button onClick={startLive} loading={starting}>
+                    {!starting && <Radio aria-hidden className="w-4 h-4" />} Start live view
                   </Button>
                 ) : (
-                  <Button size="sm" variant="secondary" onClick={onJumpToOverview}>
-                    <Settings2 className="w-3.5 h-3.5" /> Recorder settings
+                  <Button variant="secondary" onClick={onJumpToOverview}>
+                    <Settings2 aria-hidden className="w-4 h-4" /> Recorder settings
                   </Button>
                 )}
               </div>
@@ -244,7 +245,7 @@ export function BusLiveFeedTab({
           )}
         </div>
 
-        <p className="text-xs text-gray-500 mt-2">
+        <p className="text-xs text-muted-foreground mt-2">
           Live video starts only when you press Start, to save the bus&apos;s 4G data.
         </p>
       </Card>
@@ -256,12 +257,12 @@ export function BusLiveFeedTab({
             title={`Snapshot · ${activeCh}`}
             subtitle="One 1024×768 picture from the recorder. Not stored."
             action={
-              <Button size="sm" variant="secondary" onClick={takeSnapshot} loading={snapping}>
-                <Camera className="w-3.5 h-3.5" /> Take snapshot
+              <Button variant="secondary" onClick={takeSnapshot} loading={snapping}>
+                {!snapping && <Camera aria-hidden className="w-4 h-4" />} Take snapshot
               </Button>
             }
           />
-          {snapError && <p className="text-xs text-red-600 dark:text-red-400">{snapError}</p>}
+          {snapError && <Alert tone="danger" title="Snapshot failed">{snapError}</Alert>}
           {snapUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={snapUrl} alt={`Bus ${detail.bus.busNumber} ${activeCh} snapshot`} className="w-full max-h-[55dvh] object-contain rounded-xl bg-black" />

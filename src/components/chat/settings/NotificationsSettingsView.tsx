@@ -1,9 +1,34 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, Bell, Volume2, Check } from "lucide-react";
+import { Bell, Volume2, Check } from "lucide-react";
+import { Button, cn, useToast } from "@/components/ui";
+import { SettingsHeader } from "./SettingsHeader";
 import { NOTIFICATION_TONES, playNotificationTone } from "@/lib/chat-audio";
 import { ChatUserSettings } from "@/types/chat";
+
+/** 44 px switch (visual track 24 px). */
+function Switch({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onToggle}
+      className="shrink-0 h-11 w-14 -mr-1.5 inline-flex items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className={cn("relative inline-flex h-6 w-11 rounded-full transition-colors duration-200", on ? "bg-primary" : "bg-subtle border border-input")}>
+        <span
+          className={cn(
+            "absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200",
+            on ? "translate-x-5" : "translate-x-0"
+          )}
+        />
+      </span>
+    </button>
+  );
+}
 
 interface NotificationsSettingsViewProps {
   settings: ChatUserSettings;
@@ -16,6 +41,7 @@ export function NotificationsSettingsView({
   onUpdate,
   onBack,
 }: NotificationsSettingsViewProps) {
+  const toast = useToast();
   const [messageNotifications, setMessageNotifications] = useState(
     settings.notificationsEnabled ?? false
   );
@@ -47,7 +73,7 @@ export function NotificationsSettingsView({
           return;
         }
       } else if (Notification.permission === "denied") {
-        alert("Browser notifications are blocked. Please enable them in your browser settings.");
+        toast("Notifications are blocked for this site. Allow them in your browser settings, then try again.", { tone: "error" });
         setMessageNotifications(false);
         return;
       }
@@ -111,100 +137,42 @@ export function NotificationsSettingsView({
       }
     }
     setTestSuccess(true);
+    toast("Test sent. If nothing appeared, check Do Not Disturb.", { tone: "info" });
     setTimeout(() => setTestSuccess(false), 2000);
   };
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-gray-900 overflow-y-auto">
-      {/* Top Header */}
-      <div className="p-4 flex items-center gap-3 border-b border-gray-100 dark:border-gray-800">
-        <button
-          onClick={onBack}
-          type="button"
-          className="p-1.5 -ml-1.5 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-          aria-label="Go back"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <h2 className="text-base font-bold text-gray-900 dark:text-white">
-          Notifications & privacy
-        </h2>
-      </div>
+    <div className="flex flex-col h-full bg-card overflow-y-auto">
+      <SettingsHeader title="Notifications" onBack={onBack} />
 
-      {/* Main Content (Matching Screenshot 2) */}
-      <div className="p-4 space-y-4 max-w-md w-full">
-        {/* Item 1: Message notifications */}
-        <div className="p-4 rounded-2xl border border-gray-150 dark:border-gray-800 bg-white dark:bg-gray-850 flex items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3.5">
-            <div className="text-gray-800 dark:text-gray-200 flex-shrink-0">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-gray-900 dark:text-white">
-                Message notifications
-              </div>
-              <div className="text-xs text-gray-400 dark:text-gray-400 mt-0.5">
-                Pop-ups when this tab is in the background
-              </div>
+      <div className="p-4 space-y-3 max-w-md w-full">
+        <div className="p-4 rounded-2xl border border-border flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Bell aria-hidden className="w-5 h-5 text-muted-foreground shrink-0" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">Message pop-ups</p>
+              <p className="text-xs text-muted-foreground mt-0.5">When this tab is in the background</p>
             </div>
           </div>
-          {/* iOS Style Switch */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={messageNotifications}
-            onClick={handleToggleNotifications}
-            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-              messageNotifications ? "bg-black dark:bg-white" : "bg-gray-200 dark:bg-gray-700"
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-gray-900 shadow-md ring-0 transition duration-200 ease-in-out ${
-                messageNotifications ? "translate-x-5 !bg-white dark:!bg-gray-900" : "translate-x-0"
-              }`}
-            />
-          </button>
+          <Switch on={messageNotifications} onToggle={handleToggleNotifications} label="Message pop-ups" />
         </div>
 
-        {/* Item 2: Notification sounds */}
-        <div className="p-4 rounded-2xl border border-gray-150 dark:border-gray-800 bg-white dark:bg-gray-850 flex items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3.5">
-            <div className="text-gray-800 dark:text-gray-200 flex-shrink-0">
-              <Volume2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-gray-900 dark:text-white">
-                Notification sounds
-              </div>
-              <div className="text-xs text-gray-400 dark:text-gray-400 mt-0.5">
-                Play a sound for new messages
-              </div>
+        <div className="p-4 rounded-2xl border border-border flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Volume2 aria-hidden className="w-5 h-5 text-muted-foreground shrink-0" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">Sounds</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Play a sound for new messages</p>
             </div>
           </div>
-          {/* iOS Style Switch */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={soundEnabled}
-            onClick={handleToggleSound}
-            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-              soundEnabled ? "bg-black dark:bg-white" : "bg-gray-200 dark:bg-gray-700"
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-gray-900 shadow-md ring-0 transition duration-200 ease-in-out ${
-                soundEnabled ? "translate-x-5 !bg-white dark:!bg-gray-900" : "translate-x-0"
-              }`}
-            />
-          </button>
+          <Switch on={soundEnabled} onToggle={handleToggleSound} label="Notification sounds" />
         </div>
 
-        {/* Section: Notification tone */}
-        <div className="p-4 rounded-2xl border border-gray-150 dark:border-gray-800 bg-white dark:bg-gray-850 space-y-3 shadow-xs">
-          <div className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-            Notification tone
-          </div>
-
+        <fieldset className="p-4 rounded-2xl border border-border space-y-3">
+          <legend className="sr-only">Notification tone</legend>
+          <p className="text-sm font-semibold text-foreground" aria-hidden>
+            Tone
+          </p>
           <div className="flex flex-wrap gap-2">
             {NOTIFICATION_TONES.map((tone) => {
               const isActive = selectedTone === tone;
@@ -212,45 +180,26 @@ export function NotificationsSettingsView({
                 <button
                   key={tone}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => handleSelectTone(tone)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
-                    isActive
-                      ? "bg-black text-white dark:bg-white dark:text-black shadow-xs"
-                      : "bg-gray-50 hover:bg-gray-100 text-gray-700 dark:bg-gray-800 dark:hover:bg-gray-750 dark:text-gray-300 border border-gray-200/80 dark:border-gray-700"
-                  }`}
+                  className={cn(
+                    "h-11 px-4 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring inline-flex items-center gap-1.5",
+                    isActive ? "bg-primary text-primary-foreground" : "bg-card border border-border text-foreground hover:bg-subtle"
+                  )}
                 >
+                  {isActive && <Check aria-hidden className="w-4 h-4" />}
                   {tone}
                 </button>
               );
             })}
           </div>
+          <p className="text-xs text-muted-foreground">Tap a tone to hear it.</p>
+        </fieldset>
 
-          <div className="text-xs text-gray-400 dark:text-gray-500">
-            Tap a tone to preview
-          </div>
-        </div>
-
-        {/* Item 3: Test notification */}
-        <button
-          type="button"
-          onClick={handleTestNotification}
-          className="w-full text-left p-4 rounded-2xl border border-gray-150 dark:border-gray-800 bg-white dark:bg-gray-850 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors flex items-center justify-between gap-3 shadow-xs cursor-pointer group"
-        >
-          <div className="flex items-center gap-3.5">
-            <div className="text-gray-800 dark:text-gray-200 flex-shrink-0 group-hover:scale-105 transition-transform">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
-                <span>Test notification</span>
-                {testSuccess && <Check className="w-3.5 h-3.5 text-emerald-600 animate-in fade-in" />}
-              </div>
-              <div className="text-xs text-gray-400 dark:text-gray-400 mt-0.5">
-                Fires a pop-up now (check OS Do Not Disturb)
-              </div>
-            </div>
-          </div>
-        </button>
+        <Button variant="secondary" block onClick={handleTestNotification}>
+          {testSuccess ? <Check aria-hidden className="w-4 h-4 text-success" /> : <Bell aria-hidden className="w-4 h-4" />}
+          Send a test notification
+        </Button>
       </div>
     </div>
   );

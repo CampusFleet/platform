@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BusFront, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { Button, EmptyState, Sheet, cn } from "@/components/ui";
+import { Button, EmptyState, Sheet, Skeleton, cn } from "@/components/ui";
 
 /**
  * Header bell: unread count + inbox sheet, fed by GET /api/notifications.
@@ -33,10 +33,10 @@ function timeAgo(iso: string | null): string {
 }
 
 function iconFor(type: string | null) {
-  if (type === "SEAT_RELEASED" || type === "SOS") return <AlertTriangle className="w-4 h-4 text-rose-500" />;
-  if (type === "SEAT_CONFIRM") return <AlertTriangle className="w-4 h-4 text-amber-500" />;
-  if (type === "CHART_READY") return <BusFront className="w-4 h-4 text-brand-600" />;
-  return <CheckCircle2 className="w-4 h-4 text-gray-400" />;
+  if (type === "SEAT_RELEASED" || type === "SOS") return <AlertTriangle aria-hidden className="w-4 h-4 text-danger" />;
+  if (type === "SEAT_CONFIRM") return <AlertTriangle aria-hidden className="w-4 h-4 text-warning" />;
+  if (type === "CHART_READY") return <BusFront aria-hidden className="w-4 h-4 text-primary" />;
+  return <CheckCircle2 aria-hidden className="w-4 h-4 text-muted-foreground" />;
 }
 
 export function NotificationBell() {
@@ -107,13 +107,13 @@ export function NotificationBell() {
           setOpen(true);
           void load();
         }}
-        className="relative p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+        className="relative inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl text-foreground hover:bg-subtle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         title="Notifications"
       >
-        <Bell className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
+        <Bell aria-hidden className="w-5 h-5" />
         {unread > 0 && (
-          <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-xs font-black leading-4 text-center">
+          <span aria-hidden className="absolute top-1 right-1 min-w-5 h-5 px-1 rounded-full bg-danger text-white dark:text-black text-xs font-bold leading-5 text-center tabular-nums">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -132,9 +132,28 @@ export function NotificationBell() {
         }
       >
         {!loaded ? (
-          <p className="text-sm text-gray-500 py-6 text-center">Loading…</p>
+          <div aria-busy="true" aria-label="Loading notifications" className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex gap-3 p-3">
+                <Skeleton className="w-4 h-4 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : failed && items.length === 0 ? (
-          <EmptyState title="Couldn't load notifications">Check your connection and open this again.</EmptyState>
+          <EmptyState
+            title="Couldn't load notifications"
+            action={
+              <Button variant="secondary" onClick={() => void load()}>
+                Try again
+              </Button>
+            }
+          >
+            Check your connection and try again.
+          </EmptyState>
         ) : items.length === 0 ? (
           <EmptyState icon={<Bell className="w-5 h-5" />} title="No notifications yet">
             You'll see your bus updates here, like when the boarding chart is ready.
@@ -147,21 +166,26 @@ export function NotificationBell() {
                   type="button"
                   onClick={() => openItem(n)}
                   className={cn(
-                    "w-full text-left flex gap-3 p-3 rounded-2xl transition-colors hover:bg-gray-50 dark:hover:bg-zinc-900",
-                    !n.isRead && "bg-brand-50/70 dark:bg-brand-950/30"
+                    "w-full text-left flex gap-3 p-3 rounded-xl transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    !n.isRead && "bg-brand-50 dark:bg-brand-950/40"
                   )}
                 >
                   <span className="mt-0.5 shrink-0">{iconFor(n.type)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-2">
-                      <span className={cn("text-sm min-w-0", n.isRead ? "font-semibold text-gray-700 dark:text-gray-300" : "font-black text-gray-900 dark:text-white")}>
+                      <span className={cn("text-sm min-w-0", n.isRead ? "font-medium text-muted-foreground" : "font-semibold text-foreground")}>
                         {n.title}
                       </span>
-                      <span className="text-xs text-gray-400 shrink-0">{timeAgo(n.createdAt)}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">{timeAgo(n.createdAt)}</span>
                     </span>
-                    {n.message && <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">{n.message}</span>}
+                    {n.message && <span className="block text-sm text-muted-foreground mt-0.5 break-words">{n.message}</span>}
                   </span>
-                  {!n.isRead && <span className="mt-1.5 w-2 h-2 rounded-full bg-brand-600 shrink-0" aria-hidden />}
+                  {!n.isRead && (
+                    <>
+                      <span className="mt-1.5 w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden />
+                      <span className="sr-only">Unread</span>
+                    </>
+                  )}
                 </button>
               </li>
             ))}

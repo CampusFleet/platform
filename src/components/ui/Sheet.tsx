@@ -4,6 +4,9 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "./cn";
 
+/** Open sheets, newest last: only the top one reacts to Escape / Tab (stacked sheets close one at a time). */
+const openStack: symbol[] = [];
+
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /**
@@ -38,7 +41,10 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     const returnTo = document.activeElement as HTMLElement | null;
+    const me = Symbol("sheet");
+    openStack.push(me);
     const onKey = (e: KeyboardEvent) => {
+      if (openStack[openStack.length - 1] !== me) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
@@ -58,7 +64,7 @@ export function Sheet({
       }
     };
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
+    const prev = openStack.length > 1 ? "hidden" : document.body.style.overflow;
     document.body.style.overflow = "hidden";
     // Move focus inside: an element with autoFocus wins, else the first control, else the panel.
     requestAnimationFrame(() => {
@@ -67,8 +73,9 @@ export function Sheet({
       (p.querySelector<HTMLElement>("[autofocus]") ?? p.querySelector<HTMLElement>(FOCUSABLE) ?? p).focus();
     });
     return () => {
+      openStack.splice(openStack.indexOf(me), 1);
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.body.style.overflow = openStack.length > 0 ? "hidden" : prev === "hidden" ? "" : prev;
       returnTo?.focus?.();
     };
   }, [open]);

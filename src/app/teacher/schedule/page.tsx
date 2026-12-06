@@ -98,12 +98,12 @@ export default async function TeacherScheduleShiftPage() {
   const initialClasses: TeacherClassItem[] = allocatedClasses.map((cls) => ({
     id: cls.id,
     name: cls.name,
-    course: cls.course || "B.Tech CSE",
-    semester: cls.semester || "Semester",
-    year: cls.year_num ? `${cls.year_num}th Year` : cls.year || "3rd Year",
-    section: cls.section || "A",
-    department: cls.department || "Computer Science",
-    specialization: cls.specialization || "Core",
+    course: cls.course || "",
+    semester: cls.semester || "",
+    year: cls.year_num ? `${cls.year_num}th Year` : cls.year || "",
+    section: cls.section || "",
+    department: cls.department || "",
+    specialization: cls.specialization || "",
     isPrimary: cls.isPrimary ?? false,
     isActive: cls.is_active ?? true,
     studentCount: studentCounts[cls.id]?.total || 0,
@@ -142,7 +142,7 @@ export default async function TeacherScheduleShiftPage() {
     <TeacherScheduleShiftView
       initialTeacher={{
         id: teacherUserId,
-        name: session.fullName || (session as any).name || "Faculty Member",
+        name: session.fullName || (session as any).name || "",
         email: session.email,
         role: session.role,
       }}

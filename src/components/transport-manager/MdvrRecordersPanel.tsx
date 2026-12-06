@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from "react";
 import { Link2, Video } from "lucide-react";
-import { Badge, Button, Card, CardHeader, Select } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Select } from "@/components/ui";
 
 /** Shape returned by GET /api/transport-manager/mdvr/devices (see discoverDevices in src/lib/mdvr/sync.ts). */
 interface Recorder {
@@ -82,8 +82,8 @@ export default function MdvrRecordersPanel({
         subtitle="Link each bus recorder once. GPS and alarms then update every minute."
         action={
           <Button
-            size="sm"
             variant="secondary"
+            aria-expanded={open}
             loading={loading}
             onClick={() => {
               setOpen(true);
@@ -97,22 +97,22 @@ export default function MdvrRecordersPanel({
 
       {open && (
         <div className="space-y-2">
-          {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+          {error && <Alert tone="danger" title="Recorder problem">{error}</Alert>}
           {!configured && (
-            <p className="text-xs text-gray-500">
-              Lagaam is not connected. Set <code className="font-mono">CMSV6_BASE_URL</code>, <code className="font-mono">CMSV6_USER</code> and{" "}
+            <Alert tone="warning" title="Lagaam is not connected">
+              Set <code className="font-mono">CMSV6_BASE_URL</code>, <code className="font-mono">CMSV6_USER</code> and{" "}
               <code className="font-mono">CMSV6_PASSWORD</code> in Vercel.
-            </p>
+            </Alert>
           )}
-          {configured && !loading && !error && devices.length === 0 && <p className="text-xs text-gray-500">No recorders on this Lagaam account.</p>}
+          {configured && !loading && !error && devices.length === 0 && <p className="text-sm text-muted-foreground">No recorders on this Lagaam account.</p>}
 
           {devices.map((d) => {
             const picked = choice[d.deviceId] ?? (d.suggestedBusId != null ? String(d.suggestedBusId) : "");
             return (
-              <div key={d.deviceId} className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-gray-200 dark:border-zinc-800 p-3 min-w-0">
+              <div key={d.deviceId} className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-border p-3 min-w-0">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{d.plate || "No plate name"}</p>
-                  <p className="text-xs font-mono text-gray-500 truncate">
+                  <p className="text-sm font-semibold text-foreground truncate">{d.plate || "No plate name"}</p>
+                  <p className="text-xs font-mono text-muted-foreground truncate">
                     {d.deviceId}
                     {d.channels.length > 0 ? ` · ${d.channels.length} cameras` : ""}
                   </p>
@@ -127,7 +127,7 @@ export default function MdvrRecordersPanel({
                       aria-label={`Bus for recorder ${d.deviceId}`}
                       value={picked}
                       onChange={(e) => setChoice((c) => ({ ...c, [d.deviceId]: e.target.value }))}
-                      className="min-w-0 flex-1 sm:w-36"
+                      className="min-w-0 flex-1 sm:w-40"
                     >
                       <option value="">Choose bus</option>
                       {buses.map((b) => (
@@ -137,8 +137,8 @@ export default function MdvrRecordersPanel({
                         </option>
                       ))}
                     </Select>
-                    <Button size="sm" disabled={!picked} loading={saving === d.deviceId} onClick={() => link(d, Number(picked))}>
-                      <Link2 className="w-4 h-4" /> Link
+                    <Button disabled={!picked} loading={saving === d.deviceId} onClick={() => link(d, Number(picked))}>
+                      <Link2 aria-hidden className="w-4 h-4" /> Link
                     </Button>
                   </div>
                 )}

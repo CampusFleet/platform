@@ -30,16 +30,16 @@ export default function TransportAdminHubView() {
   const attendanceIcon = useMemo(() => {
     switch (mode) {
       case "DYNAMIC_QR":
-        return <QrCode className="w-3.5 h-3.5 text-brand-500" />;
+        return <QrCode aria-hidden className="w-4 h-4 text-primary" />;
       case "RFID":
-        return <Radio className="w-3.5 h-3.5 text-purple-500" />;
+        return <Radio aria-hidden className="w-4 h-4 text-primary" />;
       case "STATIC_QR":
-        return <ScanLine className="w-3.5 h-3.5 text-amber-500" />;
+        return <ScanLine aria-hidden className="w-4 h-4 text-warning" />;
       case "ALL":
-        return <Layers className="w-3.5 h-3.5 text-emerald-500" />;
+        return <Layers aria-hidden className="w-4 h-4 text-success" />;
       case "FACE_ID":
       default:
-        return <ScanFace className="w-3.5 h-3.5 text-brand-500" />;
+        return <ScanFace aria-hidden className="w-4 h-4 text-primary" />;
     }
   }, [mode]);
 
@@ -64,15 +64,11 @@ export default function TransportAdminHubView() {
         href: "/transport-admin/transit",
         badge: rules.modeLabel,
         badgeColor:
-          mode === "FACE_ID"
-            ? "bg-brand-500/10 text-brand-600 border border-brand-500/20"
-            : mode === "DYNAMIC_QR"
-            ? "bg-brand-500/10 text-brand-600 border border-brand-500/20"
-            : mode === "RFID"
-            ? "bg-purple-500/10 text-purple-600 border border-purple-500/20"
-            : mode === "STATIC_QR"
-            ? "bg-amber-500/10 text-amber-600 border border-amber-500/20"
-            : "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20",
+          mode === "STATIC_QR"
+            ? "bg-warning-soft text-warning border-warning/30"
+            : mode === "ALL"
+            ? "bg-success-soft text-success border-success/30"
+            : undefined,
       },
     ];
 
@@ -84,8 +80,7 @@ export default function TransportAdminHubView() {
         icon: Radio,
         href: "/transport-admin/rfid",
         badge: "Smart Cards",
-        badgeColor: "bg-purple-500/10 text-purple-600 border border-purple-500/20",
-      });
+              });
     }
 
     list.push(
@@ -124,7 +119,6 @@ export default function TransportAdminHubView() {
         icon: GraduationCap,
         href: "/transport-admin/academics/students",
         badge: mode === "FACE_ID" ? "Face ID Enrolled" : undefined,
-        badgeColor: "bg-brand-500/10 text-brand-600 border border-brand-500/20",
       },
       {
         title: "Classes & Batches",
@@ -152,13 +146,12 @@ export default function TransportAdminHubView() {
   const headerRight = (
     <Link
       href="/transport-admin/transit"
-      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-700 shadow-xs text-xs font-semibold text-gray-700 dark:text-gray-300 transition-all hover:scale-102"
-      title="Click to view or change attendance mode in Transit Policy"
+      className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card hover:bg-subtle text-sm font-medium text-foreground transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      title="View or change the attendance mode in Transit policy"
     >
       {attendanceIcon}
-      <span>Policy:</span>
-      <span className="font-black text-gray-900 dark:text-white">{rules.modeLabel}</span>
-      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ml-0.5" />
+      <span className="text-muted-foreground">Attendance:</span>
+      <span className="font-semibold truncate">{rules.modeLabel}</span>
     </Link>
   );
 

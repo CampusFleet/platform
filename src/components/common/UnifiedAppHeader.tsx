@@ -2,43 +2,32 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { replaceLocation } from "@/lib/client/auth-navigation";
 import { NotificationBell } from "@/components/common/NotificationBell";
 import { store } from "@/lib/client-store";
 import { UserRole } from "@/lib/types";
 import { useTheme } from "./ThemeProvider";
-import { getSafePhotoUrl } from "@/lib/image-utils";
 import { usePWAInstall } from "@/lib/usePWAInstall";
 import { InstallAppModal } from "./InstallAppModal";
+import { IconButton, cn } from "@/components/ui";
+import { AppsMenu } from "./header/AppsMenu";
+import { ProfileMenu } from "./header/ProfileMenu";
+import { NavDrawer } from "./header/NavDrawer";
+import { Avatar } from "./header/Avatar";
+import { focusRing } from "./header/menu-styles";
 import {
   BusFront,
   LayoutGrid,
   Sun,
   Moon,
-  Settings as SettingsIcon,
-  Download,
-  RotateCw,
-  Copy,
-  Check,
-  LogOut,
-  QrCode,
-  MessageSquare,
-  CreditCard,
-  Clock,
-  AlertTriangle,
-  X,
   Menu,
   GraduationCap,
   BookOpen,
   LayoutDashboard,
   Building2,
   Navigation,
-  Radio,
   FileCheck2,
-  Home,
-  CheckCircle2,
-  Banknote,
 } from "lucide-react";
 
 export interface NavLinkItem {
@@ -165,7 +154,6 @@ export function UnifiedAppHeader({
   mobilePrimaryAction,
   userPhotoUrl,
 }: UnifiedAppHeaderProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const { promptInstall, canInstallNative, isIOS, isAndroid } = usePWAInstall();
@@ -226,6 +214,24 @@ export function UnifiedAppHeader({
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
+
+  // Escape closes an open menu and returns focus to its button
+  useEffect(() => {
+    if (!isProfileOpen && !isAppsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (isAppsOpen) {
+        setIsAppsOpen(false);
+        appsRef.current?.querySelector<HTMLElement>("button")?.focus();
+      }
+      if (isProfileOpen) {
+        setIsProfileOpen(false);
+        profileRef.current?.querySelector<HTMLElement>("button")?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isProfileOpen, isAppsOpen]);
 
   // Close all popups on route change
   useEffect(() => {
@@ -338,16 +344,6 @@ export function UnifiedAppHeader({
     }
   };
 
-  const initials = currentUser?.fullName
-    ? currentUser.fullName
-        .split(" ")
-        .filter(Boolean)
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
-    : "AP";
-
   const effectivePhotoUrl = userPhotoUrl || activeStudent?.photoUrl || currentUser?.avatarUrl;
 
   const effectiveNavLinks =
@@ -370,318 +366,116 @@ export function UnifiedAppHeader({
         ]
       : [];
 
+  const displayName = currentUser?.fullName || currentUser?.email || "";
+  const shownId = currentUser ? (displayId === "Not set" ? null : displayId) : null;
+  const departmentLine = activeStudent?.department
+    ? `${activeStudent.department}${activeStudent.semester ? ` · Sem ${activeStudent.semester}` : ""}`
+    : null;
+
+  const isLinkActive = (href: string) =>
+    pathname === href || (href !== "/portal" && href !== "/" && pathname.startsWith(href));
+
   return (
     <>
-      {/* Sleek, Non-Bulky Unified Top Navbar */}
-      <header className="sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-gray-800/80 shadow-xs transition-colors">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-13 sm:h-14 lg:h-16 flex items-center justify-between gap-3">
-          {/* Left: Brand Identity & Optional Minimal Drawer Toggle */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            {/* Minimal Mobile Drawer Button (only when Side Nav mode is chosen in Appearance settings) */}
+      {/* Sticky app bar. The only place (with the bottom nav) that uses blur. */}
+      <header className="sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] bg-card/85 backdrop-blur-md border-b border-border">
+        {/* First focusable element on every page: jumps past the header to <main id="main">. */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-[calc(env(safe-area-inset-top)+0.5rem)] focus:z-[60] focus:inline-flex focus:items-center focus:h-11 focus:px-4 focus:rounded-xl focus:bg-primary focus:text-primary-foreground focus:text-sm focus:font-semibold focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+        >
+          Skip to content
+        </a>
+
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 h-14 lg:h-16 flex items-center justify-between gap-2">
+          {/* Left: optional drawer button and brand */}
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             {navStyle === "side" && (
-              <button
-                type="button"
+              <IconButton
+                label="Open navigation menu"
                 onClick={() => setIsDrawerOpen(true)}
-                className="p-1.5 -ml-1 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors cursor-pointer"
-                title="Open Navigation Menu"
-                aria-label="Navigation Menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
+                aria-expanded={isDrawerOpen}
+                icon={<Menu className="w-5 h-5" />}
+              />
             )}
 
             <Link
               href={currentPortalConfig.path}
-              className="flex items-center gap-2 group min-w-0 cursor-pointer"
-              title="CampusFleet Home"
+              className={cn("flex items-center gap-2 min-w-0 min-h-11 px-1 rounded-xl", focusRing)}
+              aria-label={`CampusFleet ${currentPortalConfig.shortLabel} home`}
             >
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-brand-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform flex-shrink-0">
-                <BusFront className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-              </div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white whitespace-nowrap truncate">
-                  Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
-                </span>
-                <span className="hidden sm:inline-block text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-full border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">
-                  {currentPortalConfig.shortLabel}
-                </span>
-              </div>
+              <span aria-hidden className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <BusFront className="w-5 h-5" />
+              </span>
+              <span className="text-base sm:text-lg font-bold text-foreground truncate">
+                Campus<span className="text-primary">Fleet</span>
+              </span>
+              <span className="hidden sm:inline-flex items-center h-6 px-2 rounded-full border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-xs font-medium text-brand-700 dark:text-brand-300 whitespace-nowrap">
+                {currentPortalConfig.shortLabel}
+              </span>
             </Link>
           </div>
 
-          {/* Center Navigation Links (Desktop Minimalist) */}
+          {/* Centre: desktop links */}
           {effectiveNavLinks && effectiveNavLinks.length > 0 && (
-            <div className="hidden lg:flex items-center justify-center flex-1 min-w-0 px-6">
-              <nav className="flex items-center gap-6">
+            <nav aria-label="Main" className="hidden lg:flex items-center justify-center flex-1 min-w-0 px-4">
+              <ul className="flex items-center gap-1">
                 {effectiveNavLinks.map((link) => {
-                  const isActive =
-                    pathname === link.href ||
-                    (link.href !== "/portal" &&
-                      link.href !== "/" &&
-                      pathname.startsWith(link.href));
+                  const active = isLinkActive(link.href);
                   return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      className={`text-sm transition-colors py-1 ${
-                        isActive
-                          ? "text-brand-600 dark:text-brand-400 font-bold"
-                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white font-medium"
-                      }`}
-                    >
-                      {link.label}
-                    </Link>
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "inline-flex items-center h-10 px-3 rounded-xl text-sm transition-colors",
+                          focusRing,
+                          active
+                            ? "bg-brand-50 dark:bg-brand-950/60 text-primary font-semibold"
+                            : "text-muted-foreground hover:text-foreground hover:bg-subtle font-medium"
+                        )}
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
                   );
                 })}
-              </nav>
-            </div>
+              </ul>
+            </nav>
           )}
 
-          {/* Right Controls: 9-Dots Grid, Theme Toggle, Profile Avatar */}
-          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-            {/* 1. 9-Dots Grid Menu (Transit Portals & Apps Switcher) */}
+          {/* Right: apps, notifications, theme, account */}
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             <div className="relative" ref={appsRef}>
-              <button
-                type="button"
+              <IconButton
+                label="Transit services and portals"
                 onClick={() => {
                   setIsAppsOpen(!isAppsOpen);
                   setIsProfileOpen(false);
                 }}
-                className={`p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer ${
-                  isAppsOpen ? "bg-gray-100 dark:bg-gray-800 text-brand-600 dark:text-brand-400" : ""
-                }`}
-                title="Transit Services & Portals"
-                aria-label="Transit Services"
-              >
-                <LayoutGrid className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
-              </button>
-
-              {/* Apps Dropdown Card */}
+                aria-expanded={isAppsOpen}
+                aria-controls="header-apps-menu"
+                className={cn(isAppsOpen && "bg-subtle text-primary")}
+                icon={<LayoutGrid className="w-5 h-5" />}
+              />
               {isAppsOpen && (
-                <div className="absolute right-0 top-12 z-50 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200/90 dark:border-gray-800 p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="px-2 pt-1 pb-1 border-b border-gray-100 dark:border-gray-800">
-                    <p className="text-xs font-bold text-gray-900 dark:text-white">
-                      Transit Services & Hubs
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Quick-access navigation
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1.5 pt-1">
-                    <button
-                      onClick={() => {
-                        setIsAppsOpen(false);
-                        router.push("/portal");
-                      }}
-                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-950/40 border border-transparent hover:border-brand-100 dark:hover:border-brand-900/50 transition-all text-left cursor-pointer group"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <BusFront className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-bold text-gray-900 dark:text-white">
-                        My Commute
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
-                        Live GPS tracking
-                      </span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setIsAppsOpen(false);
-                        router.push("/portal/qr");
-                      }}
-                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-transparent hover:border-emerald-100 dark:hover:border-emerald-900/50 transition-all text-left cursor-pointer group"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <QrCode className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-bold text-gray-900 dark:text-white">
-                        QR Pass
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
-                        Boarding pass
-                      </span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setIsAppsOpen(false);
-                        router.push("/portal/radar");
-                      }}
-                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-cyan-50 dark:hover:bg-cyan-950/40 border border-transparent hover:border-cyan-100 dark:hover:border-cyan-900/50 transition-all text-left cursor-pointer group"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-cyan-100 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <Radio className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-bold text-gray-900 dark:text-white">
-                        Radar
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
-                        Live corridor
-                      </span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setIsAppsOpen(false);
-                        router.push("/chat");
-                      }}
-                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-950/40 border border-transparent hover:border-brand-100 dark:hover:border-brand-900/50 transition-all text-left cursor-pointer group"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <MessageSquare className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-bold text-gray-900 dark:text-white">
-                        Messages
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
-                        Live channels
-                      </span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setIsAppsOpen(false);
-                        router.push("/portal/payments");
-                      }}
-                      className="flex flex-col items-start gap-1 p-2.5 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-transparent hover:border-amber-100 dark:hover:border-amber-900/50 transition-all text-left cursor-pointer group"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <CreditCard className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-bold text-gray-900 dark:text-white">
-                        Pass & Fees
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
-                        Subscription fee
-                      </span>
-                    </button>
-                  </div>
-
-                  {/* Staff Consoles Switcher (if user is staff or admin) */}
-                  {(isActualAdmin ||
-                    userAccountRole === "transport_admin" ||
-                    userAccountRole === "transport_manager" ||
-                    userAccountRole === "teacher" ||
-                    userAccountRole === "driver" ||
-                    userAccountRole === "conductor") && (
-                    <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
-                      <p className="px-2 text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">
-                        Staff Consoles
-                      </p>
-                      <div className="space-y-1">
-                        {isActualAdmin && (
-                          <button
-                            onClick={() => {
-                              setIsAppsOpen(false);
-                              router.push("/admin");
-                            }}
-                            className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <LayoutDashboard className="w-3.5 h-3.5 text-yellow-500" />
-                            <span>Master Admin Console</span>
-                          </button>
-                        )}
-                        {(isActualAdmin || userAccountRole === "transport_admin") && (
-                          <>
-                            <button
-                              onClick={() => {
-                                setIsAppsOpen(false);
-                                router.push("/admin/salary");
-                              }}
-                              className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                            >
-                              <Banknote className="w-3.5 h-3.5 text-emerald-500" />
-                              <span>Staff Payroll & Salaries</span>
-                            </button>
-                            <button
-                              onClick={() => {
-                                setIsAppsOpen(false);
-                                router.push("/transport-admin");
-                              }}
-                              className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                            >
-                              <Building2 className="w-3.5 h-3.5 text-brand-500" />
-                              <span>Transport Admin Desk</span>
-                            </button>
-                          </>
-                        )}
-                        {(isActualAdmin || userAccountRole === "transport_manager") && (
-                          <button
-                            onClick={() => {
-                              setIsAppsOpen(false);
-                              router.push("/transport-manager");
-                            }}
-                            className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <Navigation className="w-3.5 h-3.5 text-amber-500" />
-                            <span>Transport Manager Hub</span>
-                          </button>
-                        )}
-                        {userAccountRole === "teacher" && (
-                          <button
-                            onClick={() => {
-                              setIsAppsOpen(false);
-                              router.push("/teacher");
-                            }}
-                            className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <BookOpen className="w-3.5 h-3.5 text-green-500" />
-                            <span>Teacher Attendance Desk</span>
-                          </button>
-                        )}
-                        {(userAccountRole === "driver" || isActualAdmin) && (
-                          <button
-                            onClick={() => {
-                              setIsAppsOpen(false);
-                              router.push("/driver");
-                            }}
-                            className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <BusFront className="w-3.5 h-3.5 text-emerald-500" />
-                            <span>Driver Telematics HUD</span>
-                          </button>
-                        )}
-                        {(userAccountRole === "conductor" || isActualAdmin) && (
-                          <button
-                            onClick={() => {
-                              setIsAppsOpen(false);
-                              router.push("/conductor");
-                            }}
-                            className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <FileCheck2 className="w-3.5 h-3.5 text-pink-500" />
-                            <span>Conductor Manifest Console</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <AppsMenu
+                  id="header-apps-menu"
+                  userAccountRole={userAccountRole}
+                  isActualAdmin={isActualAdmin}
+                  onNavigate={() => setIsAppsOpen(false)}
+                />
               )}
             </div>
 
-            {/* Notifications inbox (signed-in users only) */}
             {currentUser && <NotificationBell />}
 
-            {/* 2. Theme Switcher (Moon / Sun) */}
-            <button
-              type="button"
+            <IconButton
+              label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              aria-label="Toggle Theme"
-            >
-              {theme === "dark" ? (
-                <Sun className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-amber-400" />
-              ) : (
-                <Moon className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-gray-600" />
-              )}
-            </button>
+              icon={theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            />
 
-            {/* 3. User Profile Avatar & Dropdown Card (Exact Reference Design from Screenshot 2) */}
             <div className="relative" ref={profileRef}>
               <button
                 type="button"
@@ -689,252 +483,41 @@ export function UnifiedAppHeader({
                   setIsProfileOpen(!isProfileOpen);
                   setIsAppsOpen(false);
                 }}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 flex items-center justify-center transition-all hover:ring-2 hover:ring-brand-500/50 cursor-pointer"
-                title="User Profile & Settings"
-                aria-label="User Profile"
+                aria-expanded={isProfileOpen}
+                aria-controls="header-profile-menu"
+                aria-label="Account menu"
+                title="Account menu"
+                className={cn("w-11 h-11 rounded-full inline-flex items-center justify-center", focusRing)}
               >
-                {effectivePhotoUrl ? (
-                  <img
-                    src={getSafePhotoUrl(effectivePhotoUrl)}
-                    alt={currentUser?.fullName || "User Avatar"}
-                    crossOrigin="anonymous"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      const fallback = effectivePhotoUrl;
-                      if (fallback && e.currentTarget.src !== fallback) {
-                        e.currentTarget.src = fallback;
-                      }
-                    }}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-tr from-orange-400 to-rose-500 text-white flex items-center justify-center font-bold text-xs select-none">
-                    {initials}
-                  </div>
-                )}
+                <Avatar photoUrl={effectivePhotoUrl} name={currentUser?.fullName} className="w-9 h-9" />
               </button>
 
-              {/* Floating Profile Modal Card (Matching Screenshot 2) */}
               {isProfileOpen && (
-                <div className="absolute right-0 top-12 z-50 w-64 sm:w-72 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200/90 dark:border-gray-800 p-4 space-y-3 animate-in fade-in zoom-in-95 duration-150">
-                  {/* Top Header Row: Avatar, Full Name, ID/RollNo with 1-click Copy */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0 shadow-xs">
-                      {effectivePhotoUrl ? (
-                        <img
-                          src={getSafePhotoUrl(effectivePhotoUrl)}
-                          alt="Avatar"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-tr from-orange-400 to-rose-500 text-white flex items-center justify-center font-bold text-base select-none">
-                          {initials}
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate leading-tight">
-                        {currentUser?.fullName || currentUser?.email || ""}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-1.5 py-0.5 rounded border border-brand-200/60 dark:border-brand-800/60">
-                          {isStudent ? "Student ID" : "Staff ID"}
-                        </span>
-                        <span className="text-xs text-gray-700 dark:text-gray-300 font-mono font-bold truncate">
-                          {displayId}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleCopyId}
-                          className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 rounded transition-colors cursor-pointer"
-                          title={isStudent ? "Copy Student ID" : "Copy Account ID"}
-                          aria-label="Copy ID"
-                        >
-                          {hasCopiedId ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-500 animate-in zoom-in-50" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
-                      {activeStudent?.department && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                          {activeStudent.department}
-                          {activeStudent.semester ? ` • Sem ${activeStudent.semester}` : ""}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Divider */}
-                  <div className="h-px w-full bg-gray-100 dark:bg-gray-800" />
-
-                  {/* Menu Action Items */}
-                  <div className="space-y-1">
-                    {/* Settings */}
-                    <Link
-                      href={getSettingsHref()}
-                      onClick={() => setIsProfileOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors cursor-pointer"
-                    >
-                      <SettingsIcon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                      <span>Settings</span>
-                    </Link>
-
-                    {/* Install App */}
-                    <button
-                      type="button"
-                      onClick={handleInstallClick}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-left cursor-pointer"
-                    >
-                      <Download className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                      <span>Install App</span>
-                    </button>
-
-                    {/* Get latest update */}
-                    <button
-                      type="button"
-                      onClick={handleGetUpdate}
-                      disabled={isUpdating}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-left cursor-pointer disabled:opacity-60"
-                    >
-                      <RotateCw
-                        className={`w-4 h-4 text-gray-500 dark:text-gray-400 ${
-                          isUpdating ? "animate-spin text-brand-600" : ""
-                        }`}
-                      />
-                      <span>{isUpdating ? "Updating..." : "Get latest update"}</span>
-                    </button>
-
-                    {/* Chat / Messages Link */}
-                    <Link
-                      href="/chat"
-                      onClick={() => setIsProfileOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors cursor-pointer"
-                    >
-                      <MessageSquare className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                      <span>Messages</span>
-                    </Link>
-
-                    {/* Log out */}
-                    <button
-                      type="button"
-                      onClick={handleSignOut}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-colors text-left cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4 text-red-500" />
-                      <span>Log out</span>
-                    </button>
-                  </div>
-                </div>
+                <ProfileMenu
+                  id="header-profile-menu"
+                  name={displayName}
+                  photoUrl={effectivePhotoUrl}
+                  idLabel={isStudent ? "Student ID" : "Staff ID"}
+                  idValue={shownId}
+                  copyLabel={isStudent ? "Copy student ID" : "Copy account ID"}
+                  hasCopiedId={hasCopiedId}
+                  onCopyId={handleCopyId}
+                  departmentLine={departmentLine}
+                  settingsHref={getSettingsHref()}
+                  isUpdating={isUpdating}
+                  onNavigate={() => setIsProfileOpen(false)}
+                  onInstall={handleInstallClick}
+                  onUpdate={handleGetUpdate}
+                  onSignOut={handleSignOut}
+                />
               )}
             </div>
           </div>
         </div>
       </header>
 
-      {/* Sleek Side Drawer Menu (Inspiration from Screenshot 3) */}
-      {isDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          {/* Backdrop Blur */}
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
-            onClick={() => setIsDrawerOpen(false)}
-          />
+      <NavDrawer open={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} settingsHref={getSettingsHref()} pathname={pathname} />
 
-          {/* Drawer Sheet */}
-          <div className="relative w-72 sm:w-80 max-w-[85vw] bg-white dark:bg-gray-950 shadow-2xl z-50 flex flex-col h-full border-r border-gray-200 dark:border-gray-800 animate-in slide-in-from-left duration-200">
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-white">
-                  <BusFront className="w-4 h-4" />
-                </div>
-                <span className="text-base font-black tracking-tight text-gray-900 dark:text-white">
-                  Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsDrawerOpen(false)}
-                className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                aria-label="Close drawer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Drawer Content */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-4">
-              <div>
-                <p className="px-3 text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-                  General Transit
-                </p>
-                <div className="space-y-1">
-                  <Link
-                    href="/portal"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
-                  >
-                    <BusFront className="w-4 h-4 text-brand-600" />
-                    <span>My Commute</span>
-                  </Link>
-
-                  <Link
-                    href="/portal/qr"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
-                  >
-                    <QrCode className="w-4 h-4 text-emerald-600" />
-                    <span>QR Connect</span>
-                  </Link>
-
-                  <Link
-                    href="/portal/radar"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
-                  >
-                    <Radio className="w-4 h-4 text-brand-600" />
-                    <span>Radar</span>
-                  </Link>
-
-                  <Link
-                    href="/chat"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
-                  >
-                    <MessageSquare className="w-4 h-4 text-brand-600" />
-                    <span>Chat</span>
-                  </Link>
-
-                  <Link
-                    href="/portal/payments"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
-                  >
-                    <CreditCard className="w-4 h-4 text-amber-600" />
-                    <span>Pass & Fees</span>
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* Pinned Bottom Settings Button (matching Screenshot 3) */}
-            <div className="p-3 border-t border-gray-100 dark:border-gray-800">
-              <Link
-                href={getSettingsHref()}
-                onClick={() => setIsDrawerOpen(false)}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-800/80 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-              >
-                <SettingsIcon className="w-4.5 h-4.5 text-gray-600 dark:text-gray-300" />
-                <span>Settings</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PWA Install Instructions Modal */}
       {isInstallModalOpen && (
         <InstallAppModal
           isOpen={isInstallModalOpen}

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import jsQR from "jsqr";
 import { Camera, CameraOff, QrCode, MapPin, CheckCircle2, XCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui";
 
 export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSuccess: () => void, fullScreenMode?: boolean }) {
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
@@ -35,7 +36,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
     } catch (err) {
       console.warn("Camera auto-start error:", err);
       setHasPermission(false);
-      setErrorMsg("Camera access denied or unavailable. Tap below to retry.");
+      setErrorMsg("The camera is blocked or not available. Allow camera access for this site, then try again.");
       setIsActive(false);
     }
   };
@@ -83,7 +84,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
           rollingPayload = trimmed;
           isRollingQr = true;
         } catch {
-          throw new Error("Invalid rolling QR URI structure.");
+          throw new Error("This QR code could not be read. Scan the code on the bus screen.");
         }
       } 
       // Case 2: JSON formatted payload
@@ -98,7 +99,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
             rollingPayload = trimmed;
           }
         } catch {
-          throw new Error("Invalid QR JSON format. Please point camera at the bus screen.");
+          throw new Error("This QR code could not be read. Point the camera at the bus screen.");
         }
       }
       // Case 3: URL containing busId parameter (e.g. https://.../portal?busId=42)
@@ -116,11 +117,11 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
         const digits = trimmed.match(/\d+/);
         busId = digits ? digits[0] : trimmed;
       } else {
-        throw new Error("Unrecognized QR code. Please scan the authentic Bus display QR.");
+        throw new Error("This is not a bus QR code. Scan the code on the bus screen or door.");
       }
 
       if (!busId) {
-        throw new Error("Could not detect vehicle ID from QR. Please try again.");
+        throw new Error("Could not find the bus in this QR code. Try again.");
       }
 
       // 1. Graceful Geolocation Retrieval (Fast 4s timeout so indoor metal buses never stall)
@@ -160,15 +161,15 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
       const data = await res.json();
       
       if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to mark attendance.");
+        throw new Error(data.message || "Could not check you in. Try again.");
       }
 
       // 4. Attendance Marked Successfully!
       setSuccessMsg(
         data.message || (
           isRollingQr
-            ? "✓ Rolling Dynamic QR Verified! Attendance marked & seat confirmed."
-            : `✓ Bus ${data.busNumber || busId} Attendance marked! Welcome aboard.`
+            ? "You are checked in and your seat is confirmed."
+            : `You are checked in${data.busNumber ? ` on Bus ${data.busNumber}` : ""}. Welcome aboard.`
         )
       );
 
@@ -177,7 +178,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
       }, 1500);
 
     } catch (err: any) {
-      setErrorMsg(err.message || "Attendance verification failed.");
+      setErrorMsg(err.message || "Could not check you in. Try again.");
     } finally {
       setIsProcessing(false);
     }
@@ -211,106 +212,80 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
     }
   };
 
+  const panel = fullScreenMode ? "absolute z-10 inset-x-4 max-w-sm mx-auto" : "w-full max-w-sm";
+
   return (
-    <div className={
-      fullScreenMode 
-        ? "relative w-full h-full bg-black flex flex-col items-center justify-center text-center overflow-hidden" 
-        : "bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-200 dark:border-gray-800 shadow-xl overflow-hidden flex flex-col items-center text-center space-y-4 w-full"
-    }>
+    <div
+      className={
+        fullScreenMode
+          ? "relative w-full h-full bg-black flex flex-col items-center justify-center text-center overflow-hidden"
+          : "bg-card text-foreground rounded-2xl p-4 sm:p-5 border border-border shadow-sm flex flex-col items-center text-center gap-4 w-full"
+      }
+    >
       {!fullScreenMode && (
-        <>
-          <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 font-black text-lg">
-            <QrCode className="w-6 h-6" />
-            Self-Boarding Attendance Scanner
-          </div>
-          
-          <p className="text-xs text-gray-500 max-w-sm">
-            Point camera at the live rolling bus display to instantly verify and mark your attendance.
-          </p>
-        </>
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold flex items-center justify-center gap-2">
+            <QrCode aria-hidden className="w-5 h-5 text-primary" /> Check in on the bus
+          </h2>
+          <p className="text-sm text-muted-foreground max-w-sm">Point your camera at the QR code on the bus screen or door.</p>
+        </div>
       )}
 
       {successMsg ? (
-        <div className={`p-8 bg-green-500/10 border-2 border-green-500 rounded-3xl text-green-400 flex flex-col items-center gap-4 w-full max-w-sm backdrop-blur-xl animate-in zoom-in-95 ${fullScreenMode ? 'absolute z-10 mx-6 w-auto' : ''}`}>
-          <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 border border-green-500/30">
-            <CheckCircle2 className="w-10 h-10" />
-          </div>
-          <div className="font-black text-lg text-white">Attendance Marked!</div>
-          <div className="font-semibold text-xs text-green-300 leading-relaxed">{successMsg}</div>
-          <div className="text-[11px] text-gray-400 font-mono animate-pulse">Redirecting to commuter pass...</div>
+        <div role="status" className={`${panel} p-6 rounded-2xl bg-card text-foreground border border-success/30 flex flex-col items-center gap-3 shadow-sm`}>
+          <CheckCircle2 aria-hidden className="w-12 h-12 text-success" />
+          <p className="text-base font-semibold">You are checked in</p>
+          <p className="text-sm text-muted-foreground">{successMsg}</p>
+          <p className="text-xs text-muted-foreground">Taking you back to your pass…</p>
         </div>
       ) : errorMsg ? (
-        <div className={`p-6 bg-red-500/10 border-2 border-red-500/50 rounded-3xl text-red-400 flex flex-col items-center gap-3 w-full max-w-sm backdrop-blur-xl animate-in zoom-in-95 ${fullScreenMode ? 'absolute z-10 mx-6 w-auto' : ''}`}>
-          <XCircle className="w-12 h-12 text-red-400" />
-          <div className="font-black text-base text-white">Verification Failed</div>
-          <div className="font-medium text-xs text-red-300">{errorMsg}</div>
-          <button 
-            onClick={() => { setErrorMsg(null); startCamera(); }}
-            className="mt-3 px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition-all shadow-lg active:scale-95"
-          >
-            Scan Again
-          </button>
+        <div role="alert" className={`${panel} p-6 rounded-2xl bg-card text-foreground border border-danger/30 flex flex-col items-center gap-3 shadow-sm`}>
+          <XCircle aria-hidden className="w-12 h-12 text-danger" />
+          <p className="text-base font-semibold">Check-in failed</p>
+          <p className="text-sm text-muted-foreground">{errorMsg}</p>
+          <Button size="lg" block onClick={() => { setErrorMsg(null); startCamera(); }}>
+            Scan again
+          </Button>
         </div>
       ) : isProcessing ? (
-        <div className={`p-10 flex flex-col items-center gap-4 text-brand-400 ${fullScreenMode ? 'absolute z-10 bg-black/75 rounded-3xl backdrop-blur-xl border border-white/10 shadow-2xl' : ''}`}>
-          <RefreshCw className="w-12 h-12 animate-spin text-brand-400" />
-          <div className="text-base font-black text-white">Verifying QR Code...</div>
-          <div className="text-xs text-brand-300/80 font-medium animate-pulse">Checking cryptographic proof & marking attendance...</div>
+        <div role="status" aria-busy="true" className={`${panel} p-6 rounded-2xl bg-card text-foreground border border-border flex flex-col items-center gap-3 shadow-sm`}>
+          <RefreshCw aria-hidden className="w-10 h-10 animate-spin text-primary" />
+          <p className="text-base font-semibold">Checking the code…</p>
+          <p className="text-sm text-muted-foreground">This takes a few seconds.</p>
         </div>
       ) : (
-        <div className={fullScreenMode ? "absolute inset-0 w-full h-full bg-black z-0" : "relative w-full aspect-[4/3] bg-black rounded-2xl overflow-hidden border-2 border-gray-200 dark:border-gray-700 shadow-inner"}>
+        <div className={fullScreenMode ? "absolute inset-0 w-full h-full bg-black z-0" : "relative w-full aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-border"}>
           <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
           <canvas ref={canvasRef} className="hidden" />
-          
+
           {!isActive && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/90 p-6 z-10">
-              <CameraOff className="w-10 h-10 text-gray-400 mb-4" />
-              <button 
-                onClick={startCamera}
-                className="px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white font-black rounded-2xl shadow-lg transition-transform active:scale-95 flex items-center gap-2"
-              >
-                <Camera className="w-4 h-4" />
-                Tap to Start Camera
-              </button>
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 p-6 gap-4 z-10 text-white">
+              <CameraOff aria-hidden className="w-10 h-10 opacity-70" />
+              <Button size="lg" onClick={startCamera}>
+                <Camera aria-hidden className="w-5 h-5" /> Start camera
+              </Button>
             </div>
           )}
 
           {isActive && (
-            <div className={`absolute pointer-events-none border-2 border-brand-500/30 rounded-3xl z-10 ${fullScreenMode ? 'inset-10' : 'inset-0 m-6'}`}>
-              <div className="absolute top-0 left-0 w-10 h-10 border-t-4 border-l-4 border-brand-500 rounded-tl-2xl -m-[2px]" />
-              <div className="absolute top-0 right-0 w-10 h-10 border-t-4 border-r-4 border-brand-500 rounded-tr-2xl -m-[2px]" />
-              <div className="absolute bottom-0 left-0 w-10 h-10 border-b-4 border-l-4 border-brand-500 rounded-bl-2xl -m-[2px]" />
-              <div className="absolute bottom-0 right-0 w-10 h-10 border-b-4 border-r-4 border-brand-500 rounded-br-2xl -m-[2px]" />
-              
-              {/* Animated laser scan line */}
-              <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-brand-400 to-transparent shadow-[0_0_8px_#3b82f6] animate-[pulse_2s_ease-in-out_infinite]" />
-            </div>
+            <div aria-hidden className={`absolute pointer-events-none border-2 border-white/70 rounded-2xl z-10 ${fullScreenMode ? "inset-10" : "inset-0 m-6"}`} />
           )}
-          
+
           {fullScreenMode && (
-            <div className="absolute top-6 left-0 w-full flex justify-center z-20 px-6">
-               <div className="flex items-center gap-2 text-white bg-black/60 backdrop-blur-xl border border-white/10 px-5 py-2.5 rounded-2xl shadow-xl font-black text-xs uppercase tracking-wider">
-                 <QrCode className="w-4 h-4 text-brand-400" />
-                 Scan Bus QR to Mark Attendance
-               </div>
+            <div className="absolute top-[calc(env(safe-area-inset-top)+1.5rem)] left-0 w-full flex justify-center z-20 px-6">
+              <h2 className="flex items-center gap-2 text-white bg-black/70 px-4 py-2 rounded-xl text-sm font-semibold">
+                <QrCode aria-hidden className="w-4 h-4" /> Scan the bus QR to check in
+              </h2>
             </div>
           )}
         </div>
       )}
 
-      {!fullScreenMode && (
-        <div className="flex items-center gap-2 text-[10px] font-mono text-gray-400 bg-gray-50 dark:bg-gray-800 px-3 py-1.5 rounded-lg w-full justify-center">
-          <MapPin className="w-3 h-3 text-brand-400" />
-          Zero-RFID Dynamic QR Attendance Ready
-        </div>
-      )}
-      
       {fullScreenMode && (
-        <div className="absolute bottom-8 left-0 w-full flex justify-center z-20 px-6">
-          <div className="flex items-center gap-2 text-[11px] font-medium text-gray-300 bg-black/60 backdrop-blur-xl border border-white/10 px-4 py-2 rounded-xl">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Point camera at the live rolling screen on Bus
-          </div>
+        <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+2rem)] left-0 w-full flex justify-center z-20 px-6">
+          <p className="flex items-center gap-2 text-sm text-white bg-black/70 px-4 py-2 rounded-xl">
+            <MapPin aria-hidden className="w-4 h-4" /> Point the camera at the screen on the bus
+          </p>
         </div>
       )}
     </div>

@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { store } from "@/lib/client-store";
 import { formatDate } from "@/lib/utils";
-import { CalendarCheck, Search, Filter, Sparkles, XCircle, ArrowRight, ShieldCheck } from "lucide-react";
+import { CalendarCheck, Search } from "lucide-react";
 import type { Booking, Student, Trip, Bus, Stop } from "@/lib/types";
+import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segmented, useConfirm, useToast } from "@/components/ui";
 
 export interface StaffReservationsProps {
   initialBookings?: Booking[];
@@ -12,6 +13,21 @@ export interface StaffReservationsProps {
   initialTrips?: Trip[];
   initialBuses?: Bus[];
   initialStops?: Stop[];
+}
+
+const STATUS_FILTERS = [
+  { value: "ALL", label: "All" },
+  { value: "CONFIRMED", label: "Confirmed" },
+  { value: "BOARDED", label: "Boarded" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
+
+function statusBadge(status: string) {
+  if (status === "CONFIRMED") return <Badge tone="blue">Confirmed</Badge>;
+  if (status === "BOARDED") return <Badge tone="green">Boarded</Badge>;
+  if (status === "CANCELLED") return <Badge>Cancelled</Badge>;
+  const lower = (status || "Not set").replace(/_/g, " ").toLowerCase();
+  return <Badge>{lower.charAt(0).toUpperCase() + lower.slice(1)}</Badge>;
 }
 
 export default function StaffReservationsView({
@@ -28,7 +44,9 @@ export default function StaffReservationsView({
   const [stops, setStops] = useState<Stop[]>(() => initialStops.length > 0 ? initialStops : store.getStops());
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
 
   useEffect(() => {
     const unsub = store.subscribe(() => {
@@ -41,10 +59,22 @@ export default function StaffReservationsView({
     return unsub;
   }, []);
 
-  const handleCancelAndPromote = async (bookingId: string) => {
-    const res = await store.cancelBooking(bookingId);
-    setToastMessage(res.message);
-    setTimeout(() => setToastMessage(null), 4000);
+  const handleCancelAndPromote = async (bookingId: string, label: string) => {
+    const ok = await confirm({
+      title: "Cancel this reservation?",
+      message: `${label}. The seat goes back to the bus and the next student on the waitlist is promoted.`,
+      confirmLabel: "Cancel reservation",
+      cancelLabel: "Keep",
+      destructive: true,
+    });
+    if (!ok) return;
+    setCancellingId(bookingId);
+    try {
+      const res = await store.cancelBooking(bookingId);
+      toast(res.message, { tone: res.success === false ? "error" : "success" });
+    } finally {
+      setCancellingId(null);
+    }
   };
 
   const filteredBookings = bookings.filter(b => {
@@ -57,139 +87,131 @@ export default function StaffReservationsView({
     return matchesSearch && matchesStatus;
   });
 
+  const rows = filteredBookings.map(b => {
+    const s = students.find(stud => stud.id === b.studentId);
+    const stop = stops.find(st => st.id === b.boardingStopId);
+    const trip = trips.find(t => t.id === b.tripId);
+    const bus = buses.find(busItem => busItem.id === (b.busId || trip?.busId));
+    return { b, s, stop, bus };
+  });
+
+  const thClass = "p-3 text-xs font-medium text-muted-foreground";
+
   return (
-    <div className="space-y-6 animate-in fade-in">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-          <CalendarCheck className="w-7 h-7 text-brand-600" />
-          Campus Fleet Seat Reservations & Allocations
-        </h1>
-        <p className="text-xs sm:text-sm text-gray-500 mt-1">
-          Inspect and manage verified student seat bookings, vehicle allocations, and cancellations.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Seat reservations"
+        description="Check student seat bookings, bus allocations and cancellations."
+      />
 
-      {toastMessage && (
-        <div className="p-4 bg-green-50 dark:bg-green-950/40 border border-green-300 dark:border-green-800 rounded-2xl text-xs font-bold text-green-900 dark:text-green-200 animate-in fade-in">
-          {toastMessage}
-        </div>
-      )}
+      <Card className="space-y-3">
+        <Field label="Search" className="sm:max-w-sm">
+          <div className="relative">
+            <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Booking code, name or seat"
+              autoComplete="off"
+              className="pl-9"
+            />
+          </div>
+        </Field>
+        <Segmented label="Filter by status" value={statusFilter} onChange={setStatusFilter} options={STATUS_FILTERS} />
+      </Card>
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800">
-        <div className="relative max-w-sm w-full">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search booking code, passenger name..."
-            className="w-full text-xs pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto">
-          {["ALL", "CONFIRMED", "BOARDED", "CANCELLED"].map(st => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                statusFilter === st
-                  ? "bg-brand-600 text-white shadow-sm"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200"
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Bookings Table */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-gray-50 dark:bg-gray-800/60 uppercase font-bold text-gray-400 border-b border-gray-200 dark:border-gray-800">
-              <tr>
-                <th className="p-3.5">Booking Code</th>
-                <th className="p-3.5">Passenger</th>
-                <th className="p-3.5">Assigned Bus</th>
-                <th className="p-3.5">Boarding Stop</th>
-                <th className="p-3.5">Seat</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5">Booking Date</th>
-                <th className="p-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {filteredBookings.map(b => {
-                const s = students.find(stud => stud.id === b.studentId);
-                const stop = stops.find(st => st.id === b.boardingStopId);
-                const trip = trips.find(t => t.id === b.tripId);
-                const bus = buses.find(busItem => busItem.id === (b.busId || trip?.busId));
-                const isConfirmed = b.status === "CONFIRMED";
-                const isBoarded = b.status === "BOARDED";
-                const isCancelled = b.status === "CANCELLED";
-
-                return (
-                  <tr key={b.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
-                    <td className="p-3.5 font-mono font-bold text-brand-600 dark:text-brand-400">
-                      {b.bookingCode}
-                    </td>
-                    <td className="p-3.5">
-                      <div className="font-bold text-gray-900 dark:text-white">
-                        {s?.fullName}
-                      </div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="font-semibold text-gray-800 dark:text-gray-200">
-                        {bus?.busNumber || "Assigned Bus"}
-                      </div>
-                      <div className="text-xs font-mono text-gray-400">
-                        {bus?.registrationNo || b.busId || "--"}
-                      </div>
-                    </td>
-                    <td className="p-3.5 text-gray-700 dark:text-gray-300">
-                      {stop?.name || "Campus Terminal"}
-                    </td>
-                    <td className="p-3.5 font-mono font-black text-sm">
-                      {b.seatNumber || "--"}
-                    </td>
-                    <td className="p-3.5">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
-                          isConfirmed
-                            ? "bg-brand-100 dark:bg-brand-950 text-brand-800 dark:text-brand-300"
-                            : isBoarded
-                            ? "bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300"
-                            : "bg-gray-100 dark:bg-gray-800 text-gray-500"
-                        }`}
-                      >
-                        {b.status}
-                      </span>
-                    </td>
-                    <td className="p-3.5 text-gray-500">
-                      {formatDate(b.createdAt)}
-                    </td>
-                    <td className="p-3.5 text-right">
-                      {isConfirmed && (
-                        <button
-                          onClick={() => handleCancelAndPromote(b.id)}
-                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400 font-bold rounded-xl text-xs border border-red-200 dark:border-red-900/60 transition-colors"
-                          title="Cancel confirmed seat reservation and release back to fleet"
-                        >
-                          Cancel Reservation
-                        </button>
-                      )}
-                    </td>
+      <Card className="p-0 sm:p-0 overflow-hidden">
+        {rows.length === 0 ? (
+          <EmptyState icon={<CalendarCheck className="w-6 h-6" />} title="No reservations found">
+            {bookings.length === 0 ? "Bookings appear here once students reserve seats." : "Try another search or status."}
+          </EmptyState>
+        ) : (
+          <>
+            <ul className="sm:hidden divide-y divide-border">
+              {rows.map(({ b, s, stop, bus }) => (
+                <li key={b.id} className="p-4 space-y-2 min-w-0">
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">{s?.fullName || "Name not set"}</p>
+                      <p className="text-xs text-muted-foreground font-mono truncate">{b.bookingCode}</p>
+                    </div>
+                    {statusBadge(b.status)}
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Bus</dt>
+                    <dd className="text-foreground truncate">{bus?.busNumber ? `Bus ${bus.busNumber}` : "Not set"}</dd>
+                    <dt className="text-muted-foreground">Stop</dt>
+                    <dd className="text-foreground truncate">{stop?.name || "Not set"}</dd>
+                    <dt className="text-muted-foreground">Seat</dt>
+                    <dd className="text-foreground font-mono">{b.seatNumber || "Not set"}</dd>
+                    <dt className="text-muted-foreground">Booked</dt>
+                    <dd className="text-foreground">{formatDate(b.createdAt)}</dd>
+                  </dl>
+                  {b.status === "CONFIRMED" && (
+                    <Button
+                      variant="secondary"
+                      block
+                      className="text-danger"
+                      loading={cancellingId === b.id}
+                      onClick={() => handleCancelAndPromote(b.id, `${s?.fullName || "Student"} · seat ${b.seatNumber || "not set"}`)}
+                    >
+                      Cancel reservation
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-subtle border-b border-border">
+                  <tr>
+                    <th className={thClass}>Booking code</th>
+                    <th className={thClass}>Student</th>
+                    <th className={thClass}>Bus</th>
+                    <th className={thClass}>Stop</th>
+                    <th className={thClass}>Seat</th>
+                    <th className={thClass}>Status</th>
+                    <th className={thClass}>Booked</th>
+                    <th className={`${thClass} text-right`}>Actions</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map(({ b, s, stop, bus }) => (
+                    <tr key={b.id} className="hover:bg-subtle/50">
+                      <td className="p-3 font-mono font-semibold text-primary">{b.bookingCode}</td>
+                      <td className="p-3 font-semibold text-foreground">{s?.fullName || "Not set"}</td>
+                      <td className="p-3">
+                        <div className="font-medium text-foreground">{bus?.busNumber || "Not set"}</div>
+                        {(bus?.registrationNo || b.busId) && (
+                          <div className="text-xs font-mono text-muted-foreground">{bus?.registrationNo || b.busId}</div>
+                        )}
+                      </td>
+                      <td className="p-3 text-foreground">{stop?.name || "Not set"}</td>
+                      <td className="p-3 font-mono font-semibold tabular-nums">{b.seatNumber || "Not set"}</td>
+                      <td className="p-3">{statusBadge(b.status)}</td>
+                      <td className="p-3 text-muted-foreground">{formatDate(b.createdAt)}</td>
+                      <td className="p-3 text-right">
+                        {b.status === "CONFIRMED" && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="text-danger"
+                            loading={cancellingId === b.id}
+                            onClick={() => handleCancelAndPromote(b.id, `${s?.fullName || "Student"} · seat ${b.seatNumber || "not set"}`)}
+                          >
+                            Cancel reservation
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </Card>
     </div>
   );
 }

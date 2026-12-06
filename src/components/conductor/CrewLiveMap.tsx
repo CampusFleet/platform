@@ -7,11 +7,11 @@ import type { Route, Stop } from "@/lib/types";
 import type { CommuterCorridorMapHandle } from "@/components/maps/CommuterCorridorMap";
 import type { CrewDuty } from "@/lib/crew/duty";
 import { MapBoundary } from "@/components/maps/MapBoundary";
-import { Badge, cn } from "@/components/ui";
+import { Badge, IconButton, Skeleton, cn } from "@/components/ui";
 
 const CommuterCorridorMap = dynamic(() => import("@/components/maps/CommuterCorridorMap"), {
   ssr: false,
-  loading: () => <div className="w-full h-full bg-zinc-900 animate-pulse" />,
+  loading: () => <Skeleton className="w-full h-full rounded-none" />,
 });
 
 /**
@@ -48,12 +48,10 @@ export function CrewLiveMap({ duty, onClose }: { duty: CrewDuty; onClose: () => 
   const running = trip.status === "IN_PROGRESS";
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-black text-white">
-      <div className="flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 border-b border-zinc-800">
-        <button type="button" onClick={onClose} aria-label="Close map" className="p-2 -ml-1 rounded-xl hover:bg-zinc-800">
-          <X className="w-5 h-5" />
-        </button>
-        <h2 className="flex-1 min-w-0 text-base font-black truncate">
+    <div className="h-[100dvh] flex flex-col bg-background text-foreground">
+      <div className="flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 border-b border-border bg-card">
+        <IconButton label="Close map" icon={<X className="w-5 h-5" />} onClick={onClose} className="-ml-1" />
+        <h2 className="flex-1 min-w-0 text-base font-semibold truncate">
           Bus {trip.bus.busNumber}
           {trip.shift ? ` · ${trip.shift.name}` : ""}
         </h2>
@@ -75,32 +73,39 @@ export function CrewLiveMap({ duty, onClose }: { duty: CrewDuty; onClose: () => 
           />
         </MapBoundary>
         <div className="absolute right-3 bottom-3 flex flex-col gap-2 z-[500]">
-          <button type="button" aria-label="Show bus" disabled={!bus} onClick={() => mapRef.current?.recenterOnBus()} className="w-11 h-11 rounded-full bg-white text-zinc-900 shadow-lg flex items-center justify-center disabled:opacity-40">
-            <BusFront className="w-5 h-5" />
-          </button>
-          <button type="button" aria-label="Whole route" onClick={() => mapRef.current?.fitCorridorBounds()} className="w-11 h-11 rounded-full bg-white text-zinc-900 shadow-lg flex items-center justify-center">
-            <RouteIcon className="w-5 h-5" />
-          </button>
+          <IconButton label="Show bus" variant="secondary" disabled={!bus} onClick={() => mapRef.current?.recenterOnBus()} icon={<BusFront className="w-5 h-5" />} className="rounded-full shadow-sm" />
+          <IconButton label="Whole route" variant="secondary" onClick={() => mapRef.current?.fitCorridorBounds()} icon={<RouteIcon className="w-5 h-5" />} className="rounded-full shadow-sm" />
         </div>
       </div>
 
-      <ol className="max-h-[42dvh] overflow-y-auto bg-zinc-950 border-t border-zinc-800 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] space-y-1">
+      <ol className="max-h-[42dvh] overflow-y-auto bg-card border-t border-border px-4 py-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] space-y-1">
         {stops.map((s, i) => {
           const c = counts.get(s.stopId) || { waiting: 0, onBoard: 0 };
           const passed = running && i < idx;
           const next = running && i === idx;
           return (
             <li key={s.stopId}>
-              <button type="button" onClick={() => mapRef.current?.recenterOnStop(mapStops[i])} className="w-full flex items-center gap-3 py-1.5 text-left min-w-0">
-                <span className={cn("w-3 h-3 rounded-full border-2 shrink-0", passed ? "bg-zinc-700 border-zinc-700" : next ? "bg-emerald-500 border-emerald-500 animate-pulse" : "border-zinc-500")} />
-                <span className={cn("flex-1 min-w-0 truncate text-sm", passed && "text-zinc-500", next && "font-black")}>{s.name}</span>
+              <button
+                type="button"
+                onClick={() => mapRef.current?.recenterOnStop(mapStops[i])}
+                className="w-full min-h-11 flex items-center gap-3 py-1.5 px-1 rounded-xl text-left min-w-0 hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span
+                  aria-hidden
+                  className={cn("w-3 h-3 rounded-full border-2 shrink-0", passed ? "bg-muted-foreground/40 border-transparent" : next ? "bg-success border-success" : "border-muted-foreground")}
+                />
+                <span className={cn("flex-1 min-w-0 truncate text-sm", passed && "text-muted-foreground", next && "font-semibold")}>
+                  {s.name}
+                  {passed && <span className="sr-only"> (passed)</span>}
+                </span>
+                {next && <Badge tone="green">Next</Badge>}
                 {c.waiting > 0 && <Badge tone="amber">{c.waiting} to board</Badge>}
                 {c.onBoard > 0 && <Badge tone="green">{c.onBoard} on</Badge>}
               </button>
             </li>
           );
         })}
-        {stops.length === 0 && <li className="text-sm text-zinc-500">This route has no stops set.</li>}
+        {stops.length === 0 && <li className="py-2 text-sm text-muted-foreground">This route has no stops set.</li>}
       </ol>
     </div>
   );

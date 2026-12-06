@@ -4,7 +4,8 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { store } from "@/lib/client-store";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
+import { ArrowLeft, RefreshCw, UserRound } from "lucide-react";
+import { Alert, Badge, Card, Skeleton } from "@/components/ui";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 
@@ -73,7 +74,7 @@ export default function ShowQRPage() {
     return () => clearInterval(t);
   }, []);
 
-  const studentName = activeStudent?.fullName || currentUser?.fullName || "Student";
+  const studentName: string | null = activeStudent?.fullName || currentUser?.fullName || null;
   const studentIdCode = activeStudent?.studentIdCode || "Not set";
   const safePhotoUrl = useMemo(
     () => getSafePhotoUrl(activeStudent?.photoUrl || currentUser?.photoUrl || null),
@@ -87,7 +88,7 @@ export default function ShowQRPage() {
 
   if (!locks.dynamicQr) {
     return (
-      <div className="min-h-[60dvh] p-4 flex flex-col justify-center items-center">
+      <div className="min-h-[60dvh] flex flex-col justify-center items-center">
         <PolicyStandbyScreen
           pageTitle="QR Pass"
           pageFeature="Showing a QR pass to the conductor"
@@ -100,79 +101,74 @@ export default function ShowQRPage() {
   }
 
   return (
-    <div className="w-full px-4 py-6 flex flex-col items-center">
-      <div className="w-full max-w-sm space-y-5 flex flex-col items-center">
-        <Link
-          href="/portal/qr"
-          className="self-start inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back
-        </Link>
+    <div className="w-full max-w-sm mx-auto space-y-3">
+      <Link
+        href="/portal/qr"
+        className="inline-flex items-center gap-1.5 h-11 -ml-2 px-2 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft aria-hidden className="w-4 h-4" /> How to board
+      </Link>
 
-        <div className="bg-white dark:bg-gray-800/80 rounded-[2rem] p-6 sm:p-8 shadow-2xl border border-gray-200 dark:border-gray-800/60 flex flex-col items-center text-center space-y-5 w-full">
-          <div className="flex items-center justify-between w-full gap-2">
-            <div className="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">Your boarding pass</div>
-            <div className="flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>LIVE</span>
-            </div>
-          </div>
-
-          <div className="relative">
-            <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-700 border-2 border-emerald-500/70 flex items-center justify-center">
-              {safePhotoUrl && !photoError ? (
-                <img src={safePhotoUrl} alt={studentName} className="w-full h-full object-cover" onError={() => setPhotoError(true)} />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-brand-600 to-brand-700 text-white font-black text-xl">
-                  {studentName.slice(0, 2).toUpperCase()}
-                </div>
-              )}
-            </div>
-            <div className="absolute -bottom-1 -right-1 bg-emerald-500 text-white p-0.5 rounded-full">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            </div>
-          </div>
-
-          <div className="p-4 bg-white rounded-3xl border border-gray-100 w-full max-w-[260px] aspect-square flex items-center justify-center">
-            {pass ? (
-              <QRCodeSVG value={qrValue} size={220} level="M" includeMargin={false} style={{ width: "100%", height: "100%" }} />
-            ) : passError ? (
-              <div className="flex flex-col items-center gap-2 text-rose-600 text-xs font-semibold px-2">
-                <AlertTriangle className="w-6 h-6" />
-                <span>{passError}</span>
-              </div>
-            ) : (
-              <div className="w-7 h-7 rounded-full border-2 border-brand-600 border-t-transparent animate-spin" />
-            )}
-          </div>
-
-          {pass && (
-            <div className="w-full space-y-1.5">
-              <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">
-                <RefreshCw className="w-3 h-3 text-brand-500" />
-                <span>
-                  Refreshes in <strong className="font-mono text-brand-600 dark:text-brand-400">{secondsRemaining}s</strong>
-                </span>
-              </div>
-              <div className="w-full h-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-brand-500 transition-all duration-1000 ease-linear rounded-full"
-                  style={{ width: `${Math.min(100, (secondsRemaining / 60) * 100)}%` }}
-                />
-              </div>
-            </div>
+      <Card className="flex flex-col items-center text-center gap-4">
+        <div className="flex items-center justify-between w-full gap-2">
+          <h1 className="text-base font-semibold text-foreground">Your boarding pass</h1>
+          {pass ? (
+            <Badge tone="green" dot>
+              Valid now
+            </Badge>
+          ) : passError ? (
+            <Badge tone="red">Not loaded</Badge>
+          ) : (
+            <Badge>Loading</Badge>
           )}
-
-          <div className="space-y-1 min-w-0 w-full">
-            <div className="text-xl font-black tracking-tight text-gray-900 dark:text-white truncate">{studentName}</div>
-            <div className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400 truncate">STUDENT ID: {studentIdCode}</div>
-          </div>
-
-          <p className="text-xs font-bold text-gray-400 max-w-[240px] leading-relaxed">
-            Show this screen to the conductor. The code changes every minute, so screenshots stop working.
-          </p>
         </div>
-      </div>
+
+        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-subtle border-2 border-success flex items-center justify-center">
+          {safePhotoUrl && !photoError ? (
+            <img src={safePhotoUrl} alt={studentName ? `Photo of ${studentName}` : "Your photo"} className="w-full h-full object-cover" onError={() => setPhotoError(true)} />
+          ) : studentName ? (
+            <span aria-hidden className="text-xl font-bold text-primary">
+              {studentName.slice(0, 2).toUpperCase()}
+            </span>
+          ) : (
+            <UserRound aria-hidden className="w-8 h-8 text-muted-foreground" />
+          )}
+        </div>
+
+        {/* QR stays on white in dark mode so scanners can read it. */}
+        <div className="p-4 bg-white rounded-2xl border border-border w-full max-w-[260px] aspect-square flex items-center justify-center" aria-live="polite">
+          {pass ? (
+            <QRCodeSVG value={qrValue} size={220} level="M" includeMargin={false} style={{ width: "100%", height: "100%" }} role="img" aria-label="Your boarding QR code" />
+          ) : passError ? (
+            <Alert tone="danger" className="text-left">
+              {passError} Trying again…
+            </Alert>
+          ) : (
+            <Skeleton className="w-full h-full bg-black/10" />
+          )}
+        </div>
+
+        {pass && (
+          <div className="w-full space-y-1.5">
+            <p className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <RefreshCw aria-hidden className="w-4 h-4 text-primary" />
+              <span>
+                New code in <strong className="tabular-nums text-foreground">{secondsRemaining}s</strong>
+              </span>
+            </p>
+            <div aria-hidden className="w-full h-1 bg-subtle rounded-full overflow-hidden">
+              <div className="h-full bg-primary transition-all duration-1000 ease-linear rounded-full" style={{ width: `${Math.min(100, (secondsRemaining / 60) * 100)}%` }} />
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-0.5 min-w-0 w-full">
+          <p className="text-xl font-bold text-foreground truncate">{studentName || "Name not set"}</p>
+          <p className="text-sm text-muted-foreground truncate">Student ID: {studentIdCode}</p>
+        </div>
+
+        <p className="text-sm text-muted-foreground max-w-[260px]">Show this screen to the conductor. The code changes every minute, so screenshots stop working.</p>
+      </Card>
     </div>
   );
 }

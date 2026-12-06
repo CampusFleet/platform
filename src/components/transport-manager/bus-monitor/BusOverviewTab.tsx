@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import dynamic from "next/dynamic";
 import {
   Camera,
-  CheckCircle2,
   Cpu,
   HardDrive,
   MapPin,
@@ -18,11 +17,24 @@ import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
 import { ChannelHealthBadge, healthAgeText } from "./channel-health";
 import type { FleetBusMarkerData } from "@/lib/types";
 import { MapBoundary } from "@/components/maps/MapBoundary";
-import { Badge, Button, Card, CardHeader, EmptyState, cn } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Skeleton } from "@/components/ui";
+const sentence = (v: string) => {
+  const t = v.replace(/_/g, " ").toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+function InfoTile({ label, children, hint }: { label: string; children: React.ReactNode; hint?: React.ReactNode }) {
+  return (
+    <div className="p-3 rounded-xl bg-subtle min-w-0">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="mt-0.5 text-sm font-semibold text-foreground truncate">{children}</div>
+      {hint && <p className="text-xs text-muted-foreground truncate">{hint}</p>}
+    </div>
+  );
+}
 
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), {
   ssr: false,
-  loading: () => <div className="w-full h-full bg-gray-100 dark:bg-zinc-900 animate-pulse" />,
+  loading: () => <Skeleton className="w-full h-full rounded-none" />,
 });
 
 
@@ -45,7 +57,7 @@ export function BusOverviewTab({
 
   const [deviceIdNo, setDeviceIdNo] = useState(mdvr?.deviceIdNo || "");
   const [plateNo, setPlateNo] = useState(mdvr?.plateNo || bus.registrationNo || "");
-  const [server1Host, setServer1Host] = useState(mdvr?.server1Host || "120.79.58.1:6608");
+  const [server1Host, setServer1Host] = useState(mdvr?.server1Host || "");
   const [server2Host, setServer2Host] = useState(mdvr?.server2Host || "");
   const [cmsv6BaseUrl, setCmsv6BaseUrl] = useState(mdvr?.cmsv6BaseUrl || "");
   const [streamLiveUrl, setStreamLiveUrl] = useState(mdvr?.streamLiveUrl || "");
@@ -71,9 +83,9 @@ export function BusOverviewTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        setFeedback({ type: "err", text: data?.error || "Failed to save MDVR config." });
+        setFeedback({ type: "err", text: data?.error || "Could not save the recorder settings." });
       } else {
-        setFeedback({ type: "ok", text: "MDVR configuration saved." });
+        setFeedback({ type: "ok", text: "Recorder settings saved." });
         setEditing(false);
         await onRefresh();
       }
@@ -107,173 +119,113 @@ export function BusOverviewTab({
   return (
     <div className="space-y-4">
       {feedback && (
-        <div
-          className={cn(
-            "rounded-2xl border p-3 text-xs font-semibold flex items-center gap-2",
-            feedback.type === "ok"
-              ? "border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"
-              : "border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200"
-          )}
-        >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{feedback.text}</span>
-        </div>
+        <Alert tone={feedback.type === "ok" ? "success" : "danger"}>{feedback.text}</Alert>
       )}
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* MDVR Hardware Status & Config */}
         <Card>
           <CardHeader
             icon={<Cpu className="w-5 h-5" />}
-            title="MDVR Hardware & Channels"
-            subtitle={mdvr ? `Device ID: ${mdvr.deviceIdNo}` : "HasH 4-channel AHD MDVR not configured yet"}
+            title="Recorder and cameras"
+            subtitle={mdvr ? `Device ID ${mdvr.deviceIdNo}` : "No recorder set up for this bus yet"}
             action={
-              <Button size="sm" variant="secondary" onClick={() => setEditing((v) => !v)}>
-                <Settings2 className="w-3.5 h-3.5" /> {editing ? "Cancel" : "Configure"}
+              <Button size="md" variant="secondary" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+                <Settings2 aria-hidden className="w-4 h-4" /> {editing ? "Cancel" : "Settings"}
               </Button>
             }
           />
-
           {editing ? (
             <form onSubmit={handleSave} className="space-y-3 pt-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">MDVR Device ID *</span>
-                  <input
-                    required
-                    value={deviceIdNo}
-                    onChange={(e) => setDeviceIdNo(e.target.value)}
-                    placeholder="e.g. 1001"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Plate Number</span>
-                  <input
-                    value={plateNo}
-                    onChange={(e) => setPlateNo(e.target.value)}
-                    placeholder={bus.registrationNo}
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Server1 (CMSV6)</span>
-                  <input
-                    value={server1Host}
-                    onChange={(e) => setServer1Host(e.target.value)}
-                    placeholder="120.79.58.1:6608"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-mono"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Server2 (JT808 Bridge)</span>
-                  <input
-                    value={server2Host}
-                    onChange={(e) => setServer2Host(e.target.value)}
-                    placeholder="vps-ip:9808"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-mono"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">CMSV6 Portal URL</span>
-                  <input
-                    value={cmsv6BaseUrl}
-                    onChange={(e) => setCmsv6BaseUrl(e.target.value)}
-                    placeholder="https://cmsv6.example.com"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Snapshot Interval (s)</span>
-                  <input
-                    type="number"
-                    min={30}
-                    max={3600}
-                    value={snapshotIntervalS}
-                    onChange={(e) => setSnapshotIntervalS(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs"
-                  />
-                </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Recorder device ID" required>
+                  <Input required value={deviceIdNo} onChange={(e) => setDeviceIdNo(e.target.value)} placeholder="e.g. 1001" autoComplete="off" />
+                </Field>
+                <Field label="Plate number">
+                  <Input value={plateNo} onChange={(e) => setPlateNo(e.target.value)} placeholder={bus.registrationNo} autoComplete="off" />
+                </Field>
+                <Field label="Server 1 (CMSV6)">
+                  <Input value={server1Host} onChange={(e) => setServer1Host(e.target.value)} placeholder="fleet.lagaam.in" autoComplete="off" className="font-mono" />
+                </Field>
+                <Field label="Server 2 (JT808 bridge)">
+                  <Input value={server2Host} onChange={(e) => setServer2Host(e.target.value)} placeholder="vps-ip:9808" autoComplete="off" className="font-mono" />
+                </Field>
+                <Field label="CMSV6 portal URL">
+                  <Input type="url" value={cmsv6BaseUrl} onChange={(e) => setCmsv6BaseUrl(e.target.value)} placeholder="https://cmsv6.example.com" autoComplete="url" />
+                </Field>
+                <Field label="Snapshot interval (seconds)">
+                  <Input type="number" inputMode="numeric" min={30} max={3600} value={snapshotIntervalS} onChange={(e) => setSnapshotIntervalS(e.target.value)} />
+                </Field>
               </div>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Live 720p Stream URL (HLS / Embed)</span>
-                <input
+              <Field label="Live 720p stream URL (HLS or embed)">
+                <Input
+                  type="url"
                   value={streamLiveUrl}
                   onChange={(e) => setStreamLiveUrl(e.target.value)}
                   placeholder="https://stream.campusfleet.in/hls/bus-37/ch2.m3u8"
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-mono"
+                  autoComplete="off"
+                  className="font-mono"
                 />
-              </label>
-
+              </Field>
               <div className="flex justify-end">
-                <Button type="submit" size="sm" loading={saving}>
-                  <Save className="w-3.5 h-3.5" /> Save MDVR Config
+                <Button type="submit" loading={saving}>
+                  {!saving && <Save aria-hidden className="w-4 h-4" />} Save settings
                 </Button>
               </div>
             </form>
           ) : (
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-xs font-bold uppercase text-gray-500">Server1 (CMSV6)</span>
-                  <p className="font-mono font-semibold truncate mt-0.5">{mdvr?.server1Host || "Not set"}</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-xs font-bold uppercase text-gray-500">Server2 (JT808)</span>
-                  <p className="font-mono font-semibold truncate mt-0.5">{mdvr?.server2Host || "Not set"}</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-xs font-bold uppercase text-gray-500">Voltage & 4G Signal</span>
-                  <p className="font-semibold mt-0.5 flex items-center gap-1.5">
-                    <Zap className="w-3.5 h-3.5 text-amber-500" />
-                    {mdvr?.voltageV != null ? `${mdvr.voltageV.toFixed(1)}V` : "Not set"} ·{" "}
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
+                <InfoTile label="Server 1 (CMSV6)">
+                  <span className="font-mono">{mdvr?.server1Host || "Not set"}</span>
+                </InfoTile>
+                <InfoTile label="Server 2 (JT808)">
+                  <span className="font-mono">{mdvr?.server2Host || "Not set"}</span>
+                </InfoTile>
+                <InfoTile label="Voltage and 4G signal">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Zap aria-hidden className="w-4 h-4 text-muted-foreground" />
+                    {mdvr?.voltageV != null ? `${mdvr.voltageV.toFixed(1)} V` : "Not set"} ·{" "}
                     {mdvr?.signalDbm != null ? `${mdvr.signalDbm} dBm` : "No signal"}
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-                  <span className="text-xs font-bold uppercase text-gray-500">SD Storage</span>
-                  <p className="font-semibold mt-0.5 flex items-center gap-1.5">
-                    <HardDrive className="w-3.5 h-3.5 text-brand-500" />
+                  </span>
+                </InfoTile>
+                <InfoTile label="SD storage">
+                  <span className="inline-flex items-center gap-1.5">
+                    <HardDrive aria-hidden className="w-4 h-4 text-muted-foreground" />
                     {mdvr?.sdUsedGb != null && mdvr?.sdTotalGb != null
                       ? `${mdvr.sdUsedGb.toFixed(1)} / ${mdvr.sdTotalGb.toFixed(1)} GB`
                       : "Not set"}
-                  </p>
-                </div>
+                  </span>
+                </InfoTile>
               </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase text-gray-500">
-                  <span>Cameras (from the recorder)</span>
-                  <span className="normal-case font-semibold">{healthAgeText(mdvr?.channelHealthAt ?? null)}</span>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">Cameras (from the recorder)</h3>
+                  <span className="text-xs text-muted-foreground">{healthAgeText(mdvr?.channelHealthAt ?? null)}</span>
                 </div>
                 {mdvr && mdvr.channels.length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <ul className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-4 gap-2">
                     {mdvr.channels.map((c) => (
-                      <div key={c.id} className="p-2 rounded-xl border border-gray-200 dark:border-zinc-800 space-y-1 min-w-0">
-                        <div className="text-xs font-bold text-gray-500 truncate">
+                      <li key={c.id} className="p-2.5 rounded-xl border border-border space-y-1.5 min-w-0">
+                        <p className="text-xs font-medium text-muted-foreground truncate">
                           {c.id} · {c.name}
-                        </div>
+                        </p>
                         <div className="flex flex-wrap items-center gap-1">
                           <ChannelHealthBadge channel={c} />
                           {c.recording === false && c.state === "LIVE" && <Badge tone="amber">Not recording</Badge>}
                         </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 ) : (
-                  <p className="text-xs text-gray-500">Link this bus&apos;s recorder on the Buses page to see its cameras.</p>
+                  <p className="text-sm text-muted-foreground">Link this bus&apos;s recorder on the bus monitor page to see its cameras.</p>
                 )}
               </div>
-
-              <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+              <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>Firmware: {mdvr?.firmwareApp || "Not set"}</span>
-                <span>Snapshot every {mdvr?.snapshotIntervalS || 300}s</span>
+                <span>Snapshot every {mdvr?.snapshotIntervalS || 300} s</span>
               </div>
-
               {gateDevices.length > 0 && (
-                <div className="pt-2 border-t border-gray-100 dark:border-zinc-900 space-y-1">
-                  <span className="text-xs font-bold uppercase text-gray-500">Paired Gate / MDVR Devices</span>
+                <div className="pt-3 border-t border-border space-y-1.5">
+                  <h3 className="text-sm font-semibold text-foreground">Paired door and recorder devices</h3>
                   <div className="flex flex-wrap gap-1.5">
                     {gateDevices.map((d) => (
                       <Badge key={d.id} tone="blue">
@@ -286,19 +238,17 @@ export function BusOverviewTab({
             </div>
           )}
         </Card>
-
-        {/* Live GPS Map */}
         <Card className="flex flex-col">
           <CardHeader
             icon={<MapPin className="w-5 h-5" />}
-            title="Live Bus Position"
+            title="Live bus position"
             subtitle={
               gps
-                ? `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)} · ${Math.round(gps.speedKmh)} km/h (${gps.ageSeconds}s ago)`
-                : "No live GPS fix cached yet"
+                ? `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)} · ${Math.round(gps.speedKmh)} km/h (${gps.ageSeconds} s ago)`
+                : "No live GPS position yet"
             }
           />
-          <div className="h-[34dvh] min-h-[220px] rounded-2xl overflow-hidden border border-gray-200 dark:border-zinc-800 flex-1">
+          <div className="h-[34dvh] min-h-[220px] rounded-xl overflow-hidden border border-border flex-1">
             {gps ? (
               <MapBoundary where="bus-monitor">
                 <CampusFleetMap
@@ -313,87 +263,74 @@ export function BusOverviewTab({
               </MapBoundary>
             ) : (
               <div className="h-full flex items-center justify-center p-4">
-                <EmptyState icon={<Radio className="w-7 h-7" />} title="GPS offline">
-                  Waiting for telemetry ping from bus GPS or MDVR JT808 bridge.
+                <EmptyState icon={<Radio className="w-5 h-5" />} title="GPS offline">
+                  Waiting for a position from the bus GPS or the recorder&apos;s JT808 bridge.
                 </EmptyState>
               </div>
             )}
           </div>
         </Card>
       </div>
-
-      {/* Crew + Today's Trips + Recent Face Captures */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader
             icon={<Users className="w-5 h-5" />}
-            title="Crew & Today's Runs"
+            title="Crew and today's runs"
             subtitle={`Capacity: ${bus.capacity ?? "Not set"} · Route: ${bus.routeName || "Not set"}`}
           />
-          <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-            <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-              <span className="text-xs font-bold uppercase text-gray-500">Driver</span>
-              <p className="font-bold truncate mt-0.5">{crew.driverName || "Not set"}</p>
-              <p className="text-xs text-gray-500">{crew.driverPhone || "No phone"}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900">
-              <span className="text-xs font-bold uppercase text-gray-500">Conductor</span>
-              <p className="font-bold truncate mt-0.5">{crew.conductorName || "Not set"}</p>
-              <p className="text-xs text-gray-500">{crew.conductorPhone || "No phone"}</p>
-            </div>
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2 mb-3">
+            <InfoTile label="Driver" hint={crew.driverPhone || "No phone"}>
+              {crew.driverName || "Not set"}
+            </InfoTile>
+            <InfoTile label="Conductor" hint={crew.conductorPhone || "No phone"}>
+              {crew.conductorName || "Not set"}
+            </InfoTile>
           </div>
-
           {todayTrips.length === 0 ? (
-            <p className="text-xs text-gray-500">No runs scheduled for this bus today.</p>
+            <p className="text-sm text-muted-foreground">No runs scheduled for this bus today.</p>
           ) : (
-            <div className="space-y-2">
+            <ul className="space-y-2">
               {todayTrips.map((t) => (
-                <div
-                  key={t.tripId}
-                  className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs"
-                >
+                <li key={t.tripId} className="p-3 rounded-xl border border-border flex items-center justify-between gap-2 min-w-0">
                   <div className="min-w-0">
-                    <p className="font-bold truncate">
-                      {t.shiftName || "Shift"} {t.startTime ? `(${t.startTime})` : ""}
+                    <p className="text-sm font-semibold text-foreground truncate">
+                      {t.shiftName || "Shift not set"} {t.startTime ? `(${t.startTime})` : ""}
                     </p>
-                    <p className="text-gray-500 truncate">{t.routeName || "Not set"}</p>
+                    <p className="text-xs text-muted-foreground truncate">{t.routeName || "Route not set"}</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <Badge tone={t.status === "IN_PROGRESS" ? "green" : t.status === "COMPLETED" ? "neutral" : "blue"}>
-                      {t.status}
+                    <Badge tone={t.status === "IN_PROGRESS" ? "green" : t.status === "COMPLETED" ? "neutral" : "blue"} dot={t.status === "IN_PROGRESS"}>
+                      {t.status === "IN_PROGRESS" ? "Running" : sentence(t.status)}
                     </Badge>
                     <Badge>
-                      {t.boarded}/{t.assigned}
+                      <span className="tabular-nums">{t.boarded}/{t.assigned}</span>
+                      <span className="sr-only"> boarded</span>
                     </Badge>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </Card>
-
         <Card>
           <CardHeader
             icon={<Camera className="w-5 h-5" />}
-            title="Recent Face ID Captures Today"
+            title="Face ID captures today"
             subtitle={`${detail.captureStats.matched} matched · ${detail.captureStats.unauthorized} unknown · ${detail.captureStats.rejected} rejected`}
           />
           {recentCaptures.length === 0 ? (
-            <p className="text-xs text-gray-500">No gate or MDVR face captures recorded for this bus today.</p>
+            <p className="text-sm text-muted-foreground">No door-camera captures for this bus today.</p>
           ) : (
-            <div className="space-y-2 max-h-[34dvh] overflow-y-auto pr-1">
+            <ul className="space-y-2 max-h-[34dvh] overflow-y-auto pr-1">
               {recentCaptures.map((cap) => (
-                <div
-                  key={cap.id}
-                  className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900 flex items-center justify-between gap-2 text-xs"
-                >
+                <li key={cap.id} className="p-3 rounded-xl bg-subtle flex items-center justify-between gap-2 min-w-0">
                   <div className="min-w-0">
-                    <p className="font-bold truncate">
+                    <p className="text-sm font-semibold text-foreground truncate">
                       {cap.matchedStudentName || (cap.outcome === "UNAUTHORIZED" ? "Unidentified person" : "No match")}
                     </p>
-                    <p className="text-xs text-gray-500 truncate">
+                    <p className="text-xs text-muted-foreground truncate">
                       {formatTime(cap.capturedAt)} · Door {cap.door}
-                      {cap.matchDistance != null ? ` · dist ${cap.matchDistance.toFixed(3)}` : ""}
+                      {cap.matchDistance != null ? ` · distance ${cap.matchDistance.toFixed(3)}` : ""}
                     </p>
                   </div>
                   <Badge
@@ -405,11 +342,11 @@ export function BusOverviewTab({
                         : "neutral"
                     }
                   >
-                    {cap.outcome || cap.status}
+                    {sentence(String(cap.outcome || cap.status))}
                   </Badge>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </Card>
       </div>

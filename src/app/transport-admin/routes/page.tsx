@@ -3,7 +3,13 @@ import CorridorsManager from "@/components/transport-admin/routes/corridors/Corr
 
 export default function TransportManagerRoutesPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-sm font-semibold text-gray-500">Loading Transit Studio Google Map...</div>}>
+    <Suspense
+      fallback={
+        <div role="status" className="p-12 text-center text-sm text-muted-foreground">
+          Loading map…
+        </div>
+      }
+    >
       <CorridorsManager />
     </Suspense>
   );

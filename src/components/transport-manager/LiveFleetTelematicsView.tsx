@@ -9,11 +9,11 @@ import type { FleetRun } from "@/lib/manager/fleet-live";
 import type { CrewDuty } from "@/lib/crew/duty";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 import { CrewLiveMap } from "@/components/conductor/CrewLiveMap";
-import { Badge, Button, Card, EmptyState, Segmented, cn } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, PageHeader, Segmented, Skeleton } from "@/components/ui";
 
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), {
   ssr: false,
-  loading: () => <div className="w-full h-full bg-gray-100 dark:bg-zinc-900 animate-pulse" />,
+  loading: () => <Skeleton className="w-full h-full rounded-none" />,
 });
 
 /**
@@ -25,8 +25,13 @@ const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"),
 const POLL_MS = 10_000;
 type Filter = "ALL" | "IN_PROGRESS" | "SCHEDULED" | "COMPLETED";
 
-function statusTone(s: string) {
+function statusTone(s: string): "green" | "neutral" | "amber" | "blue" {
   return s === "IN_PROGRESS" ? "green" : s === "COMPLETED" ? "neutral" : s === "DELAYED" ? "amber" : "blue";
+}
+function statusLabel(s: string) {
+  if (s === "IN_PROGRESS") return "Running";
+  const t = s.toLowerCase().replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: FleetRun[] }) {
@@ -111,19 +116,19 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
     );
   }
 
+  const busCount = new Set(runs.map((r) => r.bus?.id).filter(Boolean)).size;
   return (
     <div className="space-y-4 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-black">Live fleet</h1>
-          <p className="text-xs text-gray-500">{markers.length} of {new Set(runs.map((r) => r.bus?.id).filter(Boolean)).size} buses sending GPS</p>
-        </div>
-        <Button size="sm" variant="secondary" onClick={refresh} loading={loading}>
-          <RefreshCw className="w-4 h-4" /> Refresh
-        </Button>
-      </div>
-
-      <div className="h-[45dvh] min-h-[260px] rounded-2xl overflow-hidden border border-gray-200 dark:border-zinc-800">
+      <PageHeader
+        title="Live fleet"
+        description={`${markers.length} of ${busCount} buses sending GPS`}
+        actions={
+          <Button variant="secondary" onClick={refresh} loading={loading}>
+            {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
+          </Button>
+        }
+      />
+      <div className="h-[45dvh] min-h-[260px] rounded-2xl overflow-hidden border border-border">
         <MapBoundary where="fleet">
           <CampusFleetMap
             fleetBuses={markers}
@@ -140,8 +145,8 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
           />
         </MapBoundary>
       </div>
-
       <Segmented
+        label="Filter runs"
         value={filter}
         onChange={setFilter}
         options={[
@@ -151,61 +156,67 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
           { value: "COMPLETED", label: `Done (${count("COMPLETED")})` },
         ]}
       />
-
       {shown.length === 0 ? (
         <Card>
-          <EmptyState icon={<BusFront className="w-8 h-8" />} title="No runs">Today&apos;s trips appear here after the nightly rollover.</EmptyState>
+          <EmptyState
+            icon={<BusFront className="w-5 h-5" />}
+            title="No runs"
+            action={
+              filter !== "ALL" ? (
+                <Button variant="secondary" onClick={() => setFilter("ALL")}>
+                  Show all runs
+                </Button>
+              ) : undefined
+            }
+          >
+            Today&apos;s trips appear here after the nightly rollover.
+          </EmptyState>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {shown.map((r) => (
-            <div
-              key={r.tripId}
-              role="button"
-              tabIndex={0}
-              onClick={() => void openRun(r.tripId)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  void openRun(r.tripId);
-                }
-              }}
-              className="text-left p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 hover:border-brand-500 min-w-0 space-y-2 cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="text-base font-black truncate">{r.bus ? `Bus ${r.bus.number}` : "No bus assigned"}</span>
-                <Badge tone={statusTone(r.status) as any}>{r.status === "IN_PROGRESS" ? "Running" : r.status.toLowerCase().replace("_", " ")}</Badge>
-              </div>
-              <p className="text-xs text-gray-500 truncate">
-                {[r.shift?.start, r.shift?.name, r.routeName].filter(Boolean).join(" · ") || "Not set"}
-              </p>
-              <p className="text-xs text-gray-600 dark:text-gray-300 truncate">
-                Driver: {r.driverName || "Not set"} · Conductor: {r.conductorName || "Not set"}
-              </p>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <Badge>{r.riders.boarded}/{r.riders.assigned} on board</Badge>
-                {r.riders.absent > 0 && <Badge tone="amber">{r.riders.absent} absent</Badge>}
-                {r.status === "IN_PROGRESS" && r.stopCount > 0 && <Badge tone="blue">stop {Math.min(r.currentStopIndex + 1, r.stopCount)}/{r.stopCount}</Badge>}
-                {r.delayMinutes > 0 && <Badge tone="amber">{r.delayMinutes} min late</Badge>}
-                <span className={cn("ml-auto font-bold", r.gps && r.gps.ageSeconds <= 180 ? "text-emerald-600" : "text-gray-400")}>
-                  {r.gps && r.gps.ageSeconds <= 180 ? "GPS live" : "No GPS"}
-                </span>
-              </div>
-              {r.bus && (
-                <div className="pt-1 flex justify-end">
-                  <Link
-                    href={`/transport-manager/buses/${r.bus.id}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline"
-                  >
-                    <Video className="w-3.5 h-3.5" /> Monitor & Video →
-                  </Link>
-                </div>
-              )}
-              {opening === r.tripId && <p className="text-xs text-brand-600">Opening…</p>}
-            </div>
-          ))}
-        </div>
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {shown.map((r) => {
+            const gpsLive = Boolean(r.gps && r.gps.ageSeconds <= 180);
+            return (
+              <li key={r.tripId} className="rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 min-w-0 flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => void openRun(r.tripId)}
+                  aria-busy={opening === r.tripId || undefined}
+                  className="text-left p-4 space-y-2 min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-base font-semibold text-foreground truncate">{r.bus ? `Bus ${r.bus.number}` : "No bus assigned"}</span>
+                    <Badge tone={statusTone(r.status)} dot={r.status === "IN_PROGRESS"}>{statusLabel(r.status)}</Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground truncate">
+                    {[r.shift?.start, r.shift?.name, r.routeName].filter(Boolean).join(" · ") || "Not set"}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    Driver: {r.driverName || "Not set"} · Conductor: {r.conductorName || "Not set"}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge>{r.riders.boarded}/{r.riders.assigned} on board</Badge>
+                    {r.riders.absent > 0 && <Badge tone="amber">{r.riders.absent} absent</Badge>}
+                    {r.status === "IN_PROGRESS" && r.stopCount > 0 && <Badge tone="blue">Stop {Math.min(r.currentStopIndex + 1, r.stopCount)}/{r.stopCount}</Badge>}
+                    {r.delayMinutes > 0 && <Badge tone="amber">{r.delayMinutes} min late</Badge>}
+                    <Badge tone={gpsLive ? "green" : "neutral"}>{gpsLive ? "GPS live" : "No GPS"}</Badge>
+                  </div>
+                  {opening === r.tripId && <p className="text-xs text-primary">Opening…</p>}
+                </button>
+                {r.bus && (
+                  <div className="px-4 pb-3 mt-auto flex justify-end">
+                    <Link
+                      href={`/transport-manager/buses/${r.bus.id}`}
+                      className="inline-flex items-center gap-1.5 h-11 px-2 rounded-xl text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Video aria-hidden className="w-4 h-4" /> Bus monitor and video
+                    </Link>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

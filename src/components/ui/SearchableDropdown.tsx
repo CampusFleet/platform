@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useId } from "react";
 import type React from "react";
 import { Search, Check, ChevronDown, X, User } from "lucide-react";
+import { cn } from "./cn";
 
 export interface DropdownOption {
   value: string;
@@ -103,99 +104,103 @@ export default function SearchableDropdown({
       .join("")
       .toUpperCase();
 
-  const avatarColors = [
-    "bg-blue-500", "bg-green-500", "bg-pink-500", "bg-yellow-500",
-    "bg-red-500", "bg-green-500", "bg-blue-500", "bg-orange-500",
-  ];
-
-  const getColor = (name: string) =>
-    avatarColors[name.charCodeAt(0) % avatarColors.length];
+  const labelId = useId();
+  const listId = useId();
 
   return (
-    <div className={`relative ${className}`} ref={containerRef}>
+    <div
+      className={cn("relative min-w-0", className)}
+      ref={containerRef}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && isOpen) {
+          e.stopPropagation();
+          setIsOpen(false);
+          setSearchQuery("");
+        }
+      }}
+    >
       {label && (
-        <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">
+        <span id={labelId} className="block text-xs font-medium text-foreground mb-1.5">
           {label}
-          {required && <span className="text-red-500 ml-0.5">*</span>}
-        </label>
+          {required && <span className="text-danger" aria-hidden> *</span>}
+        </span>
       )}
 
-      {/* Trigger Button */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => !disabled && setIsOpen(!isOpen)}
-        className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs rounded-xl border transition-all
-          ${disabled
-            ? "opacity-50 cursor-not-allowed bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
-            : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-600 cursor-pointer"
-          }
-          ${isOpen ? "border-blue-500 ring-2 ring-blue-500/20" : ""}
-        `}
-      >
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="relative">
+        {/* Trigger */}
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => !disabled && setIsOpen(!isOpen)}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? listId : undefined}
+          aria-labelledby={label ? labelId : undefined}
+          aria-required={required || undefined}
+          className={cn(
+            "w-full min-w-0 h-11 flex items-center gap-2 pl-3.5 rounded-xl border border-input bg-card text-base sm:text-sm text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            clearable && value ? "pr-20" : "pr-10",
+            disabled ? "opacity-60 cursor-not-allowed bg-subtle" : "hover:border-primary cursor-pointer",
+            isOpen && "border-primary ring-2 ring-ring/30"
+          )}
+        >
           {selectedOption ? (
             <>
               {showAvatars && (
-                <div
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black text-white flex-shrink-0 ${getColor(selectedOption.label)}`}
+                <span
+                  aria-hidden
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-200"
                 >
                   {getInitials(selectedOption.label)}
-                </div>
-              )}
-              <div className="truncate text-left">
-                <span className="font-semibold text-gray-900 dark:text-white">
-                  {selectedOption.label}
                 </span>
-                {selectedOption.sublabel && (
-                  <span className="ml-1.5 text-gray-400 font-normal">
-                    · {selectedOption.sublabel}
-                  </span>
-                )}
-              </div>
+              )}
+              <span className="min-w-0 truncate">
+                <span className="font-medium text-foreground">{selectedOption.label}</span>
+                {selectedOption.sublabel && <span className="ml-1.5 text-muted-foreground">· {selectedOption.sublabel}</span>}
+              </span>
             </>
           ) : (
-            <span className="text-gray-400 truncate">{placeholder}</span>
+            <span className="text-muted-foreground truncate">{placeholder}</span>
           )}
-        </div>
+        </button>
 
-        <div className="flex items-center gap-1 flex-shrink-0">
-          {clearable && value && (
-            <span
+        <div className="absolute inset-y-0 right-1 flex items-center gap-0.5 pointer-events-none">
+          {clearable && value && !disabled && (
+            <button
+              type="button"
               onClick={handleClear}
-              className="p-0.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer"
+              aria-label="Clear selection"
+              className="pointer-events-auto w-9 h-9 rounded-lg inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X className="w-3 h-3" />
-            </span>
+              <X aria-hidden className="w-4 h-4" />
+            </button>
           )}
-          <ChevronDown
-            className={`w-3.5 h-3.5 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
-          />
+          <ChevronDown aria-hidden className={cn("w-4 h-4 mr-2.5 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
         </div>
-      </button>
+      </div>
 
       {/* Popover */}
       {isOpen && (
-        <div className="absolute z-50 top-full left-0 right-0 mt-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl shadow-black/20 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
-          {/* Search Bar */}
-          <div className="p-2 border-b border-gray-100 dark:border-gray-800">
+        <div className="absolute z-50 top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-2xl shadow-lg overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="p-2 border-b border-border">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-gray-400" />
+              <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={searchRef}
-                type="text"
+                type="search"
+                autoComplete="off"
+                aria-label={searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-11 pl-9 pr-3 text-base sm:text-sm text-foreground placeholder:text-muted-foreground bg-subtle border border-input rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
           </div>
 
-          {/* Options List */}
-          <div className="max-h-52 overflow-y-auto">
+          <div id={listId} role="listbox" aria-labelledby={label ? labelId : undefined} className="max-h-60 overflow-y-auto py-1">
             {filtered.length === 0 ? (
-              <div className="py-6 text-center text-xs text-gray-400">
+              <div className="py-6 px-3 text-center text-sm text-muted-foreground">
                 {searchQuery ? `No results for "${searchQuery}"` : "No options available"}
               </div>
             ) : (
@@ -205,34 +210,31 @@ export default function SearchableDropdown({
                   <button
                     key={option.value}
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => handleSelect(option)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-left transition-colors
-                      ${isSelected
-                        ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300"
-                        : "hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200"
-                      }
-                    `}
+                    className={cn(
+                      "w-full min-h-11 flex items-center gap-3 px-3 py-2 text-sm text-left transition-colors focus-visible:outline-none focus-visible:bg-subtle",
+                      isSelected ? "bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "text-foreground hover:bg-subtle"
+                    )}
                   >
                     {showAvatars ? (
-                      <div
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black text-white flex-shrink-0 ${getColor(option.label)}`}
+                      <span
+                        aria-hidden
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-200"
                       >
                         {getInitials(option.label)}
-                      </div>
+                      </span>
                     ) : (
-                      <User className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                      <User aria-hidden className="w-4 h-4 text-muted-foreground shrink-0" />
                     )}
 
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold truncate">{option.label}</div>
-                      {option.sublabel && (
-                        <div className="text-[10px] text-gray-400 truncate mt-0.5">
-                          {option.sublabel}
-                        </div>
-                      )}
-                    </div>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-medium truncate">{option.label}</span>
+                      {option.sublabel && <span className="block text-xs text-muted-foreground truncate">{option.sublabel}</span>}
+                    </span>
 
-                    {isSelected && <Check className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />}
+                    {isSelected && <Check aria-hidden className="w-4 h-4 text-primary shrink-0" />}
                   </button>
                 );
               })

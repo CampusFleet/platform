@@ -1,29 +1,26 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import Link from "next/link";
 import { store } from "@/lib/client-store";
 import { Student } from "@/lib/types";
-import {
-  GraduationCap,
-  Search,
-  ShieldCheck,
-  ShieldAlert,
-  Phone,
-  User,
-  CheckCircle2,
-  BookOpen,
-  Edit2,
-  X,
-  AlertCircle,
-  AlertTriangle,
-  Camera,
-  Upload,
-  Lock,
-  Radio,
-} from "lucide-react";
+import { AlertTriangle, BookOpen, Camera, Lock, Pencil, Radio, Search, Upload, User, Users } from "lucide-react";
 import type { Stop, Route, Guardian } from "@/lib/types";
 import { getSafePhotoUrl } from "@/lib/image-utils";
-import { CustomDropdown } from "@/components/common/CustomDropdown";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  IconButton,
+  Input,
+  PageHeader,
+  Select,
+  Sheet,
+  useToast,
+} from "@/components/ui";
 
 export interface StaffStudentsProps {
   initialStudents?: Student[];
@@ -46,19 +43,23 @@ export default function StaffStudentsView({
   const [guardians, setGuardians] = useState<Guardian[]>(() => initialGuardians.length > 0 ? initialGuardians : store.getGuardians());
   const [classesList, setClassesList] = useState<any[]>(() => initialClasses.length > 0 ? initialClasses : []);
   const [searchQuery, setSearchQuery] = useState("");
+  const toast = useToast();
 
-  // Class reassignment modal
+  // Class reassignment sheet
   const [reassignModalOpen, setReassignModalOpen] = useState(false);
   const [selectedStudentForClass, setSelectedStudentForClass] = useState<Student | null>(null);
   const [selectedNewClassId, setSelectedNewClassId] = useState("");
   const [isUpdatingClass, setIsUpdatingClass] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Staff passport photo update modal
+  // Staff pass photo update sheet
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [selectedStudentForPhoto, setSelectedStudentForPhoto] = useState<Student | null>(null);
   const [newStaffPhotoUrl, setNewStaffPhotoUrl] = useState("");
   const [isUpdatingPhoto, setIsUpdatingPhoto] = useState(false);
+
+  // Kept for parity with the store subscription; not rendered here.
+  void routes;
+  void guardians;
 
   useEffect(() => {
     const unsub = store.subscribe(() => {
@@ -89,8 +90,7 @@ export default function StaffStudentsView({
   const handleToggleSuspension = (student: Student) => {
     student.transportAccessSuspended = !student.transportAccessSuspended;
     store.setCurrentUser(store.getCurrentUser()); // trigger notify
-    setToastMessage(`Transport access for ${student.fullName} has been ${student.transportAccessSuspended ? "SUSPENDED" : "RESTORED"}.`);
-    setTimeout(() => setToastMessage(null), 3000);
+    toast(`Transport access for ${student.fullName} ${student.transportAccessSuspended ? "suspended" : "restored"}.`, { tone: "success" });
   };
 
   const handleOpenReassignModal = (student: Student) => {
@@ -113,19 +113,17 @@ export default function StaffStudentsView({
       const data = await res.json();
 
       if (data.success) {
-        // Update student in local store
         const chosenClass = classesList.find((c) => c.id === selectedNewClassId);
         selectedStudentForClass.classId = chosenClass?.id;
         selectedStudentForClass.className = chosenClass?.name;
 
-        setToastMessage(`✓ ${selectedStudentForClass.fullName} reassigned to ${chosenClass?.name || "Unassigned"}.`);
+        toast(`${selectedStudentForClass.fullName} moved to ${chosenClass?.name || "no class"}.`, { tone: "success" });
         setReassignModalOpen(false);
-        setTimeout(() => setToastMessage(null), 3500);
       } else {
-        alert(data.message || "Failed to update student class.");
+        toast(data.message || "Could not update the student's class.", { tone: "error" });
       }
     } catch (err: any) {
-      alert(err.message || "Network error.");
+      toast(err.message || "Network error.", { tone: "error" });
     } finally {
       setIsUpdatingClass(false);
     }
@@ -161,7 +159,7 @@ export default function StaffStudentsView({
       });
       setNewStaffPhotoUrl(dataUrl);
     } catch (err: any) {
-      alert(err.message || "Could not read the photo.");
+      toast(err.message || "Could not read the photo.", { tone: "error" });
     } finally {
       setIsUpdatingPhoto(false);
     }
@@ -170,7 +168,7 @@ export default function StaffStudentsView({
   const handleSaveStaffPhoto = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStudentForPhoto || !newStaffPhotoUrl.startsWith("data:image/jpeg")) {
-      alert("Choose a new photo first.");
+      toast("Choose a new photo first.", { tone: "error" });
       return;
     }
     try {
@@ -183,11 +181,10 @@ export default function StaffStudentsView({
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || "Failed to update the photo.");
       selectedStudentForPhoto.photoUrl = data.photoUrl;
-      setToastMessage(`✓ Pass photo for ${selectedStudentForPhoto.fullName} updated.`);
+      toast(`Pass photo for ${selectedStudentForPhoto.fullName} updated.`, { tone: "success" });
       setPhotoModalOpen(false);
-      setTimeout(() => setToastMessage(null), 3500);
     } catch (err: any) {
-      alert(err.message || "Network error.");
+      toast(err.message || "Network error.", { tone: "error" });
     } finally {
       setIsUpdatingPhoto(false);
     }
@@ -212,361 +209,346 @@ export default function StaffStudentsView({
       s.className?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const thClass = "p-3 text-xs font-medium text-muted-foreground";
+
   return (
-    <div className="space-y-6 animate-in fade-in">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
-          <GraduationCap className="w-7 h-7 text-brand-600" />
-          Student & Guardian Transit Directory
-        </h1>
-        <p className="text-xs sm:text-sm text-gray-500 mt-1">
-          Manage enrolled students, academic class assignment, linked guardian accounts, emergency contacts, and transport access privileges.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Students"
+        description="Class, pickup stop, emergency contact, pass photo and transport access for each student."
+      />
 
-      {toastMessage && (
-        <div className="p-3.5 rounded-2xl bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-green-600" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <Card>
+        <Field label="Search students" className="sm:max-w-sm">
+          <div className="relative">
+            <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Name, email, student ID or class"
+              autoComplete="off"
+              className="pl-9"
+            />
+          </div>
+        </Field>
+      </Card>
 
-      {/* Search Toolbar */}
-      <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800">
-        <div className="relative max-w-sm w-full">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search student name, email, student ID, class..."
-            className="w-full text-xs pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none"
-          />
-        </div>
-      </div>
-
-      {/* Student Roster Table */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-gray-50 dark:bg-gray-800/60 uppercase font-bold text-gray-400 border-b border-gray-200 dark:border-gray-800">
-              <tr>
-                <th className="p-3.5">Photo</th>
-                <th className="p-3.5">Student Commuter</th>
-                <th className="p-3.5">Assigned University Class</th>
-                <th className="p-3.5">Primary Pickup Stop</th>
-                <th className="p-3.5">Emergency Contact</th>
-                <th className="p-3.5">Transit Status</th>
-                <th className="p-3.5 text-right">Access & Photo</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+      <Card className="p-0 sm:p-0 overflow-hidden">
+        {filteredStudents.length === 0 ? (
+          <EmptyState icon={<Users className="w-6 h-6" />} title="No students found">
+            {uniqueStudents.length === 0 ? "Students appear here after they register." : "Try another search."}
+          </EmptyState>
+        ) : (
+          <>
+            <ul className="lg:hidden divide-y divide-border">
               {filteredStudents.map((s) => {
                 const stop = stops.find((st) => st.id === s.primaryStopId);
-                const isSuspended = s.transportAccessSuspended;
-                const hasValidPhoto = Boolean(s.photoUrl && s.photoUrl.trim() !== "");
-
                 return (
-                  <tr key={s.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
-                    <td className="p-3.5">
-                      <div className="relative w-10 h-12 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 flex items-center justify-center flex-shrink-0">
-                        {hasValidPhoto ? (
-                          <img
-                            src={getSafePhotoUrl(s.photoUrl)}
-                            alt={s.fullName}
-                            crossOrigin="anonymous"
-                            referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              if (s?.photoUrl && e.currentTarget.src !== s.photoUrl) {
-                                e.currentTarget.src = s.photoUrl;
-                              }
-                            }}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div
-                            onClick={() => handleOpenPhotoModal(s)}
-                            className="w-full h-full flex flex-col items-center justify-center bg-red-50 dark:bg-red-950/40 text-red-500 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors p-1"
-                            title="Compulsory photo missing! Click to upload student photo."
-                          >
-                            <AlertTriangle className="w-4 h-4 text-red-500" />
-                            <span className="text-[6px] font-black uppercase text-red-600 dark:text-red-400 mt-0.5 tracking-tighter">Missing</span>
-                          </div>
-                        )}
-                        {hasValidPhoto && (
-                          <div className="absolute bottom-0 right-0 bg-green-500 text-white p-0.5 rounded-tl" title="Official Photo Verified">
-                            <Lock className="w-2 h-2" />
-                          </div>
-                        )}
+                  <li key={s.id} className="p-4 space-y-3 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <PhotoTile student={s} onUpload={() => handleOpenPhotoModal(s)} />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="text-sm font-semibold text-foreground truncate">{s.fullName}</p>
+                        {s.studentIdCode && <p className="text-xs font-mono text-primary truncate">ID {s.studentIdCode}</p>}
+                        {s.email && <p className="text-xs text-muted-foreground truncate">{s.email}</p>}
+                        <StatusBadges student={s} />
                       </div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="font-bold text-gray-900 dark:text-white">{s.fullName}</div>
-                      {s.studentIdCode && (
-                        <div className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">
-                          ID: {s.studentIdCode}
-                        </div>
-                      )}
-                      <div className="text-xs text-gray-500">{s.email}</div>
-                      <div className="text-xs text-gray-400 font-mono">{s.phone}</div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="flex items-center gap-2">
-                        <div>
-                          <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                            <BookOpen className="w-3.5 h-3.5 text-brand-500" />
-                            <span>{s.className || "B.Tech CSE - 3rd Year (Sec A)"}</span>
-                          </div>
-                          <div className="text-xs text-gray-400">
-                            {s.department || "Engineering"} • {s.semester || "Semester 6"}
-                          </div>
-                        </div>
-
-                        <button
-                          onClick={() => handleOpenReassignModal(s)}
-                          className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-brand-500 transition-colors"
-                          title="Change Class"
-                        >
-                          <Edit2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </td>
-                    <td className="p-3.5 text-gray-700 dark:text-gray-300">
-                      <div className="font-semibold">{stop?.name || "Campus Main Corridor"}</div>
-                      <div className="text-xs text-gray-400">{stop?.landmark}</div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="font-semibold text-gray-800 dark:text-gray-200">
-                        {s.emergencyContact?.name || "Guardian"} ({s.emergencyContact?.relationship || "Family"})
-                      </div>
-                      <div className="text-xs text-gray-400 font-mono">
-                        {s.emergencyContact?.phone || s.phone}
-                      </div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="flex flex-col gap-1 items-start">
-                        <span className="px-2.5 py-0.5 rounded-full bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300 text-xs font-bold border border-green-300 dark:border-green-800">
-                          {isSuspended ? "SUSPENDED" : "ACTIVE PASS"}
-                        </span>
-                        {s.rfidCardId ? (
-                          <span className="px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 text-xs font-mono font-bold border border-brand-200 dark:border-brand-800 flex items-center gap-1">
-                            <Radio className="w-2.5 h-2.5 text-brand-500" />
-                            <span>{s.rfidCardId}</span>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-gray-400">No RFID Card</span>
-                        )}
-                        {!hasValidPhoto && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-extrabold border border-red-300 dark:border-red-800 flex items-center gap-1">
-                            <AlertTriangle className="w-2.5 h-2.5 text-red-500" />
-                            <span>Photo Missing</span>
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="p-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <a
-                          href="/transport-admin/rfid"
-                          className="px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors bg-brand-50 hover:bg-brand-100 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300 border border-brand-200 dark:border-brand-800"
-                          title="Manage RFID Smart Card"
-                        >
-                          <Radio className="w-3.5 h-3.5 text-brand-500" />
-                          <span>RFID</span>
-                        </a>
-                        <button
-                          onClick={() => handleOpenPhotoModal(s)}
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors ${
-                            !hasValidPhoto
-                              ? "bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 animate-pulse hover:bg-amber-200"
-                              : "bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700"
-                          }`}
-                          title="Staff Photo Update (Anti-Fraud Override)"
-                        >
-                          <Camera className={`w-3.5 h-3.5 ${!hasValidPhoto ? "text-amber-600 dark:text-amber-400" : "text-green-500"}`} />
-                          <span>{!hasValidPhoto ? "Upload Photo" : "Photo"}</span>
-                        </button>
-                        <button
-                          onClick={() => handleToggleSuspension(s)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${isSuspended
-                              ? "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300"
-                              : "bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-900"
-                            }`}
-                        >
-                          {isSuspended ? "Restore" : "Suspend"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                    </div>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                      <dt className="text-muted-foreground">Class</dt>
+                      <dd className="text-foreground min-w-0 truncate">{s.className || "Not set"}</dd>
+                      <dt className="text-muted-foreground">Stop</dt>
+                      <dd className="text-foreground min-w-0 truncate">{stop?.name || "Not set"}</dd>
+                      <dt className="text-muted-foreground">Emergency</dt>
+                      <dd className="text-foreground min-w-0 truncate"><EmergencyText student={s} /></dd>
+                    </dl>
+                    <RowActions
+                      student={s}
+                      onClass={() => handleOpenReassignModal(s)}
+                      onPhoto={() => handleOpenPhotoModal(s)}
+                      onToggle={() => handleToggleSuspension(s)}
+                    />
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </ul>
 
-      {/* Reassign Class Modal */}
-      {reassignModalOpen && selectedStudentForClass && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-brand-500" />
-                <h3 className="font-black text-base text-gray-900 dark:text-white">
-                  Assign Class to Student
-                </h3>
-              </div>
-              <button
-                onClick={() => setReassignModalOpen(false)}
-                className="p-1 rounded-full text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-subtle border-b border-border">
+                  <tr>
+                    <th className={thClass}>Photo</th>
+                    <th className={thClass}>Student</th>
+                    <th className={thClass}>Class</th>
+                    <th className={thClass}>Pickup stop</th>
+                    <th className={thClass}>Emergency contact</th>
+                    <th className={thClass}>Status</th>
+                    <th className={`${thClass} text-right`}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredStudents.map((s) => {
+                    const stop = stops.find((st) => st.id === s.primaryStopId);
+                    return (
+                      <tr key={s.id} className="hover:bg-subtle/50 align-top">
+                        <td className="p-3"><PhotoTile student={s} onUpload={() => handleOpenPhotoModal(s)} /></td>
+                        <td className="p-3">
+                          <div className="font-semibold text-foreground">{s.fullName}</div>
+                          {s.studentIdCode && <div className="text-xs font-mono text-primary">ID {s.studentIdCode}</div>}
+                          {s.email && <div className="text-xs text-muted-foreground">{s.email}</div>}
+                          {s.phone && <div className="text-xs text-muted-foreground font-mono">{s.phone}</div>}
+                        </td>
+                        <td className="p-3">
+                          <div className="flex items-start gap-1">
+                            <div className="min-w-0">
+                              <div className="font-medium text-foreground">{s.className || "Not set"}</div>
+                              {(s.department || s.semester) && (
+                                <div className="text-xs text-muted-foreground">
+                                  {[s.department, s.semester].filter(Boolean).join(" · ")}
+                                </div>
+                              )}
+                            </div>
+                            <IconButton
+                              size="sm"
+                              label={`Change class for ${s.fullName}`}
+                              icon={<Pencil className="w-4 h-4" />}
+                              onClick={() => handleOpenReassignModal(s)}
+                            />
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-medium text-foreground">{stop?.name || "Not set"}</div>
+                          {stop?.landmark && <div className="text-xs text-muted-foreground">{stop.landmark}</div>}
+                        </td>
+                        <td className="p-3"><EmergencyText student={s} /></td>
+                        <td className="p-3"><StatusBadges student={s} /></td>
+                        <td className="p-3">
+                          <RowActions
+                            student={s}
+                            dense
+                            onClass={() => handleOpenReassignModal(s)}
+                            onPhoto={() => handleOpenPhotoModal(s)}
+                            onToggle={() => handleToggleSuspension(s)}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
+          </>
+        )}
+      </Card>
 
-            <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 text-xs">
-              <div className="font-bold text-gray-900 dark:text-white">
-                {selectedStudentForClass.fullName}
-              </div>
-              <div className="text-xs text-gray-400 font-mono mt-0.5">
-                {selectedStudentForClass.email}
-              </div>
+      {/* Reassign class */}
+      <Sheet
+        open={reassignModalOpen && !!selectedStudentForClass}
+        onClose={() => setReassignModalOpen(false)}
+        title="Assign class"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="secondary" onClick={() => setReassignModalOpen(false)}>Cancel</Button>
+            <Button type="submit" form="student-class-form" loading={isUpdatingClass} disabled={!selectedNewClassId}>
+              Save class
+            </Button>
+          </div>
+        }
+      >
+        {selectedStudentForClass && (
+          <form id="student-class-form" onSubmit={handleSaveStudentClass} className="space-y-4">
+            <div className="p-3 rounded-xl bg-subtle text-sm min-w-0">
+              <p className="font-semibold text-foreground truncate">{selectedStudentForClass.fullName}</p>
+              {selectedStudentForClass.email && <p className="text-xs text-muted-foreground truncate">{selectedStudentForClass.email}</p>}
             </div>
+            <Field label="Class" required>
+              <Select value={selectedNewClassId} onChange={(e) => setSelectedNewClassId(e.target.value)}>
+                <option value="">Choose a class</option>
+                {classesList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {[c.course, c.year, c.section ? `Sec ${c.section}` : ""].filter(Boolean).length > 0
+                      ? ` (${[c.course, c.year, c.section ? `Sec ${c.section}` : ""].filter(Boolean).join(" · ")})`
+                      : ""}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Alert tone="info">
+              When the conductor scans this student&apos;s pass, boarding is checked against this class&apos;s timetable so students can&apos;t board during lectures.
+            </Alert>
+          </form>
+        )}
+      </Sheet>
 
-            <form onSubmit={handleSaveStudentClass} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">
-                  Select University Class (from Database)
-                </label>
-                <CustomDropdown
-                  value={selectedNewClassId}
-                  onChange={val => setSelectedNewClassId(val)}
-                  placeholder="-- Choose Class --"
-                  options={[
-                    { value: "", label: "-- Choose Class --" },
-                    ...classesList.map(c => ({
-                      value: c.id,
-                      label: `${c.name} (${c.course} • ${c.year} • Sec ${c.section})`,
-                    })),
-                  ]}
+      {/* Staff photo update */}
+      <Sheet
+        open={photoModalOpen && !!selectedStudentForPhoto}
+        onClose={() => setPhotoModalOpen(false)}
+        title="Update pass photo"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="secondary" onClick={() => setPhotoModalOpen(false)}>Cancel</Button>
+            <Button type="submit" form="student-photo-form" loading={isUpdatingPhoto} disabled={!newStaffPhotoUrl}>
+              Save photo
+            </Button>
+          </div>
+        }
+      >
+        {selectedStudentForPhoto && (
+          <form id="student-photo-form" onSubmit={handleSaveStaffPhoto} className="space-y-4">
+            <div className="p-3 rounded-xl bg-subtle text-sm min-w-0">
+              <p className="font-semibold text-foreground truncate">{selectedStudentForPhoto.fullName}</p>
+              {selectedStudentForPhoto.email && <p className="text-xs text-muted-foreground truncate">{selectedStudentForPhoto.email}</p>}
+            </div>
+            <div className="flex flex-col items-center gap-3 p-4 border border-dashed border-border rounded-2xl">
+              {newStaffPhotoUrl ? (
+                <img
+                  src={getSafePhotoUrl(newStaffPhotoUrl)}
+                  alt={`New pass photo for ${selectedStudentForPhoto.fullName}`}
+                  crossOrigin="anonymous"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    if (newStaffPhotoUrl && e.currentTarget.src !== newStaffPhotoUrl) {
+                      e.currentTarget.src = newStaffPhotoUrl;
+                    }
+                  }}
+                  className="w-24 h-32 object-cover rounded-xl border border-border bg-card"
                 />
-              </div>
-
-              <div className="p-3 bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/40 rounded-xl text-xs text-brand-800 dark:text-brand-300">
-                <strong>Enforced Rule:</strong> When the conductor scans this student&apos;s QR code, the system will cross-reference the selected class&apos;s timetable to prevent boarding during active lecture slots.
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setReassignModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdatingClass || !selectedNewClassId}
-                  className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-md disabled:opacity-50"
-                >
-                  {isUpdatingClass ? "Updating Database..." : "Save Assignment"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Staff Identity Photo Update Modal */}
-      {photoModalOpen && selectedStudentForPhoto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Camera className="w-5 h-5 text-green-500" />
-                <h3 className="font-black text-base text-gray-900 dark:text-white">
-                  Staff Photo Override & Verification
-                </h3>
-              </div>
-              <button
-                onClick={() => setPhotoModalOpen(false)}
-                className="p-1 rounded-full text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              ) : (
+                <div className="w-24 h-32 rounded-xl border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground p-2 text-center">
+                  <User aria-hidden className="w-8 h-8 mb-1" />
+                  <span className="text-xs font-medium">No photo chosen</span>
+                </div>
+              )}
+              <label className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle cursor-pointer focus-within:ring-2 focus-within:ring-ring">
+                <Upload aria-hidden className="w-4 h-4" />
+                Choose photo file
+                <input type="file" accept="image/*" onChange={handleStaffPhotoUpload} className="sr-only" />
+              </label>
             </div>
+            <Alert tone="info" title="Only transport staff can change this photo">
+              The pass photo is locked so students can&apos;t share passes or swap ID cards.
+            </Alert>
+          </form>
+        )}
+      </Sheet>
+    </div>
+  );
+}
 
-            <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 text-xs">
-              <div className="font-bold text-gray-900 dark:text-white">
-                {selectedStudentForPhoto.fullName}
-              </div>
-              <div className="text-xs text-gray-400 font-mono mt-0.5">
-                {selectedStudentForPhoto.email}
-              </div>
-            </div>
+function PhotoTile({ student, onUpload }: { student: Student; onUpload: () => void }) {
+  const hasValidPhoto = Boolean(student.photoUrl && student.photoUrl.trim() !== "");
+  if (!hasValidPhoto) {
+    return (
+      <button
+        type="button"
+        onClick={onUpload}
+        aria-label={`Photo missing for ${student.fullName}. Upload photo`}
+        className="w-11 h-14 shrink-0 rounded-lg border border-danger/30 bg-danger-soft text-danger flex flex-col items-center justify-center gap-0.5 hover:bg-danger-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <AlertTriangle aria-hidden className="w-4 h-4" />
+        <span className="text-xs font-medium">None</span>
+      </button>
+    );
+  }
+  return (
+    <div className="relative w-11 h-14 shrink-0 rounded-lg overflow-hidden border border-border bg-subtle">
+      <img
+        src={getSafePhotoUrl(student.photoUrl)}
+        alt={`Pass photo of ${student.fullName}`}
+        crossOrigin="anonymous"
+        referrerPolicy="no-referrer"
+        onError={(e) => {
+          if (student?.photoUrl && e.currentTarget.src !== student.photoUrl) {
+            e.currentTarget.src = student.photoUrl;
+          }
+        }}
+        className="w-full h-full object-cover"
+      />
+      <span className="absolute bottom-0 right-0 bg-success text-white dark:text-black p-0.5 rounded-tl" title="Photo locked">
+        <Lock aria-hidden className="w-2.5 h-2.5" />
+        <span className="sr-only">Photo locked</span>
+      </span>
+    </div>
+  );
+}
 
-            <form onSubmit={handleSaveStaffPhoto} className="space-y-4">
-              <div className="flex flex-col items-center justify-center gap-3 p-4 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl bg-gray-50/50 dark:bg-gray-800/40">
-                {newStaffPhotoUrl ? (
-                  <img
-                    src={getSafePhotoUrl(newStaffPhotoUrl)}
-                    alt="New Photo Preview"
-                    crossOrigin="anonymous"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      if (newStaffPhotoUrl && e.currentTarget.src !== newStaffPhotoUrl) {
-                        e.currentTarget.src = newStaffPhotoUrl;
-                      }
-                    }}
-                    className="w-24 h-32 object-cover rounded-xl border-2 border-green-500 shadow-md bg-white dark:bg-gray-900"
-                  />
-                ) : (
-                  <div className="w-24 h-32 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-700 flex flex-col items-center justify-center text-gray-400 p-2 text-center">
-                    <User className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-1" />
-                    <span className="text-xs font-bold">No Photo Selected</span>
-                  </div>
-                )}
-
-                <label className="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Choose Photo File</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleStaffPhotoUpload}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-green-50/70 dark:bg-green-950/40 border border-green-200 dark:border-green-800/80 text-xs text-green-800 dark:text-green-300 flex items-start gap-2">
-                <Lock className="w-4 h-4 flex-shrink-0 text-green-500 mt-0.5" />
-                <span>
-                  <strong>Anti-Fraud Security Policy:</strong> This official passport photo is locked to prevent students from sharing tickets or swapping ID cards. Only authorized transport desk staff can edit this image.
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPhotoModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdatingPhoto || !newStaffPhotoUrl}
-                  className="px-5 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-bold shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isUpdatingPhoto ? "Saving..." : "Lock & Save Official Photo"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+function StatusBadges({ student }: { student: Student }) {
+  const hasValidPhoto = Boolean(student.photoUrl && student.photoUrl.trim() !== "");
+  return (
+    <div className="flex flex-wrap gap-1 pt-1">
+      {student.transportAccessSuspended ? <Badge tone="red">Suspended</Badge> : <Badge tone="green">Active</Badge>}
+      {student.rfidCardId ? (
+        <Badge tone="blue" className="font-mono">
+          <Radio aria-hidden className="w-3 h-3" />
+          {student.rfidCardId}
+        </Badge>
+      ) : (
+        <Badge>No RFID card</Badge>
       )}
+      {!hasValidPhoto && (
+        <Badge tone="red">
+          <AlertTriangle aria-hidden className="w-3 h-3" />
+          Photo missing
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+function EmergencyText({ student }: { student: Student }) {
+  const ec = student.emergencyContact;
+  if (!ec?.name && !ec?.phone) return <span className="text-muted-foreground">Not set</span>;
+  return (
+    <span className="min-w-0">
+      <span className="font-medium text-foreground">
+        {ec?.name || "Name not set"}
+        {ec?.relationship ? ` (${ec.relationship})` : ""}
+      </span>
+      {ec?.phone && <span className="block text-xs text-muted-foreground font-mono">{ec.phone}</span>}
+    </span>
+  );
+}
+
+function RowActions({
+  student,
+  dense,
+  onClass,
+  onPhoto,
+  onToggle,
+}: {
+  student: Student;
+  dense?: boolean;
+  onClass: () => void;
+  onPhoto: () => void;
+  onToggle: () => void;
+}) {
+  const hasValidPhoto = Boolean(student.photoUrl && student.photoUrl.trim() !== "");
+  const size = dense ? "sm" : "md";
+  return (
+    <div className={dense ? "flex items-center justify-end gap-2" : "flex flex-wrap gap-2"}>
+      {!dense && (
+        <Button size={size} variant="secondary" onClick={onClass}>
+          <BookOpen aria-hidden className="w-4 h-4" />
+          Class
+        </Button>
+      )}
+      <Link
+        href="/transport-admin/rfid"
+        className={`inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${dense ? "h-9 px-3 text-xs" : "h-11 px-4 text-sm"}`}
+      >
+        <Radio aria-hidden className="w-4 h-4" />
+        RFID
+      </Link>
+      <Button size={size} variant={hasValidPhoto ? "secondary" : "primary"} onClick={onPhoto}>
+        <Camera aria-hidden className="w-4 h-4" />
+        {hasValidPhoto ? "Photo" : "Upload photo"}
+      </Button>
+      <Button size={size} variant="secondary" className={student.transportAccessSuspended ? "text-success" : "text-danger"} onClick={onToggle}>
+        {student.transportAccessSuspended ? "Restore" : "Suspend"}
+      </Button>
     </div>
   );
 }

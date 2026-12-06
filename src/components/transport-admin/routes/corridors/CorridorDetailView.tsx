@@ -4,11 +4,8 @@
 import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import {
-  GitBranch, MapPin, Maximize2, Minimize2, MoreVertical, Route as RouteIcon,
-  Search, ShieldAlert, Zap, Truck, Navigation, Settings, LayoutGrid, CalendarDays,
-  UserCircle, RefreshCcw, Map, Edit3, Trash2, Plus, CheckCircle2, AlertCircle, X
-} from "lucide-react";
+import { CalendarDays, Edit3, LayoutGrid, Map, Plus, Route as RouteIcon, Trash2, Truck, X, Zap } from "lucide-react";
+import { Badge, Button, Card, CardHeader, EmptyState, IconButton, Segmented, Skeleton, useConfirm, useToast } from "@/components/ui";
 import { useRoutesContext } from "@/components/transport-admin/routes/RoutesContext";
 import { store } from "@/lib/client-store";
 import { RouteBuilderModal } from "./RouteBuilderModal";
@@ -56,7 +53,8 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
   const [isAllocateBusModalOpen, setIsAllocateBusModalOpen] = useState(false);
   const [isOverrideActive, setIsOverrideActive] = useState(false);
   const [isRouteBuilderOpen, setIsRouteBuilderOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
+  const toast = useToast();
+  const confirmDialog = useConfirm();
 
   // Edit Mode state
   const [routeBuilderData, setRouteBuilderData] = useState({
@@ -76,8 +74,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
   const [activePickerTarget, setActivePickerTarget] = useState<string | null>(null);
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
-    setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 3500);
+    toast(text, { tone: type });
   };
 
   const activeRoute = useMemo(() => {
@@ -179,20 +176,31 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
 
   if (!routes || routes.length === 0) {
     return (
-      <div className="p-12 text-center bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800">
-        <RefreshCcw className="w-6 h-6 text-brand-500 animate-spin mx-auto mb-2" />
-        <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Loading corridor details...</p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" aria-busy="true">
+        <span role="status" className="sr-only">
+          Loading corridor…
+        </span>
+        <Skeleton className="lg:col-span-7 h-[420px] rounded-2xl" />
+        <Skeleton className="lg:col-span-5 h-[420px] rounded-2xl" />
       </div>
     );
   }
 
   if (!activeRoute) {
     return (
-      <div className="p-12 text-center bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800">
-        <RouteIcon className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-        <p className="text-base font-bold text-gray-800 dark:text-gray-200">Corridor Not Found</p>
-        <p className="text-xs text-gray-500 font-mono mt-1">Route ID: {routeId}</p>
-      </div>
+      <Card>
+        <EmptyState
+          icon={<RouteIcon className="w-6 h-6" />}
+          title="Corridor not found"
+          action={
+            <Button variant="secondary" onClick={() => router.push("/transport-admin/routes")}>
+              Back to corridors
+            </Button>
+          }
+        >
+          <span className="font-mono">Route ID: {routeId}</span>
+        </EmptyState>
+      </Card>
     );
   }
 
@@ -261,11 +269,11 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
   const handleSaveRouteFromBuilder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!routeBuilderData.name || !routeBuilderData.code) {
-      alert("Please specify Corridor Name and Route Code.");
+      showToast("Enter a corridor name and route code", "error");
       return;
     }
     if (!routeBuilderData.startStopId || !routeBuilderData.endStopId) {
-      alert("Please select both a Start Stop (Origin) and End Stop (Destination).");
+      showToast("Choose a start stop and an end stop", "error");
       return;
     }
 
@@ -309,7 +317,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
       showToast("Corridor updated and synchronized successfully!");
       setIsRouteBuilderOpen(false);
     } catch (err: any) {
-      alert(`Error saving corridor: ${err?.message || "Unknown error"}`);
+      showToast(`Could not save the corridor: ${err?.message || "Unknown error"}`, "error");
     }
   };
 
@@ -327,12 +335,18 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
       setSelectedBusToAllocate("");
       showToast(`Bus allocated to ${activeRoute.name}!`);
     } catch (err: any) {
-      alert(`Failed to allocate bus: ${err?.message || "Unknown error"}`);
+      showToast(`Could not allocate the bus: ${err?.message || "Unknown error"}`, "error");
     }
   };
 
   const handleDeallocateBus = async (busId: number) => {
-    if (!confirm("Are you sure you want to unassign this bus from this corridor?")) return;
+    const ok = await confirmDialog({
+      title: "Unassign this bus?",
+      message: `The bus will no longer run on ${activeRoute.name}.`,
+      confirmLabel: "Unassign bus",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await store.updateBus(busId, {
         routeId: null,
@@ -340,19 +354,26 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
       });
       showToast("Bus deallocated from corridor.");
     } catch (err: any) {
-      alert(`Failed to deallocate bus: ${err?.message || "Unknown error"}`);
+      showToast(`Could not unassign the bus: ${err?.message || "Unknown error"}`, "error");
     }
   };
 
   const handleDeleteRoute = async () => {
-    if (!confirm(`Are you sure you want to permanently delete corridor "${activeRoute.name}" (${activeRoute.code})? This action cannot be undone.`)) {
+    const ok = await confirmDialog({
+      title: `Delete ${activeRoute.name}?`,
+      message: `Corridor ${activeRoute.code} will be deleted permanently. This cannot be undone.`,
+      confirmLabel: "Delete corridor",
+      destructive: true,
+    });
+    if (!ok) {
       return;
     }
     try {
       await store.deleteRoute(activeRoute.id);
+      showToast(`${activeRoute.name} deleted`);
       router.push("/transport-admin/routes");
     } catch (err: any) {
-      alert(`Failed to delete route: ${err?.message || "Unknown error"}`);
+      showToast(`Could not delete the corridor: ${err?.message || "Unknown error"}`, "error");
     }
   };
 
@@ -361,186 +382,121 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification Banner */}
-      {toastMessage && (
-        <div className={`p-4 rounded-2xl flex items-center justify-between shadow-lg text-xs font-bold animate-in fade-in slide-in-from-top-2 ${
-          toastMessage.type === "success"
-            ? "bg-green-600 text-white"
-            : "bg-red-600 text-white"
-        }`}>
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{toastMessage.text}</span>
-          </div>
-          <button onClick={() => setToastMessage(null)} className="text-white/80 hover:text-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12">
-        {/* Left 7 Cols: Live Road-Snapped Map & Quick Actions */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: activeRoute.color || "#2563eb" }} />
-                  <h3 className="font-bold text-base text-gray-900 dark:text-white">
-                    {activeRoute.name}
-                  </h3>
-                  <span className="font-mono text-xs text-brand-600 font-bold bg-brand-50 dark:bg-brand-950 px-2 py-0.5 rounded-md">
-                    {activeRoute.code || "CORRIDOR"}
-                  </span>
+        <div className="lg:col-span-7 space-y-4 min-w-0">
+          <Card className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span aria-hidden className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: activeRoute.color || "#7c3aed" }} />
+                  <h2 className="text-base font-semibold text-foreground break-words">{activeRoute.name}</h2>
+                  {activeRoute.code && <Badge className="font-mono">{activeRoute.code}</Badge>}
                 </div>
-                <span className="text-xs font-mono text-gray-500 mt-0.5 block">
-                  {activeRoute.totalDistanceKm || activeRoute.distanceKm || 0} km • ~{activeRoute.estimatedDurationMins || 45} mins • Direction: {activeRoute.direction || "Inbound"}
-                </span>
+                <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
+                  {activeRoute.totalDistanceKm || activeRoute.distanceKm || 0} km
+                  {activeRoute.estimatedDurationMins ? ` · about ${activeRoute.estimatedDurationMins} min` : ""}
+                  {activeRoute.direction ? ` · ${String(activeRoute.direction).replace(/_/g, " ").toLowerCase()}` : ""}
+                </p>
               </div>
-
-              {/* Context Actions for Route */}
               <div className="flex items-center gap-2">
-                <button
-                  onClick={handleOpenEditRoute}
-                  className="px-3.5 py-1.5 text-xs font-bold text-brand-700 dark:text-brand-300 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/60 dark:hover:bg-brand-900/60 rounded-xl transition-all border border-brand-200 dark:border-brand-800 flex items-center gap-1.5 shadow-sm hover:scale-102"
-                  title="Open Interactive Flowchart & Corridor Builder"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Mode</span>
-                </button>
-
-                <button
+                <Button variant="secondary" onClick={handleOpenEditRoute}>
+                  <Edit3 aria-hidden className="w-4 h-4" />
+                  Edit
+                </Button>
+                <IconButton
+                  label={`Delete ${activeRoute.name}`}
+                  icon={<Trash2 className="w-4 h-4" />}
+                  variant="secondary"
+                  className="text-danger hover:bg-danger-soft"
                   onClick={handleDeleteRoute}
-                  className="p-1.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-colors border border-transparent hover:border-red-200 dark:hover:border-red-800"
-                  title="Delete Corridor"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                />
               </div>
             </div>
 
-            {/* View Toggles */}
-            <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-800/50 p-1.5 rounded-2xl w-fit">
-              <button
-                onClick={() => setRouteViewMode("FLOWCHART")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-                  routeViewMode === "FLOWCHART"
-                    ? "bg-white dark:bg-gray-800 text-brand-600 dark:text-brand-400 shadow-sm"
-                    : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" /> Station Progression Flowchart
-              </button>
-              <button
-                onClick={() => setRouteViewMode("MAP")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-                  routeViewMode === "MAP"
-                    ? "bg-white dark:bg-gray-800 text-brand-600 dark:text-brand-400 shadow-sm"
-                    : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-                }`}
-              >
-                <Map className="w-3.5 h-3.5" /> Corridor GIS Map
-              </button>
-            </div>
+            <Segmented
+              label="Corridor view"
+              value={routeViewMode}
+              onChange={setRouteViewMode}
+              options={[
+                {
+                  value: "FLOWCHART",
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <LayoutGrid aria-hidden className="w-4 h-4" /> Stops
+                    </span>
+                  ),
+                },
+                {
+                  value: "MAP",
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Map aria-hidden className="w-4 h-4" /> Map
+                    </span>
+                  ),
+                },
+              ]}
+            />
 
-            <div className="h-[500px] bg-gray-100 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden relative isolate">
+            <div className="h-[420px] sm:h-[500px] bg-subtle rounded-xl border border-border overflow-hidden relative isolate">
               {routeViewMode === "MAP" ? (
-                <CampusFleetMap
-                  stops={mapStops.length > 0 ? mapStops : stops}
-                  campuses={campuses}
-                  routeCoordinates={corridorCoordinates}
-                  height="100%"
-                />
+                <CampusFleetMap stops={mapStops.length > 0 ? mapStops : stops} campuses={campuses} routeCoordinates={corridorCoordinates} height="100%" />
               ) : (
-                <WhereIsMyBusFlowchart
-                  route={{ ...activeRoute, stops: corridorStops }}
-                  stops={stops}
-                  buses={assignedBuses}
-                  bus={assignedBuses[0] || null}
-                />
+                <WhereIsMyBusFlowchart route={{ ...activeRoute, stops: corridorStops }} stops={stops} buses={assignedBuses} bus={assignedBuses[0] || null} />
               )}
-              <div className="absolute top-2 right-2 flex flex-col gap-2 z-[9999]">
-                <button
-                  onClick={() => setRouteViewMode(prev => prev === "MAP" ? "FLOWCHART" : "MAP")}
-                  className="p-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl shadow-md border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 transition-colors"
-                  title="Toggle View Mode"
-                >
-                  {routeViewMode === "MAP" ? <LayoutGrid className="w-4 h-4" /> : <Map className="w-4 h-4" />}
-                </button>
-                <button
-                  onClick={handleOpenEditRoute}
-                  className="p-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl shadow-md border border-gray-200 dark:border-gray-700 text-brand-600 dark:text-brand-400 hover:bg-brand-50 transition-colors"
-                  title="Enter Edit Mode"
-                >
-                  <Edit3 className="w-4 h-4" />
-                </button>
-              </div>
             </div>
-          </div>
+          </Card>
 
-          {/* Fleet Allocation Widget */}
-          <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm flex items-center gap-2">
-                <Truck className="w-4 h-4 text-brand-600" /> Allocated Fleet Buses
-              </h3>
-              <button
-                onClick={() => setIsAllocateBusModalOpen(true)}
-                className="text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 dark:bg-brand-900/30 dark:hover:bg-brand-900/50 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" /> Assign Bus
-              </button>
-            </div>
-
+          <Card>
+            <CardHeader
+              icon={<Truck className="w-5 h-5" />}
+              title="Buses on this corridor"
+              action={
+                <Button size="sm" variant="secondary" className="h-11 sm:h-9" onClick={() => setIsAllocateBusModalOpen(true)}>
+                  <Plus aria-hidden className="w-4 h-4" />
+                  Assign bus
+                </Button>
+              }
+            />
             {assignedBuses.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {assignedBuses.map(b => (
-                  <div key={b.id} className="p-3 bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 rounded-2xl flex items-center justify-between group">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400 flex items-center justify-center font-bold text-xs">
-                        {String(b.busNumber || "").replace('Bus ', '')}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold">{b.registrationNo || `Bus ${b.busNumber}`}</div>
-                        <div className="text-xs text-gray-500 font-mono">{b.capacity || 40} seats</div>
-                      </div>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {assignedBuses.map((b) => (
+                  <li key={b.id} className="p-3 bg-subtle rounded-xl flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">Bus {String(b.busNumber || "").replace("Bus ", "")}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {b.registrationNo || "Registration not set"} · {b.capacity ? `${b.capacity} seats` : "Seats not set"}
+                      </p>
                     </div>
-                    <button
+                    <IconButton
+                      label={`Unassign bus ${b.busNumber}`}
+                      icon={<X className="w-4 h-4" />}
+                      className="text-danger hover:bg-danger-soft shrink-0"
                       onClick={() => handleDeallocateBus(b.id)}
-                      className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
-                      title="Unassign bus from corridor"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                    />
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <div className="p-6 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-2xl bg-gray-50 dark:bg-gray-800/20">
-                <span className="text-xs text-gray-500 font-mono">No buses actively mapped to this corridor.</span>
-              </div>
+              <p className="p-4 text-center text-sm text-muted-foreground border border-dashed border-border rounded-xl">No buses on this corridor yet.</p>
             )}
-          </div>
+          </Card>
         </div>
 
-        {/* Right 5 Cols: Service Schedule & Telemetry Manifest */}
-        <div className="lg:col-span-5 space-y-4">
-          {/* Active Trips Telemetry */}
-          <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-sm space-y-4 h-full min-h-[500px]">
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <h3 className="font-bold text-sm flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-500" /> Active Dispatches
-              </h3>
-              <span className="text-xs bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400 px-2 py-1 rounded-lg font-mono font-bold flex items-center gap-1 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                {liveTripsCount} Live
-              </span>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              {activeTrips.length > 0 ? (
-                activeTrips.map(trip => {
-                  const assignedBus = (buses || []).find(b => b.id === trip.busId || String(b.id) === String(trip.busId));
+        <div className="lg:col-span-5 min-w-0">
+          <Card className="space-y-3">
+            <CardHeader
+              icon={<Zap className="w-5 h-5" />}
+              title="Trips"
+              action={
+                <Badge tone={liveTripsCount > 0 ? "green" : "neutral"} dot={liveTripsCount > 0}>
+                  <span className="tabular-nums">{liveTripsCount}</span> live
+                </Badge>
+              }
+            />
+            {activeTrips.length > 0 ? (
+              <ul className="space-y-3">
+                {activeTrips.map((trip) => {
+                  const assignedBus = (buses || []).find((b) => b.id === trip.busId || String(b.id) === String(trip.busId));
                   const manifestCount = Array.isArray(trip?.manifest)
                     ? trip.manifest.length
                     : Array.isArray((trip as any)?.reservations)
@@ -548,56 +504,41 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                     : typeof (trip as any)?.occupancy === "number"
                     ? (trip as any).occupancy
                     : 0;
-
                   const isLive = trip.status === "IN_TRANSIT" || (trip as any)?.status === "IN_PROGRESS";
-
+                  const statusLabel = isLive ? "Live" : trip.status ? String(trip.status).charAt(0) + String(trip.status).slice(1).toLowerCase().replace(/_/g, " ") : "Scheduled";
                   return (
-                    <div key={trip.id} className="p-4 bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-800 rounded-2xl space-y-3 relative overflow-hidden group hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
-                      {isLive && (
-                        <div className="absolute top-0 left-0 w-1 h-full bg-green-500" />
-                      )}
-
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className={`p-1.5 rounded-lg ${isLive ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400" : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"} font-bold text-xs`}>
-                            {assignedBus?.busNumber ? `Bus ${assignedBus.busNumber}` : "Bus Assigned"}
-                          </div>
-                          <div className="text-xs font-bold text-gray-900 dark:text-white">
-                            Dispatch #{trip.tripCode || (trip.id ? trip.id.substring(0, 6) : "1")}
-                          </div>
+                    <li key={trip.id} className="p-3 rounded-xl border border-border space-y-2">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground truncate">{assignedBus?.busNumber ? `Bus ${assignedBus.busNumber}` : "Bus not set"}</p>
+                          <p className="text-xs font-mono text-muted-foreground truncate">Trip {trip.tripCode || (trip.id ? trip.id.substring(0, 6) : "")}</p>
                         </div>
-                        <span className={`text-xs font-mono px-2 py-0.5 rounded-full ${
-                          isLive ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400 border border-green-200 dark:border-green-800" :
-                          trip.status === "COMPLETED" ? "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400" :
-                          "bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-400"
-                        }`}>
-                          {trip.status || "SCHEDULED"}
-                        </span>
+                        <Badge tone={isLive ? "green" : trip.status === "COMPLETED" ? "neutral" : "blue"} dot={isLive}>
+                          {statusLabel}
+                        </Badge>
                       </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="bg-white dark:bg-gray-900 rounded-xl p-2 border border-gray-100 dark:border-gray-800">
-                          <span className="text-xs uppercase font-bold text-gray-400 block mb-0.5">Departed</span>
-                          <div className="text-xs font-mono font-black">{trip.startedAt || (trip as any).departureTime || (trip as any).startTime || "Scheduled"}</div>
+                      <dl className="grid grid-cols-2 gap-2">
+                        <div className="bg-subtle rounded-lg p-2">
+                          <dt className="text-xs text-muted-foreground">Departed</dt>
+                          <dd className="text-sm font-medium tabular-nums text-foreground">{trip.startedAt || (trip as any).departureTime || (trip as any).startTime || "Not yet"}</dd>
                         </div>
-                        <div className="bg-white dark:bg-gray-900 rounded-xl p-2 border border-gray-100 dark:border-gray-800">
-                          <span className="text-xs uppercase font-bold text-gray-400 block mb-0.5">Occupancy</span>
-                          <div className="text-xs font-mono font-black">
+                        <div className="bg-subtle rounded-lg p-2">
+                          <dt className="text-xs text-muted-foreground">Occupancy</dt>
+                          <dd className="text-sm font-medium tabular-nums text-foreground">
                             {manifestCount} / {assignedBus?.capacity || 40}
-                          </div>
+                          </dd>
                         </div>
-                      </div>
-                    </div>
+                      </dl>
+                    </li>
                   );
-                })
-              ) : (
-                <div className="p-8 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-2xl">
-                  <CalendarDays className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                  <span className="text-xs text-gray-500 font-mono">No active schedules for this corridor today.</span>
-                </div>
-              )}
-            </div>
-          </div>
+                })}
+              </ul>
+            ) : (
+              <EmptyState icon={<CalendarDays className="w-6 h-6" />} title="No trips today">
+                Schedule a trip on this corridor from the Trips page.
+              </EmptyState>
+            )}
+          </Card>
         </div>
       </div>
 

@@ -11,26 +11,8 @@ import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { SOSModal } from "@/components/common/SOSModal";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { isStudentSubscriptionActive } from "@/lib/subscription-utils";
-// Removed reCAPTCHA
-import {
-  BusFront,
-  Compass,
-  QrCode,
-  CalendarCheck,
-  CreditCard,
-  Lock,
-  ArrowRight,
-  ShieldAlert,
-  Navigation,
-  Zap,
-  User,
-  LayoutDashboard,
-  Radio,
-  Clock,
-  PhoneCall,
-  MessageSquare,
-  Settings as SettingsIcon,
-} from "lucide-react";
+import { BusFront, QrCode, CreditCard, ArrowRight, ShieldAlert, Radio, PhoneCall, MessageSquare, Settings as SettingsIcon } from "lucide-react";
+import { Button, Card, Skeleton } from "@/components/ui";
 import BusDepartureAlertModal from "@/components/portal/BusDepartureAlertModal";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
 
@@ -169,37 +151,37 @@ export default function ClientPortalLayout({
   if (currentUser && !isAuthorizedStudent) {
     const role = currentUser.role;
     const targetRoute = authService.getTargetRouteForRole(role);
-    const roleTitle = role.toUpperCase();
+    const roleTitle = role ? role.charAt(0).toUpperCase() + role.slice(1).toLowerCase().replace(/_/g, " ") : "staff";
 
     return (
-      <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-gray-900 rounded-3xl p-8 border border-gray-800 shadow-2xl text-center space-y-4 animate-in fade-in">
-          <div className="w-16 h-16 rounded-2xl bg-yellow-500/20 text-yellow-400 flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-8 h-8" />
+      <div className="min-h-[100dvh] bg-background text-foreground flex items-center justify-center p-4">
+        <Card className="max-w-md w-full text-center space-y-3">
+          <div aria-hidden className="w-12 h-12 rounded-2xl bg-warning-soft text-warning flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-black">Student Portal Restricted</h2>
-          <p className="text-xs text-gray-400 leading-relaxed">
-            You are signed in as <strong>{currentUser.fullName}</strong> with role{" "}
-            <span className="text-pink-400 font-bold uppercase">{roleTitle}</span>. The Student Portal is strictly reserved for enrolled students.
+          <h1 className="text-xl font-bold text-foreground">This portal is for students</h1>
+          <p className="text-sm text-muted-foreground">
+            You are signed in as <strong className="font-semibold text-foreground">{currentUser.fullName || "your account"}</strong> ({roleTitle}). Open your own portal instead.
           </p>
-          <div className="pt-2">
-            <Link
-              href={targetRoute}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-pink-600 hover:bg-pink-700  text-white text-xs font-black shadow-lg shadow-pink-600/30 transition-all active:scale-95"
-            >
-              <span>Switch to {roleTitle} Console ({targetRoute})</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
+          <Link
+            href={targetRoute}
+            className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            Go to my portal <ArrowRight aria-hidden className="w-4 h-4" />
+          </Link>
+        </Card>
       </div>
     );
   }
 
   if (!isStoreReady) {
     return (
-      <div className="min-h-screen bg-white dark:bg-gray-950 flex flex-col items-center justify-center">
-        <div className="w-7 h-7 rounded-full border-2 border-brand-600 border-t-transparent animate-spin" />
+      <div className="min-h-[100dvh] bg-background p-4" aria-busy="true" aria-label="Loading">
+        <div className="max-w-screen-sm mx-auto space-y-4 pt-16">
+          <Skeleton className="h-56 rounded-2xl" />
+          <Skeleton className="h-14 rounded-2xl" />
+          <Skeleton className="h-14 rounded-2xl" />
+        </div>
       </div>
     );
   }
@@ -232,7 +214,7 @@ export default function ClientPortalLayout({
   }));
 
   const layoutContent = (
-    <div className={`min-h-[100dvh] bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col overflow-x-clip ${
+    <div className={`min-h-[100dvh] bg-background text-foreground flex flex-col overflow-x-clip ${
       isRadarPage ? "h-[100dvh] pb-0 md:pb-0 overflow-hidden" : isOnboardingPage ? "pb-0 md:pb-6" : "pb-16 md:pb-6"
     }`}>
       {/* Zero-Overflow Unified Header with Vertical Slide-Down Command Panel */}
@@ -245,15 +227,16 @@ export default function ClientPortalLayout({
         showSOS={true}
         onOpenSOS={() => setIsSOSOpen(true)}
         customActions={
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => setIsContactCrewOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all shadow-2xs cursor-pointer"
-            title="Contact Assigned Bus Conductor & Transport Helpline"
+            aria-label="Contact your bus crew"
+            title="Contact your bus crew"
+            className="w-11 px-0 sm:w-auto sm:px-3"
           >
-            <PhoneCall className="w-3.5 h-3.5 text-emerald-500" />
-            <span className="hidden sm:inline">Call Crew</span>
-          </button>
+            <PhoneCall aria-hidden className="w-4 h-4 text-success" />
+            <span className="hidden sm:inline">Call crew</span>
+          </Button>
         }
         mobilePrimaryAction={
           isSubscriptionActive
@@ -273,19 +256,17 @@ export default function ClientPortalLayout({
       />
 
       {/* Main Content Container with Top-to-Down Progressive Flow */}
-      <main className={`flex-1 w-full mx-auto ${
+      <main id="main" tabIndex={-1} className={`flex-1 w-full mx-auto focus:outline-none ${
         isRadarPage 
           ? "p-0 max-w-none h-[calc(100dvh-3.25rem-env(safe-area-inset-top))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] lg:h-[calc(100dvh-4rem-env(safe-area-inset-top))] relative overflow-hidden"
           : isOnboardingPage
           ? "p-0 sm:p-6 lg:p-8 max-w-5xl"
-          : "max-w-7xl p-4 sm:p-6 lg:p-8 space-y-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-12"
+          : "max-w-7xl px-3 py-4 sm:p-6 lg:p-8 space-y-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-12"
       }`}>
         {isAccessBlocked ? (
-          <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 animate-in fade-in">
-            <div className="w-8 h-8 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-              Launching Pass Onboarding & Activation...
-            </p>
+          <div className="flex flex-col items-center justify-center min-h-[60dvh] gap-3" role="status">
+            <span aria-hidden className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+            <p className="text-sm text-muted-foreground">Opening pass activation…</p>
           </div>
         ) : (
           children

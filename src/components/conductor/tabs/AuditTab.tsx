@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { FileText, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { FileText, RefreshCw } from "lucide-react";
 import { Student, Bus, Route, AttendanceRecord } from "@/lib/types";
 import { getSafePhotoUrl } from "@/lib/image-utils";
-import { Badge, Button, Card, CardHeader, EmptyState, Input, Segmented, Stat } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Stat } from "@/components/ui";
 
 interface AuditTabProps {
   attendanceRecords: AttendanceRecord[];
@@ -63,30 +63,28 @@ export function AuditTab({ attendanceRecords, students, onRefresh, isSyncing }: 
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader
-          icon={<ShieldCheck className="w-5 h-5" />}
-          title="Boarding log"
-          subtitle="Every scan, card tap and manual mark on this run"
-          action={
-            onRefresh && (
-              <Button variant="secondary" size="sm" onClick={onRefresh} disabled={isSyncing}>
-                <RefreshCw className={isSyncing ? "w-4 h-4 animate-spin" : "w-4 h-4"} />
-                {isSyncing ? "Refreshing" : "Refresh"}
-              </Button>
-            )
-          }
-        />
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          <Stat label="Total" value={attendanceRecords.length} />
-          {(Object.keys(METHODS) as Method[]).map((m) => (
-            <Stat key={m} label={METHODS[m].label} value={counts[m]} />
-          ))}
-        </div>
-      </Card>
+      <PageHeader
+        title="Attendance audit"
+        description="Every scan, card tap and manual mark on this run"
+        actions={
+          onRefresh && (
+            <Button variant="secondary" onClick={onRefresh} disabled={isSyncing}>
+              <RefreshCw aria-hidden className={isSyncing ? "w-4 h-4 animate-spin" : "w-4 h-4"} />
+              {isSyncing ? "Refreshing" : "Refresh"}
+            </Button>
+          )
+        }
+      />
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <Stat label="Total" value={attendanceRecords.length} />
+        {(Object.keys(METHODS) as Method[]).map((m) => (
+          <Stat key={m} label={METHODS[m].label} value={counts[m]} />
+        ))}
+      </div>
 
       <Card className="space-y-3">
         <Segmented<"ALL" | Method>
+          label="Filter by method"
           value={methodFilter}
           onChange={setMethodFilter}
           options={[
@@ -94,14 +92,23 @@ export function AuditTab({ attendanceRecords, students, onRefresh, isSyncing }: 
             ...(Object.keys(METHODS) as Method[]).map((m) => ({ value: m, label: `${METHODS[m].label} (${counts[m]})` })),
           ]}
         />
-        <div className="relative">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search name, ID, token" className="pl-10" />
-        </div>
+        <Field label="Search records">
+          <Input type="search" inputMode="search" autoComplete="off" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Name, ID or token" />
+        </Field>
 
         {filteredRecords.length === 0 ? (
-          <EmptyState className="border-0" icon={<FileText className="w-6 h-6" />} title="No records">
-            Nothing matches this filter.
+          <EmptyState
+            icon={<FileText className="w-6 h-6" />}
+            title="No records"
+            action={
+              (methodFilter !== "ALL" || searchQuery) && (
+                <Button variant="secondary" onClick={() => { setMethodFilter("ALL"); setSearchQuery(""); }}>
+                  Clear filters
+                </Button>
+              )
+            }
+          >
+            {methodFilter !== "ALL" || searchQuery ? "Nothing matches this filter." : "Nobody has been marked on this run yet."}
           </EmptyState>
         ) : (
           <ul className="space-y-2">
@@ -112,33 +119,33 @@ export function AuditTab({ attendanceRecords, students, onRefresh, isSyncing }: 
               const method = METHODS[methodOf(record.method || "QR_SCAN")];
               const at = new Date(record.timestamp);
               return (
-                <li key={record.id} className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 flex items-start gap-3 min-w-0">
+                <li key={record.id} className="p-3 rounded-xl border border-border flex items-start gap-3 min-w-0">
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={getSafePhotoUrl(photo)} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" className="w-11 h-11 rounded-xl object-cover shrink-0" />
                   ) : (
-                    <div className="w-11 h-11 rounded-xl bg-gray-100 dark:bg-zinc-900 text-gray-500 text-xs font-bold flex items-center justify-center shrink-0">
+                    <div aria-hidden className="w-11 h-11 rounded-xl bg-subtle text-muted-foreground text-xs font-semibold flex items-center justify-center shrink-0">
                       {name.substring(0, 2).toUpperCase()}
                     </div>
                   )}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="text-sm font-black truncate">{name}</p>
+                      <p className="text-sm font-semibold truncate">{name}</p>
                       <Badge tone={record.status === "BOARDED" ? "green" : "neutral"} className="shrink-0">
                         {record.status.toLowerCase().replace("_", " ")}
                       </Badge>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       <Badge tone={method.tone}>{method.label}</Badge>
                       {s?.studentIdCode && <span>{s.studentIdCode}</span>}
                       <span>By {record.verifiedBy || "Not set"}</span>
                     </div>
-                    {record.notes && <p className="text-xs text-gray-500 italic border-l-2 border-gray-200 dark:border-zinc-700 pl-2">{record.notes}</p>}
-                    {record.signatureToken && <p className="text-xs text-gray-400 font-mono truncate">Token {record.signatureToken}</p>}
+                    {record.notes && <p className="text-xs text-muted-foreground border-l-2 border-border pl-2">{record.notes}</p>}
+                    {record.signatureToken && <p className="text-xs text-muted-foreground font-mono truncate">Token {record.signatureToken}</p>}
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-xs font-bold text-gray-900 dark:text-white">{at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
-                    <p className="text-xs text-gray-500">{at.toLocaleDateString()}</p>
+                    <p className="text-xs font-semibold text-foreground tabular-nums">{at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
+                    <p className="text-xs text-muted-foreground">{at.toLocaleDateString()}</p>
                   </div>
                 </li>
               );

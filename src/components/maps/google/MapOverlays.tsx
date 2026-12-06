@@ -1,6 +1,7 @@
 import React from "react";
 import { Crosshair, Building2, Navigation, MapPin } from "lucide-react";
 import { Stop } from "@/lib/types";
+import { cn, IconButton } from "@/components/ui";
 
 interface MapOverlaysProps {
   showUserLocation?: boolean;
@@ -33,81 +34,76 @@ export function MapOverlays({
 
   return (
     <>
-      {/* Floating Google Controls: Locate Me & Center on Campus */}
+      {/* Map controls: locate me, centre on campus (44 px) */}
       <div className="absolute top-3 right-3 z-10 flex flex-col gap-2">
         {showUserLocation && (
-          <button
+          <IconButton
+            variant={userLocation ? "primary" : "secondary"}
+            className="shadow-sm"
+            label={isLocating ? "Finding your location" : userLocation ? "Centre on my location" : "Find my location"}
+            aria-busy={isLocating || undefined}
             onClick={onLocateUser}
-            type="button"
-            title={userLocation ? "Your GPS Location is Active (Click to Re-center)" : "Locate My Position (GPS)"}
-            aria-label="Locate me"
-            className={`p-2.5 rounded-2xl shadow-xl border backdrop-blur-md transition-all flex items-center justify-center group ${
-              userLocation
-                ? "bg-brand-600 text-white border-brand-400 ring-2 ring-brand-300 hover:bg-brand-700"
-                : "bg-white dark:bg-black text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-zinc-50 dark:hover:bg-zinc-900"
-            }`}
-          >
-            <Crosshair className={`w-4 h-4 ${isLocating ? "animate-spin text-amber-400" : ""}`} />
-          </button>
+            icon={<Crosshair className={cn("w-5 h-5", isLocating && "animate-spin")} />}
+          />
         )}
 
         {showCampusLandmark && campusTerminalStop && !isPinDrop && (
-          <button
+          <IconButton
+            variant="secondary"
+            className="shadow-sm"
+            label={`Centre on ${campusTerminalStop.name}`}
             onClick={onPanToCampus}
-            type="button"
-            title={`Center on ${campusTerminalStop.name}`}
-            aria-label="Center on Campus"
-            className="p-2.5 rounded-2xl shadow-xl border bg-white dark:bg-black text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-all flex items-center justify-center"
-          >
-            <Building2 className="w-4 h-4" />
-          </button>
+            icon={<Building2 className="w-5 h-5" />}
+          />
         )}
       </div>
 
-      {/* Floating GPS Location Status Toast */}
+      {/* GPS status message */}
       {locationNotice && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-zinc-900/90 text-white text-xs font-bold shadow-2xl border border-zinc-700/80 backdrop-blur-md flex items-center gap-1.5 animate-in fade-in slide-in-from-top-2">
-          <Navigation className="w-3.5 h-3.5 text-brand-400" />
-          <span>{locationNotice}</span>
+        <div
+          role="status"
+          className="absolute top-3 left-3 right-16 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 px-3 py-2 rounded-2xl bg-card border border-border text-sm font-medium text-foreground shadow-sm flex items-center gap-2 max-w-md"
+        >
+          <Navigation aria-hidden className="w-4 h-4 text-primary shrink-0" />
+          <span className="min-w-0">{locationNotice}</span>
         </div>
       )}
 
-      {/* Transient Pin Helper Pill: Shows for 1 second on activation or touch, then auto-disappears */}
+      {/* Short pin hint after switching to pin mode */}
       {isPinDrop && showPinHint && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-slate-900/90 dark:bg-zinc-900/95 text-white font-medium text-xs px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 border border-white/20 pointer-events-none transition-all duration-300 animate-in fade-in zoom-in-95">
-          <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>Click anywhere on map to drop pin</span>
+        <div
+          role="status"
+          className="absolute top-3 left-3 right-16 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 px-3 py-2 rounded-2xl bg-card border border-border text-xs font-medium text-foreground shadow-sm flex items-center gap-2 pointer-events-none max-w-md"
+        >
+          <MapPin aria-hidden className="w-4 h-4 text-success shrink-0" />
+          <span>Tap anywhere on the map to drop the pin</span>
         </div>
       )}
 
-      {/* Google Maps Transit Legend: STRICTLY HIDDEN in PIN_DROP mode to prevent route data leaks */}
+      {/* Route legend: hidden in PIN_DROP mode so route data is not shown while choosing a home pin */}
       {!isPinDrop && hasRouteLegend && (
-        <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2.5 px-3 py-1.5 rounded-2xl bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-800 shadow-lg text-[10px] font-bold text-zinc-700 dark:text-zinc-300 select-none">
-          <div className="flex items-center gap-1.5" title="Route segment already covered by the bus">
-            <span className="w-3.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 inline-block"></span>
-            <span>Traveled</span>
-          </div>
-          <span className="text-zinc-300 dark:text-zinc-700">•</span>
-          <div className="flex items-center gap-1.5" title="Remaining route corridor to campus">
-            <span className="w-3.5 h-1.5 rounded-full bg-brand-600 inline-block"></span>
-            <span>To Campus</span>
-          </div>
+        <div className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 min-h-11 px-3 py-1 rounded-2xl bg-card border border-border shadow-sm text-xs font-medium text-foreground select-none max-w-[calc(100%-1.5rem)]">
+          <span className="flex items-center gap-1.5" title="Part of the route the bus has already covered">
+            <span aria-hidden className="w-4 h-1.5 rounded-full bg-muted-foreground/60 inline-block" />
+            Covered
+          </span>
+          <span className="flex items-center gap-1.5" title="Rest of the route to campus">
+            <span aria-hidden className="w-4 h-1.5 rounded-full bg-primary inline-block" />
+            To campus
+          </span>
           {campusTerminalStop && (
-            <>
-              <span className="text-zinc-300 dark:text-zinc-700">•</span>
-              <div
-                onClick={onPanToCampus}
-                className="flex items-center gap-1 text-brand-600 dark:text-brand-400 cursor-pointer hover:underline"
-                title={`Pan to ${campusTerminalStop.name}`}
-              >
-                <span>🏛️</span>
-                <span>{campusTerminalStop.code}</span>
-              </div>
-            </>
+            <button
+              type="button"
+              onClick={onPanToCampus}
+              aria-label={`Centre on ${campusTerminalStop.name}`}
+              className="-my-1 min-h-11 inline-flex items-center gap-1 px-1 rounded-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Building2 aria-hidden className="w-4 h-4" />
+              <span className="truncate max-w-[10rem]">{campusTerminalStop.code}</span>
+            </button>
           )}
         </div>
       )}
     </>
   );
 }
-

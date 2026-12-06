@@ -23,7 +23,7 @@ export default function GoogleDonePage() {
   }, []);
 
   return (
-    <main className="flex min-h-dvh items-center justify-center p-6 text-center text-sm text-gray-500">
+    <main id="main" role="status" className="flex min-h-dvh items-center justify-center p-6 text-center text-sm text-muted-foreground bg-background">
       Signed in. You can close this window.
     </main>
   );

@@ -2,24 +2,9 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import {
-  Cpu,
-  Search,
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-  Trash2,
-  Plus,
-  X,
-  Bus as BusIcon,
-  Check,
-  Zap,
-  Radio,
-  Clock,
-  ArrowRight,
-  ShieldCheck,
-  Power,
-} from "lucide-react";
+import { Bus as BusIcon, Cpu, Plus, Power, Radio, Search, Trash2 } from "lucide-react";
+import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, useConfirm, useToast } from "@/components/ui";
+import { ESP32AssignSheet, ESP32ManualSheet } from "./ESP32ReaderSheets";
 import type { Bus, Route, Stop } from "@/lib/types";
 
 export interface ESP32CardHolderIssuanceViewProps {
@@ -80,11 +65,11 @@ export default function ESP32CardHolderIssuanceView({
   const [manualDeviceInput, setManualDeviceInput] = useState("");
 
   // Toast notification
-  const [toast, setToast] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
+  const toast = useToast();
+  const confirmDialog = useConfirm();
 
   const showToast = (type: "success" | "error" | "info", message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
+    toast(message.replace(/^✓\s*/, ""), { tone: type });
   };
 
 function formatTimeAgo(isoString?: string | null): string {
@@ -220,7 +205,13 @@ function formatTimeAgo(isoString?: string | null): string {
 
   // Unlink/clear an ESP32 reader from a bus
   const handleUnlinkDevice = async (busId: number, deviceId: string) => {
-    if (!confirm(`Are you sure you want to unbind ESP32 reader [${deviceId}] from this bus?`)) {
+    const ok = await confirmDialog({
+      title: `Unlink reader ${deviceId}?`,
+      message: "The bus will stop reporting card taps until you pair a reader again.",
+      confirmLabel: "Unlink reader",
+      destructive: true,
+    });
+    if (!ok) {
       return;
     }
 
@@ -349,562 +340,303 @@ function formatTimeAgo(isoString?: string | null): string {
   );
   const activeBusNumber = activeMappedBus?.busNumber || hardwareStatus?.busNumber;
 
-  return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-sm font-bold text-white transition-all transform animate-in fade-in slide-in-from-bottom-5 ${
-            toast.type === "success"
-              ? "bg-emerald-600"
-              : toast.type === "error"
-              ? "bg-rose-600"
-              : "bg-gray-800"
-          }`}
-        >
-          {toast.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-          ) : toast.type === "error" ? (
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-          ) : (
-            <Zap className="w-4 h-4 flex-shrink-0" />
-          )}
-          <span>{toast.message}</span>
-        </div>
-      )}
+  const statusTitle = isHardwareActive
+    ? isCurrentlyMapped
+      ? `Live: Bus ${activeBusNumber}`
+      : "Reader online (not assigned)"
+    : isCurrentlyMapped
+    ? `Offline: Bus ${activeBusNumber}`
+    : "Reader offline";
+  const statusSub = hardwareStatus?.deviceId
+    ? `${hardwareStatus.deviceId} · ${isHardwareActive ? "active now" : `last seen ${formatTimeAgo(hardwareStatus.lastSeen)}`}`
+    : "Waiting for a signal…";
 
-      {/* Primary Mode Switcher: RFID Cards vs ESP32 Readers */}
-      <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-fit">
+  const showUnmapped = activeTab === "ALL" || activeTab === "DETECTED";
+  const showAssigned = activeTab === "ALL" || activeTab === "ASSIGNED";
+  const nothing = filteredUnmapped.length === 0 && filteredAssigned.length === 0;
+  const detectedTime = (device: DetectedESP32) =>
+    mounted && device.detectedAt ? new Date(device.detectedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--";
+  const busRow = (bus: Bus) => {
+    const isReportingLive =
+      isHardwareActive &&
+      (hardwareStatus?.busId === bus.id ||
+        Boolean(hardwareStatus?.deviceId && bus.rfidDeviceId && hardwareStatus.deviceId.toLowerCase().trim() === bus.rfidDeviceId.toLowerCase().trim()));
+    const assignedRoute = routes.find((r) => r.id === bus.currentRouteId);
+    const status = isReportingLive ? (
+      <Badge tone="green" dot>
+        Live
+      </Badge>
+    ) : (
+      <span className="inline-flex flex-col gap-0.5">
+        <Badge>Offline / standby</Badge>
+        {hardwareStatus?.busId === bus.id && hardwareStatus?.lastSeen && (
+          <span className="text-xs text-muted-foreground">Last seen {formatTimeAgo(hardwareStatus.lastSeen)}</span>
+        )}
+      </span>
+    );
+    return { status, assignedRoute };
+  };
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto">
+      <nav aria-label="Hardware desk" className="flex gap-2">
         <Link
           href="/transport-admin/rfid"
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-all"
+          className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-card border border-border text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Radio className="w-4 h-4" />
-          <span>RFID Smart Cards</span>
+          <Radio aria-hidden className="w-4 h-4" />
+          RFID cards
         </Link>
-        <div className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black bg-white dark:bg-gray-900 text-brand-600 dark:text-brand-400 shadow-sm transition-all">
-          <Cpu className="w-4 h-4" />
-          <span>ESP32 Bus Readers</span>
-          {validUnmappedDevices.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-black animate-pulse">
-              {validUnmappedDevices.length} New
-            </span>
-          )}
-        </div>
-      </div>
+        <span aria-current="page" className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium">
+          <Cpu aria-hidden className="w-4 h-4" />
+          ESP32 readers
+          {validUnmappedDevices.length > 0 && <span className="px-1.5 rounded-full bg-white/20 text-xs tabular-nums">{validUnmappedDevices.length} new</span>}
+        </span>
+      </nav>
 
-      {/* Clean Modern Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-brand-600 text-white shadow-md shadow-brand-500/20">
-              <Cpu className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                ESP32 IoT Bus Readers
-              </h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                New signals from ESP32 microcontrollers appear at the top. Assign readers to buses with 1 click.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Live Hardware Status & Manual Add */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5 bg-gray-50 dark:bg-gray-800 px-3.5 py-2 rounded-2xl border border-gray-200 dark:border-gray-700">
-            <span className="relative flex h-2.5 w-2.5 shrink-0">
-              {isHardwareActive && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              )}
-              <span
-                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  isHardwareActive ? "bg-emerald-500" : "bg-gray-400"
-                }`}
-              ></span>
-            </span>
-            <div className="flex flex-col">
-              <span className="text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                {isHardwareActive
-                  ? (isCurrentlyMapped
-                      ? `Live: Bus ${activeBusNumber}`
-                      : "ESP32 Active (Unassigned)")
-                  : (isCurrentlyMapped
-                      ? `Offline: Bus ${activeBusNumber}`
-                      : "ESP32 Standby (Offline)")}
+      <PageHeader
+        title="ESP32 bus readers"
+        description="New readers appear at the top. Assign each reader to a bus."
+        actions={
+          <>
+            <div className="flex items-center gap-2 min-h-11 px-3 py-1.5 rounded-xl border border-border bg-card min-w-0">
+              <Badge tone={isHardwareActive ? "green" : "neutral"} dot={isHardwareActive}>
+                {isHardwareActive ? "Online" : "Offline"}
+              </Badge>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-foreground truncate">{statusTitle}</span>
+                <span className="block text-xs text-muted-foreground font-mono truncate">{statusSub}</span>
               </span>
-              <span className="text-xs text-gray-400 font-mono">
-                {hardwareStatus?.deviceId
-                  ? `ID: ${hardwareStatus.deviceId} • ${isHardwareActive ? "Active now" : `Last seen ${formatTimeAgo(hardwareStatus.lastSeen)}`}`
-                  : "Waiting for signal..."}
-              </span>
-            </div>
-            {hardwareStatus && (
-              <button
-                onClick={async () => {
-                  await fetch("/api/telematics/rfid/latest-tap?clearStatus=true", { method: "DELETE" });
-                  setHardwareStatus(null);
-                  showToast("info", "Heartbeat cache cleared.");
-                }}
-                className="ml-1 p-1 text-gray-400 hover:text-rose-500 rounded-lg transition-colors"
-                title="Reset/Clear heartbeat status"
-              >
-                <Power className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          <button
-            onClick={() => setManualModalOpen(true)}
-            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-xs font-bold shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Enter MAC/ID</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Table Card */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-        {/* Toolbar: Search + Filter Tabs */}
-        <div className="p-4 sm:p-5 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {/* Tabs */}
-          <div className="flex items-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-2xl w-fit">
-            <button
-              onClick={() => setActiveTab("ALL")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === "ALL"
-                  ? "bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              All Readers ({validUnmappedDevices.length + assignedBusesList.length})
-            </button>
-            <button
-              onClick={() => setActiveTab("DETECTED")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === "DETECTED"
-                  ? "bg-white dark:bg-gray-900 text-amber-600 dark:text-amber-400 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-              <span>New Devices ({validUnmappedDevices.length})</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("ASSIGNED")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === "ASSIGNED"
-                  ? "bg-white dark:bg-gray-900 text-emerald-600 dark:text-emerald-400 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              Paired Buses ({assignedBusesList.length})
-            </button>
-          </div>
-
-          {/* Search Box */}
-          <div className="relative max-w-xs w-full">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="Search MAC, bus number, reg..."
-              className="w-full text-xs pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
-            />
-          </div>
-        </div>
-
-        {/* Table View */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-gray-50/70 dark:bg-gray-800/50 text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
-                <th className="p-3.5">ESP32 Device ID / MAC</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5">Assigned Bus</th>
-                <th className="p-3.5">Registration No</th>
-                <th className="p-3.5">Capacity & Model</th>
-                <th className="p-3.5">Current Route</th>
-                <th className="p-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {/* 1. NEW UNMAPPED ESP32 DEVICES (Always Top) */}
-              {(activeTab === "ALL" || activeTab === "DETECTED") &&
-                filteredUnmapped.map((device) => (
-                  <tr
-                    key={device.deviceId}
-                    className="bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors"
-                  >
-                    {/* Device ID / MAC with energetic pulse */}
-                    <td className="p-3.5">
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100 font-mono font-black text-xs">
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                        </span>
-                        <span>{device.deviceId}</span>
-                      </div>
-                    </td>
-
-                    {/* Status */}
-                    <td className="p-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 text-xs font-black uppercase tracking-wider">
-                        New ESP32 • Pending
-                      </span>
-                      <div className="text-xs text-gray-400 mt-0.5 font-medium">
-                        <span suppressHydrationWarning>
-                          {mounted && device.detectedAt
-                            ? new Date(device.detectedAt).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                                second: "2-digit",
-                              })
-                            : "--:--:--"}
-                        </span>
-                        {device.lastCardUid && (
-                          <span className="ml-1 text-xs text-gray-400 font-mono">
-                            (Card: {device.lastCardUid})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Bus Placeholder */}
-                    <td className="p-3.5 text-gray-400 italic font-medium">
-                      Not assigned yet
-                    </td>
-                    <td className="p-3.5 text-gray-400">—</td>
-                    <td className="p-3.5 text-gray-400">—</td>
-                    <td className="p-3.5 text-gray-400">—</td>
-
-                    {/* Actions: Assign Bus or Delete */}
-                    <td className="p-3.5 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleOpenAssignModal(device.deviceId)}
-                          className="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
-                        >
-                          <BusIcon className="w-3.5 h-3.5" />
-                          <span>Assign Bus</span>
-                        </button>
-                        <button
-                          onClick={() => handleDeleteUnmappedDevice(device.deviceId)}
-                          className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                          title="Dismiss / Delete detected device"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-              {/* 2. ASSIGNED PAIRED BUSES */}
-              {(activeTab === "ALL" || activeTab === "ASSIGNED") &&
-                filteredAssigned.map((bus) => {
-                  const isReportingLive =
-                    isHardwareActive &&
-                    (hardwareStatus?.busId === bus.id ||
-                      Boolean(
-                        hardwareStatus?.deviceId &&
-                          bus.rfidDeviceId &&
-                          hardwareStatus.deviceId.toLowerCase().trim() === bus.rfidDeviceId.toLowerCase().trim()
-                      ));
-                  const assignedRoute = routes.find((r) => r.id === bus.currentRouteId);
-
-                  return (
-                    <tr
-                      key={bus.id}
-                      className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors"
-                    >
-                      {/* Paired Device ID */}
-                      <td className="p-3.5">
-                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-900/40 border border-brand-200 dark:border-brand-800 text-brand-900 dark:text-brand-100 font-mono font-black text-xs">
-                          <Cpu className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-                          <span>{bus.rfidDeviceId}</span>
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td className="p-3.5">
-                        {isReportingLive ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-xs font-black uppercase tracking-wider inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            Live Active
-                          </span>
-                        ) : (
-                          <div className="flex flex-col">
-                            <span className="px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 w-fit">
-                              <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
-                              Offline / Standby
-                            </span>
-                            {hardwareStatus?.busId === bus.id && hardwareStatus?.lastSeen && (
-                              <span className="text-xs text-gray-400 mt-0.5 font-medium">
-                                Last seen {formatTimeAgo(hardwareStatus.lastSeen)}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Assigned Bus Details */}
-                      <td className="p-3.5">
-                        <div className="font-black text-gray-900 dark:text-white text-xs">
-                          Bus {bus.busNumber}
-                        </div>
-                        <div className="text-xs text-gray-400">
-                          {bus.model || "Standard Bus"}
-                        </div>
-                      </td>
-
-                      {/* Registration */}
-                      <td className="p-3.5 font-mono text-xs font-bold text-gray-700 dark:text-gray-300">
-                        {bus.registrationNo || "—"}
-                      </td>
-
-                      {/* Capacity & Model */}
-                      <td className="p-3.5 text-xs text-gray-600 dark:text-gray-400">
-                        {bus.capacity} Seats ({bus.seatLayout || "2x2"})
-                      </td>
-
-                      {/* Route */}
-                      <td className="p-3.5 text-xs text-gray-600 dark:text-gray-400">
-                        {assignedRoute?.name || "Unassigned Corridor"}
-                      </td>
-
-                      {/* Actions: Reassign / Unlink */}
-                      <td className="p-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() =>
-                              handleOpenAssignModal(bus.rfidDeviceId!, bus.id)
-                            }
-                            className="px-3 py-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-bold transition-all"
-                          >
-                            Reassign
-                          </button>
-                          <button
-                            onClick={() =>
-                              handleUnlinkDevice(bus.id, bus.rfidDeviceId!)
-                            }
-                            className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                            title="Unlink reader from bus"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-
-              {/* Empty State */}
-              {filteredUnmapped.length === 0 && filteredAssigned.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="p-12 text-center text-gray-400">
-                    <Cpu className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                    <p className="text-sm font-bold">No ESP32 readers found</p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Power on an ESP32 hardware unit or click &quot;Enter MAC/ID&quot; to pair manually.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ── MODAL: ASSIGN ESP32 READER TO BUS ASSET ──────────────────────────── */}
-      {assignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
-                  <BusIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-sm text-gray-900 dark:text-white">
-                    Assign ESP32 Reader to Bus
-                  </h3>
-                  <p className="text-xs text-gray-400 font-mono">
-                    Hardware MAC/ID: {activeDeviceToAssign}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setAssignModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 rounded-lg p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Search Bus Asset */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                Search Fleet Bus
-              </label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  value={busSearchInput}
-                  onChange={(e) => setBusSearchInput(e.target.value)}
-                  placeholder="Type bus number, registration, model..."
-                  className="w-full text-xs pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 text-gray-900 dark:text-white"
+              {hardwareStatus && (
+                <IconButton
+                  label="Clear heartbeat status"
+                  icon={<Power className="w-4 h-4" />}
+                  onClick={async () => {
+                    await fetch("/api/telematics/rfid/latest-tap?clearStatus=true", { method: "DELETE" });
+                    setHardwareStatus(null);
+                    showToast("info", "Heartbeat status cleared.");
+                  }}
                 />
-              </div>
+              )}
             </div>
+            <Button onClick={() => setManualModalOpen(true)}>
+              <Plus aria-hidden className="w-4 h-4" />
+              Enter MAC / ID
+            </Button>
+          </>
+        }
+      />
 
-            {/* Selectable Bus List */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                Select Target Bus ({filteredBusesForModal.length})
-              </label>
-              <div className="max-h-56 overflow-y-auto space-y-1.5 border border-gray-200 dark:border-gray-800 rounded-2xl p-1.5">
-                {filteredBusesForModal.map((b) => {
-                  const isSelected = selectedBusForAssign?.id === b.id;
-                  const alreadyHasReader =
-                    b.rfidDeviceId && b.rfidDeviceId !== activeDeviceToAssign;
+      <Card className="p-0 sm:p-0 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-border flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <Segmented
+            label="Reader filter"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: "ALL", label: `All (${validUnmappedDevices.length + assignedBusesList.length})` },
+              { value: "DETECTED", label: `New (${validUnmappedDevices.length})` },
+              { value: "ASSIGNED", label: `Paired (${assignedBusesList.length})` },
+            ]}
+          />
+          <Field label="Search readers" className="w-full md:max-w-xs">
+            <div className="relative">
+              <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input type="search" autoComplete="off" value={filterQuery} onChange={(e) => setFilterQuery(e.target.value)} placeholder="MAC, bus number, registration" className="pl-9" />
+            </div>
+          </Field>
+        </div>
 
-                  return (
-                    <div
-                      key={b.id}
-                      onClick={() => setSelectedBusForAssign(b)}
-                      className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-                        isSelected
-                          ? "bg-brand-50 dark:bg-brand-900/30 border-brand-500 shadow-sm"
-                          : "bg-white dark:bg-gray-800/60 border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`p-2 rounded-xl ${
-                            isSelected
-                              ? "bg-brand-600 text-white"
-                              : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                          }`}
-                        >
-                          <BusIcon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-black text-xs text-gray-900 dark:text-white">
-                            {b.busNumber}
-                          </div>
-                          <div className="text-xs text-gray-400">
-                            {b.registrationNo} • {b.capacity} Seats ({b.model})
-                          </div>
-                        </div>
+        {nothing ? (
+          <EmptyState
+            icon={<Cpu className="w-6 h-6" />}
+            title="No readers found"
+            action={
+              <Button variant="secondary" onClick={() => setManualModalOpen(true)}>
+                Enter MAC / ID
+              </Button>
+            }
+          >
+            Power on an ESP32 reader, or enter its MAC address to pair it by hand.
+          </EmptyState>
+        ) : (
+          <>
+            <ul className="sm:hidden divide-y divide-border">
+              {showUnmapped &&
+                filteredUnmapped.map((device) => (
+                  <li key={device.deviceId} className="p-4 space-y-3 bg-warning-soft/40">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-sm font-semibold text-foreground break-all">{device.deviceId}</p>
+                        <p className="text-xs text-muted-foreground" suppressHydrationWarning>
+                          {detectedTime(device)}
+                          {device.lastCardUid && <span className="font-mono"> (card {device.lastCardUid})</span>}
+                        </p>
                       </div>
-
-                      <div className="text-right">
-                        {alreadyHasReader ? (
-                          <span className="text-xs text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800">
-                            Replaces [{b.rfidDeviceId}]
-                          </span>
-                        ) : isSelected ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-black text-brand-600 dark:text-brand-400">
-                            <Check className="w-3.5 h-3.5" /> Selected
-                          </span>
-                        ) : (
-                          <span className="text-xs text-gray-400">
-                            Available
-                          </span>
-                        )}
-                      </div>
+                      <Badge tone="amber">New</Badge>
                     </div>
+                    <div className="flex items-center gap-2">
+                      <Button className="flex-1" onClick={() => handleOpenAssignModal(device.deviceId)}>
+                        <BusIcon aria-hidden className="w-4 h-4" />
+                        Assign bus
+                      </Button>
+                      <IconButton
+                        label={`Dismiss ${device.deviceId}`}
+                        icon={<Trash2 className="w-4 h-4" />}
+                        variant="secondary"
+                        className="text-danger"
+                        onClick={() => handleDeleteUnmappedDevice(device.deviceId)}
+                      />
+                    </div>
+                  </li>
+                ))}
+              {showAssigned &&
+                filteredAssigned.map((bus) => {
+                  const { status, assignedRoute } = busRow(bus);
+                  return (
+                    <li key={bus.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground">Bus {bus.busNumber}</p>
+                          <p className="text-xs font-mono text-muted-foreground break-all">{bus.rfidDeviceId}</p>
+                        </div>
+                        {status}
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                        <dt className="text-muted-foreground">Registration</dt>
+                        <dd className="text-foreground font-mono truncate">{bus.registrationNo || "—"}</dd>
+                        <dt className="text-muted-foreground">Seats</dt>
+                        <dd className="text-foreground">
+                          {bus.capacity}
+                          {bus.seatLayout ? ` (${bus.seatLayout})` : ""}
+                        </dd>
+                        <dt className="text-muted-foreground">Route</dt>
+                        <dd className="text-foreground truncate">{assignedRoute?.name || "Not set"}</dd>
+                      </dl>
+                      <div className="flex items-center gap-2">
+                        <Button variant="secondary" className="flex-1" onClick={() => handleOpenAssignModal(bus.rfidDeviceId!, bus.id)}>
+                          Reassign
+                        </Button>
+                        <IconButton
+                          label={`Unlink reader from bus ${bus.busNumber}`}
+                          icon={<Trash2 className="w-4 h-4" />}
+                          variant="secondary"
+                          className="text-danger"
+                          onClick={() => handleUnlinkDevice(bus.id, bus.rfidDeviceId!)}
+                        />
+                      </div>
+                    </li>
                   );
                 })}
+            </ul>
 
-                {filteredBusesForModal.length === 0 && (
-                  <div className="p-4 text-center text-xs text-gray-400">
-                    No matching bus assets found.
-                  </div>
-                )}
-              </div>
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-subtle text-xs text-muted-foreground border-b border-border">
+                  <tr>
+                    <th scope="col" className="p-3 font-medium">Device ID / MAC</th>
+                    <th scope="col" className="p-3 font-medium">Status</th>
+                    <th scope="col" className="p-3 font-medium">Bus</th>
+                    <th scope="col" className="p-3 font-medium">Registration</th>
+                    <th scope="col" className="p-3 font-medium">Seats</th>
+                    <th scope="col" className="p-3 font-medium">Route</th>
+                    <th scope="col" className="p-3 font-medium text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {showUnmapped &&
+                    filteredUnmapped.map((device) => (
+                      <tr key={device.deviceId} className="bg-warning-soft/40">
+                        <td className="p-3 font-mono font-semibold">{device.deviceId}</td>
+                        <td className="p-3">
+                          <Badge tone="amber">New</Badge>
+                          <div className="text-xs text-muted-foreground mt-1" suppressHydrationWarning>
+                            {detectedTime(device)}
+                            {device.lastCardUid && <span className="font-mono"> (card {device.lastCardUid})</span>}
+                          </div>
+                        </td>
+                        <td className="p-3 text-muted-foreground">Not assigned yet</td>
+                        <td className="p-3 text-muted-foreground">—</td>
+                        <td className="p-3 text-muted-foreground">—</td>
+                        <td className="p-3 text-muted-foreground">—</td>
+                        <td className="p-3">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button size="sm" onClick={() => handleOpenAssignModal(device.deviceId)}>
+                              <BusIcon aria-hidden className="w-4 h-4" />
+                              Assign bus
+                            </Button>
+                            <IconButton
+                              size="sm"
+                              label={`Dismiss ${device.deviceId}`}
+                              icon={<Trash2 className="w-4 h-4" />}
+                              className="text-danger hover:bg-danger-soft"
+                              onClick={() => handleDeleteUnmappedDevice(device.deviceId)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  {showAssigned &&
+                    filteredAssigned.map((bus) => {
+                      const { status, assignedRoute } = busRow(bus);
+                      return (
+                        <tr key={bus.id} className="hover:bg-subtle/60 transition-colors">
+                          <td className="p-3 font-mono font-semibold">{bus.rfidDeviceId}</td>
+                          <td className="p-3">{status}</td>
+                          <td className="p-3">
+                            <div className="font-semibold">Bus {bus.busNumber}</div>
+                            <div className="text-xs text-muted-foreground">{bus.model || "Model not set"}</div>
+                          </td>
+                          <td className="p-3 font-mono">{bus.registrationNo || "—"}</td>
+                          <td className="p-3 text-muted-foreground">
+                            {bus.capacity}
+                            {bus.seatLayout ? ` (${bus.seatLayout})` : ""}
+                          </td>
+                          <td className="p-3 text-muted-foreground">{assignedRoute?.name || "Not set"}</td>
+                          <td className="p-3">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button size="sm" variant="secondary" onClick={() => handleOpenAssignModal(bus.rfidDeviceId!, bus.id)}>
+                                Reassign
+                              </Button>
+                              <IconButton
+                                size="sm"
+                                label={`Unlink reader from bus ${bus.busNumber}`}
+                                icon={<Trash2 className="w-4 h-4" />}
+                                className="text-danger hover:bg-danger-soft"
+                                onClick={() => handleUnlinkDevice(bus.id, bus.rfidDeviceId!)}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
             </div>
+          </>
+        )}
+      </Card>
 
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-              <button
-                type="button"
-                onClick={() => setAssignModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmAssign}
-                disabled={isSubmitting || !selectedBusForAssign}
-                className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Check className="w-3.5 h-3.5" />
-                )}
-                <span>Confirm & Assign to Bus</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ESP32AssignSheet
+        open={assignModalOpen}
+        deviceId={activeDeviceToAssign}
+        buses={filteredBusesForModal}
+        selected={selectedBusForAssign}
+        onSelect={setSelectedBusForAssign}
+        search={busSearchInput}
+        setSearch={setBusSearchInput}
+        isSubmitting={isSubmitting}
+        onConfirm={handleConfirmAssign}
+        onClose={() => setAssignModalOpen(false)}
+      />
 
-      {/* ── MODAL: MANUALLY ENTER ESP32 MAC / DEVICE ID ──────────────────────── */}
-      {manualModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-              <h3 className="font-black text-sm text-gray-900 dark:text-white">
-                Enter ESP32 Hardware ID
-              </h3>
-              <button
-                onClick={() => setManualModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                MAC Address or Hardware Device ID
-              </label>
-              <input
-                type="text"
-                value={manualDeviceInput}
-                onChange={(e) => setManualDeviceInput(e.target.value)}
-                placeholder="e.g. 24:6F:28:AB:12:CD or ESP32-GATE-01"
-                className="w-full text-sm font-mono font-bold tracking-wider px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setManualModalOpen(false)}
-                className="px-3.5 py-2 text-xs font-bold text-gray-500"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmManualDevice}
-                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Next: Select Bus</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ESP32ManualSheet
+        open={manualModalOpen}
+        value={manualDeviceInput}
+        setValue={setManualDeviceInput}
+        onNext={handleConfirmManualDevice}
+        onClose={() => setManualModalOpen(false)}
+      />
     </div>
   );
 }

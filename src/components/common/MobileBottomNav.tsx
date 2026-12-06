@@ -11,7 +11,6 @@ import {
   QrCode,
   MessageSquare,
   MoreHorizontal,
-  X,
   Home,
   Building2,
   Radio,
@@ -34,6 +33,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { useAttendancePolicy } from "@/lib/attendance";
+import { Sheet, cn } from "@/components/ui";
 
 export interface MobileBottomNavItem {
   id?: string;
@@ -59,7 +59,7 @@ export interface MobileBottomNavProps {
  * Adheres to modern mobile web navigation standards:
  * 1. Single source of truth for mobile bottom navigation across all portals.
  * 2. Role-aware default destinations with first-class Chat integration.
- * 3. 6-item maximum thumb-zone dock with 3-dot "More" bottom sheet overflow.
+ * 3. 5-slot maximum thumb-zone dock; with more items, 4 are shown plus a "More" sheet.
  * 4. Reactive store synchronization and active pathname tracking.
  */
 export function MobileBottomNav({
@@ -486,10 +486,11 @@ export function MobileBottomNav({
 
   const rawItems = (navItems && navItems.length > 0) ? navItems : getRoleNavItems();
 
-  // Modern navigation standard: Maximum 6 slots directly in dock, 7th is 3-dot "More"
-  const isOverflowing = rawItems.length > 6;
-  const itemsToRender = isOverflowing ? rawItems.slice(0, 6) : rawItems;
-  const overflowItems = isOverflowing ? rawItems.slice(6) : [];
+  // design.md (Hick's law): at most 5 slots in the dock. With more than 5 items, 4 are shown and the 5th slot is "More".
+  const MAX_SLOTS = 5;
+  const isOverflowing = rawItems.length > MAX_SLOTS;
+  const itemsToRender = isOverflowing ? rawItems.slice(0, MAX_SLOTS - 1) : rawItems;
+  const overflowItems = isOverflowing ? rawItems.slice(MAX_SLOTS - 1) : [];
 
   const isItemActive = (item: MobileBottomNavItem) => {
     if (item.active !== undefined) return item.active;
@@ -499,200 +500,144 @@ export function MobileBottomNav({
     }
     return pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href) && item.href !== "/portal");
   };
+  const overflowActive = overflowItems.some(isItemActive);
+
+  const slotClass = cn(
+    "group flex-1 min-w-0 h-16 flex flex-col items-center justify-center gap-1 px-0.5 rounded-xl transition-colors",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+  );
+
+  /** Icon inside a pill: filled when active (shape + colour, not colour alone), plus a bolder label. */
+  const slotContent = ({ icon: Icon, label, active, badge }: { icon: any; label: string; active: boolean; badge?: number | string }) => (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          "relative inline-flex items-center justify-center w-14 h-8 rounded-full transition-colors",
+          active ? "bg-brand-100 dark:bg-brand-900/70 text-primary" : "text-muted-foreground group-hover:bg-subtle group-hover:text-foreground"
+        )}
+      >
+        <Icon className="w-5 h-5" />
+        {Boolean(badge) && (
+          <span className="absolute -top-1 right-1.5 min-w-5 h-5 px-1 rounded-full bg-danger text-white dark:text-black text-xs font-bold leading-5 text-center tabular-nums">
+            {typeof badge === "number" && badge > 9 ? "9+" : badge}
+          </span>
+        )}
+      </span>
+      <span className={cn("text-xs truncate max-w-full", active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}>
+        {label}
+      </span>
+      {Boolean(badge) && <span className="sr-only">, {badge} unread</span>}
+    </>
+  );
 
   return (
     <>
       <nav
-        aria-label="CampusFleet Mobile Navigation"
-        className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] inset-x-2.5 sm:inset-x-3 z-30 pointer-events-none select-none"
+        aria-label="Main"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card/85 backdrop-blur-md border-t border-border pb-[env(safe-area-inset-bottom)] select-none"
       >
-        <div className="max-w-md mx-auto pointer-events-auto">
-          <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-2xl border border-white/60 dark:border-gray-800/80 rounded-2xl sm:rounded-3xl p-1 shadow-[0_10px_35px_rgba(0,0,0,0.14)] dark:shadow-[0_10px_35px_rgba(0,0,0,0.6)]">
-            <div className="flex items-center justify-between gap-0.5">
-              {itemsToRender.map((item, idx) => {
-                const Icon = item.icon;
-                const isActive = isItemActive(item);
+        <ul className="max-w-md mx-auto flex items-stretch gap-1 px-1">
+          {itemsToRender.map((item, idx) => {
+            const isActive = isItemActive(item);
 
-                if (!isPaymentApproved && item.href === "/portal/payments") {
-                  return (
-                    <Link
-                      key={item.href || idx}
-                      href={item.href}
-                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl sm:rounded-2xl bg-brand-600 text-white font-black text-xs shadow-md shadow-brand-500/25 active:scale-[0.98] transition-transform"
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span>Activate Transit Pass & Pay Fees →</span>
-                    </Link>
-                  );
-                }
-
-                const innerContent = (
-                  <>
-                    <div className="relative">
-                      <Icon
-                        className={`w-4.5 h-4.5 transition-transform duration-200 stroke-[1.8] ${
-                          isActive
-                            ? item.highlight
-                              ? "text-white scale-105"
-                              : "text-brand-600 dark:text-brand-400 scale-105"
-                            : "group-hover:scale-105"
-                        }`}
-                      />
-                      {/* Live ping indicator for highlighted primary action */}
-                      {item.highlight && !isActive && (
-                        <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-500" />
-                        </span>
-                      )}
-                      {/* Unread message count badge */}
-                      {Boolean(item.badge) && (
-                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                          <span className="animate-pulse absolute inline-flex h-full w-full rounded-full bg-brand-600 opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-600 border border-white dark:border-gray-900" />
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className={`text-xs sm:text-xs tracking-tight mt-0.5 truncate max-w-full font-medium ${
-                        isActive
-                          ? item.highlight
-                            ? "text-white font-bold"
-                            : "text-brand-600 dark:text-brand-400 font-black"
-                          : ""
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </>
-                );
-
-                const classNameStr = `flex-1 min-w-0 min-h-[42px] sm:min-h-[44px] relative flex flex-col items-center justify-center py-1 sm:py-1.5 px-0.5 rounded-xl sm:rounded-2xl transition-all duration-200 group active:scale-95 ${
-                  isActive
-                    ? item.highlight
-                      ? "bg-brand-600 text-white shadow-md shadow-brand-600/30 -translate-y-0.5"
-                      : "bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold"
-                    : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`;
-
-                if (item.onClick) {
-                  return (
-                    <button key={item.id || idx} type="button" onClick={item.onClick} className={classNameStr}>
-                      {innerContent}
-                    </button>
-                  );
-                }
-
-                return (
+            if (!isPaymentApproved && item.href === "/portal/payments") {
+              const Icon = item.icon;
+              return (
+                <li key={item.href || idx} className="flex-[2] min-w-0 flex items-center py-2">
                   <Link
-                    key={item.id || item.href || idx}
-                    href={item.href || "#"}
-                    className={classNameStr}
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className="w-full h-12 inline-flex items-center justify-center gap-2 px-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
-                    {innerContent}
+                    <Icon aria-hidden className="w-5 h-5 shrink-0" />
+                    <span className="truncate">Activate pass and pay fees</span>
                   </Link>
-                );
-              })}
+                </li>
+              );
+            }
 
-              {/* 7th item: 3-dot "More" button when role has overflow links */}
-              {isOverflowing && (
-                <button
-                  type="button"
-                  onClick={() => setIsMoreOpen(true)}
-                  className={`flex-1 min-w-0 min-h-[42px] sm:min-h-[44px] relative flex flex-col items-center justify-center py-1 sm:py-1.5 px-0.5 rounded-xl sm:rounded-2xl transition-all duration-200 group active:scale-95 ${
-                    isMoreOpen
-                      ? "bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold"
-                      : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                  }`}
-                  aria-label="More options"
-                >
-                  <MoreHorizontal className="w-4.5 h-4.5 transition-transform duration-200 group-hover:scale-105 stroke-[1.8]" />
-                  <span className="text-xs sm:text-xs tracking-tight mt-0.5 truncate max-w-full font-medium">
-                    More
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </nav>
+            const content = slotContent({ icon: item.icon, label: item.label, active: isActive, badge: item.badge });
 
-      {/* Overflow Bottom Sheet Drawer */}
-      {isMoreOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-          <div
-            className="fixed inset-0"
-            onClick={() => setIsMoreOpen(false)}
-          />
+            return (
+              <li key={item.id || item.href || idx} className="flex-1 min-w-0 flex">
+                {item.onClick ? (
+                  <button type="button" onClick={item.onClick} aria-current={isActive ? "page" : undefined} className={slotClass}>
+                    {content}
+                  </button>
+                ) : (
+                  <Link href={item.href || "#"} aria-current={isActive ? "page" : undefined} className={slotClass}>
+                    {content}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
 
-          <div className="relative z-10 w-full max-w-md mx-auto bg-white dark:bg-gray-900 rounded-t-[28px] border-t border-gray-200/80 dark:border-gray-800 shadow-2xl pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-3 px-4 animate-in slide-in-from-bottom duration-200 max-h-[85dvh] overflow-y-auto">
-            <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-700 mx-auto mb-3" />
-
-            <div className="flex items-center justify-between px-2 pb-3 border-b border-gray-100 dark:border-gray-800">
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-black text-gray-900 dark:text-white tracking-tight">
-                  Campus<span className="text-brand-600 dark:text-brand-400">Fleet</span>
-                </span>
-                <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                  More Options
-                </span>
-              </div>
+          {isOverflowing && (
+            <li className="flex-1 min-w-0 flex">
               <button
                 type="button"
-                onClick={() => setIsMoreOpen(false)}
-                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-pointer"
-                aria-label="Close"
+                onClick={() => setIsMoreOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={isMoreOpen}
+                className={slotClass}
               >
-                <X className="w-4 h-4" />
+                {slotContent({ icon: MoreHorizontal, label: "More", active: isMoreOpen || overflowActive })}
               </button>
-            </div>
+            </li>
+          )}
+        </ul>
+      </nav>
 
-            <div className="pt-1.5 divide-y divide-gray-50 dark:divide-gray-850">
-              {overflowItems.map((item, idx) => {
-                const Icon = item.icon;
-
-                if (item.onClick) {
-                  return (
-                    <button
-                      key={item.id || idx}
-                      type="button"
-                      onClick={() => {
-                        setIsMoreOpen(false);
-                        item.onClick!();
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-100/80 dark:hover:bg-gray-800/60 transition-colors text-left group cursor-pointer"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover:bg-brand-50 dark:group-hover:bg-brand-950/40 transition-colors shrink-0">
-                        <Icon className="w-4.5 h-4.5 text-gray-700 dark:text-gray-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 stroke-[1.8]" />
-                      </div>
-                      <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 group-hover:text-gray-900 dark:group-hover:text-white">
-                        {item.label}
-                      </span>
-                    </button>
-                  );
-                }
-
-                return (
-                  <Link
-                    key={item.id || item.href || idx}
-                    href={item.href || "#"}
-                    onClick={() => setIsMoreOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-100/80 dark:hover:bg-gray-800/60 transition-colors text-left group cursor-pointer"
+      <Sheet open={isMoreOpen} onClose={() => setIsMoreOpen(false)} title="More">
+        <ul className="-mx-2 space-y-1">
+          {overflowItems.map((item, idx) => {
+            const Icon = item.icon;
+            const active = isItemActive(item);
+            const rowClass = cn(
+              "w-full flex items-center gap-3 min-h-12 px-3 rounded-xl text-left text-sm transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active ? "bg-brand-50 dark:bg-brand-950/60 text-primary font-semibold" : "text-foreground font-medium hover:bg-subtle"
+            );
+            const inner = (
+              <>
+                <span aria-hidden className={cn("w-9 h-9 rounded-xl flex items-center justify-center shrink-0", active ? "bg-brand-100 dark:bg-brand-900/70" : "bg-subtle")}>
+                  <Icon className={cn("w-5 h-5", active ? "text-primary" : "text-muted-foreground")} />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {Boolean(item.badge) && (
+                  <span className="min-w-5 h-5 px-1 rounded-full bg-danger text-white dark:text-black text-xs font-bold leading-5 text-center tabular-nums">
+                    {item.badge}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
+              </>
+            );
+            return (
+              <li key={item.id || item.href || idx}>
+                {item.onClick ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      item.onClick!();
+                    }}
+                    aria-current={active ? "page" : undefined}
+                    className={rowClass}
                   >
-                    <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover:bg-brand-50 dark:group-hover:bg-brand-950/40 transition-colors shrink-0">
-                      <Icon className="w-4.5 h-4.5 text-gray-700 dark:text-gray-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 stroke-[1.8]" />
-                    </div>
-                    <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 group-hover:text-gray-900 dark:group-hover:text-white">
-                      {item.label}
-                    </span>
+                    {inner}
+                  </button>
+                ) : (
+                  <Link href={item.href || "#"} onClick={() => setIsMoreOpen(false)} aria-current={active ? "page" : undefined} className={rowClass}>
+                    {inner}
                   </Link>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Sheet>
     </>
   );
 }
-

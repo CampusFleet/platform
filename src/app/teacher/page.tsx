@@ -130,9 +130,9 @@ export default async function TeacherRootPage() {
   const classesOverview: TeacherClassOverview[] = allocatedClasses.map((c) => ({
     id: c.id,
     name: c.name,
-    course: c.course || "B.Tech CSE",
-    semester: c.semester || "Semester",
-    section: c.section || "A",
+    course: c.course || "",
+    semester: c.semester || "",
+    section: c.section || "",
     studentCount: studentMap[c.id]?.total || 0,
     activeCommuters: studentMap[c.id]?.commuters || 0,
     isPrimary: c.isPrimary ?? false,
@@ -150,7 +150,7 @@ export default async function TeacherRootPage() {
     <TeacherHubDashboard
       teacher={{
         id: teacherUserId,
-        name: session.fullName || (session as any).name || "Faculty Member",
+        name: session.fullName || (session as any).name || "",
         email: session.email,
         role: session.role,
       }}

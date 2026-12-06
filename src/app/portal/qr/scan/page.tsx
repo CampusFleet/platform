@@ -12,7 +12,7 @@ export default function ScanPage() {
   // Policy Guardrail: If door QR self-scanning is inactive under current policy, show standby screen
   if (!rules.isStudentDoorScannerActive) {
     return (
-      <div className="min-h-[100dvh] bg-gray-50 dark:bg-black p-4 flex flex-col justify-center items-center">
+      <div className="min-h-[60dvh] flex flex-col justify-center items-center">
         <PolicyStandbyScreen
           pageTitle="Bus Door QR Scanner"
           pageFeature="Scanning physical bus door QR codes with your phone camera"
@@ -25,12 +25,14 @@ export default function ScanPage() {
   }
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black flex flex-col animate-in fade-in zoom-in-95">
-      <Link 
+    <div className="fixed inset-0 z-[100] bg-black flex flex-col animate-in fade-in duration-200">
+      <h1 className="sr-only">Scan the bus QR</h1>
+      <Link
         href="/portal/qr"
-        className="absolute top-6 left-6 z-[110] p-3.5 bg-white/10 hover:bg-white/20 rounded-full text-white backdrop-blur-xl border border-white/10 shadow-xl transition-colors cursor-pointer"
+        aria-label="Close scanner"
+        className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-[110] w-11 h-11 inline-flex items-center justify-center rounded-full bg-black/60 text-white border border-white/20 hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
-        <ArrowLeft className="w-6 h-6" />
+        <ArrowLeft aria-hidden className="w-6 h-6" />
       </Link>
       <StudentSelfScanner fullScreenMode={true} onSuccess={() => { window.location.href = '/portal'; }} />
     </div>

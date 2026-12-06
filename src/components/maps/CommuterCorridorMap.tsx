@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
-import Link from "next/link";
 import {
   Crosshair,
   Footprints,
@@ -12,13 +11,14 @@ import {
   ZoomOut,
   Radio,
   ArrowRight,
-  ExternalLink,
+  Clock,
   BusFront,
   Navigation,
   X,
 } from "lucide-react";
 import { Stop, Route } from "@/lib/types";
 import { CommuterCorridorController } from "@/lib/maps/CommuterCorridorController";
+import { Button, buttonClasses, cn, IconButton, LinkButton } from "@/components/ui";
 
 export interface CommuterCorridorMapHandle {
   recenterOnBus: () => void;
@@ -336,8 +336,8 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
     controllerRef.current?.fitCorridorBounds();
   }, []);
 
-  const effectiveWalkDist = walkingDistanceMeters ?? 390;
-  const effectiveWalkMins = walkingTimeMins ?? Math.max(1, Math.round(effectiveWalkDist / 80));
+  const hasWalkDistance = walkingDistanceMeters !== undefined && walkingDistanceMeters !== null;
+  const walkMins = walkingTimeMins ?? (hasWalkDistance ? Math.max(1, Math.round((walkingDistanceMeters as number) / 80)) : undefined);
 
   // External Google Maps Walking Directions URL
   const directionsUrl =
@@ -345,302 +345,128 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
       ? `https://www.google.com/maps/dir/?api=1&origin=${homeCoords.latitude},${homeCoords.longitude}&destination=${assignedStop.latitude},${assignedStop.longitude}&travelmode=walking`
       : null;
 
+  const controlsTop = isFullscreen ? "top-[4.75rem]" : "top-3";
+
   return (
     <div
       className={
         isFullscreen
-          ? "fixed inset-0 z-[9999] w-screen h-screen bg-zinc-950 flex flex-col select-none animate-in fade-in duration-200"
-          : `relative w-full rounded-2xl overflow-hidden border border-zinc-200/90 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 shadow-sm select-none ${className}`
+          ? // z-[45]: above the app header (z-40), below sheets and toasts.
+            "fixed inset-0 z-[45] w-full h-[100dvh] bg-background flex flex-col select-none"
+          : `relative w-full rounded-2xl overflow-hidden border border-border bg-subtle shadow-sm select-none ${className}`
       }
       style={{ height: isFullscreen ? "100dvh" : height }}
     >
       {/* Map DOM Element */}
       <div ref={containerRef} className="w-full h-full z-0" />
 
-      {/* Fullscreen Floating Header */}
+      {/* Fullscreen header */}
       {isFullscreen && (
-        <div className="absolute top-0 inset-x-0 z-20 bg-zinc-900/90 backdrop-blur-md border-b border-white/10 px-4 py-3 flex items-center justify-between shadow-lg">
-          <div className="flex items-center gap-2 text-white">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-            <div>
-              <p className="text-xs font-bold leading-tight">Live Transit Corridor & First-Mile Map</p>
-              <p className="text-[10px] text-zinc-400">
-                {assignedStop?.name ? `Boarding at ${assignedStop.name}` : "Commuter Transit Overview"}
-              </p>
-            </div>
+        <div className="absolute top-0 inset-x-0 z-20 bg-card border-b border-border px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 flex items-center justify-between gap-3 shadow-sm">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-foreground truncate">Route map</h2>
+            <p className="text-xs text-muted-foreground truncate">{assignedStop?.name ? `Boarding at ${assignedStop.name}` : "Your route and stop"}</p>
           </div>
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Done</span>
-          </button>
+          <Button variant="secondary" onClick={toggleFullscreen}>
+            <X aria-hidden className="w-4 h-4" />
+            Done
+          </Button>
         </div>
       )}
 
       {/* ─── Inline Overlays (Hidden when embedded in dedicated FullScreenLiveRadarView) ─── */}
       {!hideInlineControls && (
         <>
-          {/* ─── 1. Top-Left Callouts: Route & Live Status Badges ─── */}
-          <div
-            className={`absolute left-3 z-10 pointer-events-none flex flex-col gap-1.5 max-w-[calc(100%-120px)] sm:max-w-md ${
-              isFullscreen ? "top-16" : "top-3"
-            }`}
-          >
+          {/* Top-left: route, live status, radar shortcut */}
+          <div className={cn("absolute left-3 z-10 flex flex-col items-start gap-2 max-w-[calc(100%-8.5rem)] sm:max-w-md", controlsTop)}>
             {assignedRoute && (
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-900/95 dark:bg-brand-950/95 backdrop-blur-md text-white text-[11px] font-bold shadow-md border border-brand-400/40 w-fit pointer-events-auto">
-                <RouteIcon className="w-3.5 h-3.5 text-brand-300 shrink-0" />
+              <div className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-card border border-border text-xs font-medium text-foreground shadow-sm max-w-full">
+                <RouteIcon aria-hidden className="w-4 h-4 text-primary shrink-0" />
                 <span className="truncate">Route: {assignedRoute.name}</span>
               </div>
             )}
 
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 dark:bg-zinc-900/90 backdrop-blur-md text-white text-xs font-semibold shadow-md border border-white/10 w-fit pointer-events-auto">
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  isTelematicsLive ? "bg-emerald-400 animate-pulse" : "bg-brand-400"
-                }`}
-              />
-              <span className="text-[11px] font-bold">
-                {isTelematicsLive ? "Live GPS Connected" : "Scheduled Dispatch"}
-              </span>
-            </div>
-          </div>
-
-          {/* ─── 2. Top-Right Radar Shortcut (if radarHref provided) ─── */}
-          {radarHref && !isFullscreen && (
-            <div className="absolute top-3 right-14 z-10">
-              <Link
-                href={radarHref}
-                className="px-3 py-1.5 rounded-xl bg-brand-600/95 hover:bg-brand-700 active:scale-95 text-white text-[11px] font-bold backdrop-blur-md shadow-lg border border-white/20 flex items-center gap-1.5 transition-all group cursor-pointer"
-                title="Launch Full-Screen Live Radar"
-              >
-                <Radio className="w-3.5 h-3.5 text-cyan-300 animate-pulse" />
-                <span>Full Radar</span>
-                <ArrowRight className="w-3 h-3 opacity-70 group-hover:translate-x-0.5 transition-transform" />
-              </Link>
-            </div>
-          )}
-
-          {/* ─── 3. Right-Side Map Controls ─── */}
-          <div
-            className={`absolute right-3 z-10 flex flex-col gap-1.5 shadow-md ${
-              isFullscreen ? "top-16" : "top-3"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={handleRecenterLocation}
-              title="Recenter on My Location / Home"
-              className="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-700 flex items-center justify-center transition-transform active:scale-90 shadow-sm cursor-pointer touch-manipulation"
-            >
-              <Crosshair className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleFitWalkView}
-              title="Fit Walking Path in View"
-              className="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-700 flex items-center justify-center transition-transform active:scale-90 shadow-sm cursor-pointer touch-manipulation"
-            >
-              <Footprints className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            </button>
-
-            {busLocation && (
-              <button
-                type="button"
-                onClick={handleFocusBus}
-                title="Focus on Live Bus"
-                className="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-700 flex items-center justify-center transition-transform active:scale-90 shadow-sm cursor-pointer touch-manipulation"
-              >
-                <BusFront className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleFitCorridor}
-              title="View Entire Corridor"
-              className="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-700 flex items-center justify-center transition-transform active:scale-90 shadow-sm cursor-pointer touch-manipulation"
-            >
-              <RouteIcon className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit Fullscreen" : "Expand Fullscreen Map"}
-              className="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-700 flex items-center justify-center transition-transform active:scale-90 shadow-sm cursor-pointer touch-manipulation"
-            >
-              {isFullscreen ? (
-                <Minimize2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <div role="status" className="flex items-center gap-2 h-8 px-3 rounded-full bg-card border border-border text-xs font-medium text-foreground shadow-sm max-w-full">
+              {isTelematicsLive ? (
+                <span aria-hidden className="w-2 h-2 rounded-full bg-success shrink-0 animate-pulse motion-reduce:animate-none" />
               ) : (
-                <Maximize2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <Clock aria-hidden className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               )}
-            </button>
-
-            <div className="flex flex-col rounded-xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-sm border border-gray-200 dark:border-zinc-700 overflow-hidden divide-y divide-gray-100 dark:divide-zinc-700 shadow-sm mt-0.5">
-              <button
-                type="button"
-                onClick={() => controllerRef.current?.zoomIn()}
-                title="Zoom In"
-                className="w-9 h-7 flex items-center justify-center text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-700 text-xs cursor-pointer"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => controllerRef.current?.zoomOut()}
-                title="Zoom Out"
-                className="w-9 h-7 flex items-center justify-center text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-700 text-xs cursor-pointer"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
+              <span className="truncate">{isTelematicsLive ? "Live GPS" : "Scheduled times"}</span>
             </div>
+
+            {radarHref && !isFullscreen && (
+              <LinkButton href={radarHref} variant="primary" className="shadow-sm">
+                <Radio aria-hidden className="w-4 h-4" />
+                Full radar
+                <ArrowRight aria-hidden className="w-4 h-4" />
+              </LinkButton>
+            )}
           </div>
 
-          {/* ─── 4. Bottom Assigned Stop & Walking Path Pill Card (Direct from Settings) ─── */}
+          {/* Right: map controls (44 px, two columns so they fit a short map) */}
+          <div className={cn("absolute right-3 z-10 grid grid-cols-2 gap-2", controlsTop)}>
+            <IconButton
+              variant="secondary"
+              className="shadow-sm"
+              label={liveUserGps || deviceGpsCoords ? "Centre on my location" : "Centre on home"}
+              icon={<Crosshair className="w-5 h-5 text-success" />}
+              onClick={handleRecenterLocation}
+            />
+            <IconButton variant="secondary" className="shadow-sm" label="Show walk to stop" icon={<Footprints className="w-5 h-5 text-success" />} onClick={handleFitWalkView} />
+            {busLocation && (
+              <IconButton variant="secondary" className="shadow-sm" label="Show the bus" icon={<BusFront className="w-5 h-5 text-primary" />} onClick={handleFocusBus} />
+            )}
+            <IconButton variant="secondary" className="shadow-sm" label="Show whole route" icon={<RouteIcon className="w-5 h-5 text-primary" />} onClick={handleFitCorridor} />
+            <IconButton
+              variant="secondary"
+              className="shadow-sm"
+              label={isFullscreen ? "Exit full screen" : "Full screen map"}
+              icon={isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+              onClick={toggleFullscreen}
+            />
+            <IconButton variant="secondary" className="shadow-sm" label="Zoom in" icon={<ZoomIn className="w-5 h-5" />} onClick={() => controllerRef.current?.zoomIn()} />
+            <IconButton variant="secondary" className="shadow-sm" label="Zoom out" icon={<ZoomOut className="w-5 h-5" />} onClick={() => controllerRef.current?.zoomOut()} />
+          </div>
+
+          {/* Bottom: assigned boarding stop and walk */}
           {assignedStop && (
-            <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-10 pointer-events-none">
-              <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-gray-200 dark:border-zinc-700 shadow-xl text-gray-800 dark:text-white pointer-events-auto max-w-sm sm:max-w-md">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-inner">
-                  <Footprints className="w-4.5 h-4.5" />
+            <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-3 right-3 sm:right-auto z-10">
+              <div className="flex items-center gap-3 p-3 rounded-2xl bg-card border border-border shadow-sm text-foreground sm:max-w-md min-w-0">
+                <div aria-hidden className="w-10 h-10 rounded-xl bg-success-soft text-success flex items-center justify-center shrink-0">
+                  <Footprints className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 pr-2">
-                  <div className="text-[10px] uppercase font-extrabold text-emerald-600 dark:text-emerald-400 tracking-wider flex items-center gap-1.5">
-                    <span>Assigned Boarding Stop</span>
-                  </div>
-                  <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                    {assignedStop.name}
-                  </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-muted-foreground">Your boarding stop</p>
+                  <p className="text-sm font-semibold truncate">{assignedStop.name}</p>
                 </div>
-                <div className="ml-auto pl-2 border-l border-gray-200 dark:border-zinc-800 text-right shrink-0 flex items-center gap-2">
-                  <div>
-                    <div className="text-xs font-black text-emerald-600 dark:text-emerald-400">
-                      {effectiveWalkDist}m
-                    </div>
-                    <div className="text-[10px] text-gray-500 dark:text-gray-400 font-medium">
-                      ~{effectiveWalkMins} min walk
-                    </div>
-                  </div>
-                  {directionsUrl && (
-                    <a
-                      href={directionsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center transition-colors cursor-pointer"
-                      title="Open Walking Navigation in Google Maps"
-                    >
-                      <Navigation className="w-3.5 h-3.5" />
-                    </a>
+                <div className="pl-3 border-l border-border text-right shrink-0">
+                  {hasWalkDistance ? (
+                    <>
+                      <p className="text-sm font-bold tabular-nums">{walkingDistanceMeters} m</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">about {walkMins} min walk</p>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Walk not set</p>
                   )}
                 </div>
+                {directionsUrl && (
+                  <a
+                    href={directionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Walking directions in Google Maps (opens in a new tab)"
+                    title="Walking directions in Google Maps"
+                    className={buttonClasses({ variant: "secondary", className: "w-11 px-0 shrink-0" })}
+                  >
+                    <Navigation aria-hidden className="w-4 h-4 text-success" />
+                  </a>
+                )}
               </div>
             </div>
           )}
         </>
       )}
-
-      {/* Global Tooltip & Node Styles */}
-      <style jsx global>{`
-        .custom-walking-tooltip {
-          background: rgba(15, 23, 42, 0.94) !important;
-          color: #fff !important;
-          border: 1px solid rgba(16, 185, 129, 0.5) !important;
-          border-radius: 9999px !important;
-          padding: 3px 10px !important;
-          font-size: 11px !important;
-          font-weight: 700 !important;
-          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3) !important;
-          letter-spacing: 0.01em;
-        }
-        .custom-walking-tooltip::before {
-          display: none !important;
-        }
-        .custom-route-stop-tooltip {
-          background: rgba(15, 23, 42, 0.9) !important;
-          color: #e2e8f0 !important;
-          border: 1px solid rgba(59, 130, 246, 0.4) !important;
-          border-radius: 6px !important;
-          padding: 2px 6px !important;
-          font-size: 10px !important;
-          font-weight: 600 !important;
-        }
-        .custom-route-stop-tooltip::before {
-          display: none !important;
-        }
-
-        /* ── Google Maps Live User Location Navigation Arrow & Directional Cone ── */
-        .user-location-nav-marker {
-          position: relative;
-          width: 84px;
-          height: 84px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          pointer-events: auto;
-          cursor: pointer;
-        }
-        .user-pulse-ring {
-          position: absolute;
-          width: 44px;
-          height: 44px;
-          background-color: rgba(59, 130, 246, 0.28);
-          border-radius: 50%;
-          animation: user-nav-pulse 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
-          pointer-events: none;
-        }
-        @keyframes user-nav-pulse {
-          0% {
-            transform: scale(0.6);
-            opacity: 0.95;
-          }
-          60% {
-            transform: scale(2.0);
-            opacity: 0.22;
-          }
-          100% {
-            transform: scale(2.8);
-            opacity: 0;
-          }
-        }
-        .user-heading-cone {
-          position: absolute;
-          inset: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          pointer-events: none;
-          transition: transform 0.18s cubic-bezier(0.25, 0.1, 0.25, 1);
-          transform-origin: 42px 42px;
-        }
-        .user-heading-arrow-disc {
-          position: relative;
-          width: 34px;
-          height: 34px;
-          background-color: #ffffff;
-          border-radius: 50%;
-          border: 2px solid #ffffff;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35), 0 0 0 1.5px rgba(59, 130, 246, 0.5);
-          transition: transform 0.18s cubic-bezier(0.25, 0.1, 0.25, 1);
-          transform-origin: center center;
-          z-index: 10;
-        }
-        .user-center-dot {
-          position: absolute;
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          background-color: #1d4ed8;
-          border: 1.5px solid #ffffff;
-          pointer-events: none;
-          z-index: 12;
-        }
-      `}</style>
     </div>
   );
 });

@@ -11,12 +11,15 @@ export default async function StaffESP32ManagementPage() {
   const data = await getHardwareDeskServerData("/transport-admin/esp32");
   return (
     <div className="space-y-6">
-      <GateDevicesPanel buses={(data.buses || []).map((b: any) => ({ id: Number(b.id), busNumber: b.busNumber }))} />
+      {/* The reader view holds the page h1; the door-camera panel follows it. */}
       <ESP32CardHolderIssuanceView
         initialBuses={data.buses}
         initialRoutes={data.routes}
         initialStops={data.stops}
       />
+      <div className="max-w-6xl mx-auto">
+        <GateDevicesPanel buses={(data.buses || []).map((b: any) => ({ id: Number(b.id), busNumber: b.busNumber }))} />
+      </div>
     </div>
   );
 }

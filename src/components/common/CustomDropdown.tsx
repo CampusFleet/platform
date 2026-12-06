@@ -88,49 +88,47 @@ export function CustomDropdown({
     : "";
 
   const sizeClasses = {
-    sm: "px-3 py-1.5 text-xs",
-    md: "px-4 py-2 text-sm",
-    lg: "px-4 py-2.5 text-sm",
+    sm: "h-9 px-3 text-sm",
+    md: "h-11 px-3.5 text-base sm:text-sm",
+    lg: "h-12 px-4 text-base sm:text-sm",
   }[size];
 
   return (
     <div ref={containerRef} className={`relative ${containerClassName || "w-full"} ${className}`}>
       {/* Hidden input to support form serialization if name is provided */}
-      {name && <input type="hidden" name={name} value={strValue} id={id} />}
+      {name && <input type="hidden" name={name} value={strValue} />}
 
       <button
         type="button"
         id={id}
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
-        className={`w-full text-left border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 rounded-none focus:outline-none focus:border-green-500 flex justify-between items-center transition-all ${
-          disabled
-            ? "opacity-50 cursor-not-allowed bg-gray-50 dark:bg-gray-800/40"
-            : "hover:border-gray-400 dark:hover:border-gray-600 cursor-pointer"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        className={`w-full min-w-0 text-left border border-input bg-card text-foreground rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring flex justify-between items-center transition-colors ${
+          disabled ? "opacity-60 cursor-not-allowed bg-subtle" : "hover:bg-subtle cursor-pointer"
         } ${sizeClasses} ${buttonClassName}`}
       >
         <span
           className={`truncate ${
-            displayLabel
-              ? "text-gray-900 dark:text-white font-medium"
-              : "text-gray-400 dark:text-gray-500 font-normal"
+            displayLabel ? "text-foreground font-medium" : "text-muted-foreground font-normal"
           }`}
         >
           {displayLabel || placeholder}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-gray-400 shrink-0 ml-2 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-green-600" : ""
-          }`}
+          aria-hidden
+          className={`w-4 h-4 text-muted-foreground shrink-0 ml-2 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
 
       {isOpen && !disabled && (
         <div
-          className={`absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-none shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-60 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800/50 ${menuClassName}`}
+          role="listbox"
+          className={`absolute left-0 right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-60 overflow-y-auto p-1 ${menuClassName}`}
         >
           {options.length === 0 ? (
-            <div className="px-4 py-3 text-xs text-gray-400 dark:text-gray-500 italic">
+            <div className="px-3 py-3 text-sm text-muted-foreground">
               No options available
             </div>
           ) : (
@@ -145,6 +143,8 @@ export function CustomDropdown({
                 <button
                   key={`${optVal}-${idx}`}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   disabled={optDisabled}
                   onClick={() => {
                     if (!optDisabled) {
@@ -152,24 +152,24 @@ export function CustomDropdown({
                       setIsOpen(false);
                     }
                   }}
-                  className={`w-full text-left px-3.5 py-2 text-xs md:text-sm transition-colors flex items-center justify-between ${
+                  className={`w-full text-left min-h-11 px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     optDisabled
-                      ? "opacity-40 cursor-not-allowed bg-gray-50 dark:bg-gray-950/20"
+                      ? "opacity-50 cursor-not-allowed"
                       : isSelected
-                      ? "bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 font-medium"
-                      : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                      ? "bg-brand-50 dark:bg-brand-950/60 text-primary font-semibold"
+                      : "text-foreground hover:bg-subtle cursor-pointer"
                   }`}
                 >
                   <div className="flex flex-col min-w-0 pr-2">
                     <span className="truncate">{optLabel}</span>
                     {optSub && (
-                      <span className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">
+                      <span className="text-xs text-muted-foreground mt-0.5 truncate">
                         {optSub}
                       </span>
                     )}
                   </div>
                   {isSelected && (
-                    <Check className="w-3.5 h-3.5 text-green-600 dark:text-green-400 shrink-0 ml-1" />
+                    <Check aria-hidden className="w-4 h-4 text-primary shrink-0 ml-1" />
                   )}
                 </button>
               );

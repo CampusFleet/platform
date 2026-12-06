@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
-import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
 import { Alert, Badge, Button, Card, EmptyState, cn } from "@/components/ui";
+import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { STUDENT_HOME_TOUR_ID, studentHomeTourSteps } from "@/lib/tours/student";
 
 /**
  * Student "My Commute" home. Data is the student's own ride (lib/students/ride.ts) rendered by the
@@ -50,6 +52,7 @@ export default function CommuteHome({
   const [live, setLive] = useState(initialLive);
   const [refreshing, setRefreshing] = useState(false);
   const { locks } = useAttendancePolicy();
+  useAutoTour(STUDENT_HOME_TOUR_ID, studentHomeTourSteps(locks), ride.hasRide);
 
   const refreshLive = useCallback(async () => {
     try {
@@ -149,7 +152,7 @@ export default function CommuteHome({
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground truncate">{ride.shiftName || "Today's bus"}</p>
-            <h2 className="text-4xl font-black tabular-nums text-foreground leading-tight truncate">
+            <h2 data-tour="student-bus-number" className="text-4xl font-black tabular-nums text-foreground leading-tight truncate">
               {ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"}
             </h2>
             <p className="text-sm font-semibold text-foreground truncate">{ride.routeName || "Route not set"}</p>
@@ -161,7 +164,7 @@ export default function CommuteHome({
         </div>
 
         <dl className="grid grid-cols-2 gap-3">
-          <div className="min-w-0 rounded-xl bg-subtle p-3">
+          <div data-tour="student-departs" className="min-w-0 rounded-xl bg-subtle p-3">
             <dt className="text-xs font-medium text-muted-foreground">Departs</dt>
             <dd className="text-2xl font-bold tabular-nums text-foreground truncate">{departs ?? "Not set"}</dd>
             {live.delayMinutes > 0 && <dd className="text-xs font-medium text-warning">{live.delayMinutes} min late</dd>}
@@ -170,7 +173,7 @@ export default function CommuteHome({
             <dt className="text-xs font-medium text-muted-foreground">At your stop</dt>
             <dd className="text-2xl font-bold tabular-nums text-foreground truncate">{atStop ?? "Not set"}</dd>
           </div>
-          <div className="col-span-2 min-w-0 rounded-xl bg-subtle p-3">
+          <div data-tour="student-pickup-stop" className="col-span-2 min-w-0 rounded-xl bg-subtle p-3">
             <dt className="text-xs font-medium text-muted-foreground">Pickup stop</dt>
             <dd className="text-base font-semibold text-foreground truncate">{myStop?.name || "Not set"}</dd>
             {ride.myStopLandmark && <dd className="text-xs text-muted-foreground truncate">Near {ride.myStopLandmark}</dd>}
@@ -191,7 +194,7 @@ export default function CommuteHome({
         )}
 
         {!teacher && (
-          <Link href={locks.dynamicQr ? "/portal/qr/show" : "/portal/qr"} className={cn(linkBase, linkButton.primary, "w-full h-14 px-5 rounded-2xl text-base")}>
+          <Link data-tour="student-show-pass" href={locks.dynamicQr ? "/portal/qr/show" : "/portal/qr"} className={cn(linkBase, linkButton.primary, "w-full h-14 px-5 rounded-2xl text-base")}>
             <QrCode aria-hidden className="w-5 h-5 shrink-0" />
             <span className="truncate">{locks.dynamicQr ? "Show my QR pass" : "How to board"}</span>
           </Link>
@@ -199,7 +202,7 @@ export default function CommuteHome({
       </Card>
 
       <nav aria-label="More for today" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {!teacher && <RowLink href="/portal/radar" icon={<Navigation className="w-5 h-5 text-primary" />} title="Live bus map" />}
+        {!teacher && <RowLink data-tour="student-live-map" href="/portal/radar" icon={<Navigation className="w-5 h-5 text-primary" />} title="Live bus map" />}
         {ride.conductor?.phone ? (
           <RowLink
             href={`tel:${ride.conductor.phone}`}

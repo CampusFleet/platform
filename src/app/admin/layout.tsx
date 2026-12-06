@@ -5,8 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
-import { adminGuide } from "@/lib/guides/admin";
 
 import {
   Wrench,
@@ -160,7 +158,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         portalSubtitle="Admin"
         navLinks={currentNavLinks}
       />
-      <WelcomeGuide guide={adminGuide} />
 
       {/* Main Content Viewport */}
       <main id="main" className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 min-w-0">

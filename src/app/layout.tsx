@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import "@/components/tour/tour.css";
 import { Suspense } from "react";
 import { ThemeProvider } from "@/components/common/ThemeProvider";
 import { CampusTimeProvider } from "@/components/common/CampusTimeProvider";
 import { LanguageProvider } from "@/components/common/LanguageProvider";
 import { NavigationProgressBar } from "@/components/common/NavigationProgressBar";
 import { FeedbackProvider } from "@/components/ui/Feedback";
+import { TourProvider } from "@/components/tour/TourProvider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -57,6 +59,7 @@ export default function RootLayout({
       <body className={inter.className}>
         <ThemeProvider>
           <FeedbackProvider>
+            <TourProvider>
           <LanguageProvider>
             <CampusTimeProvider>
               <Suspense fallback={null}>
@@ -65,6 +68,7 @@ export default function RootLayout({
               {children}
             </CampusTimeProvider>
           </LanguageProvider>
+            </TourProvider>
           </FeedbackProvider>
         </ThemeProvider>
       </body>

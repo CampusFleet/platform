@@ -2,7 +2,6 @@
 
 import React from "react";
 import { GuidePage } from "@/components/guide/GuidePage";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
 import { studentGuide } from "@/lib/guides/student";
 
 /**
@@ -13,6 +12,3 @@ export function StudentHelp() {
   return <GuidePage guide={studentGuide} />;
 }
 
-export function StudentWelcome() {
-  return <WelcomeGuide guide={studentGuide} />;
-}

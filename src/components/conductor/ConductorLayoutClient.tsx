@@ -6,8 +6,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "@/components/common/LanguageProvider";
 import { BusFront, AlertTriangle, QrCode, FileText, LayoutGrid, ShieldCheck, Home, Map as MapIcon, ScanFace, CircleHelp } from "lucide-react";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
-import { conductorGuide } from "@/lib/guides/conductor";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { CrewLiveMap } from "./CrewLiveMap";
@@ -131,7 +129,6 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
 
       <MobileBottomNav isPaymentApproved={true} navItems={links} />
       {/* Not over the full-screen scanner (it sits above sheets); it shows on the next conductor page instead. */}
-      {!pathname.includes("/scanner") && <WelcomeGuide guide={conductorGuide} />}
 
       {isRadarOpen && activeTrip && duty?.trip && (
         <div className="fixed inset-0 z-50 bg-background flex flex-col" role="dialog" aria-modal="true" aria-label="Live map">

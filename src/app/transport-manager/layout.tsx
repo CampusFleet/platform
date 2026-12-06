@@ -18,8 +18,6 @@ import {
   Video,
 } from "lucide-react";
 import { SecurityThreatAlertBanner } from "@/components/transport-manager/SecurityThreatAlertBanner";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
-import { transportManagerGuide } from "@/lib/guides/transport-manager";
 
 export default function TransportManagerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -141,7 +139,6 @@ export default function TransportManagerLayout({ children }: { children: React.R
   return (
     <div className={`min-h-[100dvh] bg-background text-foreground flex flex-col ${isHubRoot ? "pb-6" : "pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-6"} overflow-x-clip`}>
       <SecurityThreatAlertBanner />
-      {currentUser?.role === "transport_manager" && <WelcomeGuide guide={transportManagerGuide} />}
       <UnifiedAppHeader
         role="transport_manager"
         portalTitle={currentTitle}

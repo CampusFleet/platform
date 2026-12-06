@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Clock, ShieldCheck, BusFront, Settings, ArrowRight, GraduationCap, CheckCircle2, ChevronRight } from "lucide-react";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
-import { TeacherWelcome } from "./TeacherGuide";
 
 export interface TeacherHubStats {
   assignedClassesCount: number;
@@ -105,7 +104,6 @@ export default function TeacherHubDashboard({
           { href: "/teacher/commute", label: "My commute" },
         ]}
       />
-      <TeacherWelcome />
       <main id="main" className="max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 space-y-6">
         <PageHeader
           title="Teacher desk"

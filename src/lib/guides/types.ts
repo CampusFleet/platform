@@ -29,9 +29,7 @@ export interface GuideTask {
   /** Hide the whole task when its feature is off. */
   when?: (ctx: GuideContext) => boolean;
   /** Steps may be built from live settings instead of a fixed list. */
-  dynamicSteps?: (ctx: GuideContext) => string[];
-  /** Id of a practice scenario (src/components/guide/practice/registry.ts) that lets people do this task on demo data. */
-  practiceId?: string;
+  dynamicSteps?: (ctx: GuideContext) => string[];  practiceId?: string;
 }
 
 export interface GuideFaq {

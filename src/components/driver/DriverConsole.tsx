@@ -7,12 +7,12 @@ import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { DriverGateCameraConsole } from "@/components/driver/DriverGateCameraConsole";
 import { telematicsService } from "@/lib/telematicsService";
 import { useAttendancePolicy } from "@/lib/attendance";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { DRIVER_HOME_TOUR_ID, driverHomeTourSteps } from "@/lib/tours/driver";
 import type { CrewDuty, DutyTrip } from "@/lib/crew/duty";
 import { TodayRuns } from "@/components/conductor/TodayRuns";
 import { Alert, Badge, Button, Card, EmptyState, Sheet, Stat, cn, useConfirm, useToast } from "@/components/ui";
 import { linkButton } from "@/components/conductor/crewStyles";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
-import { driverGuide } from "@/lib/guides/driver";
 import { DRIVER_NAV_ITEMS } from "./DriverShell";
 
 /**
@@ -43,12 +43,12 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
   const [busy, setBusy] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
   const { locks } = useAttendancePolicy();
-  const selectedRef = useRef(selectedTripId);
-  const autoAdvancedRef = useRef<string | null>(null);
-
   const trip: DutyTrip | null = duty?.trip || null;
   const stops = trip?.route?.stops || [];
   const idx = Math.min(trip?.currentStopIndex || 0, Math.max(0, stops.length - 1));
+  useAutoTour(DRIVER_HOME_TOUR_ID, driverHomeTourSteps, Boolean(trip));
+  const selectedRef = useRef(selectedTripId);
+  const autoAdvancedRef = useRef<string | null>(null);
   const nextStop = stops[idx];
   const running = trip?.status === "IN_PROGRESS";
   const onboardCount = duty?.manifest.filter((p) => p.status === "BOARDED").length ?? 0;
@@ -268,13 +268,14 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                   block
                   loading={busy}
                   onClick={async () => (await tripAction("START")) && say(`Trip started. Sharing Bus ${trip.bus.busNumber} location.`)}
+                  data-tour="driver-start-trip"
                 >
                   <Play aria-hidden className="w-5 h-5" /> Start trip
                 </Button>
               ) : (
                 <div className="space-y-2">
                   {canArrive && nextStop && (
-                    <Button size="lg" block loading={busy} onClick={() => tripAction("SET_STOP", idx + 1)}>
+                    <Button size="lg" block loading={busy} onClick={() => tripAction("SET_STOP", idx + 1)} data-tour="driver-arrive">
                       <MapPin aria-hidden className="w-5 h-5 shrink-0" />
                       <span className="truncate">Arrived at {nextStop.name}</span>
                     </Button>
@@ -287,7 +288,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                     ) : (
                       <span />
                     )}
-                    <Button variant="secondary" size="lg" disabled={busy} onClick={endTrip}>
+                    <Button variant="secondary" size="lg" disabled={busy} onClick={endTrip} data-tour="driver-end-trip">
                       <Square aria-hidden className="w-5 h-5" /> End trip
                     </Button>
                   </div>
@@ -296,7 +297,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
             </Card>
 
             {/* SOS: always visible, red, with a word */}
-            <Button variant="danger" size="lg" block onClick={() => setSosOpen(true)}>
+            <Button variant="danger" size="lg" block onClick={() => setSosOpen(true)} data-tour="driver-sos">
               <AlertTriangle aria-hidden className="w-5 h-5" /> SOS · Report a problem
             </Button>
 
@@ -383,7 +384,6 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
       </Sheet>
 
       <MobileBottomNav navItems={navItems as any} />
-      <WelcomeGuide guide={driverGuide} />
       {running && (
         <div
           role="status"

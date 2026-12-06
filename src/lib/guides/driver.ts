@@ -3,7 +3,7 @@ import { HELP_HREF } from "./help-href";
 
 /**
  * "How it works" for the driver console (/driver, src/components/driver/DriverConsole.tsx).
- * Every step names a real button on that screen. Practice runs: src/components/guide/practice/driver.tsx.
+
  */
 export const driverGuide: Guide = {
   role: "driver",

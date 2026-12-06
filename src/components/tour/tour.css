@@ -1,0 +1,119 @@
+/* Driver.js driver overrides: use our brand tokens and match design.md's radius/shadow/spacing. */
+
+/* popover container */
+#driver-popover-content {
+  font-family: inherit;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem; /* rounded-2xl */
+  box-shadow: 0 4px 24px -4px rgb(0 0 0 / 0.14);
+  padding: 0.75rem 1rem;
+  max-width: min(calc(100vw - 2rem), 20rem); /* never wider than the phone at 360 px */
+}
+
+/* title */
+#driver-popover-content .driver-popover-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  line-height: 1.4;
+  padding: 0 0 0.25rem;
+  margin: 0;
+}
+
+/* body */
+#driver-popover-content .driver-popover-description {
+  font-size: 0.8125rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+  margin: 0 0 0.75rem;
+}
+
+/* progress "Step n of m" */
+#driver-popover-content .driver-popover-progress-text {
+  font-size: 0.6875rem;
+  color: hsl(var(--muted-foreground));
+  margin: 0 auto 0 0;
+  align-self: center;
+}
+
+/* footer buttons row */
+#driver-popover-content .driver-popover-footer {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0;
+  border: none;
+}
+
+/* navigation buttons */
+#driver-popover-content .driver-popover-prev-btn,
+#driver-popover-content .driver-popover-next-btn,
+#driver-popover-content .driver-popover-close-btn {
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: 0.625rem;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s, opacity 0.15s;
+  min-width: 2.5rem;
+  text-shadow: none;
+}
+
+#driver-popover-content .driver-popover-next-btn {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  margin-left: auto;
+}
+#driver-popover-content .driver-popover-next-btn:hover {
+  opacity: 0.9;
+}
+
+#driver-popover-content .driver-popover-prev-btn {
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  border: 1px solid hsl(var(--border));
+}
+#driver-popover-content .driver-popover-prev-btn:hover {
+  background: hsl(var(--subtle));
+}
+
+/* close / "Skip" button */
+#driver-popover-content .driver-popover-close-btn {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  position: static;
+  opacity: 1;
+  padding: 0 0.375rem;
+}
+#driver-popover-content .driver-popover-close-btn:hover {
+  color: hsl(var(--foreground));
+}
+
+/* arrow */
+.driver-popover-arrow-side-top { border-bottom-color: hsl(var(--card)); }
+.driver-popover-arrow-side-bottom { border-top-color: hsl(var(--card)); }
+.driver-popover-arrow-side-left { border-right-color: hsl(var(--card)); }
+.driver-popover-arrow-side-right { border-left-color: hsl(var(--card)); }
+
+/* spotlight ring */
+.driver-active-element {
+  outline: 3px solid hsl(var(--primary)) !important;
+  outline-offset: 3px !important;
+  border-radius: inherit;
+}
+
+/* overlay */
+.driver-overlay { background: rgba(0,0,0,0.42) !important; }
+
+/* dark mode: card is already #000, borders adjust automatically via tokens */
+
+/* Respect reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  #driver-popover-content, .driver-active-element { transition: none !important; }
+}

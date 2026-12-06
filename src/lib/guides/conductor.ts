@@ -38,7 +38,7 @@ export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
 
 /**
  * "How it works" for the conductor portal (/conductor/**, ConductorLayoutClient + scanner).
- * Every step names a real button. Practice runs: src/components/guide/practice/conductor.tsx.
+
  */
 export const conductorGuide: Guide = {
   role: "conductor",

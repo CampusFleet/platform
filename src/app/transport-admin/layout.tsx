@@ -5,8 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
-import { transportAdminGuide } from "@/lib/guides/transport-admin";
 import { 
   CreditCard, 
   GraduationCap, 
@@ -205,7 +203,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       />
 
       {/* Main Content Viewport */}
-      {role === "transport_admin" && <WelcomeGuide guide={transportAdminGuide} />}
       <main id="main" tabIndex={-1} className="flex-1 w-full min-w-0 mx-auto p-4 sm:p-6 lg:p-8 focus:outline-none">
         {children}
       </main>

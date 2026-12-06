@@ -2,7 +2,6 @@
 
 import React from "react";
 import { GuidePage } from "@/components/guide/GuidePage";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { teacherGuide } from "@/lib/guides/teacher";
 
@@ -33,6 +32,3 @@ export function TeacherHelp() {
 }
 
 /** One-time welcome; safe to mount on several teacher screens (it shows once per account). */
-export function TeacherWelcome() {
-  return <WelcomeGuide guide={teacherGuide} />;
-}

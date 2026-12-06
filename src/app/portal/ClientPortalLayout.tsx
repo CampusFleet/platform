@@ -15,8 +15,6 @@ import { BusFront, QrCode, CreditCard, ArrowRight, ShieldAlert, Radio, PhoneCall
 import { Button, Card, Skeleton } from "@/components/ui";
 import BusDepartureAlertModal from "@/components/portal/BusDepartureAlertModal";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
-import { WelcomeGuide } from "@/components/guide/WelcomeGuide";
-import { studentGuide } from "@/lib/guides/student";
 
 export default function ClientPortalLayout({
   children,
@@ -311,7 +309,6 @@ export default function ClientPortalLayout({
       {/* Contact the crew of the student's own bus */}
       <StudentCrewSheet open={isContactCrewOpen} onClose={() => setIsContactCrewOpen(false)} />
       {/* One-time "How it works" welcome after the first sign-in (students only) */}
-      {isStudent && <WelcomeGuide guide={studentGuide} />}
     </div>
   );
 

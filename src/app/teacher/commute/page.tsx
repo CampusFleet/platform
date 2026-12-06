@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { getSession } from "@/lib/jwt";
 import { getTeacherRide, getTeacherRideLive } from "@/lib/teachers/ride";
 import CommuteHome from "@/components/portal/CommuteHome";
-import { TeacherWelcome } from "@/components/teacher/TeacherGuide";
 import { Card, EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +22,6 @@ export default async function TeacherCommutePage() {
   const [ride, live] = await Promise.all([getTeacherRide(session.userId), getTeacherRideLive(session.userId)]);
   return (
     <div className="w-full max-w-3xl mx-auto px-3 sm:px-0 py-2">
-      <TeacherWelcome />
       <CommuteHome ride={ride} live={live} dayOff={false} dayName="" audience="teacher" />
     </div>
   );

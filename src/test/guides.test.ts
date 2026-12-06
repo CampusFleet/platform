@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { GUIDES } from "@/lib/guides";
 import { HELP_HREF } from "@/lib/guides/help-href";
 import { resolveText, stepsFor, visible, type GuideContext } from "@/lib/guides/types";
-import { PRACTICE } from "@/components/guide/practice/registry";
 
 const APP = path.join(process.cwd(), "src/app");
 /** /portal/qr?x=1 → src/app/portal/qr/page.tsx exists (dynamic [segments] allowed). */
@@ -32,7 +31,6 @@ describe.each(Object.values(GUIDES))("guide $role", (guide) => {
   it("links only to real screens and existing practice scenarios", () => {
     for (const t of guide.tasks) {
       if (t.tryHref) expect(routeExists(t.tryHref), `${t.id} → ${t.tryHref}`).toBe(true);
-      if (t.practiceId) expect(PRACTICE[t.practiceId], `${t.id} → ${t.practiceId}`).toBeDefined();
     }
     for (const c of guide.welcome) if (c.href) expect(routeExists(c.href), c.href).toBe(true);
   });
@@ -41,7 +39,7 @@ describe.each(Object.values(GUIDES))("guide $role", (guide) => {
       for (const t of visible(guide.tasks, ctx)) {
         const steps = stepsFor(t, ctx);
         expect(steps.length, t.id).toBeGreaterThan(0);
-        for (const s of steps) expect(s.length, `${t.id}: ${s}`).toBeLessThanOrEqual(120);
+        for (const step of steps) expect(step.length, `${t.id}: ${step}`).toBeLessThanOrEqual(120);
       }
       for (const f of visible(guide.faqs, ctx)) expect(resolveText(f.a, ctx).length).toBeGreaterThan(0);
     }
@@ -50,12 +48,5 @@ describe.each(Object.values(GUIDES))("guide $role", (guide) => {
     if (guide.role !== "student" && guide.role !== "teacher") return;
     const text = JSON.stringify(guide) + lockCombos.flatMap((ctx) => guide.tasks.map((t) => stepsFor(t, ctx).join(" "))).join(" ");
     expect(text).not.toMatch(/trip[ _-]?(id|code)/i);
-  });
-});
-
-describe("practice scenarios", () => {
-  it.each(Object.values(PRACTICE).map((s) => [s.id, s] as const))("%s has steps under every setting and a real finish link", (_id, s) => {
-    for (const ctx of lockCombos) expect(s.steps(ctx).length).toBeGreaterThan(0);
-    if (s.realHref) expect(routeExists(s.realHref), s.realHref).toBe(true);
   });
 });

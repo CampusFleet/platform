@@ -931,3 +931,6 @@ Rules: `design.md` 8b, `docs/TOUR_BRIEF.md`. Framework: `src/components/tour/Tou
 - Test `src/test/guides.test.ts`: every `anchor:` in a tour file exists as a `data-tour`/`tour` value in src; guide tasks with `tourId` have a `tryHref`.
 - Dec 2026 additions: `student-board-v2` (adds "Scan my face on the bus" anchors `student-bus-face-scan`, `-button`), `transport-admin-buses-v2` (camera button `transport-admin-bus-cameras`), `transport-admin-cameras-v1` inside `BusCamerasSheet` (channel, functions, test, tolerance). Guides v2: student `bus-face-scan` task + FAQs, transport-admin `bus-cameras`, head-count alert FAQs for manager and conductor. `Sheet` ignores Escape/Tab while a tour runs over it.
 - Known gaps: transport-admin hub has no tour (`common/HubDashboardView` has no `tour` prop); bus-detail "Show me" opens the directory (no id-less detail page); fee Approve/Reject steps only show with a student expanded.
+
+### My Commute times
+- `src/lib/students/ride-times.ts` `rideTimes(ride, delayMinutes)` (pure, tested): departs, at my stop, reaches (inbound: last stop's planned time, else shift `end_time`; outbound: the student's stop), ride minutes; live delay added and marked estimated. Shown on `CommuteHome` ("Reaches campus · About 8:05 AM · 35 min ride"); tour `student-home-v2` step `student-reaches`.

@@ -9,7 +9,7 @@ import type { ValidationLocksConfig } from "@/lib/types";
  */
 
 /** My Commute (CommuteHome, /portal). */
-export const STUDENT_HOME_TOUR_ID = "student-home-v1";
+export const STUDENT_HOME_TOUR_ID = "student-home-v2";
 
 export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
   const ways = boardingWays(locks);

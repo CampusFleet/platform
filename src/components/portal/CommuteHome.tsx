@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
+import { rideTimes } from "@/lib/students/ride-times";
 import { Alert, Badge, Button, Card, EmptyState, cn } from "@/components/ui";
 import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -129,8 +130,10 @@ export default function CommuteHome({
   const cancelled = live.status === "CANCELLED";
   const gpsLive = Boolean(live.bus && live.bus.ageSeconds <= 180);
   const myStop = ride.stops.find((s) => s.id === ride.myStopId) || null;
-  const atStop = to12h(myStop?.plannedTime ?? null);
-  const departs = to12h(ride.departureTime);
+  const times = rideTimes(ride, live.delayMinutes);
+  const atStop = to12h(times.atMyStop);
+  const departs = to12h(times.departs);
+  const reaches = to12h(times.reaches);
   const seatText =
     live.seat && (live.boarded || teacher) ? `Seat ${live.seat}` : live.boarded ? "On board" : teacher ? "Being assigned" : "Shown after check-in";
 
@@ -171,8 +174,15 @@ export default function CommuteHome({
             {live.delayMinutes > 0 && <dd className="text-xs font-medium text-warning">{live.delayMinutes} min late</dd>}
           </div>
           <div className="min-w-0 rounded-xl bg-subtle p-3">
-            <dt className="text-xs font-medium text-muted-foreground">At your stop</dt>
+            <dt className="text-xs font-medium text-muted-foreground">{times.estimated ? "At your stop (est.)" : "At your stop"}</dt>
             <dd className="text-2xl font-bold tabular-nums text-foreground truncate">{atStop ?? "Not set"}</dd>
+          </div>
+          <div data-tour="student-reaches" className="col-span-2 min-w-0 flex items-center justify-between gap-3 rounded-xl bg-subtle p-3">
+            <div className="min-w-0">
+              <dt className="text-xs font-medium text-muted-foreground">{times.reachLabel}{times.estimated ? " (estimated)" : ""}</dt>
+              <dd className="text-2xl font-bold tabular-nums text-foreground truncate">{reaches ? `About ${reaches}` : "Not set"}</dd>
+            </div>
+            {times.rideMinutes != null && <dd className="shrink-0 text-sm font-medium text-muted-foreground">{times.rideMinutes} min ride</dd>}
           </div>
           <div data-tour="student-pickup-stop" className="col-span-2 min-w-0 rounded-xl bg-subtle p-3">
             <dt className="text-xs font-medium text-muted-foreground">Pickup stop</dt>

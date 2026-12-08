@@ -1,151 +1,141 @@
 "use client";
-
 /**
- * Coach-mark tour system: points arrows at real elements in the live portal.
- * Library: Driver.js 1.x (MIT, ~5 kB). No demo data; the user sees their own data.
+ * Coach-mark tours on the real screens (Driver.js 1.x, MIT). The user's own data, no demo data.
  *
- * Usage:
- *   1. Add `data-tour="<anchor>"` to real elements (design.md: stable over refactors, never on CSS classes).
- *   2. Import startTour / useTour; pass the tour id. Tours launch automatically on first visit (once per id,
- *      stored in users.guides_seen via /api/guides) and can be replayed from "How it works" in the account menu.
- *
- * Rules:
- *   - The tour only *points*; it never clicks, fills or submits anything.
- *   - If a step's element isn't on-screen the step is skipped (the user may be on a different page, or the
- *     feature may be turned off). If all steps are skipped, the tour doesn't start.
- *   - Boarding steps are built from live settings (ctx.locks) so they never mention a method that is off.
- *   - Students and teachers never see trip ids/codes; tours follow the same rule.
+ * - Anchor real elements with `data-tour="<anchor>"` (never CSS classes).
+ * - `useAutoTour(id, steps, ready)` in the page: starts once per tour id (seen state on the account via
+ *   /api/guides `action: "tour"`, localStorage as a fast cache), and replays when the URL has `?tour=<id>`.
+ * - A tour only points; it never clicks or submits. Steps whose element is missing or whose feature is off
+ *   (`when`) are skipped; if none remain the tour does not start.
+ * - URL is read in an effect (not useSearchParams in the root layout, which made every page client-rendered).
  */
-
-import React, { createContext, useCallback, useContext, useEffect, useRef } from "react";
-import type { DriveStep } from "driver.js";
-import { ValidationLocksConfig } from "@/lib/types";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import type { DriveStep, Driver } from "driver.js";
+import type { ValidationLocksConfig } from "@/lib/types";
 import { useAttendancePolicy } from "@/lib/attendance";
-import { useSearchParams } from "next/navigation";
 
+type Ctx = { locks: ValidationLocksConfig };
 export interface TourStep {
   /** data-tour value of the target element. */
   anchor: string;
   title: string;
   /** One or two short sentences. */
-  description: string | ((ctx: { locks: ValidationLocksConfig }) => string);
-  /** Skip this step when false. Use to hide steps for switched-off features. */
-  when?: (ctx: { locks: ValidationLocksConfig }) => boolean;
-  /** Side hint for driver.js. Driver calculates it automatically if omitted. */
+  description: string | ((ctx: Ctx) => string);
+  when?: (ctx: Ctx) => boolean;
   side?: "top" | "bottom" | "left" | "right";
 }
 
-export interface TourDefinition {
-  id: string;
-  /** Bump to show the tour again after a big change. */
-  version: number;
-}
-
-interface TourContextValue {
-  startTour: (id: string, steps: TourStep[]) => void;
-}
-
-const TourCtx = createContext<TourContextValue>({ startTour: () => {} });
+const TourCtx = createContext<{ startTour: (id: string, steps: TourStep[]) => boolean }>({ startTour: () => false });
 export const useTour = () => useContext(TourCtx);
-
 const LOCAL_KEY = (id: string) => `campusfleet_tour_${id}`;
+
+function markSeen(id: string) {
+  try {
+    localStorage.setItem(LOCAL_KEY(id), "1");
+  } catch {}
+  void fetch("/api/guides", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "tour", tourId: id }),
+  }).catch(() => {});
+}
+
+async function seenOnAccount(id: string): Promise<boolean> {
+  try {
+    if (localStorage.getItem(LOCAL_KEY(id))) return true;
+  } catch {}
+  try {
+    const r = await fetch(`/api/guides?tour=${encodeURIComponent(id)}`, { cache: "no-store" });
+    const d = await r.json();
+    if (d?.seen) localStorage.setItem(LOCAL_KEY(id), "1");
+    return Boolean(d?.seen);
+  } catch {
+    return false;
+  }
+}
 
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const { locks } = useAttendancePolicy();
-  const ctx = { locks };
-  const driverRef = useRef<any>(null);
-  const params = useSearchParams();
+  const ctx = useMemo(() => ({ locks }), [locks]);
+  const active = useRef<Driver | null>(null);
+
+  useEffect(() => () => active.current?.destroy(), []);
 
   const startTour = useCallback(
-    (id: string, rawSteps: TourStep[]) => {
-      if (typeof window === "undefined") return;
-      import("driver.js").then(({ driver }) => {
-        driverRef.current?.destroy();
-        const steps: DriveStep[] = rawSteps
-          .filter((s) => (!s.when || s.when(ctx)) && !!document.querySelector(`[data-tour="${s.anchor}"]`))
-          .map((s) => ({
-            element: `[data-tour="${s.anchor}"]`,
-            popover: {
-              title: s.title,
-              description: typeof s.description === "function" ? s.description(ctx) : s.description,
-              side: s.side,
-              align: "center",
-            },
-          }));
-        if (steps.length === 0) return;
+    (id: string, raw: TourStep[]) => {
+      if (typeof window === "undefined") return false;
+      const steps: DriveStep[] = raw
+        .filter((s) => (!s.when || s.when(ctx)) && document.querySelector(`[data-tour="${s.anchor}"]`))
+        .map((s) => ({
+          element: `[data-tour="${s.anchor}"]`,
+          popover: { title: s.title, description: typeof s.description === "function" ? s.description(ctx) : s.description, side: s.side, align: "center" },
+        }));
+      if (steps.length === 0) return false;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      void import("driver.js").then(({ driver }) => {
+        active.current?.destroy();
         const d = driver({
+          steps,
+          animate: !reduceMotion,
+          smoothScroll: !reduceMotion,
           allowClose: true,
           allowKeyboardControl: true,
           showProgress: true,
-          progressText: "{{current}} of {{total}}",
-          smoothScroll: true,
-          overlayOpacity: 0.42,
+          progressText: "Step {{current}} of {{total}}",
+          nextBtnText: "Next",
+          prevBtnText: "Back",
+          doneBtnText: "Done",
+          overlayOpacity: 0.5,
           stagePadding: 6,
+          stageRadius: 12,
+          disableActiveInteraction: true, // pointing only: the highlighted button can't be pressed by accident
           popoverClass: "campusfleet-tour-popover",
-          onDestroyStarted: () => {
-            d.destroy();
-            void markSeen(id);
+          onPopoverRender: (popover) => {
+            // Labelled dialog, focus on the Next button (keyboard and screen readers).
+            const el = popover.wrapper;
+            el.setAttribute("role", "dialog");
+            el.setAttribute("aria-modal", "false");
+            popover.title.id = "cf-tour-title";
+            popover.description.id = "cf-tour-desc";
+            el.setAttribute("aria-labelledby", "cf-tour-title");
+            el.setAttribute("aria-describedby", "cf-tour-desc");
+            popover.closeButton.setAttribute("aria-label", "Close tour");
+            requestAnimationFrame(() => popover.nextButton.focus());
+          },
+          onDestroyed: () => {
+            markSeen(id);
+            active.current = null;
           },
         });
-        driverRef.current = d;
-        d.setSteps(steps);
+        active.current = d;
         d.drive();
-        void markSeen(id);
       });
+      return true;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [locks]
+    [ctx]
   );
-
-  /* Auto-start a tour when ?tour=<id> is in the URL.
-     Portals link here from "How it works" to replay a specific tour. */
-  const qTourId = params?.get("tour");
-  useEffect(() => {
-    if (!qTourId) return;
-    // The page must mount its tour registry first. Use a small delay so data-tour elements are in the DOM.
-    const t = setTimeout(() => window.dispatchEvent(new CustomEvent("cf:replay-tour", { detail: qTourId })), 400);
-    return () => clearTimeout(t);
-  }, [qTourId]);
 
   return <TourCtx.Provider value={{ startTour }}>{children}</TourCtx.Provider>;
 }
 
-async function markSeen(id: string) {
-  localStorage.setItem(LOCAL_KEY(id), "1");
-  await fetch("/api/guides", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action: "seen", role: "student", version: 1 }),
-  }).catch(() => {});
-}
-
-/**
- * Hook used inside a page/component to auto-start a tour on first visit and replay it on `?tour=<id>`.
- * @param id - unique tour id, e.g. "student-home"
- * @param steps - step definitions
- * @param ready - wait until this is true (e.g. data has loaded)
- */
+/** Start `id` once per user when `ready`, and whenever the URL has `?tour=<id>` (replay from "How it works"). */
 export function useAutoTour(id: string, steps: TourStep[], ready = true) {
   const { startTour } = useTour();
-  const done = useRef(false);
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
-
   useEffect(() => {
     if (!ready) return;
-    // Auto-start once per device (localStorage gate; account gate is set by markSeen)
-    if (!done.current && !localStorage.getItem(LOCAL_KEY(id))) {
-      done.current = true;
-      const t = setTimeout(() => startTour(id, stepsRef.current), 600);
-      return () => clearTimeout(t);
-    }
-  }, [id, startTour, ready]);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      if ((e as CustomEvent).detail === id) startTour(id, stepsRef.current);
+    let cancelled = false;
+    const replay = new URLSearchParams(window.location.search).get("tour") === id;
+    const t = window.setTimeout(async () => {
+      if (cancelled) return;
+      if (replay || !(await seenOnAccount(id))) {
+        if (!cancelled) startTour(id, stepsRef.current);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
     };
-    window.addEventListener("cf:replay-tour", handler);
-    return () => window.removeEventListener("cf:replay-tour", handler);
-  }, [id, startTour]);
+  }, [id, ready, startTour]);
 }

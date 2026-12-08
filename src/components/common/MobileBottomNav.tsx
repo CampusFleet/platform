@@ -489,7 +489,7 @@ export function MobileBottomNav({
             id: "qr",
             href: "/portal/qr",
             label: "Boarding",
-            icon: policyLocks.dynamicQr ? QrCode : policyLocks.staticQr ? ScanLine : policyLocks.faceId ? ScanFace : policyLocks.rfid ? Radio : QrCode,
+            icon: policyLocks.staticQr ? ScanLine : policyLocks.faceId ? ScanFace : policyLocks.rfid ? Radio : QrCode,
           },
           {
             id: "radar",

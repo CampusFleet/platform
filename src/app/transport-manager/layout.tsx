@@ -16,6 +16,7 @@ import {
   Radio,
   ShieldAlert,
   Video,
+  QrCode,
 } from "lucide-react";
 import { SecurityThreatAlertBanner } from "@/components/transport-manager/SecurityThreatAlertBanner";
 
@@ -32,6 +33,16 @@ export default function TransportManagerLayout({ children }: { children: React.R
 
   // 1. Define sub-portal link definitions for each Transport Manager card
   const subPortals = {
+    scan: {
+      title: "Scan a pass",
+      subtitle: "Board a student from their backup pass",
+      items: [
+        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-manager/scan", label: "Scan a pass", shortLabel: "Scan", icon: QrCode },
+        { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
+        { href: "/transport-manager/trips", label: "Today's trips", shortLabel: "Trips", icon: Navigation },
+      ],
+    },
     live: {
       title: "Live fleet",
       subtitle: "Where every bus is right now",
@@ -39,6 +50,7 @@ export default function TransportManagerLayout({ children }: { children: React.R
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
         { href: "/transport-manager/buses", label: "Bus monitor", shortLabel: "Buses", icon: Video },
+        { href: "/transport-manager/scan", label: "Scan a pass", shortLabel: "Scan", icon: QrCode },
       ],
     },
     buses: {
@@ -104,7 +116,11 @@ export default function TransportManagerLayout({ children }: { children: React.R
   let currentTitle = "Transport manager";
   let currentSubtitle = "Fleet and bus operations";
 
-  if (pathname.startsWith("/transport-manager/live")) {
+  if (pathname.startsWith("/transport-manager/scan")) {
+    currentNavLinks = subPortals.scan.items;
+    currentTitle = subPortals.scan.title;
+    currentSubtitle = subPortals.scan.subtitle;
+  } else if (pathname.startsWith("/transport-manager/live")) {
     currentNavLinks = subPortals.live.items;
     currentTitle = subPortals.live.title;
     currentSubtitle = subPortals.live.subtitle;

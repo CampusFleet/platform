@@ -7,13 +7,14 @@ import {
   TM_BUS_RECORDINGS_TOUR_ID,
   TM_CREW_TOUR_ID,
   TM_FLEET_TOUR_ID,
+  TM_SCAN_TOUR_ID,
   TM_SECURITY_TOUR_ID,
 } from "@/lib/tours/transport-manager";
 
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 2,
+  version: 3,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -124,6 +125,22 @@ export const transportManagerGuide: Guide = {
       tourId: TM_CREW_TOUR_ID,
     },
     {
+      id: "scan-pass",
+      title: "Scan a student's backup pass",
+      summary: "Board any student on their own bus today, without picking a bus.",
+      steps: [
+        "Open Scan a pass from the hub.",
+        "Ask the student to open “Show my backup pass” on their phone.",
+        "Tap “Start camera” and point it at the pass, or choose “Type code” and enter the student ID.",
+        "Check the photo, the fee status, and the bus and seat shown for today.",
+        "Tap “Matches, board”. The student is boarded on that bus.",
+        "If it says no bus is booked today, nobody is boarded. Give the student a bus first.",
+      ],
+      tryHref: "/transport-manager/scan",
+      tryLabel: "Open Scan a pass",
+      tourId: TM_SCAN_TOUR_ID,
+    },
+    {
       id: "dispatch",
       title: "Change today's runs",
       summary: "Swap the bus or crew of a single run, add a run or cancel one.",
@@ -201,6 +218,14 @@ export const transportManagerGuide: Guide = {
       q: "The camera flagged a student who has a pass.",
       a: "Resolve the alert and tick “False alert”. This keeps the Face ID accuracy numbers honest.",
       when: (c) => c.locks.faceId,
+    },
+    {
+      q: "Which bus is a scanned student boarded on?",
+      a: "Their own booking today: the run under way, else the next scheduled one. Conductors can only board students booked on their own bus.",
+    },
+    {
+      q: "The student has no phone for the backup pass.",
+      a: "Choose “Type code” on Scan a pass and enter their student ID, then check the face against the photo.",
     },
     {
       q: "I gave a driver a new bus. What happens to the old one?",

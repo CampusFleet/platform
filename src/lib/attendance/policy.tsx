@@ -50,15 +50,18 @@ export interface ModalityPageRules {
 
 /**
  * Resolves active validation locks, falling back to legacy single mode if needed.
+ * The rotating QR pass is no longer a boarding method: it is a permanent backup that staff scan
+ * (/portal/qr/show → /api/boarding/scan). `dynamicQr` stays in the shape for compatibility but is
+ * always false; stored values and the legacy "ALL" / "DYNAMIC_QR" modes never turn it on.
  */
 export function resolveValidationLocks(
   mode?: TransitAttendanceMode,
-  locks?: ValidationLocksConfig
+  locks?: Partial<ValidationLocksConfig> | null
 ): ValidationLocksConfig {
   if (locks && typeof locks === "object") {
     return {
       faceId: Boolean(locks.faceId),
-      dynamicQr: Boolean(locks.dynamicQr),
+      dynamicQr: false,
       rfid: Boolean(locks.rfid),
       staticQr: Boolean(locks.staticQr),
     };
@@ -66,7 +69,7 @@ export function resolveValidationLocks(
 
   switch (mode) {
     case "DYNAMIC_QR":
-      return { faceId: false, dynamicQr: true, rfid: false, staticQr: false };
+      return { faceId: false, dynamicQr: false, rfid: false, staticQr: false };
     case "RFID":
       return { faceId: false, dynamicQr: false, rfid: true, staticQr: false };
     case "STATIC_QR":
@@ -75,7 +78,7 @@ export function resolveValidationLocks(
       return { faceId: true, dynamicQr: false, rfid: false, staticQr: false };
     case "ALL":
     default:
-      return { faceId: true, dynamicQr: true, rfid: true, staticQr: true };
+      return { faceId: true, dynamicQr: false, rfid: true, staticQr: true };
   }
 }
 
@@ -124,9 +127,9 @@ export function getModalityPageRules(
 
   let label = "Multi-Modal Parallel Gate";
   let description = "Multiple gate validation locks active simultaneously across fleet vehicles.";
-  if (activeCount === 4) {
-    label = "Universal Parallel Gate (All 4 Active)";
-    description = "Autonomous Face ID, Dynamic QR, RFID Smart Cards, and Bus Door QR active simultaneously.";
+  if (locks.faceId && locks.rfid && locks.staticQr) {
+    label = "Universal Parallel Gate (All Checks Active)";
+    description = "Autonomous Face ID, RFID Smart Cards, and Bus QR active simultaneously. The QR pass stays a staff-scanned backup.";
   } else if (activeCount === 1) {
     if (locks.faceId) {
       label = "Autonomous Face ID";
@@ -150,7 +153,8 @@ export function getModalityPageRules(
     modeDescription: description,
     studentPassBadge: badge,
     isStudentDoorScannerActive: locks.staticQr,
-    isStudentShowQrActive: locks.dynamicQr,
+    // The backup QR pass is always available to an active student (shown to staff).
+    isStudentShowQrActive: true,
     studentQrConnectLabel,
     isConductorBusQrActive: locks.staticQr,
     conductorScannerRole: locks.dynamicQr ? (activeCount > 1 ? "HYBRID" : "PRIMARY") : "BACKUP_EXCEPTION",
@@ -170,7 +174,6 @@ export function boardingWays(locks: ValidationLocksConfig): string[] {
   const ways: string[] = [];
   if (locks.faceId) ways.push("look at the door camera");
   if (locks.staticQr) ways.push("scan the bus QR");
-  if (locks.dynamicQr) ways.push("show your QR pass to the conductor");
   if (locks.rfid) ways.push("tap your RFID card");
   return ways;
 }

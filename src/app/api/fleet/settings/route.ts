@@ -3,6 +3,10 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { invalidateAttendancePolicy } from "@/lib/attendance/server-policy";
 
+// The rotating QR pass is a permanent staff-scanned backup, not a switchable method:
+// dynamicQr is always stored and returned as false.
+const ALL_LOCKS = { faceId: true, dynamicQr: false, rfid: true, staticQr: true };
+
 /**
  * GET /api/fleet/settings — Fetch transport settings
  * POST /api/fleet/settings — Update transport settings
@@ -18,17 +22,12 @@ export async function GET() {
     if (error) throw error;
 
     // Return settings or defaults
-    const defaultLocks = {
-      faceId: true,
-      dynamicQr: true,
-      rfid: true,
-      staticQr: true,
-    };
+    const defaultLocks = ALL_LOCKS;
 
     const resolvedLocks = data?.validation_locks && typeof data.validation_locks === "object"
       ? {
           faceId: Boolean(data.validation_locks.faceId),
-          dynamicQr: Boolean(data.validation_locks.dynamicQr),
+          dynamicQr: false,
           rfid: Boolean(data.validation_locks.rfid),
           staticQr: Boolean(data.validation_locks.staticQr),
         }
@@ -118,7 +117,6 @@ export async function POST(req: NextRequest) {
     if (validationLocks && typeof validationLocks === "object") {
       const activeLocksCount = [
         Boolean(validationLocks.faceId),
-        Boolean(validationLocks.dynamicQr),
         Boolean(validationLocks.rfid),
         Boolean(validationLocks.staticQr),
       ].filter(Boolean).length;
@@ -132,7 +130,7 @@ export async function POST(req: NextRequest) {
 
       const cleanLocks = {
         faceId: Boolean(validationLocks.faceId),
-        dynamicQr: Boolean(validationLocks.dynamicQr),
+        dynamicQr: false,
         rfid: Boolean(validationLocks.rfid),
         staticQr: Boolean(validationLocks.staticQr),
       };
@@ -145,22 +143,21 @@ export async function POST(req: NextRequest) {
         updates.attendance_mode = "ALL";
       } else if (cleanLocks.faceId) {
         updates.attendance_mode = "FACE_ID";
-      } else if (cleanLocks.dynamicQr) {
-        updates.attendance_mode = "DYNAMIC_QR";
       } else if (cleanLocks.rfid) {
         updates.attendance_mode = "RFID";
       } else if (cleanLocks.staticQr) {
         updates.attendance_mode = "STATIC_QR";
       }
-    } else if (attendanceMode !== undefined) {
+    } else if (attendanceMode !== undefined && attendanceMode !== "DYNAMIC_QR") {
+      // Legacy single-mode callers. "DYNAMIC_QR" is retired (it would leave no method on), so it is ignored.
       updates.attendance_mode = attendanceMode;
       // Derive locks from legacy mode
       if (attendanceMode === "ALL") {
-        updates.validation_locks = { faceId: true, dynamicQr: true, rfid: true, staticQr: true };
+        updates.validation_locks = ALL_LOCKS;
       } else {
         updates.validation_locks = {
           faceId: attendanceMode === "FACE_ID",
-          dynamicQr: attendanceMode === "DYNAMIC_QR",
+          dynamicQr: false,
           rfid: attendanceMode === "RFID",
           staticQr: attendanceMode === "STATIC_QR",
         };
@@ -200,7 +197,7 @@ export async function POST(req: NextRequest) {
           auto_assignment_enabled: autoAssignmentEnabled ?? true,
           seat_selection_mode: seatSelectionMode ?? "AT_ATTENDANCE",
           attendance_mode: updates.attendance_mode ?? "ALL",
-          validation_locks: updates.validation_locks ?? { faceId: true, dynamicQr: true, rfid: true, staticQr: true },
+          validation_locks: updates.validation_locks ?? ALL_LOCKS,
           min_fill_percent: minFillPercent ?? 60,
           max_ride_time_mins: maxRideTimeMins ?? 90,
           capacity_buffer_percent: capacityBufferPercent ?? 10,
@@ -234,7 +231,7 @@ export async function POST(req: NextRequest) {
         autoAssignmentEnabled: result.auto_assignment_enabled,
         seatSelectionMode: result.seat_selection_mode,
         attendanceMode: result.attendance_mode || "ALL",
-        validationLocks: result.validation_locks || { faceId: true, dynamicQr: true, rfid: true, staticQr: true },
+        validationLocks: result.validation_locks ? { ...result.validation_locks, dynamicQr: false } : ALL_LOCKS,
         minFillPercent: result.min_fill_percent,
         maxRideTimeMins: result.max_ride_time_mins,
         capacityBufferPercent: result.capacity_buffer_percent,

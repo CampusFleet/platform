@@ -19,27 +19,21 @@ export function selfBoardingWays(locks: ValidationLocksConfig): string {
   return ways.length <= 1 ? ways[0] || "" : `${ways.slice(0, -1).join(", ")} or ${ways[ways.length - 1]}`;
 }
 
-/** Label of the hub's scan button (same rule as conductorScannerRole in src/lib/attendance/policy.tsx). */
-export const scanButtonLabel = (locks: ValidationLocksConfig) =>
-  locks.dynamicQr && !locks.faceId && !locks.staticQr && !locks.rfid ? "Scan a pass" : "Scan a pass (backup)";
+/**
+ * Label of the hub's scan button (same rule as conductorScannerRole in src/lib/attendance/policy.tsx).
+ * The QR pass is always a backup (dynamicQr is retired), so the scanner is always the backup tool.
+ */
+export const scanButtonLabel = (_locks?: ValidationLocksConfig) => "Scan a pass (backup)";
 
-/** Steps of "Scan a pass": camera scan when QR passes are on, typed code (backup) otherwise. */
+/** Steps of "Scan a pass": the student's backup QR pass, or a typed student ID / name. */
 export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
-  if (locks.dynamicQr) {
-    return [
-      `Tap “${scanButtonLabel(locks)}” at the bottom of the hub, or “Scanner” at the top.`,
-      "Tap “Start camera” and allow the camera.",
-      "Point the camera at the QR pass on the student's phone.",
-      "If the camera does not work, choose “Type code”, enter the pass code or student ID and tap “Check pass”.",
-      "Check the face against the photo, then tap “Matches, board”.",
-    ];
-  }
   const self = selfBoardingWays(locks);
   return [
     ...(self ? [`Students board by themselves with ${self}. Use the scanner only as a backup.`] : []),
-    "Tap “Scan a pass (backup)” at the bottom of the hub.",
-    "Choose “Type code”, enter the student ID or name and tap “Check pass”.",
-    "Or tap “Check” next to the student in the “Not checked in” list.",
+    `Tap “${scanButtonLabel(locks)}” at the bottom of the hub, or “Scanner” at the top.`,
+    "Tap “Start camera” and point it at the student's backup QR pass (“Show my backup pass” on their phone).",
+    "No phone? Choose “Type code”, enter the student ID or name and tap “Check pass”.",
+    "You can only board students booked on your bus. Others are told which bus they are on.",
     "Check the face against the photo, then tap “Matches, board”.",
   ];
 }
@@ -50,7 +44,7 @@ export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
  */
 export const conductorGuide: Guide = {
   role: "conductor",
-  version: 2,
+  version: 3,
   title: "How the conductor app works",
   intro: "Check passes at the door, keep the passenger list right, and call riders back before the bus leaves.",
   helpHref: HELP_HREF.conductor,
@@ -64,9 +58,7 @@ export const conductorGuide: Guide = {
     {
       title: "Check passes at the door",
       body: (ctx) =>
-        ctx.locks.dynamicQr
-          ? `Tap “${scanButtonLabel(ctx.locks)}”, point the camera at the student's QR pass, then check the face against the photo.`
-          : "Students mark themselves on board. Use “Scan a pass (backup)” to check a student by ID or name.",
+        `${selfBoardingWays(ctx.locks) ? "Students mark themselves on board. " : ""}Use “Scan a pass (backup)” to scan a student's backup QR pass or check them by ID or name.`,
       href: "/conductor/scanner",
       icon: "scan",
     },
@@ -221,10 +213,11 @@ export const conductorGuide: Guide = {
     },
     {
       q: "The scan says “Not allowed”.",
-      a: (ctx) =>
-        ctx.locks.dynamicQr
-          ? "Do not let the student board on that pass. Ask them to open their pass again and scan the new code. If it still fails, call the transport office."
-          : "Do not let the student board. Check that they are on this run in Manifest, or call the transport office.",
+      a: "Do not let the student board on that pass. Ask them to open their backup pass again and scan the new code. If it still fails, check Manifest or call the transport office.",
+    },
+    {
+      q: "The scan says the student is booked on another bus.",
+      a: "You can only board students booked on your bus. Send them to the bus named in the message, or ask a transport manager.",
     },
     {
       q: "The scan says “Already boarded”.",
@@ -236,8 +229,7 @@ export const conductorGuide: Guide = {
     },
     {
       q: "The camera does not start.",
-      a: "Allow the camera for this site in your phone settings. Until then, choose “Type code” and enter the pass code, student ID or name.",
-      when: (ctx) => ctx.locks.dynamicQr,
+      a: "Allow the camera for this site in your phone settings. Until then, choose “Type code” and enter the student ID or name.",
     },
     {
       q: "There is no photo on file for the student.",

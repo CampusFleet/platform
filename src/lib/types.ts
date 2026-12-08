@@ -823,6 +823,7 @@ export type TransitAttendanceMode = "FACE_ID" | "DYNAMIC_QR" | "RFID" | "STATIC_
 /** Independent Attendance & Gate Validation Modality Locks */
 export interface ValidationLocksConfig {
   faceId: boolean;
+  /** Retired: the rotating QR pass is always a staff-scanned backup. Always false (kept for compatibility). */
   dynamicQr: boolean;
   rfid: boolean;
   staticQr: boolean;
@@ -830,7 +831,7 @@ export interface ValidationLocksConfig {
 
 export const DEFAULT_VALIDATION_LOCKS: ValidationLocksConfig = {
   faceId: true,
-  dynamicQr: true,
+  dynamicQr: false,
   rfid: true,
   staticQr: true,
 };

@@ -15,7 +15,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 2,
+  version: 3,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, approve bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,
@@ -138,8 +138,8 @@ export const transportAdminGuide: Guide = {
       title: "Suspend or restore a student's transport",
       summary: "A suspended student cannot board until you restore access.",
       dynamicSteps: (c) => {
-        // Staff wording (boardingWays is written to the student: "show your QR pass").
-        const names = [c.locks.faceId && "Face ID", c.locks.staticQr && "bus QR", c.locks.dynamicQr && "QR pass", c.locks.rfid && "RFID card"].filter(Boolean) as string[];
+        // Staff wording (boardingWays is written to the student: "scan the bus QR").
+        const names = [c.locks.faceId && "Face ID", c.locks.staticQr && "bus QR", c.locks.rfid && "RFID card"].filter(Boolean) as string[];
         return [
           "Open Students & Passes and search for the student.",
           "Tap “Suspend”, then “Suspend access”.",
@@ -173,8 +173,8 @@ export const transportAdminGuide: Guide = {
       summary: "Turn boarding checks on or off for all buses.",
       steps: [
         "Open Smart Transit & Attendance.",
-        "Under “Boarding checks”, switch Face ID, Rotating QR pass, RFID smart card or Bus door QR on or off.",
-        "At least one check must stay on.",
+        "Under “Boarding checks”, switch Face ID, RFID smart card or Bus QR (ESP32 display or poster) on or off.",
+        "At least one check must stay on. Students can always show their QR pass to the conductor or a manager as a backup.",
         "Tap “Save settings”. Every bus and student app uses the new checks.",
       ],
       tryHref: "/transport-admin/transit",

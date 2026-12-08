@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-policy";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getDayOfWeekIST, getCurrentTimeIST } from "@/lib/time-manager";
 import { createAttendanceId } from "@/lib/id";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { verifyStudentPass } from "@/lib/security/student-pass";
 import { isSafeId } from "@/lib/security/safe-id";
+import { isManageRole } from "@/lib/security/actor";
+import { crewsBusToday } from "@/lib/gate/ingest";
+import { crewScanDecision, managerScanDecision, type TodaysBooking } from "@/lib/attendance/scan-scope";
 
 /**
  * QR-Based Bus Boarding (Attendance Architecture)
@@ -13,6 +15,33 @@ import { isSafeId } from "@/lib/security/safe-id";
  * boarding MUST be rejected immediately with explicit lecture details.
  */
 const SCANNER_ROLES = ["conductor", "driver", "transport_admin", "transport_manager", "admin"];
+const CREW_SCANNER_ROLES = ["conductor", "driver"];
+
+const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+const nowIstMinutes = () => {
+  const d = new Date(Date.now() + 5.5 * 3600_000);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+};
+
+/** The student's bookings for today (not cancelled), with bus number, seat and trip status. Server-only. */
+async function loadTodaysBookings(studentId: string): Promise<TodaysBooking[]> {
+  const { data } = await (supabaseAdmin as any)
+    .from("bus_reservations")
+    .select("trip_id, bus_id, chosen_seat, auto_assigned_seat, status, shift:shifts(start_time), bus:buses(bus_number), trip:trips(status)")
+    .eq("student_id", studentId)
+    .eq("reservation_date", todayIst())
+    .neq("status", "CANCELLED");
+  return ((data || []) as any[])
+    .filter((r) => r.trip_id)
+    .map((r) => ({
+      tripId: r.trip_id,
+      busId: r.bus_id ?? null,
+      busNumber: r.bus?.bus_number ?? null,
+      seat: r.chosen_seat || r.auto_assigned_seat || null,
+      tripStatus: r.trip?.status ?? null,
+      startTime: r.shift?.start_time ?? null,
+    }));
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,7 +54,9 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { rawCode, qrData, tripId, busId, action = "CONFIRM_BOARDING" } = body;
+    const { rawCode, qrData, busId, action = "CONFIRM_BOARDING" } = body;
+    let tripId: string | null = typeof body.tripId === "string" && body.tripId ? body.tripId : null;
+    const isCrew = CREW_SCANNER_ROLES.includes(session.role);
     // The verifier identity comes from the session, never from the request body.
     const conductorName = session.fullName || session.email || session.userId;
     const scanPayload = rawCode || qrData;
@@ -63,9 +94,7 @@ export async function POST(req: NextRequest) {
     const isDynamicPass =
       parsedPayload &&
       (parsedPayload.type === "DYNAMIC_PASS" || parsedPayload.window !== undefined || parsedPayload.sig !== undefined || parsedPayload.bookingId !== undefined);
-    if (isDynamicPass && !(await isBoardingMethodOn("dynamicQr"))) {
-      return NextResponse.json(methodDisabledBody("dynamicQr"), { status: 403 });
-    }
+    // The rotating QR pass is a permanent backup scanned by staff: it is never switched off by the boarding-method settings.
     if (isDynamicPass) {
       const pass = verifyStudentPass(parsedPayload);
       if (!pass.valid) {
@@ -130,17 +159,62 @@ export async function POST(req: NextRequest) {
     const resolvedStudentId = student.id;
     const officialPhotoUrl = student.photo_url || null;
 
-    // 3. Query Trip and Bus Capacity
+    // 3. Scope: which trip, and may this staff member board this student on it?
+    const bookingsToday = await loadTodaysBookings(student.id);
+    let todaysBooking: TodaysBooking | null = null;
     if (!tripId) {
+      if (!isManageRole(session.role)) {
         return NextResponse.json({ success: false, status: "INVALID_INPUT", message: "tripId is required for attendance." }, { status: 400 });
+      }
+      // Manager scanner: board the student on their own booking for today.
+      const decision = managerScanDecision(bookingsToday, nowIstMinutes(), busId ? Number(busId) : null);
+      if (!decision.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            status: "NO_BOOKING",
+            code: decision.code,
+            message: `No bus booked today for ${student.full_name}.`,
+            studentName: student.full_name,
+            student: { id: student.id, fullName: student.full_name, studentIdCode: student.student_id_code || "", photoUrl: officialPhotoUrl, paymentStatus: student.payment_status },
+          },
+          { status: 404 }
+        );
+      }
+      todaysBooking = decision.booking;
+      tripId = decision.booking!.tripId;
     }
 
     const { data: trip } = await supabaseAdmin
       .from("trips")
       .select("*, buses(*), routes(id, name, direction)")
       .eq("id", tripId)
-      .single();
-      
+      .maybeSingle();
+
+    if (!trip) {
+      return NextResponse.json({ success: false, status: "INVALID_INPUT", message: "This bus run was not found." }, { status: 404 });
+    }
+
+    if (isCrew) {
+      // Crew may only board students booked on a trip of the bus they crew today.
+      if (!trip.bus_id || !(await crewsBusToday(session.userId, Number(trip.bus_id)))) {
+        return NextResponse.json(
+          { success: false, status: "FORBIDDEN", code: "NOT_YOUR_BUS", message: "You can only board students on the bus you crew today." },
+          { status: 403 }
+        );
+      }
+      const decision = crewScanDecision(tripId, bookingsToday, nowIstMinutes());
+      if (!decision.ok) {
+        return NextResponse.json(
+          { success: false, status: "WRONG_BUS", code: decision.code, message: decision.message, studentName: student.full_name },
+          { status: 403 }
+        );
+      }
+      todaysBooking = decision.booking;
+    } else if (!todaysBooking) {
+      todaysBooking = bookingsToday.find((b) => b.tripId === tripId) || null;
+    }
+
     const bus = trip?.buses;
     const resolvedBusId = bus?.id || busId || null;
     const routeDirection = (trip as any)?.routes?.direction || "HOME_TO_CAMPUS";
@@ -304,7 +378,9 @@ export async function POST(req: NextRequest) {
         booking: {
           bookingCode: isRoaming ? "ROAMING_PASS" : "ROUTE_PASS",
           passengerType: isRoaming ? "ROAMING" : "SEATED",
+          seatNumber: todaysBooking?.seat || null,
         },
+        passMethod: isDynamicPass ? "BACKUP_QR_PASS" : "MANUAL",
         bus: {
           busNumber: bus?.bus_number || "Campus Shuttle",
           capacity: bus?.capacity || 32,
@@ -326,7 +402,9 @@ export async function POST(req: NextRequest) {
       status: "BOARDED",
       verified_by: conductorName,
       signature_token: `SIG-${Date.now().toString(36).toUpperCase()}`,
-      notes: `Verified by ${conductorName} at ${new Date().toLocaleTimeString()} ${isRoaming ? '(Roaming)' : ''}`,
+      notes: isDynamicPass
+        ? `Backup QR pass · verified by ${conductorName} at ${new Date().toLocaleTimeString()}${isRoaming ? " (Roaming)" : ""}`
+        : `Verified by ${conductorName} at ${new Date().toLocaleTimeString()} ${isRoaming ? "(Roaming)" : ""}`,
       timestamp,
       lock_status: "UNLOCKED",
       unlocked_by: "MANUAL_OVERRIDE",
@@ -343,7 +421,8 @@ export async function POST(req: NextRequest) {
 
     // Update Smart Transit bus_reservations status to BOARDED and UNLOCKED
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = todayIst();
+      // Only this run's booking (the student may have other bookings today, e.g. the ride home).
       await supabaseAdmin
         .from("bus_reservations")
         .update({
@@ -354,6 +433,7 @@ export async function POST(req: NextRequest) {
           unlock_timestamp: timestamp,
         })
         .eq("student_id", student.id)
+        .eq("trip_id", tripId)
         .eq("reservation_date", today);
 
       const { cacheSet } = await import("@/lib/redis");
@@ -378,7 +458,9 @@ export async function POST(req: NextRequest) {
         action: "PASSENGER_BOARDED_SUCCESS",
         entity: "AttendanceRecord",
         entity_id: attendanceId,
-        reason: `QR scan verified by conductor ${conductorName}.`,
+        reason: isDynamicPass
+          ? `Backup QR pass verified by ${session.role} ${conductorName}.`
+          : `QR scan verified by ${session.role} ${conductorName}.`,
         previous_value: { status: "PENDING" },
         new_value: { status: "BOARDED", tripId: tripId, isRoaming },
       });
@@ -414,7 +496,9 @@ export async function POST(req: NextRequest) {
         booking: {
           bookingCode: isRoaming ? "ROAMING_PASS" : "ROUTE_PASS",
           passengerType: isRoaming ? "ROAMING" : "SEATED",
+          seatNumber: todaysBooking?.seat || null,
         },
+        bus: { busNumber: bus?.bus_number || null },
         occupancy: {
           current: newOccupancy,
           capacity: bus?.capacity || 32,

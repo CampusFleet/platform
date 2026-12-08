@@ -19,7 +19,7 @@ function joinAnd(items: string[]): string {
 
 /** Boarding checks in staff wording (boardingWays is written to the student). */
 function checkNames(locks: ValidationLocksConfig): string[] {
-  return [locks.faceId && "Face ID", locks.staticQr && "bus QR", locks.dynamicQr && "QR pass", locks.rfid && "RFID card"].filter(Boolean) as string[];
+  return [locks.faceId && "Face ID", locks.staticQr && "bus QR", locks.rfid && "RFID card"].filter(Boolean) as string[];
 }
 
 export const TA_BUSES_TOUR_ID = "transport-admin-buses-v2";
@@ -250,7 +250,7 @@ export function taUsersTourSteps(): TourStep[] {
   ];
 }
 
-export const TA_TRANSIT_TOUR_ID = "transport-admin-transit-v1";
+export const TA_TRANSIT_TOUR_ID = "transport-admin-transit-v2";
 export const taTransitTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-boarding-checks",
@@ -265,7 +265,7 @@ export const taTransitTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-checks-summary",
     title: "How many are on",
-    description: "At least one check must stay on. With more than one, students can use any of them.",
+    description: "At least one check must stay on. The QR pass is always a backup that staff can scan.",
   },
   {
     anchor: "transport-admin-walk-distance",

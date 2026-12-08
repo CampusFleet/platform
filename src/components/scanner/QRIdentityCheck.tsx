@@ -3,13 +3,24 @@
 import React from "react";
 import { CheckCircle2, Footprints, ShieldAlert, UserX } from "lucide-react";
 import { getSafePhotoUrl } from "@/lib/image-utils";
-import { Alert, Button, cn } from "@/components/ui";
+import { Alert, Badge, Button, cn } from "@/components/ui";
 import type { PendingVerification } from "./useQrPassScanner";
 
 /**
  * Step 2 of 2 after a valid scan: the conductor compares the face with the photo on file, then boards,
  * holds the seat, or rejects. In full screen it is a bottom panel so the buttons sit under the thumb.
+ * `showTodayDetails` (manager scanner) adds the student's bus today and fee status; without `onHold`
+ * the "Hold seat" button is not shown.
  */
+
+/** Fee status words for students_full.payment_status (status = word + colour). */
+const FEE_STATUS: Record<string, { word: string; tone: "green" | "amber" | "red" }> = {
+  APPROVED: { word: "Fee paid", tone: "green" },
+  PARTIALLY_PAID: { word: "Fee partly paid", tone: "amber" },
+  PENDING_APPROVAL: { word: "Payment awaiting approval", tone: "amber" },
+  UNPAID: { word: "Fee not paid", tone: "red" },
+  REJECTED: { word: "Payment rejected", tone: "red" },
+};
 export function QRIdentityCheck({
   pending,
   isProcessing,
@@ -17,18 +28,22 @@ export function QRIdentityCheck({
   onConfirm,
   onHold,
   onReject,
+  showTodayDetails = false,
 }: {
   pending: PendingVerification;
   isProcessing: boolean;
   fullScreenMode: boolean;
   onConfirm: () => void;
-  onHold: () => void;
+  onHold?: () => void;
   onReject: () => void;
+  showTodayDetails?: boolean;
 }) {
   const { student, booking } = pending;
   const hasPhoto = Boolean(student.photoUrl);
   const seat =
     booking.passengerType === "STANDING_TILL_MERGE" ? "Standing (till merge stop)" : booking.seatNumber || booking.seat_number || "No seat yet";
+  const busNumber: string | null = pending.bus?.busNumber || null;
+  const fee = student.paymentStatus ? FEE_STATUS[student.paymentStatus] : undefined;
 
   const card = (
     <div
@@ -73,7 +88,16 @@ export function QRIdentityCheck({
             {student.studentIdCode && <p className="text-sm text-muted-foreground">ID {student.studentIdCode}</p>}
             {student.semester && <p className="text-sm text-muted-foreground">Sem {student.semester}</p>}
           </div>
+          {showTodayDetails && (
+            <Badge tone={fee?.tone || "neutral"}>{fee?.word || "Fee status not set"}</Badge>
+          )}
           <dl className="grid grid-cols-1 gap-2 text-sm">
+            {showTodayDetails && (
+              <div className="p-2 rounded-xl bg-subtle min-w-0">
+                <dt className="text-xs text-muted-foreground">Bus today</dt>
+                <dd className="font-semibold truncate">{busNumber ? (/^bus\b/i.test(busNumber) ? busNumber : `Bus ${busNumber}`) : "Not set"}</dd>
+              </div>
+            )}
             <div className="p-2 rounded-xl bg-subtle min-w-0">
               <dt className="text-xs text-muted-foreground">Seat</dt>
               <dd className="font-semibold tabular-nums truncate">{seat}</dd>
@@ -93,10 +117,12 @@ export function QRIdentityCheck({
       )}
 
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" size="lg" onClick={onHold} disabled={isProcessing} title="Hold the seat; the student can walk around campus without leaving a bag">
-            <Footprints aria-hidden className="w-5 h-5" /> Hold seat
-          </Button>
+        <div className={cn("grid gap-2", onHold ? "grid-cols-2" : "grid-cols-1")}>
+          {onHold && (
+            <Button variant="secondary" size="lg" onClick={onHold} disabled={isProcessing} title="Hold the seat; the student can walk around campus without leaving a bag">
+              <Footprints aria-hidden className="w-5 h-5" /> Hold seat
+            </Button>
+          )}
           <Button variant="secondary" size="lg" onClick={onReject} disabled={isProcessing} className="text-danger">
             <UserX aria-hidden className="w-5 h-5" /> Not a match
           </Button>

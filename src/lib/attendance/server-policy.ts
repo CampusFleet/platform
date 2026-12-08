@@ -21,7 +21,8 @@ export async function getAttendancePolicy(): Promise<AttendancePolicy | null> {
         const l = data.validation_locks as Record<string, unknown>;
         return {
           mode: (data.attendance_mode || "ALL") as TransitAttendanceMode,
-          locks: { faceId: Boolean(l.faceId), dynamicQr: Boolean(l.dynamicQr), rfid: Boolean(l.rfid), staticQr: Boolean(l.staticQr) },
+          // dynamicQr is retired (the QR pass is a permanent staff-scanned backup).
+          locks: { faceId: Boolean(l.faceId), dynamicQr: false, rfid: Boolean(l.rfid), staticQr: Boolean(l.staticQr) },
         };
       },
     });
@@ -38,7 +39,7 @@ export type BoardingMethod = keyof ValidationLocksConfig;
 
 export const BOARDING_METHOD_LABEL: Record<BoardingMethod, string> = {
   faceId: "Face ID",
-  dynamicQr: "Phone pass QR",
+  dynamicQr: "Backup QR pass",
   rfid: "RFID card",
   staticQr: "Bus / seat QR",
 };

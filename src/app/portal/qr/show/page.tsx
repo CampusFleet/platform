@@ -7,18 +7,17 @@ import { QRCodeSVG } from "qrcode.react";
 import { ArrowLeft, RefreshCw, UserRound } from "lucide-react";
 import { Alert, Badge, Card, Skeleton } from "@/components/ui";
 import { getSafePhotoUrl } from "@/lib/image-utils";
-import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_PASS_TOUR_ID, studentPassTourSteps } from "@/lib/tours/student";
 
 type SignedPass = { type: "DYNAMIC_PASS"; studentId: string; window: number; sig: string; refreshInMs: number };
 
 /**
- * Live boarding pass. The QR payload is signed by the server (GET /api/students/pass-token)
- * and verified by the conductor scanner, so it cannot be forged or replayed after ~2 minutes.
+ * Backup boarding pass, always available (not a switchable boarding method). The QR payload is signed
+ * by the server (GET /api/students/pass-token) and scanned by the conductor or a transport manager,
+ * so it cannot be forged or replayed after ~2 minutes.
  */
 export default function ShowQRPage() {
-  const { locks } = useAttendancePolicy();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [activeStudent, setActiveStudent] = useState<any>(null);
   const [photoError, setPhotoError] = useState(false);
@@ -45,7 +44,6 @@ export default function ShowQRPage() {
 
   // Fetch a signed pass, then refresh exactly when the server says the window rolls over.
   useEffect(() => {
-    if (!locks.dynamicQr) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
@@ -69,7 +67,7 @@ export default function ShowQRPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [locks.dynamicQr]);
+  }, []);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -87,21 +85,7 @@ export default function ShowQRPage() {
     [pass]
   );
   const secondsRemaining = Math.max(0, Math.ceil((expiresAt - now) / 1000));
-  useAutoTour(STUDENT_PASS_TOUR_ID, studentPassTourSteps, locks.dynamicQr && Boolean(pass));
-
-  if (!locks.dynamicQr) {
-    return (
-      <div className="min-h-[60dvh] flex flex-col justify-center items-center">
-        <PolicyStandbyScreen
-          pageTitle="QR Pass"
-          pageFeature="Showing a QR pass to the conductor"
-          requiredModeDescription="Use one of the boarding methods below."
-          returnHref="/portal"
-          returnLabel="Go to My Commute"
-        />
-      </div>
-    );
-  }
+  useAutoTour(STUDENT_PASS_TOUR_ID, studentPassTourSteps, Boolean(pass));
 
   return (
     <div className="w-full max-w-sm mx-auto space-y-3">
@@ -114,7 +98,7 @@ export default function ShowQRPage() {
 
       <Card className="flex flex-col items-center text-center gap-4">
         <div className="flex items-center justify-between w-full gap-2">
-          <h1 className="text-base font-semibold text-foreground">Your boarding pass</h1>
+          <h1 className="text-base font-semibold text-foreground">Your backup pass</h1>
           {pass ? (
             <Badge tone="green" dot>
               Valid now
@@ -170,7 +154,7 @@ export default function ShowQRPage() {
           <p className="text-sm text-muted-foreground truncate">Student ID: {studentIdCode}</p>
         </div>
 
-        <p className="text-sm text-muted-foreground max-w-[260px]">Show this screen to the conductor. The code changes every minute, so screenshots stop working.</p>
+        <p className="text-sm text-muted-foreground max-w-[260px]">Show this to the conductor or a transport manager. The code changes every minute, so screenshots stop working.</p>
       </Card>
     </div>
   );

@@ -6,9 +6,9 @@ describe("Step 5: Attendance Mode Feature & Page Activation Matrix", () => {
   describe("Mode: FACE_ID (Default Institutional Standard)", () => {
     const rules = getModalityPageRules("FACE_ID");
 
-    it("activates Face ID badge on student pass and keeps backup QR collapsible", () => {
+    it("activates Face ID badge on student pass and keeps the backup QR pass available", () => {
       expect(rules.studentPassBadge).toBe("FACE_ID");
-      expect(rules.isStudentShowQrActive).toBe(false);
+      expect(rules.isStudentShowQrActive).toBe(true);
       expect(rules.studentQrConnectLabel).toBe("Backup Pass");
     });
 
@@ -33,22 +33,19 @@ describe("Step 5: Attendance Mode Feature & Page Activation Matrix", () => {
     });
   });
 
-  describe("Mode: DYNAMIC_QR (Optical Conductor Verification)", () => {
+  describe("Mode: DYNAMIC_QR (retired: the QR pass is a staff-scanned backup)", () => {
     const rules = getModalityPageRules("DYNAMIC_QR");
-
-    it("activates Dynamic QR as the primary student pass presentation", () => {
-      expect(rules.studentPassBadge).toBe("DYNAMIC_QR");
+    it("no longer makes the QR pass a boarding method, but the backup pass stays available", () => {
+      expect(rules.studentPassBadge).not.toBe("DYNAMIC_QR");
+      expect(rules.locks.dynamicQr).toBe(false);
       expect(rules.isStudentShowQrActive).toBe(true);
-      expect(rules.studentQrConnectLabel).toBe("QR Pass");
+      expect(rules.studentQrConnectLabel).toBe("Backup Pass");
     });
-
-    it("promotes conductor scanner to PRIMARY verification tool", () => {
-      expect(rules.conductorScannerRole).toBe("PRIMARY");
+    it("keeps the conductor scanner as the backup tool", () => {
+      expect(rules.conductorScannerRole).toBe("BACKUP_EXCEPTION");
     });
-
-    it("places driver gate camera in battery-saving standby", () => {
+    it("places driver gate camera in standby", () => {
       expect(rules.isDriverGateCameraActive).toBe(false);
-      expect(rules.driverCameraStandbyReason).toContain("Dynamic QR");
     });
 
     it("deactivates static bus door self-scanner for students", () => {
@@ -105,7 +102,7 @@ describe("Step 5: Attendance Mode Feature & Page Activation Matrix", () => {
       expect(rules.isStudentDoorScannerActive).toBe(true);
       expect(rules.isStudentShowQrActive).toBe(true);
       expect(rules.isConductorBusQrActive).toBe(true);
-      expect(rules.conductorScannerRole).toBe("HYBRID");
+      expect(rules.conductorScannerRole).toBe("BACKUP_EXCEPTION");
       expect(rules.isDriverGateCameraActive).toBe(true);
       expect(rules.isRfidIssuancePrimary).toBe(true);
     });

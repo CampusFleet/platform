@@ -205,9 +205,9 @@ export default function CommuteHome({
         )}
 
         {!teacher && (
-          <Link data-tour="student-show-pass" href={locks.dynamicQr ? "/portal/qr/show" : "/portal/qr"} className={cn(linkBase, linkButton.primary, "w-full h-14 px-5 rounded-2xl text-base")}>
+          <Link data-tour="student-show-pass" href="/portal/qr" className={cn(linkBase, linkButton.primary, "w-full h-14 px-5 rounded-2xl text-base")}>
             <QrCode aria-hidden className="w-5 h-5 shrink-0" />
-            <span className="truncate">{locks.dynamicQr ? "Show my QR pass" : "How to board"}</span>
+            <span className="truncate">How to board</span>
           </Link>
         )}
       </Card>

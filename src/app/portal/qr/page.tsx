@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, CreditCard, QrCode, ScanFace, ScanLine, UserCheck } from "lucide-react";
 import { useAttendancePolicy } from "@/lib/attendance";
-import { Card, PageHeader, cn } from "@/components/ui";
+import { Card, LinkButton, PageHeader, cn } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_BOARD_TOUR_ID, studentBoardTourSteps } from "@/lib/tours/student";
 import { BusFaceScan } from "@/components/portal/BusFaceScan";
@@ -17,9 +17,9 @@ import { BusFaceScan } from "@/components/portal/BusFaceScan";
 export default function QRConnectPage() {
   const { locks } = useAttendancePolicy();
 
-  const count = [locks.faceId, locks.staticQr, locks.dynamicQr, locks.rfid].filter(Boolean).length;
-  // The first method with a screen of its own (bus QR, then QR pass) is the main action; any others are secondary.
-  const primaryKey = locks.staticQr ? "scan" : locks.dynamicQr ? "pass" : undefined;
+  const count = [locks.faceId, locks.staticQr, locks.rfid].filter(Boolean).length;
+  // The bus QR scanner is the main action when it is on. The QR pass is a backup shown to staff (fallback card).
+  const primaryKey = locks.staticQr ? "scan" : undefined;
   useAutoTour(STUDENT_BOARD_TOUR_ID, studentBoardTourSteps);
   return (
     <div className="w-full max-w-screen-sm mx-auto space-y-4">
@@ -53,17 +53,6 @@ export default function QRConnectPage() {
             primary={primaryKey === "scan"}
           />
         )}
-        {locks.dynamicQr && (
-          <MethodCard
-            tour="student-board-pass"
-            icon={<QrCode className="w-6 h-6" />}
-            title="Show your QR pass"
-            text="Open your pass and let the conductor scan your screen."
-            href="/portal/qr/show"
-            action="Show pass"
-            primary={primaryKey === "pass"}
-          />
-        )}
         {locks.rfid && (
           <MethodCard
             tour="student-board-rfid"
@@ -80,6 +69,10 @@ export default function QRConnectPage() {
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-semibold text-foreground">{count ? "If that does not work" : "Conductor check-in"}</h2>
               <p className="text-sm text-muted-foreground mt-0.5">The conductor can check you in from the passenger list using your pass photo.</p>
+              <p className="text-sm text-muted-foreground mt-2">Show this to the conductor or a transport manager.</p>
+              <LinkButton data-tour="student-board-pass" href="/portal/qr/show" className="mt-3 w-full sm:w-auto">
+                <QrCode aria-hidden className="w-4 h-4" /> Show my backup pass
+              </LinkButton>
             </div>
           </Card>
         </li>

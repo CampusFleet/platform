@@ -109,9 +109,9 @@ export default function StaffTransportSettingsView() {
 
   const currentLocks: ValidationLocksConfig = settings.validationLocks || DEFAULT_VALIDATION_LOCKS;
 
+  // The rotating QR pass is a permanent backup (not a switchable method), so it is not counted.
   const activeLocksCount = [
     Boolean(currentLocks.faceId),
-    Boolean(currentLocks.dynamicQr),
     Boolean(currentLocks.rfid),
     Boolean(currentLocks.staticQr),
   ].filter(Boolean).length;
@@ -126,13 +126,13 @@ export default function StaffTransportSettingsView() {
     const updatedLocks: ValidationLocksConfig = {
       ...currentLocks,
       [lockKey]: !isCurrentlyActive,
+      dynamicQr: false,
     };
 
-    const updatedCount = Object.values(updatedLocks).filter(Boolean).length;
+    const updatedCount = [updatedLocks.faceId, updatedLocks.rfid, updatedLocks.staticQr].filter(Boolean).length;
     let computedMode: TransitAttendanceMode = "ALL";
     if (updatedCount === 1) {
       if (updatedLocks.faceId) computedMode = "FACE_ID";
-      else if (updatedLocks.dynamicQr) computedMode = "DYNAMIC_QR";
       else if (updatedLocks.rfid) computedMode = "RFID";
       else if (updatedLocks.staticQr) computedMode = "STATIC_QR";
     }
@@ -170,13 +170,6 @@ export default function StaffTransportSettingsView() {
       description: "Door cameras identify students by face. No phone or card needed.",
     },
     {
-      key: "dynamicQr",
-      icon: <QrCode className="w-5 h-5" />,
-      title: "Rotating QR pass",
-      tag: "HMAC-SHA256 · 60 s",
-      description: "A QR code on the student's phone that changes every minute (screenshots fail). The conductor scans it.",
-    },
-    {
       key: "rfid",
       icon: <CreditCard className="w-5 h-5" />,
       title: "RFID smart card",
@@ -186,9 +179,9 @@ export default function StaffTransportSettingsView() {
     {
       key: "staticQr",
       icon: <ScanLine className="w-5 h-5" />,
-      title: "Bus door QR (self-scan)",
+      title: "Bus QR (ESP32 display or poster)",
       tag: "GPS geofence checked",
-      description: "Students scan a poster or seat sticker with their phone while near the bus.",
+      description: "Students scan the rolling QR on the bus display, or the door poster, with their phone while near the bus.",
     },
   ];
 
@@ -226,7 +219,7 @@ export default function StaffTransportSettingsView() {
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-subtle border border-border" data-tour="transport-admin-checks-summary">
               <p className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-2">
-                <span className="tabular-nums">{activeLocksCount} of 4 checks on</span>
+                <span className="tabular-nums">{activeLocksCount} of 3 checks on</span>
                 <Badge tone={activeLocksCount > 1 ? "green" : "blue"}>{activeLocksCount > 1 ? "Any check works" : "Single check"}</Badge>
               </p>
               <p className="text-xs text-muted-foreground">
@@ -286,6 +279,11 @@ export default function StaffTransportSettingsView() {
                 );
               })}
             </ul>
+
+            <p className="flex items-start gap-2 text-xs text-muted-foreground">
+              <QrCode aria-hidden className="w-4 h-4 shrink-0 mt-px" />
+              <span>Students can always show their QR pass to the conductor or a manager as a backup.</span>
+            </p>
           </div>
         </SettingsCard>
 

@@ -19,8 +19,9 @@ function routeExists(href: string): boolean {
   return walk(APP, 0);
 }
 
-const lockCombos: GuideContext[] = Array.from({ length: 16 }, (_, n) => ({
-  locks: { faceId: !!(n & 1), dynamicQr: !!(n & 2), staticQr: !!(n & 4), rfid: !!(n & 8) },
+// dynamicQr is retired (always false): the QR pass is a permanent backup scanned by staff.
+const lockCombos: GuideContext[] = Array.from({ length: 8 }, (_, n) => ({
+  locks: { faceId: !!(n & 1), dynamicQr: false, staticQr: !!(n & 2), rfid: !!(n & 4) },
 }));
 
 describe.each(Object.values(GUIDES))("guide $role", (guide) => {

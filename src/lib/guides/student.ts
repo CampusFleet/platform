@@ -20,7 +20,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 2,
+  version: 3,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -114,24 +114,22 @@ export const studentGuide: Guide = {
         const s = ["Be at your pickup stop before the time under “At your stop”."];
         if (ctx.locks.faceId) s.push("Face ID: look at the camera above the door as you get on.");
         if (ctx.locks.staticQr) s.push("Bus QR: open Boarding, tap “Open scanner” and scan the QR on the door or your seat.");
-        if (ctx.locks.dynamicQr) s.push("QR pass: tap “Show my QR pass” and let the conductor scan your screen.");
         if (ctx.locks.rfid) s.push("RFID: tap your campus card on the reader at the bus door.");
-        s.push("If that does not work, the conductor can check you in from the passenger list.");
+        s.push("If that does not work, tap “Show my backup pass” and show it to the conductor or a transport manager.");
         s.push("My Commute then shows “On board” and your seat.");
         return s;
       },
     },
     {
       id: "show-pass",
-      title: "Show your QR pass",
-      summary: "The live code the conductor scans at the door.",
-      when: (c) => c.locks.dynamicQr,
+      title: "Show your backup pass",
+      summary: "A QR code the conductor or a transport manager can scan when nothing else works.",
       tryHref: "/portal/qr/show",
-      tryLabel: "Open my QR pass",
+      tryLabel: "Open my backup pass",
       tourId: STUDENT_PASS_TOUR_ID,
       steps: [
-        "On My Commute, tap “Show my QR pass”.",
-        "Hold the screen up for the conductor's scanner.",
+        "On My Commute, tap “How to board”, then “Show my backup pass”.",
+        "Hold the screen up for the conductor or a transport manager to scan.",
         "The code changes every minute, so a screenshot does not work.",
         "If it says “Not loaded”, wait a few seconds. It tries again by itself.",
       ],
@@ -274,7 +272,11 @@ export const studentGuide: Guide = {
     {
       q: "Boarding did not work at the door.",
       a: (ctx) =>
-        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, the conductor can check you in from the passenger list using your pass photo.`,
+        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, open “Show my backup pass” for the conductor or a transport manager, or the conductor can check you in from the passenger list.`,
+    },
+    {
+      q: "What is the backup pass?",
+      a: "A QR code on your phone that changes every minute. Only staff scan it: the conductor or a transport manager. It always works, whatever boarding method your bus uses.",
     },
     {
       q: "Why can't I see my seat number?",

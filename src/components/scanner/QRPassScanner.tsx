@@ -12,7 +12,8 @@ import { QRScanResult } from "./QRScanResult";
 import { QRBoardingQueue } from "./QRBoardingQueue";
 
 interface QRPassScannerProps {
-  trip: Trip;
+  /** The crew's trip. Omit for the manager scanner: the server boards the student on their own booking today. */
+  trip?: Trip | null;
   bookings: Booking[];
   students: Student[];
   onAttendanceSuccess: (studentName: string, method: string) => void;
@@ -30,6 +31,8 @@ const ICON_BTN_LINK =
  * Logic lives in useQrPassScanner.ts; this file and the QR* parts only render it.
  * Full screen (conductor scanner page): scanner first, queue at the bottom, the face check opens
  * as a bottom panel so its buttons are in thumb reach.
+ * Without a trip (manager scanner) there is no "Not checked in" list and no seat hold, and the face check
+ * also shows the student's bus today and fee status.
  */
 export function QRPassScanner({
   trip,
@@ -252,19 +255,22 @@ export function QRPassScanner({
           isProcessing={isProcessing}
           fullScreenMode={fullScreenMode}
           onConfirm={handleConfirmBoarding}
-          onHold={handleConfirmRoaming}
+          onHold={trip ? handleConfirmRoaming : undefined}
           onReject={handleRejectMismatch}
+          showTodayDetails={!trip}
         />
       )}
 
       {!fullScreenMode && lastResult && <QRScanResult result={lastResult} fullScreenMode={false} onDismiss={() => setLastResult(null)} />}
 
-      <QRBoardingQueue
-        pendingBookings={pendingBookings}
-        students={students}
-        fullScreenMode={fullScreenMode}
-        onPick={(b) => verifyPassCode(b.bookingCode || b.id, "Manual Secure Entry")}
-      />
+      {trip && (
+        <QRBoardingQueue
+          pendingBookings={pendingBookings}
+          students={students}
+          fullScreenMode={fullScreenMode}
+          onPick={(b) => verifyPassCode(b.bookingCode || b.id, "Manual Secure Entry")}
+        />
+      )}
     </div>
   );
 }

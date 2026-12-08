@@ -6,18 +6,18 @@ import type { TourStep } from "@/components/tour/TourProvider";
  * (no recorder linked, no incidents, Lagaam panel hidden) are skipped by the tour framework.
  */
 
-export const TM_HUB_TOUR_ID = "transport-manager-hub-v1";
+export const TM_HUB_TOUR_ID = "transport-manager-hub-v2";
 export const tmHubTourSteps: TourStep[] = [
   {
     anchor: "tm-hub-module",
-    title: "Live fleet",
-    description: "Every running bus on one map, with speed, delay and riders on board.",
+    title: "Scan a pass",
+    description: "Scan a student's backup QR pass and board them on their own bus today.",
     side: "bottom",
   },
   {
     anchor: "tm-hub-modules",
     title: "Your tools",
-    description: "Each card opens one task: bus cameras, crew, today's trips, demand and combining buses.",
+    description: "Each card opens one task: live fleet, bus cameras, crew, trips, demand and combining buses.",
     side: "top",
   },
   {
@@ -213,6 +213,29 @@ export const tmCrewTourSteps: TourStep[] = [
     anchor: "tm-crew-bus",
     title: "Set the crew",
     description: "Tap a bus to choose its regular “Driver” and “Conductor”. Every run of that bus uses them.",
+    side: "top",
+  },
+];
+
+/** Scan a pass (/transport-manager/scan, ManagerPassScanView). No trip is picked: the student's own bus today is used. */
+export const TM_SCAN_TOUR_ID = "transport-manager-scan-v1";
+export const tmScanTourSteps: TourStep[] = [
+  {
+    anchor: "tm-scan-intro",
+    title: "Scan any student",
+    description: "Board a student on their own bus today from their backup QR pass. No bus to pick.",
+    side: "bottom",
+  },
+  {
+    anchor: "tm-scan-scanner",
+    title: "Camera or Type code",
+    description: "“Camera” scans the pass on the student's phone. “Type code” checks a student ID instead.",
+    side: "top",
+  },
+  {
+    anchor: "tm-scan-help",
+    title: "Check, then board",
+    description: "Compare the face with the photo, check the fee status and bus, then tap “Matches, board”.",
     side: "top",
   },
 ];

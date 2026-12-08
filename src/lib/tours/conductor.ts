@@ -6,7 +6,7 @@ import type { TourStep } from "@/components/tour/TourProvider";
  * (mode tabs, "Start camera", alarm bar, "Not checked in" list), never the live camera view.
  */
 
-export const CONDUCTOR_HUB_TOUR_ID = "conductor-hub-v1";
+export const CONDUCTOR_HUB_TOUR_ID = "conductor-hub-v2";
 export const conductorHubTourSteps: TourStep[] = [
   {
     anchor: "conductor-today-runs",
@@ -35,30 +35,23 @@ export const conductorHubTourSteps: TourStep[] = [
   {
     anchor: "conductor-hub-scan",
     title: "Scan a pass",
-    description: (ctx) =>
-      ctx.locks.dynamicQr
-        ? "Opens the scanner to check a student's QR pass at the door."
-        : "Opens the backup scanner to check a student by ID or name when they cannot check in themselves.",
+    description: "Opens the backup scanner. Scan a student's backup QR pass, or check them by ID or name.",
     side: "top",
   },
 ];
 
-export const CONDUCTOR_SCANNER_TOUR_ID = "conductor-scanner-v1";
+export const CONDUCTOR_SCANNER_TOUR_ID = "conductor-scanner-v2";
 export const conductorScannerTourSteps: TourStep[] = [
   {
     anchor: "conductor-scan-mode",
     title: "Camera or Type code",
-    description: (ctx) =>
-      ctx.locks.dynamicQr
-        ? "“Camera” scans the QR pass. “Type code” checks a pass code, student ID or name instead."
-        : "Students check in by themselves. Choose “Type code” to check one by student ID or name as a backup.",
+    description: "“Camera” scans a student's backup QR pass. “Type code” checks a student ID or name instead.",
     side: "bottom",
   },
   {
     anchor: "conductor-scan-start",
     title: "Start camera",
-    description: "Turns the camera on. Point it at the QR pass on the student's phone.",
-    when: (ctx) => ctx.locks.dynamicQr,
+    description: "Turns the camera on. Point it at the backup QR pass on the student's phone.",
     side: "top",
   },
   {

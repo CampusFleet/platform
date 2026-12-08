@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-policy";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { issueStudentPass } from "@/lib/security/student-pass";
@@ -8,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/students/pass-token
- * Issues the signed, minute-rotating boarding pass token for the logged-in student.
+ * Issues the signed, minute-rotating backup pass token for the logged-in student.
+ * The pass is a permanent backup (staff scan it); it is not gated by the boarding-method settings.
  * The student ID always comes from the session, never from the request.
  */
 export async function GET(req: NextRequest) {
@@ -17,9 +17,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
   }
 
-  if (!(await isBoardingMethodOn("dynamicQr"))) {
-    return NextResponse.json(methodDisabledBody("dynamicQr"), { status: 403 });
-  }
   const { data: student } = await supabaseAdmin
     .from("students")
     .select("id")

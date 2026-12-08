@@ -9,7 +9,7 @@ import type { ValidationLocksConfig } from "@/lib/types";
  */
 
 /** My Commute (CommuteHome, /portal). */
-export const STUDENT_HOME_TOUR_ID = "student-home-v2";
+export const STUDENT_HOME_TOUR_ID = "student-home-v3";
 
 export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
   const ways = boardingWays(locks);
@@ -32,11 +32,9 @@ export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
     {
       anchor: "student-show-pass",
       title: "Getting on the bus",
-      description: locks.dynamicQr
-        ? "Tap “Show my QR pass” at the door. The conductor scans your screen."
-        : ways.length
-          ? `Tap “How to board” for the steps. You can ${joinWays(ways)}.`
-          : "Tap “How to board” to see how the conductor checks you in.",
+      description: ways.length
+        ? `Tap “How to board” for the steps. You can ${joinWays(ways)}.`
+        : "Tap “How to board” to see how the conductor checks you in.",
     },
     {
       anchor: "student-live-map",
@@ -47,7 +45,7 @@ export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
 }
 
 /** How to board (/portal/qr). Cards exist only for methods the transport office switched on. */
-export const STUDENT_BOARD_TOUR_ID = "student-board-v2";
+export const STUDENT_BOARD_TOUR_ID = "student-board-v3";
 
 export const studentBoardTourSteps: TourStep[] = [
   {
@@ -75,12 +73,6 @@ export const studentBoardTourSteps: TourStep[] = [
     when: (c) => c.locks.staticQr,
   },
   {
-    anchor: "student-board-pass",
-    title: "Show your QR pass",
-    description: "Tap “Show pass” and let the conductor scan your screen.",
-    when: (c) => c.locks.dynamicQr,
-  },
-  {
     anchor: "student-board-rfid",
     title: "Tap your RFID card",
     description: "Hold your campus card on the reader at the bus door.",
@@ -91,35 +83,36 @@ export const studentBoardTourSteps: TourStep[] = [
     title: "If that does not work",
     description: "The conductor can still check you in from the passenger list using your pass photo.",
   },
+  {
+    anchor: "student-board-pass",
+    title: "Your backup pass",
+    description: "“Show my backup pass” opens a QR code. Show it to the conductor or a transport manager.",
+  },
 ];
 
-/** Live QR pass (/portal/qr/show). Only when the dynamic QR pass is on. */
-export const STUDENT_PASS_TOUR_ID = "student-pass-v1";
+/** Backup QR pass (/portal/qr/show). Always available; staff scan it. */
+export const STUDENT_PASS_TOUR_ID = "student-pass-v2";
 
 export const studentPassTourSteps: TourStep[] = [
   {
     anchor: "student-pass-qr",
-    title: "Your QR pass",
-    description: "Hold this code up for the conductor's scanner. Turn your screen brightness up if it fails.",
-    when: (c) => c.locks.dynamicQr,
+    title: "Your backup pass",
+    description: "Hold this code up for the conductor or a transport manager. Turn your brightness up if it fails.",
   },
   {
     anchor: "student-pass-timer",
     title: "The code changes",
     description: "A new code appears every minute, so a screenshot will not work. Show the live screen.",
-    when: (c) => c.locks.dynamicQr,
   },
   {
     anchor: "student-pass-photo",
     title: "Your pass photo",
-    description: "The conductor checks this photo against your face. It is the photo from pass activation.",
-    when: (c) => c.locks.dynamicQr,
+    description: "Staff check this photo against your face. It is the photo from pass activation.",
   },
   {
     anchor: "student-pass-name",
     title: "Your name and student ID",
     description: "If either is wrong, tell the transport office before you travel.",
-    when: (c) => c.locks.dynamicQr,
   },
 ];
 

@@ -8,6 +8,8 @@ import { playChime, triggerHaptic } from "./scannerFeedback";
 /**
  * All pass-scanner state and logic (camera, jsQR frame loop, /api/boarding/scan PREVIEW_VERIFY then
  * CONFIRM_BOARDING, /api/boarding/roaming seat hold). QRPassScanner.tsx only renders it.
+ * Without a `trip` (manager scanner, /transport-manager/scan) no trip is sent and the server boards the
+ * student on their own booking for today; the seat hold is not available then.
  */
 export function useQrPassScanner({
   trip,
@@ -15,7 +17,7 @@ export function useQrPassScanner({
   students,
   onAttendanceSuccess,
 }: {
-  trip: Trip;
+  trip?: Trip | null;
   bookings: Booking[];
   students: Student[];
   onAttendanceSuccess: (studentName: string, method: string) => void;
@@ -33,6 +35,8 @@ export function useQrPassScanner({
     booking: any;
     rawCode: string;
     method: string;
+    /** Bus the server resolved for this scan (bus number only; never a trip id). */
+    bus?: { busNumber?: string | null } | null;
   } | null>(null);
   const [quickConfirmMode, setQuickConfirmMode] = useState(false);
   const [quickConfirmCountdown, setQuickConfirmCountdown] = useState<number | null>(null);
@@ -55,7 +59,10 @@ export function useQrPassScanner({
   const streamRef = useRef<MediaStream | null>(null);
   const lastScannedCodeRef = useRef<{ code: string; time: number }>({ code: "", time: 0 });
 
-  const tripBookings = bookings.filter(b => b.tripId === trip.id);
+  const tripId = trip?.id;
+  const tripBusId = trip?.busId;
+  const tripBody = trip ? { tripId: trip.id, busId: trip.busId } : {};
+  const tripBookings = trip ? bookings.filter(b => b.tripId === trip.id) : [];
   const pendingBookings = tripBookings.filter(b => b.status === "CONFIRMED" || b.status === "WAITLISTED");
 
   const verifyPassCode = useCallback(
@@ -78,8 +85,7 @@ export function useQrPassScanner({
           body: JSON.stringify({
             action: "PREVIEW_VERIFY",
             qrData: rawCode,
-            tripId: trip.id,
-            busId: trip.busId,
+            ...tripBody,
           }),
         });
         const data = await res.json();
@@ -88,7 +94,14 @@ export function useQrPassScanner({
           if (soundEnabled) playChime("error");
           triggerHaptic("error");
 
-          if (data.code === "ACTIVE_CLASS_RESTRICTION" || data.status === "CLASS_RESTRICTION") {
+          if (data.code === "WRONG_BUS" || data.status === "WRONG_BUS") {
+            setLastResult({
+              status: "WRONG_BUS",
+              studentName: data.studentName || undefined,
+              message: data.message || "This student is booked on another bus.",
+              timestamp: new Date().toLocaleTimeString(),
+            });
+          } else if (data.code === "ACTIVE_CLASS_RESTRICTION" || data.status === "CLASS_RESTRICTION") {
             setLastResult({
               status: "REJECTED",
               studentName: data.activeClass?.studentName || data.studentName || "Student",
@@ -122,12 +135,12 @@ export function useQrPassScanner({
         // Server responded READY_FOR_CONFIRMATION with verified student and photo details
         const studentInfo = data.student || { fullName: "Student" };
         const bookingInfo = data.booking || {};
-
         setPendingVerification({
           student: studentInfo,
           booking: bookingInfo,
           rawCode,
           method,
+          bus: data.bus || null,
         });
         setIsProcessing(false);
         return;
@@ -143,14 +156,15 @@ export function useQrPassScanner({
         setIsProcessing(false);
       }
     },
-    [tripBookings, students, bookings, trip.id, trip.busId, soundEnabled, isProcessing]
+    [tripBookings, students, bookings, tripId, tripBusId, soundEnabled, isProcessing]
   );
 
   // Conductor marks attendance after confirming identity against passport photo
   const handleConfirmBoarding = useCallback(async () => {
     if (!pendingVerification) return;
-    const { student, booking, rawCode, method } = pendingVerification;
+    const { student, booking, rawCode, method, bus } = pendingVerification;
     setIsProcessing(true);
+    let confirmedBus: string | null = bus?.busNumber || null;
 
     try {
       const res = await fetch("/api/boarding/scan", {
@@ -159,11 +173,11 @@ export function useQrPassScanner({
         body: JSON.stringify({
           action: "CONFIRM_BOARDING",
           qrData: rawCode,
-          tripId: trip.id,
-          busId: trip.busId,
+          ...tripBody,
         }),
       });
       const data = await res.json();
+      if (data?.bus?.busNumber) confirmedBus = data.bus.busNumber;
       if (!res.ok || !data.success) {
         if (data.code === "ALREADY_BOARDED" || data.status === "DUPLICATE") {
           if (soundEnabled) playChime("duplicate");
@@ -181,7 +195,7 @@ export function useQrPassScanner({
         } else {
           if (soundEnabled) playChime("error");
           setLastResult({
-            status: "REJECTED",
+            status: data.code === "WRONG_BUS" ? "WRONG_BUS" : "REJECTED",
             message: data.message || "Could not save the boarding. Scan again or mark the student on the passenger list.",
             timestamp: new Date().toLocaleTimeString(),
           });
@@ -204,16 +218,18 @@ export function useQrPassScanner({
     if (soundEnabled) playChime("success");
     triggerHaptic("success");
 
+    // Manager scanner (no trip): say which bus the student was boarded on.
+    const onBus = !trip && confirmedBus ? ` on ${/^bus\b/i.test(confirmedBus) ? confirmedBus : `Bus ${confirmedBus}`}` : "";
     setLastResult({
       status: "APPROVED",
       studentName: student.fullName,
-            seatNumber: isStanding ? "Standing" : (booking.seatNumber || booking.seat_number || ""),
+      seatNumber: isStanding ? "Standing" : (booking.seatNumber || booking.seat_number || ""),
       method,
       message: isStanding
-        ? `Boarded. Standing until ${booking.mergeStopName || "the merge stop"}.`
+        ? `Boarded${onBus}. Standing until ${booking.mergeStopName || "the merge stop"}.`
         : booking.seatNumber || booking.seat_number
-          ? `Boarded. Seat ${booking.seatNumber || booking.seat_number}.`
-          : "Boarded. No seat yet.",
+          ? `Boarded${onBus}. Seat ${booking.seatNumber || booking.seat_number}.`
+          : `Boarded${onBus}. No seat yet.`,
       timestamp: new Date().toLocaleTimeString(),
     });
 
@@ -221,12 +237,14 @@ export function useQrPassScanner({
     setIsProcessing(false);
     setPendingVerification(null);
     setManualInput("");
-  }, [pendingVerification, trip.id, trip.busId, soundEnabled, onAttendanceSuccess]);
+  }, [pendingVerification, trip, tripId, tripBusId, soundEnabled, onAttendanceSuccess]);
 
   // Conductor marks seat held for student to freely roam campus until bus fills
   const handleConfirmRoaming = useCallback(async () => {
     if (!pendingVerification) return;
     const { student, booking, method } = pendingVerification;
+    // The seat hold needs a trip (crew scanner only).
+    if (!trip) return handleConfirmBoarding();
     setIsProcessing(true);
 
     try {
@@ -266,7 +284,7 @@ export function useQrPassScanner({
     }
 
     handleConfirmBoarding();
-  }, [pendingVerification, trip.id, trip.busId, soundEnabled, onAttendanceSuccess, handleConfirmBoarding]);
+  }, [pendingVerification, trip, tripId, tripBusId, soundEnabled, onAttendanceSuccess, handleConfirmBoarding]);
 
   const handleRejectMismatch = useCallback(() => {
     if (!pendingVerification) return;

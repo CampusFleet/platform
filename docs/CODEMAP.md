@@ -22,6 +22,7 @@ which tables / Redis keys / services each feature touches, and the known traps.
 ## Decisions already made (do not reopen without the owner)
 - Keep Supabase + `supabase-js` (no Prisma). Add generated types; multi-write operations go in Postgres functions (`.rpc`).
 - Keep all four boarding methods (Face ID, conductor scans signed QR pass, student scans bus/seat QR, RFID) behind one server-side policy (`transport_settings.validation_locks`). Screens must read the policy; never hard-code instructions for one method.
+- **Owner decision (Dec 2026): the rotating QR pass is a permanent backup, not a switchable method.** Students can always open it (`/portal/qr/show`, "Show my backup pass" on `/portal/qr`); only staff scan it (`/api/boarding/scan`). `validation_locks.dynamicQr` is retired: `resolveValidationLocks` always returns `false` (stored values and legacy "ALL"/"DYNAMIC_QR" modes ignored), the Transit settings screen has no toggle for it (3 switchable checks: Face ID, RFID, Bus QR (ESP32 display or poster) = `staticQr`), `boardingWays` never lists it, and `pass-token` / `boarding/scan` / `/portal/qr/show` no longer check it. The type keeps the field for compatibility.
 - Chat moves from MongoDB to Postgres + Supabase Realtime (Phase 4).
 - Live photo + Face ID are captured together on one screen; no photo upload.
 - Rebuild in place, one portal at a time; folders move to `src/features/<domain>` as each portal is rebuilt.
@@ -418,22 +419,24 @@ Handler helpers in `src/lib/security/actor.ts`:
 
 ## 8. Boarding / attendance
 
-**Purpose:** validate boarding through dynamic QR pass, rolling bus QR self-scan, static seat QR, Face ID gate or RFID; roaming and departure alerts; halt requests; attendance mode policy and validation locks.
+**Purpose:** validate boarding through rolling bus QR self-scan, static seat QR, Face ID gate or RFID (switchable), plus the student's rotating backup QR pass scanned by staff (always on); roaming and departure alerts; halt requests; attendance mode policy and validation locks.
 
 **Pages:**
-- Portal QR: `src/app/portal/qr/{page,show,scan}` (`StudentSelfScanner`).
+- Portal QR: `src/app/portal/qr/{page,show,scan}` (`StudentSelfScanner`). `/portal/qr` lists the switchable methods that are on plus the fallback card with "Show my backup pass" → `/portal/qr/show` (always shown for an active student).
 - Portal radar: `src/app/portal/radar` (`FullScreenLiveRadarView`).
 - Portal components: `AttendanceLockCard`, `BusDepartureAlertModal`.
 - Conductor pages: `src/app/conductor/{scanner,manifest,seat-map,bus-qr,late-requests,audit}`.
 - Conductor components: `ConductorContext`, `QRPassScanner`, `tabs/*` (ManifestTab, SeatMapTab, BusQrTab, HaltRequestsTab, AuditTab), `SeatInspectorModal`.
 - Transport admin: `src/app/transport-admin/rfid` (`RfidCardIssuanceView`), `esp32` (`ESP32CardHolderIssuanceView`).
+- Transport manager: `src/app/transport-manager/scan` (`ManagerPassScanView` → `QRPassScanner` without a trip; face check shows fee status, bus today and seat). Hub card "Scan a pass" and layout nav entry.
 
 **API routes:**
 
 | Route | Methods | What it does | Auth | Tables |
 |---|---|---|---|---|
-| /api/students/pass-token | GET | Issues the signed dynamic pass (`issueStudentPass`) | H | students |
-| /api/boarding/scan | POST | Crew scans a pass and records attendance | MW STAFF | attendance_records, bus_reservations, class_shift_schedules, early_departure_requests, students_full, trips, notifications, audit_logs |
+| /api/students/pass-token | GET | Issues the signed rotating backup pass (`issueStudentPass`); not gated by the locks | H | students |
+| /api/boarding/scan | POST | Staff scan a backup pass or student ID and record attendance. Crew: only students booked on the trip of a bus they crew today (`crewsBusToday` + `crewScanDecision`, 403 `WRONG_BUS` "This student is booked on Bus N, not your bus."). Managers: any student; without `tripId` the student's own booking today is used (`managerScanDecision`: IN_PROGRESS, else next SCHEDULED; 404 `NO_BUS_TODAY`). Notes "Backup QR pass · verified by <staff>" for passes; response adds `booking.seatNumber`, `bus.busNumber`, `passMethod` | MW STAFF | attendance_records, bus_reservations, class_shift_schedules, early_departure_requests, students_full, trips, staff, notifications, audit_logs |
+| /transport-manager/scan | page | Manager scanner (`ManagerPassScanView`), tour `transport-manager-scan-v1` | MANAGE (page guard) | via /api/boarding/scan |
 | /api/boarding/rolling-token | GET | Bus rolling-QR payload for the conductor screen | MW STAFF | buses |
 | /api/students/board-self-service | POST | Student scans the bus rolling QR (or static seat QR) | H | attendance_records, bus_reservations, buses, students, trips |
 | /api/boarding/roaming | GET, POST | Roaming and departure alerts (polled every 5 s by the portal) | H | attendance_records, bus_departure_alerts, bus_reservations, students, trips, notifications, audit_logs |
@@ -455,7 +458,9 @@ Handler helpers in `src/lib/security/actor.ts`:
   - `boardingWays`, `joinWays`: student-facing phrases for the methods that are on;
   - `broadcastAttendanceModeChange`: broadcast a mode change;
   - `PolicyStandbyScreen`: shown when a page's method is off; lists the methods that are on.
-- `src/lib/attendance/server-policy.ts`: `getAttendancePolicy` (Redis `policy:attendance`), `invalidateAttendancePolicy`, `isBoardingMethodOn` (on when unreadable), `methodDisabledBody` (403 `METHOD_DISABLED`). Called by pass-token, boarding/scan (signed pass), rolling-token, board-self-service, telematics/rfid, gate/captures and the gate processor.
+- `src/lib/attendance/server-policy.ts`: `getAttendancePolicy` (Redis `policy:attendance`; `dynamicQr` always false), `invalidateAttendancePolicy`, `isBoardingMethodOn` (on when unreadable), `methodDisabledBody` (403 `METHOD_DISABLED`). Called by rolling-token, board-self-service, telematics/rfid, gate/captures, bus-face-scan and the gate processor (no longer by pass-token or boarding/scan).
+- `src/lib/attendance/scan-scope.ts` (pure, tested in `src/test/scan-scope.test.ts`): `TodaysBooking`, `pickTodaysBooking`, `crewScanDecision`, `managerScanDecision`, `busLabel`.
+- `src/components/scanner/useQrPassScanner.ts`: `trip` is optional (manager scanner sends no trip; no seat hold, no "Not checked in" list); `WRONG_BUS` results use the "Wrong bus" tone. `QRIdentityCheck` takes optional `onHold` and `showTodayDetails`.
 - `src/lib/attendance/persist.ts`: `persistGateAttendance`.
 - `src/lib/security/student-pass.ts`: `PASS_WINDOW_SECONDS`, `currentPassWindow`, `signStudentPass`, `issueStudentPass`, `verifyStudentPass` (STUDENT_PASS_SECRET or JWT_SECRET).
 - `src/lib/rolling-bus-crypto.ts`:
@@ -926,10 +931,11 @@ Writing rules: `docs/GUIDE_BRIEF.md`. Research basis: up-front tutorials are ski
 Rules: `design.md` 8b, `docs/TOUR_BRIEF.md`. Framework: `src/components/tour/TourProvider.tsx` (`TourProvider` in the root layout, `useTour`, `useAutoTour(id, steps, ready)`, `TourStep`), theme `src/components/tour/tour.css` over `driver.js/dist/driver.css` (Driver.js 1.14, MIT). Seen state: `users.guides_seen.tours[<id>]` via `/api/guides` (`?tour=` / `action: "tour"`), localStorage cache. Replay: `?tour=<id>` on the page; help pages show "Show me on the screen" for guide tasks with `tourId` (+ `tryHref`).
 - `src/lib/tours/student.ts`: home, board (`/portal/qr`), pass (`/portal/qr/show`), payments, radar, settings. `teacher.ts`: hub, attendance, gate passes, timetable, commute (shared `CommuteHome` anchors `student-*`).
 - `driver.ts`: home (trip card, runs, start/arrive/end, SOS), cabin camera (starts on first camera use). `conductor.ts`: hub, scanner, manifest, seat map, bus QR, wait requests.
-- `transport-manager.ts`: hub, buses directory, bus overview / live / recordings (one per tab), live fleet, security, crew. `transport-admin.ts`: buses, routes, create corridor, corridor detail, shifts, fee approvals, students, users, transit settings (table/card screens use `-wide` anchors picked by screen width). `admin.ts`: users, maintenance.
+- `transport-manager.ts`: hub (`-v2`, first card is "Scan a pass"), scan (`transport-manager-scan-v1`: `tm-scan-intro`, `tm-scan-scanner`, `tm-scan-help`), buses directory, bus overview / live / recordings (one per tab), live fleet, security, crew. `transport-admin.ts`: buses, routes, create corridor, corridor detail, shifts, fee approvals, students, users, transit settings (table/card screens use `-wide` anchors picked by screen width). `admin.ts`: users, maintenance.
 - `tour` props that set `data-tour`: `RowLink` (CommuteHome), `TodayRuns`, `GapButton`, `RowActions`, `SettingsCard`, `PageHead`/`Toolbar` (fleet-plan/shared).
 - Test `src/test/guides.test.ts`: every `anchor:` in a tour file exists as a `data-tour`/`tour` value in src; guide tasks with `tourId` have a `tryHref`.
 - Dec 2026 additions: `student-board-v2` (adds "Scan my face on the bus" anchors `student-bus-face-scan`, `-button`), `transport-admin-buses-v2` (camera button `transport-admin-bus-cameras`), `transport-admin-cameras-v1` inside `BusCamerasSheet` (channel, functions, test, tolerance). Guides v2: student `bus-face-scan` task + FAQs, transport-admin `bus-cameras`, head-count alert FAQs for manager and conductor. `Sheet` ignores Escape/Tab while a tour runs over it.
+- Backup pass rewrite (Dec 2026): `student-home-v3`, `student-board-v3` (backup pass step on the fallback card), `student-pass-v2` (no lock gating), `conductor-hub-v2`, `conductor-scanner-v2`, `transport-admin-transit-v2`, `transport-manager-hub-v2`. Guides: student v3 (`show-pass` always shown, "What is the backup pass?" FAQ), conductor v3 (scan steps + wrong-bus FAQ), transport-admin v3, transport-manager v3 (`scan-pass` task + 2 FAQs).
 - Known gaps: transport-admin hub has no tour (`common/HubDashboardView` has no `tour` prop); bus-detail "Show me" opens the directory (no id-less detail page); fee Approve/Reject steps only show with a student expanded.
 
 ### My Commute times

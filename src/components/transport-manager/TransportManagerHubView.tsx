@@ -46,6 +46,12 @@ export default function TransportManagerHubView() {
   const modules = useMemo<Module[]>(() => {
     const list: Module[] = [
       {
+        title: "Scan a pass",
+        description: "Scan a student's backup QR pass and board them on their own bus today.",
+        icon: QrCode,
+        href: "/transport-manager/scan",
+      },
+      {
         title: "Live fleet",
         description: "Every running bus on one screen: position, speed, delay and the conductor's view.",
         icon: Radio,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { actorFromSession } from "@/lib/audit/log";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import {
@@ -53,7 +54,7 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ busId: 
     );
   }
 
-  const result = await saveMdvrConfig(busId, parsed.data, session.userId);
+  const result = await saveMdvrConfig(busId, parsed.data, actorFromSession(session));
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
   return NextResponse.json({ success: true, mdvr: result.mdvr });

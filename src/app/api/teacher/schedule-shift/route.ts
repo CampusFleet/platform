@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
 import { cacheDel } from "@/lib/redis";
 import { executeDailyRollover } from "@/lib/daily-rollover";
+import { actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -371,7 +372,7 @@ export async function POST(req: NextRequest) {
       seatsReleased = Number(released) || 0;
     }
     if (touched.includes(todayName) && classShiftRows.some((r: any) => r.day_of_week === todayName && !r.is_today_off)) {
-      const roll = await executeDailyRollover(undefined, { force: true, triggeredBy: "TIMETABLE_CHANGE" });
+      const roll = await executeDailyRollover(undefined, { force: true, triggeredBy: "TIMETABLE_CHANGE", actor: actorFromSession(session) });
       todayTrips = { created: roll.success ? roll.newTripsCount : 0, message: roll.message };
       if (!roll.success) console.error("[schedule-shift] filling today's trips failed:", roll.message);
     }

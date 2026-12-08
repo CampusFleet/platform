@@ -7,12 +7,18 @@ import { isSafeId } from "@/lib/security/safe-id";
 import { isManageRole } from "@/lib/security/actor";
 import { actorFromSession, crewBusAccess, tripBusId } from "@/lib/boarding/roll-call-access";
 import { getActiveRollCall, isRollCallError, remindRollCall, startRollCall } from "@/lib/boarding/roll-call";
+import { pickRoamingBooking } from "@/lib/boarding/roaming";
+import { actorFromSession as auditActor, writeAudit } from "@/lib/audit/log";
+import { getTodayIST } from "@/lib/time-manager";
+import { studentRecipientUserIds, COMMUTER_ROLES } from "@/lib/notifications/recipients";
 
 /**
  * Digital Seat-Hold, Campus Roaming & Bus Departure Recall API
  * Pure Database Persistence — Zero Hardcoded State.
- * Same-bus rule: conductors / drivers act only on the bus they crew today (crewsBusToday); managers any bus;
- * students only on their own checked-in booking. TRIGGER_DEPARTURE_ALERT also starts (or reminds) the roll call.
+ * Same-bus rule (GET and POST): conductors / drivers only see and act on the bus they crew today (crewsBusToday);
+ * managers any bus; students only their own booking. Bookings looked up by student are today's (IST) only.
+ * CHECK_IN_ROAMING by studentId needs the tripId and picks today's booking on that trip (pickRoamingBooking).
+ * TRIGGER_DEPARTURE_ALERT also starts (or reminds) the roll call. Audit rows: writeAudit with the session actor.
  */
 
 const CREW_ACTION_ROLES = ["conductor", "driver", "transport_admin", "transport_manager", "admin"];
@@ -26,11 +32,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Authentication required." }, { status: 401 });
     }
     const isCrew = CREW_ACTION_ROLES.includes(session.role);
+    const isManager = isManageRole(session.role);
 
     const { searchParams } = new URL(req.url);
     let tripId = searchParams.get("tripId");
     let studentId = searchParams.get("studentId");
     const busId = searchParams.get("busId");
+    if ((tripId && !isSafeId(tripId)) || (studentId && !isSafeId(studentId)) || (busId && !/^\d{1,9}$/.test(busId))) {
+      return NextResponse.json({ success: false, message: "Invalid request." }, { status: 400 });
+    }
 
     // Riders only ever see their own booking; the trip is derived from it, never from the query.
     if (!isCrew) {
@@ -55,18 +65,26 @@ export async function GET(req: NextRequest) {
 
     let resolvedTripId = tripId;
     
-    // Find active trip if studentId provided
+    // Find the student's trip of today (IST); never a booking of another day.
     if (!resolvedTripId && studentId) {
       const { data: bData } = await supabaseAdmin
         .from("bus_reservations")
         .select("trip_id")
         .eq("student_id", studentId)
+        .eq("reservation_date", getTodayIST())
         .in("status", ["CONFIRMED", "BOARDED"])
         .order("created_at", { ascending: false })
         .limit(1);
       if (bData && bData.length > 0) {
         resolvedTripId = bData[0].trip_id;
       }
+    }
+
+    // Conductor / driver: only the bus they crew today (same rule as POST).
+    if (isCrew && !isManager) {
+      const scopeBus = resolvedTripId ? (await tripBusId(resolvedTripId)).busId : busId ? Number(busId) : null;
+      const access = await crewBusAccess(session, scopeBus);
+      if (!access.ok) return NextResponse.json({ success: false, message: access.error, error: access.error }, { status: access.status });
     }
 
     if (!resolvedTripId) {
@@ -205,6 +223,22 @@ export async function POST(req: NextRequest) {
     const isManager = isManageRole(session.role);
     const forbidden = (error: string, status = 403) => NextResponse.json({ success: false, message: error, error }, { status });
 
+    // Check-in by student: today's (IST) booking on this trip, never another day's.
+    if (isCrew && action === "CHECK_IN_ROAMING" && !bookingId && studentId) {
+      if (!tripId) return NextResponse.json({ success: false, message: "tripId is required to check in a student." }, { status: 400 });
+      const { data: trip } = await supabaseAdmin.from("trips").select("id, bus_id, shift_id").eq("id", tripId).maybeSingle();
+      if (!trip) return forbidden("Trip not found.", 404);
+      const { data: rows } = await supabaseAdmin
+        .from("bus_reservations")
+        .select("id, trip_id, bus_id, shift_id, reservation_date, status")
+        .eq("student_id", studentId)
+        .eq("reservation_date", getTodayIST())
+        .eq("status", "CONFIRMED");
+      const picked = pickRoamingBooking((rows || []) as any[], trip as any, getTodayIST());
+      if (!picked) return forbidden("This student has no confirmed booking today on this bus and shift.", 404);
+      bookingId = picked.id;
+    }
+
     if (!isCrew) {
       // Riders may only answer the departure alarm for themselves, on their own checked-in booking.
       if (!RIDER_ACTIONS.includes(action)) {
@@ -308,22 +342,19 @@ export async function POST(req: NextRequest) {
       });
 
       if (tripId) await invalidateTrip(tripId);
-      // Audit Log
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: targetBooking.student_id,
-        user_role: "student",
+      await writeAudit(auditActor(session), {
         action: "SEAT_HOLD_ROAMING_CHECKIN",
         entity: "Booking",
-        entity_id: targetBooking.id,
-        reason: `Seat ${targetBooking.seat_number || "Held"} digitally secured by ${conductorName}. Student free to roam campus until departure alarm.`,
-        previous_value: { status: targetBooking.status, roamingStatus: targetBooking.roaming_status },
-        new_value: { status: "BOARDED", roamingStatus: "ROAMING" },
+        entityId: targetBooking.id,
+        reason: `Seat ${targetBooking.chosen_seat || "Held"} secured by ${conductorName}. Student free to roam campus until departure alarm.`,
+        oldValue: { status: targetBooking.status, roamingStatus: targetBooking.roaming_status, studentId: targetBooking.student_id },
+        newValue: { status: "BOARDED", roamingStatus: "ROAMING", studentId: targetBooking.student_id },
       });
 
-      // Notify Student (notifications.user_id is users.id, not students.id)
-      const { data: stuUser } = await supabaseAdmin.from("students").select("user_id").eq("id", targetBooking.student_id).maybeSingle();
-      if (stuUser?.user_id) await supabaseAdmin.from("notifications").insert({
-        user_id: stuUser.user_id,
+      // Notify the rider (users.id, commuter accounts only: staff accounts never get commuter messages).
+      const [riderUserId] = await studentRecipientUserIds([targetBooking.student_id], COMMUTER_ROLES);
+      if (riderUserId) await supabaseAdmin.from("notifications").insert({
+        user_id: riderUserId,
         title: "Seat Secured! Roam in Campus 🎒",
         message: `Your seat (${targetBooking.seat_number || "Reserved"}) is officially held in the manifest. You can freely roam the campus. We'll ring your device when the bus is full or ready to roll!`,
         type: "BOARDING",
@@ -393,15 +424,12 @@ export async function POST(req: NextRequest) {
       await query;
 
       if (tripId) await invalidateTrip(tripId);
-      // Audit Log
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_role: session.role,
+      await writeAudit(auditActor(session), {
         action: "ONBOARD_CONFIRMED_BY_STUDENT",
         entity: "Booking",
-        entity_id: bookingId || "N/A",
+        entityId: bookingId || "N/A",
         reason: "Student responded 'Yes, I am already in the bus' to departure alarm. Alarm silenced.",
-        new_value: { roamingStatus: "ONBOARD_CONFIRMED" },
+        newValue: { roamingStatus: "ONBOARD_CONFIRMED" },
       });
 
       return NextResponse.json({
@@ -436,15 +464,12 @@ export async function POST(req: NextRequest) {
       await query;
 
       if (tripId) await invalidateTrip(tripId);
-      // Audit Log
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_role: "student",
+      await writeAudit(auditActor(session), {
         action: "STUDENT_RUNNING_TO_BUS",
         entity: "Booking",
-        entity_id: bookingId || "N/A",
+        entityId: bookingId || "N/A",
         reason: "Student signalled 'Running to bus'. 2-minute departure hold granted.",
-        new_value: { roamingStatus: "RUNNING_TO_BUS", runningGraceUntil: graceTime },
+        newValue: { roamingStatus: "RUNNING_TO_BUS", runningGraceUntil: graceTime },
       });
 
       if (tripId) await invalidateTrip(tripId);
@@ -514,15 +539,12 @@ export async function POST(req: NextRequest) {
       }
       const tripBookings = rollCall ? Array.from({ length: rollCall.asked }) : [];
 
-      // Immutable Audit Log entry for ACID audit compliance
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_role: session.role,
+      await writeAudit(auditActor(session), {
         action: "BUS_DEPARTURE_ALERT_TRIGGERED",
         entity: "Trip",
-        entity_id: tripId,
+        entityId: tripId,
         reason: `Departure recall alarm broadcasted to ${(tripBookings || []).length} passengers on ${busLabel}.`,
-        new_value: { alertId, status: "ACTIVE", triggeredAt: timestamp, message: alertMsg },
+        newValue: { alertId, status: "ACTIVE", triggeredAt: timestamp, message: alertMsg },
       });
 
       return NextResponse.json({
@@ -552,15 +574,12 @@ export async function POST(req: NextRequest) {
 
       await invalidateTrip(tripId);
 
-      // Audit Log resolution for ACID compliance
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_role: session.role,
+      await writeAudit(auditActor(session), {
         action: "BUS_DEPARTURE_ALERT_DISMISSED",
         entity: "Trip",
-        entity_id: tripId,
-        reason: `Conductor ${conductorName} dismissed and resolved departure recall alarm.`,
-        new_value: { status: "RESOLVED", resolvedAt: timestamp },
+        entityId: tripId,
+        reason: `${conductorName} dismissed and resolved departure recall alarm.`,
+        newValue: { status: "RESOLVED", resolvedAt: timestamp },
       });
 
       return NextResponse.json({

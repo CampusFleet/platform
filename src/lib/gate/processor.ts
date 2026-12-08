@@ -4,6 +4,7 @@ import { createFaceTemplate, FaceServiceError, toVectorLiteral, cosineDistance }
 import { readEvidence } from "@/lib/gate/evidence";
 import { decideSingleCamera, stopAtPosition, type Decision, type Door, type MotionHint, type StopGeo } from "@/lib/gate/decision";
 import { publishOpsEvent } from "@/lib/gate/ops-events";
+import { COMMUTER_ROLES, filterRecipientsByRole } from "@/lib/notifications/recipients";
 
 /**
  * Processes queued gate captures (hybrid Face ID):
@@ -530,10 +531,10 @@ async function applyDecision(args: {
     };
     await notify([conductorUser], "Gate alert", msg[decision.outcome] || `Gate event on ${busLabel}`, "GATE_ALERT");
     if (decision.outcome === "ROAMING" && studentUser?.user_id) {
-      await notify([studentUser.user_id], "Your bus is waiting", `You were seen stepping off ${busLabel}. Please return before departure.`, "BOARDING");
+      await notify(await filterRecipientsByRole([studentUser.user_id], COMMUTER_ROLES), "Your bus is waiting", `You were seen stepping off ${busLabel}. Please return before departure.`, "BOARDING");
     }
     if (decision.outcome === "WRONG_BUS" && studentUser?.user_id) {
-      await notify([studentUser.user_id], "Wrong bus", `You boarded ${busLabel}, which is not your assigned bus today.`, "BOARDING");
+      await notify(await filterRecipientsByRole([studentUser.user_id], COMMUTER_ROLES), "Wrong bus", `You boarded ${busLabel}, which is not your assigned bus today.`, "BOARDING");
     }
   }
 

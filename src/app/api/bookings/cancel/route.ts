@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/recipients";
 
 // POST /api/bookings/cancel
 export async function POST(req: NextRequest) {
@@ -101,8 +102,10 @@ export async function POST(req: NextRequest) {
 
         // Notify promoted passenger
         try {
-          await supabaseAdmin.from("notifications").insert({
-            user_id: topStandby.student_id,
+          // notifications.user_id is users.id; commuter accounts only.
+          const [standbyUserId] = await studentRecipientUserIds([topStandby.student_id], COMMUTER_ROLES);
+          if (standbyUserId) await supabaseAdmin.from("notifications").insert({
+            user_id: standbyUserId,
             title: "Standby Promoted to Confirmed Seat! 🎉",
             message: `A seat opened up on your trip! Seat ${booking.seat_number} has been assigned to you.`,
             type: "CONFIRMATION",

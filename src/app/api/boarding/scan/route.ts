@@ -9,6 +9,8 @@ import { isManageRole } from "@/lib/security/actor";
 import { crewsBusToday } from "@/lib/gate/ingest";
 import { crewScanDecision, managerScanDecision, type TodaysBooking } from "@/lib/attendance/scan-scope";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { waitUntil } from "@vercel/functions";
+import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/recipients";
 
 /**
  * QR-Based Bus Boarding (Attendance Architecture)
@@ -330,8 +332,10 @@ export async function POST(req: NextRequest) {
               console.error("[AUDIT_FAIL] BOARDING_DENIED audit log failed:", auditErr);
             }
 
-            await supabaseAdmin.from("notifications").insert({
-              user_id: student.id,
+            // notifications.user_id is users.id; commuter accounts only.
+            const [deniedUserId] = await studentRecipientUserIds([student.id], COMMUTER_ROLES);
+            if (deniedUserId) await supabaseAdmin.from("notifications").insert({
+              user_id: deniedUserId,
               title: "❌ Bus Boarding Denied",
               message: `You cannot board the campus bus right now because your scheduled outgoing shift starts at ${shiftStart.substring(0, 5)}. To leave early, ask your teacher in My Commute → Need to leave early?`,
               type: "BOARDING",
@@ -463,14 +467,21 @@ export async function POST(req: NextRequest) {
       console.error("[AUDIT_FAIL] PASSENGER_BOARDED_SUCCESS audit log failed:", auditErr);
     }
 
-    // 7c. Push notification (fire-and-forget — UX only)
-    supabaseAdmin.from("notifications").insert({
-      user_id: student.id,
-      title: "Boarding Verified ✓",
-      message: `Your bus pass was scanned. Welcome aboard ${bus?.bus_number || "Campus Shuttle"}!`,
-      type: "BOARDING",
-      is_read: false,
-    });
+    // 7c. In-app notification after the response (UX only). users.id of commuter accounts only.
+    waitUntil(
+      studentRecipientUserIds([student.id], COMMUTER_ROLES)
+        .then(async ([riderUserId]) => {
+          if (!riderUserId) return;
+          await supabaseAdmin.from("notifications").insert({
+            user_id: riderUserId,
+            title: "Boarding Verified ✓",
+            message: `Your bus pass was scanned. Welcome aboard ${bus?.bus_number ? `Bus ${bus.bus_number}` : "the campus bus"}!`,
+            type: "BOARDING",
+            is_read: false,
+          });
+        })
+        .catch(() => console.warn("[scan] boarding notification failed"))
+    );
 
     const newOccupancy = (currentBoardedCount || 0) + 1;
 

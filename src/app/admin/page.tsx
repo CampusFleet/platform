@@ -1,5 +1,5 @@
 import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
-import { Wrench, Users, Building2, Compass, Banknote } from "lucide-react";
+import { Wrench, Users, Building2, Compass, Banknote, History } from "lucide-react";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -30,6 +30,12 @@ const adminModules: HubModule[] = [
     description: "Set campus locations, arrival gates and fare zones.",
     icon: Building2,
     href: "/admin/campuses"
+  },
+  {
+    title: "Audit log",
+    description: "See every change, with the name and role of the person who made it.",
+    icon: History,
+    href: "/admin/audit"
   },
   {
     title: "Transport Admin Desk",

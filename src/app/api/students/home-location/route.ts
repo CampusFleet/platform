@@ -4,6 +4,7 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
 import { getHomeSettings, updateHome, HomeUpdateError } from "@/lib/students/home";
+import { actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,7 @@ export async function PUT(req: NextRequest) {
   const a = await actingRef(req, parsed.data.studentId);
   if ("error" in a) return a.error;
   try {
-    const pickup = await updateHome(a.ref, { userId: a.session.userId, role: a.session.role }, parsed.data);
+    const pickup = await updateHome(a.ref, actorFromSession(a.session), parsed.data);
     return NextResponse.json({ success: true, pickup, message: `Pickup stop set to ${pickup.name}.` });
   } catch (e) {
     return fail(e);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
+import { actorFromSession } from "@/lib/audit/log";
 import { isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
 import { discoverDevices, linkDevice } from "@/lib/mdvr/sync";
 
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
   const parsed = Link.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: "Send deviceId and busId." }, { status: 400 });
   try {
-    await linkDevice(parsed.data.deviceId, parsed.data.busId, { userId: session.userId, role: session.role });
+    await linkDevice(parsed.data.deviceId, parsed.data.busId, actorFromSession(session));
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json({ success: false, error: (e as Error).message }, { status: 500 });

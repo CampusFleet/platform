@@ -1,4 +1,5 @@
 import { db } from "@/lib/supabaseClient";
+import { filterRecipientsByRole, TEACHER_ONLY } from "@/lib/notifications/recipients";
 import { getDayOfWeekIST, getCurrentTimeIST } from "@/lib/time-manager";
 
 /**
@@ -204,7 +205,8 @@ export async function notifyLeaveEarlyReviewers({ studentId, classId }: { studen
     db.from("class_teachers").select("teacher_id").eq("class_id", classId),
     db.from("students").select("full_name").eq("id", studentId).maybeSingle(),
   ]);
-  let ids = (teachers || []).map((t) => t.teacher_id).filter(Boolean) as string[];
+  // Only teacher accounts get the class-teacher message; with none, the managers who can also decide.
+  let ids = await filterRecipientsByRole((teachers || []).map((t) => t.teacher_id), TEACHER_ONLY);
   if (ids.length === 0) {
     const { data: managers } = await db.from("users").select("id").in("role", ["admin", "transport_admin", "transport_manager"]);
     ids = (managers || []).map((m) => m.id);

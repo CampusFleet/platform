@@ -3,6 +3,7 @@ import { executeDailyRollover } from "@/lib/daily-rollover";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isAuthorizedCron } from "@/lib/security/cron-auth";
+import { SYSTEM_ACTOR, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +103,7 @@ export async function POST(req: NextRequest) {
     const result = await executeDailyRollover(canForce ? targetDate : todayIst, {
       force: Boolean(force) && Boolean(canForce),
       triggeredBy: isCron ? "CRON" : `${triggeredBy}:${session?.role}`,
+      actor: session ? actorFromSession(session) : SYSTEM_ACTOR,
     });
 
     return NextResponse.json(result, { status: result.success ? 200 : 500 });

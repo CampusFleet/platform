@@ -127,6 +127,14 @@ Steps:
 - ✅ Camera channels come from the recorder: names from Lagaam (`cc`/`cn`), signal and recording state from `getLoadDeviceInfo` (`VideoLost`/`Record` bits) every 5 min; reports older than 15 min or from an offline recorder show "Unknown"; managers get one notification when a camera loses signal. Gemini's hand-set channel statuses removed.
 - ✅ Go-live: CMSV6_* set in Vercel, Vault secrets, `20261201` applied, Bus 4 (id 53) linked to recorder 118202502855. Fixed on the way: old `next.config.mjs` redirect hid `/transport-manager/buses`; Vault `cron_secret` mismatch (401); clearer Lagaam network errors.
 - ⬜ Confirm first real poll: GPS row in `mdvr_device_config`, `channel_health` filled, `net._http_response` 200. Then change the shared Lagaam password and move to a view-only account.
+- ✅ Recorder alarms readable and quieter: Lagaam type codes → plain names (`lib/mdvr/alarm-types.ts`, stored in `mdvr_alarms.description`); ACC on/off, parking, online/offline, events and "ended" alarms stored only; other alarms at most once per bus per type per hour ("Overspeed on Bus 4 at 07:45 (IST), near Gate 2 · 3 times in the last hour"); SOS, collision/rollover, smoke, power cut and tampering sent at once and stay on screen. Open: check the type codes Bus 4 really sends and move any noisy one to informational.
+
+## Scope + audit batch (Dec 2026)
+- ✅ `/api/boarding/roaming` GET has the same scope as POST (crew only their bus today, managers any, students their own); check-in by student uses today's (IST) booking on that trip only.
+- ✅ Commuter notifications (roll call, seat hold, boarding scan, standby promotion, seat partner, shift time change, gate rider messages, leave-early reviewers) go only to student / teacher accounts (`lib/notifications/recipients.ts`).
+- ✅ Transport admin → Students hides staff accounts (`suspended_reason = 'NOT_A_STUDENT'`).
+- ✅ Every TS audit write goes through `writeAudit` with the real actor (system jobs `SYSTEM_ACTOR`).
+- ⬜ payments/approvals notifications still insert `students.id` as `user_id` (the `trg_notifications_owner_fix` trigger maps it) and have no role filter.
 
 ## Remaining phases (in order)
 

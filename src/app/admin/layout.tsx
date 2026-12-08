@@ -16,6 +16,7 @@ import {
   Compass,
   Building2,
   Banknote,
+  History,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -107,8 +108,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/admin/users", label: "User Accounts", shortLabel: "Users", icon: Users },
         { href: "/admin/campuses", label: "Campuses & Zones", shortLabel: "Campuses", icon: Building2 },
+        { href: "/admin/audit", label: "Audit log", shortLabel: "Audit", icon: History },
         { href: "/transport-admin", label: "Transport Admin", shortLabel: "Admin Desk", icon: ShieldCheck },
-        { href: "/transport-manager", label: "Transport Manager", shortLabel: "Fleet Ops", icon: Compass },
       ]
     },
     campuses: {
@@ -118,6 +119,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin/campuses", label: "Campuses & Zones", shortLabel: "Campuses", icon: Building2 },
         { href: "/admin/users", label: "User Accounts", shortLabel: "Users", icon: Users },
         { href: "/admin/maintenance", label: "Workshop", shortLabel: "Workshop", icon: Wrench },
+      ]
+    },
+    audit: {
+      title: "Audit log",
+      items: [
+        { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/admin/audit", label: "Audit log", shortLabel: "Audit", icon: History },
+        { href: "/admin/users", label: "User Accounts", shortLabel: "Users", icon: Users },
+        { href: "/transport-admin", label: "Transport Admin", shortLabel: "Admin Desk", icon: ShieldCheck },
       ]
     },
     salary: {
@@ -144,6 +154,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/admin/campuses")) {
     currentNavLinks = subPortals.campuses.items;
     currentTitle = subPortals.campuses.title;
+  } else if (pathname.startsWith("/admin/audit")) {
+    currentNavLinks = subPortals.audit.items;
+    currentTitle = subPortals.audit.title;
   } else if (pathname.startsWith("/admin/salary")) {
     currentNavLinks = subPortals.salary.items;
     currentTitle = subPortals.salary.title;

@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const p = busInput.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid bus." }, { status: 400 });
   try {
-    return NextResponse.json({ success: true, ...(await createBus(p.data, { userId: s.userId, role: s.role })) });
+    return NextResponse.json({ success: true, ...(await createBus(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
     return fail(e);
   }
@@ -34,7 +34,7 @@ export async function PATCH(req: NextRequest) {
   const p = busInput.partial().safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid bus." }, { status: 400 });
   try {
-    await updateBus(id, p.data, { userId: s.userId, role: s.role });
+    await updateBus(id, p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null });
     return NextResponse.json({ success: true });
   } catch (e) {
     return fail(e);
@@ -47,7 +47,7 @@ export async function DELETE(req: NextRequest) {
   const id = idOf(req);
   if (!Number.isInteger(id)) return NextResponse.json({ success: false, error: "Invalid bus." }, { status: 400 });
   try {
-    return NextResponse.json({ success: true, ...(await deleteBus(id, { userId: s.userId, role: s.role })) });
+    return NextResponse.json({ success: true, ...(await deleteBus(id, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
     return fail(e);
   }

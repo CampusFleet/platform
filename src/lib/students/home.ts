@@ -1,4 +1,5 @@
 import { db } from "@/lib/supabaseClient";
+import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { cacheDel, invalidateCachedStudentProfile } from "@/lib/redis";
 import { findPickupOptions, resolveChosenPickup, type PickupOption } from "./pickup";
 
@@ -57,7 +58,7 @@ export async function getHomeSettings(ref: string) {
 
 export async function updateHome(
   ref: string,
-  actor: { userId: string; role: string },
+  actor: AuditActor,
   input: { latitude: number; longitude: number; address: string; stopId: string }
 ): Promise<PickupOption> {
   const s = await loadStudent(ref);
@@ -92,15 +93,13 @@ export async function updateHome(
     throw new HomeUpdateError("Could not save. Please try again.", 500, "SAVE_FAILED");
   }
 
-  await db.from("audit_logs").insert({
-    user_id: actor.userId,
-    user_role: actor.role,
+  await writeAudit(actor, {
     action: "STUDENT_PICKUP_STOP_SELECTED",
     entity: "Student",
-    entity_id: s.id,
+    entityId: s.id,
     reason: `Pickup stop set to "${pickup.name}"${pickup.zoneName ? ` (${pickup.zoneName})` : ""}.`,
-    previous_value: { primaryStopId: s.primary_stop_id, zoneId: s.zone_id },
-    new_value: { primaryStopId: pickup.stopId, zoneId: paid ? s.zone_id : pickup.zoneId },
+    oldValue: { primaryStopId: s.primary_stop_id, zoneId: s.zone_id },
+    newValue: { primaryStopId: pickup.stopId, zoneId: paid ? s.zone_id : pickup.zoneId },
   });
   await Promise.all([invalidateCachedStudentProfile([s.id, s.user_id]), cacheDel(`student:${s.user_id}`)]);
   return pickup;

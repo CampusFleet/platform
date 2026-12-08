@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   Video,
   QrCode,
+  History,
 } from "lucide-react";
 import { SecurityThreatAlertBanner } from "@/components/transport-manager/SecurityThreatAlertBanner";
 
@@ -109,6 +110,16 @@ export default function TransportManagerLayout({ children }: { children: React.R
         { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
       ],
     },
+    audit: {
+      title: "Audit log",
+      subtitle: "Who changed what, by name and role",
+      items: [
+        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-manager/audit", label: "Audit log", shortLabel: "Audit", icon: History },
+        { href: "/transport-manager/trips", label: "Today's trips", shortLabel: "Trips", icon: Navigation },
+        { href: "/transport-manager/security", label: "Security", shortLabel: "Security", icon: ShieldAlert },
+      ],
+    },
   };
 
   // 2. Determine active sub-portal navigation based on pathname (empty on hub root to avoid duplicating card access)
@@ -144,6 +155,10 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.demand.items;
     currentTitle = subPortals.demand.title;
     currentSubtitle = subPortals.demand.subtitle;
+  } else if (pathname.startsWith("/transport-manager/audit")) {
+    currentNavLinks = subPortals.audit.items;
+    currentTitle = subPortals.audit.title;
+    currentSubtitle = subPortals.audit.subtitle;
   } else if (pathname.startsWith("/transport-manager/combine-buses")) {
     currentNavLinks = subPortals.combine.items;
     currentTitle = subPortals.combine.title;

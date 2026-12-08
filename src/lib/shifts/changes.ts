@@ -2,6 +2,8 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { executeDailyRollover } from "@/lib/daily-rollover";
 import { formatClock } from "@/lib/students/leave-early";
 import { toMinutes } from "@/lib/trip-planner";
+import { writeAudit, type AuditActor } from "@/lib/audit/log";
+import { COMMUTER_ROLES, filterRecipientsByRole } from "@/lib/notifications/recipients";
 
 /**
  * What a shift change does to today's runs. Server-only. See docs/CODEMAP.md → "Shift and timetable changes".
@@ -83,11 +85,11 @@ export interface ShiftChangeEffects {
 }
 
 /** After the update is saved: tell riders, add missing runs, report bus clashes. */
-export async function applyShiftChangeEffects(old: ShiftRow, saved: ShiftRow, actor: { userId: string; role: string }): Promise<ShiftChangeEffects> {
+export async function applyShiftChangeEffects(old: ShiftRow, saved: ShiftRow, actor: AuditActor): Promise<ShiftChangeEffects> {
   const effects: ShiftChangeEffects = { ridersTold: 0, tripsAdded: 0, overlappingBuses: [] };
 
   if (saved.is_active !== false && old.is_active === false) {
-    const roll = await executeDailyRollover(undefined, { force: true, triggeredBy: "SHIFT_ACTIVATED" });
+    const roll = await executeDailyRollover(undefined, { force: true, triggeredBy: "SHIFT_ACTIVATED", actor });
     effects.tripsAdded = roll.success ? roll.newTripsCount : 0;
   }
 
@@ -109,7 +111,8 @@ export async function applyShiftChangeEffects(old: ShiftRow, saved: ShiftRow, ac
   );
   const { data: teachers } = await supabaseAdmin.from("teacher_reservations").select("user_id").in("trip_id", runIds).neq("status", "CANCELLED");
   for (const t of teachers || []) if (t.user_id) userIds.push(t.user_id);
-  const unique = Array.from(new Set(userIds));
+  // Commuter accounts only: staff accounts with an old booking never get rider messages.
+  const unique = await filterRecipientsByRole(userIds, COMMUTER_ROLES);
   if (unique.length) {
     const when = formatClock(saved.start_time) || "a new time";
     const { error } = await supabaseAdmin.from("notifications").insert(
@@ -145,14 +148,12 @@ export async function applyShiftChangeEffects(old: ShiftRow, saved: ShiftRow, ac
     }
   }
 
-  await supabaseAdmin.from("audit_logs").insert({
-    user_id: actor.userId,
-    user_role: actor.role,
+  await writeAudit(actor, {
     action: "SHIFT_TIME_CHANGED",
     entity: "Shift",
-    entity_id: saved.id,
-    previous_value: { start_time: old.start_time, end_time: old.end_time },
-    new_value: { start_time: saved.start_time, end_time: saved.end_time, riders_told: effects.ridersTold, overlapping_buses: effects.overlappingBuses },
+    entityId: saved.id,
+    oldValue: { start_time: old.start_time, end_time: old.end_time },
+    newValue: { start_time: saved.start_time, end_time: saved.end_time, riders_told: effects.ridersTold, overlapping_buses: effects.overlappingBuses },
   });
   return effects;
 }

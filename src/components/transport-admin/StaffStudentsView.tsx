@@ -31,6 +31,8 @@ export interface StaffStudentsProps {
   initialRoutes?: Route[];
   initialGuardians?: Guardian[];
   initialClasses?: any[];
+  /** students.id of accounts that are not students (suspended_reason = 'NOT_A_STUDENT'); never listed. */
+  hiddenStudentIds?: string[];
 }
 
 export default function StaffStudentsView({
@@ -39,8 +41,11 @@ export default function StaffStudentsView({
   initialRoutes = [],
   initialGuardians = [],
   initialClasses = [],
+  hiddenStudentIds = [],
 }: StaffStudentsProps = {}) {
-  const [students, setStudents] = useState<Student[]>(() => initialStudents.length > 0 ? initialStudents : store.getStudents());
+  const hidden = useMemo(() => new Set(hiddenStudentIds), [hiddenStudentIds]);
+  const visible = (list: Student[]) => (hidden.size ? list.filter((s) => !hidden.has(s.id)) : list);
+  const [students, setStudents] = useState<Student[]>(() => visible(initialStudents.length > 0 ? initialStudents : store.getStudents()));
   const [stops, setStops] = useState<Stop[]>(() => initialStops.length > 0 ? initialStops : store.getStops());
   const [routes, setRoutes] = useState<Route[]>(() => initialRoutes.length > 0 ? initialRoutes : store.getRoutes());
   const [guardians, setGuardians] = useState<Guardian[]>(() => initialGuardians.length > 0 ? initialGuardians : store.getGuardians());
@@ -67,7 +72,7 @@ export default function StaffStudentsView({
 
   useEffect(() => {
     const unsub = store.subscribe(() => {
-      setStudents(store.getStudents());
+      setStudents(visible(store.getStudents()));
       setStops(store.getStops());
       setRoutes(store.getRoutes());
       setGuardians(store.getGuardians());

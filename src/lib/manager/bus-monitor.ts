@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/supabaseClient";
 import { cacheGet } from "@/lib/redis";
+import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { getSecurityIncidents } from "@/lib/biometrics";
 import type { BusSecurityIncident } from "@/lib/types";
 
@@ -610,7 +611,7 @@ export type MdvrConfigInput = z.infer<typeof MdvrConfigInputSchema>;
 export async function saveMdvrConfig(
   busId: number,
   input: MdvrConfigInput,
-  actorUserId: string
+  actor: AuditActor
 ): Promise<{ ok: true; mdvr: MdvrConfigInfo } | { ok: false; error: string; status: number }> {
   const { data: bus } = await db.from("buses").select("id, registration_no").eq("id", busId).maybeSingle();
   if (!bus) return { ok: false, error: "Bus not found.", status: 404 };
@@ -643,12 +644,11 @@ updated_at: new Date().toISOString(),
     return { ok: false, error: error.message || "Failed to save MDVR configuration.", status: 500 };
   }
 
-  await db.from("audit_logs").insert({
+  await writeAudit(actor, {
     action: "MDVR_CONFIG_UPDATED",
-    user_id: actorUserId,
     entity: "bus",
-    entity_id: String(busId),
-    new_value: { deviceIdNo: input.deviceIdNo, snapshotIntervalS: input.snapshotIntervalS },
+    entityId: busId,
+    newValue: { deviceIdNo: input.deviceIdNo, snapshotIntervalS: input.snapshotIntervalS },
   });
 
   return { ok: true, mdvr: mapMdvrRow(data) };

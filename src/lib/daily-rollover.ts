@@ -2,6 +2,7 @@ import { supabaseAdmin } from "./supabaseClient";
 import { getTodayIST } from "./time-manager";
 import { createTripId } from "./id";
 import { planTrips, type PlanShift } from "./trip-planner";
+import { SYSTEM_ACTOR, writeAudit, type AuditActor } from "./audit/log";
 
 export interface DailyRolloverResult {
   success: boolean;
@@ -27,7 +28,8 @@ export interface DailyRolloverResult {
  */
 export async function executeDailyRollover(
   targetDateParam?: string,
-  options: { force?: boolean; triggeredBy?: string } = {}
+  /** actor: who started it (audit). Cron and other system callers leave it out: SYSTEM_ACTOR. */
+  options: { force?: boolean; triggeredBy?: string; actor?: AuditActor } = {}
 ): Promise<DailyRolloverResult> {
   const targetDate = targetDateParam || getTodayIST();
 
@@ -231,13 +233,12 @@ export async function executeDailyRollover(
     }
 
     // 7. Record Immutable Audit Log Entry
-    await supabaseAdmin.from("audit_logs").insert({
-      user_role: "system",
+    await writeAudit(options.actor ?? SYSTEM_ACTOR, {
       action: "DAILY_ROLLOVER_SUCCESS",
       entity: "DailyTransitLifecycle",
-      entity_id: targetDate,
+      entityId: targetDate,
       reason: `Rollover to operational date ${targetDate} triggered by ${options.triggeredBy || "SYSTEM_CRON"}. Archived ${archivedTripsCount} past trips and ${archivedBookingsCount} bookings. Generated ${newTripsCount} fresh scheduled trips.`,
-      new_value: {
+      newValue: {
         targetDate,
         archivedTripsCount,
         archivedBookingsCount,
@@ -245,7 +246,6 @@ export async function executeDailyRollover(
         resetBusesCount,
         needsBusCount: needsBus,
       },
-      created_at: new Date().toISOString(),
     });
 
     return {

@@ -131,6 +131,30 @@ export function mapShiftRow(sh: any): Shift {
   };
 }
 
+/**
+ * students.id of rows that belong to staff accounts (suspended_reason = 'NOT_A_STUDENT', migration 20261210).
+ * Hidden from Transport admin → Students. Before the migration the column does not exist: nobody is hidden.
+ */
+export async function fetchNotAStudentIds(): Promise<string[]> {
+  try {
+    const { data, error } = await (supabaseAdmin as any).from("students").select("id").eq("suspended_reason", "NOT_A_STUDENT");
+    if (error) {
+      if (error.code !== "42703" && error.code !== "PGRST204") console.warn("[staff-data] NOT_A_STUDENT lookup:", error.code || error.message);
+      return [];
+    }
+    return ((data || []) as { id: string }[]).map((r) => String(r.id));
+  } catch {
+    return [];
+  }
+}
+
+/** Pure: drop students whose id is in `hiddenIds`. */
+export function withoutHiddenStudents<T extends { id: string }>(students: T[], hiddenIds: string[]): T[] {
+  if (!hiddenIds.length) return students;
+  const hidden = new Set(hiddenIds);
+  return students.filter((s) => !hidden.has(s.id));
+}
+
 export function mapStudentRow(s: any): Student {
   return {
     id: s.id,

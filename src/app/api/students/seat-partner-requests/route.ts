@@ -3,6 +3,7 @@ import { resolveActingStudentId } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { COMMUTER_ROLES, filterRecipientsByRole } from "@/lib/notifications/recipients";
 
 export const dynamic = "force-dynamic";
 
@@ -325,8 +326,10 @@ export async function POST(req: NextRequest) {
 
       // Send in-app notification to companion
       try {
-        await supabaseAdmin.from("notifications").insert({
-          user_id: receiverStudent.user_id || resolvedReceiverId,
+        // Commuter accounts only (a staff account with a students row gets no invite).
+        const [receiverUserId] = await filterRecipientsByRole([receiverStudent.user_id], COMMUTER_ROLES);
+        if (receiverUserId) await supabaseAdmin.from("notifications").insert({
+          user_id: receiverUserId,
           title: "👥 Seat Partner Invitation",
           message: `${senderName} wants to sit next to you on the bus. Accept in Settings → Seat preferences.`,
           type: "COMPANION_INVITE",

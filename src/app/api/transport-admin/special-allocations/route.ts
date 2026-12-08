@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const p = Body.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: "Invalid request." }, { status: 400 });
   try {
-    return NextResponse.json({ success: true, ...(await allocateSpecial(p.data, { userId: s.userId, role: s.role })) });
+    return NextResponse.json({ success: true, ...(await allocateSpecial(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
     return NextResponse.json({ success: false, error: e instanceof AdminError ? e.message : "Could not save." }, { status: e instanceof AdminError ? e.status : 500 });
   }
@@ -27,7 +27,7 @@ export async function DELETE(req: NextRequest) {
   const p = Body.pick({ shiftId: true, studentId: true }).safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: "Invalid request." }, { status: 400 });
   try {
-    await removeSpecial(p.data.shiftId, p.data.studentId, { userId: s.userId, role: s.role });
+    await removeSpecial(p.data.shiftId, p.data.studentId, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null });
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json({ success: false, error: e instanceof AdminError ? e.message : "Could not remove." }, { status: e instanceof AdminError ? e.status : 500 });

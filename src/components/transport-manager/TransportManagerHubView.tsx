@@ -15,6 +15,7 @@ import {
   ScanLine,
   Layers,
   Video,
+  History,
 } from "lucide-react";
 import type { HubModule } from "@/components/common/HubDashboardView";
 import { Badge, PageHeader } from "@/components/ui";
@@ -118,6 +119,12 @@ export default function TransportManagerHubView() {
         description: "Merge lightly used buses at a stop, or join two routes, using today's attendance.",
         icon: GitMerge,
         href: "/transport-manager/combine-buses",
+      },
+      {
+        title: "Audit log",
+        description: "Every change, with the name and role of the person who made it.",
+        icon: History,
+        href: "/transport-manager/audit",
       },
       {
         title: "Transport admin",

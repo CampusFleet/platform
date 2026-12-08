@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     await reconcileCiboOnStopAdvance(tripId, data.current_stop_index ?? stopIndex ?? 0);
   }
   if (action === "END") {
-    await reconcileCiboOnTripEnd(tripId, { userId: session.userId, role: session.role });
+    await reconcileCiboOnTripEnd(tripId, actorFromSession(session));
   }
 
   if (action !== "SET_STOP") {

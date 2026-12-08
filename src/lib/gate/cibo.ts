@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { SYSTEM_ACTOR, writeAudit, type AuditActor } from "@/lib/audit/log";
 
 /**
  * CIBO ("Check-In / Be-Out") Reconciler for Single-Camera Cabin Gate (Phase 2).
@@ -223,7 +224,7 @@ export async function reconcileCiboOnStopAdvance(tripId: string, stopIndex: numb
   }
 }
 
-export async function reconcileCiboOnTripEnd(tripId: string, actor?: { userId: string; role: string }) {
+export async function reconcileCiboOnTripEnd(tripId: string, actor?: AuditActor) {
   try {
     const ctx = await loadTripCiboContext(tripId);
     if (!ctx || ctx.reservations.length === 0) return { alightedCount: 0 };
@@ -236,14 +237,12 @@ export async function reconcileCiboOnTripEnd(tripId: string, actor?: { userId: s
 
     const alightedCount = await applyAlightActions(actions, new Date().toISOString());
     if (alightedCount > 0) {
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: actor?.userId || null,
-        user_role: actor?.role || "system",
+      await writeAudit(actor ?? SYSTEM_ACTOR, {
         action: "CIBO_TRIP_END_RECONCILED",
         entity: "Trip",
-        entity_id: tripId,
+        entityId: tripId,
         reason: `Auto-alighted ${alightedCount} rider(s) at trip end via CIBO.`,
-        new_value: { alightedCount, direction: ctx.direction },
+        newValue: { alightedCount, direction: ctx.direction },
       });
     }
     return { alightedCount };

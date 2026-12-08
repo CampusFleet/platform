@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { actorFromSession } from "@/lib/audit/log";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
@@ -13,7 +14,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { studentId:
   if (!isSafeId(params.studentId)) return NextResponse.json({ success: false, error: "Bad student id." }, { status: 400 });
   const parsed = StudentAccessSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: "Send { suspended: true|false }." }, { status: 400 });
-  const r = await setStudentTransportAccess({ userId: session.userId, role: session.role }, params.studentId, parsed.data);
+  const r = await setStudentTransportAccess(actorFromSession(session), params.studentId, parsed.data);
   if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status });
   return NextResponse.json({ success: true, suspended: r.value.suspended });
 }

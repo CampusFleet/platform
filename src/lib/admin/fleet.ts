@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/supabaseClient";
 import { cacheDel } from "@/lib/redis";
+import { writeAudit, type AuditActor } from "@/lib/audit/log";
 
 /**
  * Transport admin writes for buses, routes and special-shift allocations (server-only).
@@ -13,10 +14,11 @@ export class AdminError extends Error {
     super(message);
   }
 }
-type Actor = { userId: string; role: string };
+/** The signed-in admin (session). writeAudit fills in name and email from users when they are not passed. */
+type Actor = Omit<AuditActor, "userId"> & { userId: string };
 
 const audit = (actor: Actor, action: string, entity: string, id: string, value?: unknown) =>
-  db.from("audit_logs").insert({ user_id: actor.userId, user_role: actor.role, action, entity, entity_id: id, new_value: (value ?? null) as any });
+  writeAudit(actor, { action, entity, entityId: id, newValue: value ?? null });
 
 // Caches built from these tables (pickup options, rides) must not serve stale buses/routes.
 const bust = () => Promise.all([cacheDel("onboarding:pickup-catalog:v1")]).catch(() => {});

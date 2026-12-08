@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { actorFromSession } from "@/lib/audit/log";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { InviteUserSchema, inviteUser } from "@/lib/users/admin-actions";
 
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message || "Invalid request." }, { status: 400 });
   }
-  const r = await inviteUser({ userId: session.userId, role: session.role }, parsed.data);
+  const r = await inviteUser(actorFromSession(session), parsed.data);
   if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status });
   return NextResponse.json({ success: true, user: r.value }, { status: 201 });
 }

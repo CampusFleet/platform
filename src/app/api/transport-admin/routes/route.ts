@@ -13,7 +13,7 @@ export async function PUT(req: NextRequest) {
   const p = routeInput.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid route." }, { status: 400 });
   try {
-    return NextResponse.json({ success: true, ...(await saveRoute(p.data, { userId: s.userId, role: s.role })) });
+    return NextResponse.json({ success: true, ...(await saveRoute(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
     return e instanceof AdminError ? NextResponse.json({ success: false, error: e.message }, { status: e.status }) : NextResponse.json({ success: false, error: "Could not save." }, { status: 500 });
   }
@@ -25,7 +25,7 @@ export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (!isSafeId(id)) return NextResponse.json({ success: false, error: "Invalid route." }, { status: 400 });
   try {
-    return NextResponse.json({ success: true, ...(await deleteRoute(id, { userId: s.userId, role: s.role })) });
+    return NextResponse.json({ success: true, ...(await deleteRoute(id, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
     return e instanceof AdminError ? NextResponse.json({ success: false, error: e.message }, { status: e.status }) : NextResponse.json({ success: false, error: "Could not delete." }, { status: 500 });
   }

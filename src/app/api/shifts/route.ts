@@ -5,6 +5,7 @@ import type { Shift, ShiftType } from "@/lib/types";
 
 import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
 import { applyShiftChangeEffects, checkShiftChange, deleteOrRetireShift, type ShiftRow } from "@/lib/shifts/changes";
+import { actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -206,7 +207,7 @@ export async function PUT(req: NextRequest) {
 
     // Invalidate cache
     await cacheDel("api:shifts:all");
-    const effects = await applyShiftChangeEffects(old as ShiftRow, data as ShiftRow, { userId: session.userId, role: session.role }).catch((e) => {
+    const effects = await applyShiftChangeEffects(old as ShiftRow, data as ShiftRow, actorFromSession(session)).catch((e) => {
       console.error("[shifts] same-day effects:", e?.message);
       return null;
     });

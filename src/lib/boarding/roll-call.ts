@@ -2,6 +2,8 @@ import { randomUUID } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheGet } from "@/lib/redis";
 import { notifyUsers } from "@/lib/notifications/notify";
+import { writeAudit } from "@/lib/audit/log";
+import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/recipients";
 import { getCurrentMinutesIST, getTodayIST, timeStringToMinutes } from "@/lib/time-manager";
 import {
   COMING_ETA_MS,
@@ -147,12 +149,10 @@ async function busCameraConfirmed(tripId: string): Promise<Set<string>> {
   return new Set(((data || []) as any[]).filter((a) => isBusCameraVerification(a.verified_by)).map((a) => String(a.student_id)));
 }
 
+/** students.id → users.id of commuter accounts only (staff accounts that also have a students row are left out). */
 async function userIdsForStudents(studentIds: string[]): Promise<string[]> {
-  if (!studentIds.length) return [];
-  const { data } = await db.from("students").select("id, user_id").in("id", studentIds);
-  return Array.from(new Set(((data || []) as any[]).map((s) => s.user_id).filter(Boolean).map(String)));
+  return studentRecipientUserIds(studentIds, COMMUTER_ROLES);
 }
-
 async function notifyStudents(studentIds: string[], trip: TripInfo, rollCallId: string, reminder: boolean) {
   const userIds = await userIdsForStudents(studentIds);
   if (!userIds.length) return { notified: 0, inserted: 0 };
@@ -183,10 +183,7 @@ async function notifyStudents(studentIds: string[], trip: TripInfo, rollCallId: 
 }
 
 async function audit(actor: RollCallActor, action: string, tripId: string, reason: string, value: Record<string, unknown>) {
-  await db
-    .from("audit_logs")
-    .insert({ user_id: actor.userId, user_role: actor.role, action, entity: "Trip", entity_id: tripId, reason, new_value: value })
-    .then(({ error }: any) => error && console.warn("[roll-call] audit:", error.message));
+  await writeAudit(actor, { action, entity: "Trip", entityId: tripId, reason, newValue: value });
 }
 
 export async function getActiveRollCall(tripId: string): Promise<RollCallRow | null> {

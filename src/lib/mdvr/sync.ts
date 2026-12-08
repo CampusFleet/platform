@@ -3,13 +3,19 @@ import { recordBusLocation } from "@/lib/telematics/location";
 import { newlyLostChannels, type ChannelHealth } from "./channels";
 import { runHeadcount } from "./bus-camera";
 import { notifyUsers } from "@/lib/notifications/notify";
+import { redis } from "@/lib/redis";
+import { writeAudit, type AuditActor } from "@/lib/audit/log";
+import { alarmName } from "./alarm-types";
+import { ALARM_DEDUPE_SECONDS, alarmDedupeKey, alarmMessage, alarmTitle, nearestPlace, planAlarmNotifications, type FreshAlarm } from "./alarm-notify";
 import { busNumberFromPlate, getAlarms, getDeviceInfo, getStatuses, isCmsv6Configured, listVehicles } from "./cmsv6";
 
 /**
  * Lagaam CMSV6 → CampusFleet (server-only). Called every minute by /api/cron/mdvr-poll.
  * - GPS of every linked recorder → the bus's live position (same store as the driver phone).
  * - Recorder status → mdvr_device_config (online, last fix, speed, satellites, network).
- * - New alarms → mdvr_alarms (once per guid) + notification to managers.
+ * - New alarms → mdvr_alarms (once per guid, readable name in description) + notification to managers:
+ *   informational alarms are only stored, normal ones at most once per bus per type per hour, critical ones at once
+ *   (alarm-types.ts, alarm-notify.ts).
  * Tables: migrations 20261130 + 20261201 (columns are cast until database.types is regenerated).
  */
 const db = supabaseAdmin as any;
@@ -175,24 +181,78 @@ async function recordAlarms(deviceId: string, bus: { busId: number; busNumber: n
         bus_id: bus.busId,
         device_id: deviceId,
         alarm_type: a.type,
-        description: a.description,
+        // The readable name (Lagaam's own desc is often just "Recorder alarm").
+        description: alarmName(a.type),
         alarm_at: a.time ? new Date(a.time.replace(" ", "T") + "+05:30").toISOString() : null,
         latitude: a.latitude,
         longitude: a.longitude,
       })),
       { onConflict: "guid", ignoreDuplicates: true }
     )
-    .select("guid, description");
-  const fresh = (inserted || []) as { guid: string; description: string }[];
+    .select("guid, alarm_type, alarm_at, latitude, longitude");
+  const fresh: FreshAlarm[] = ((inserted || []) as any[]).map((r) => ({
+    guid: String(r.guid),
+    type: Number(r.alarm_type) || 0,
+    alarmAt: r.alarm_at ?? null,
+    latitude: r.latitude ?? null,
+    longitude: r.longitude ?? null,
+  }));
   if (fresh.length === 0) return 0;
-  const managers = await managerIds();
-  const label = bus.busNumber != null ? `Bus ${bus.busNumber}` : "A bus";
-  if (managers.length) {
-    for (const a of fresh.slice(0, 3)) {
-      await notifyManagers(`${label}: recorder alarm`, a.description, bus.busId, `mdvr-alarm-${a.guid}`, managers);
-    }
+  const planned = planAlarmNotifications(fresh);
+  if (planned.length === 0) return fresh.length;
+  let managers: string[] | null = null;
+  let stops: { name: string | null; latitude: number | null; longitude: number | null }[] | null = null;
+  for (const a of planned) {
+    if (a.kind === "normal" && !(await claimAlarmHour(bus.busId, a.type, fresh.filter((f) => f.type === a.type).length))) continue;
+    managers ??= await managerIds();
+    if (managers.length === 0) break;
+    stops ??= await loadStops();
+    const countLastHour = a.kind === "normal" ? await alarmsInLastHour(bus.busId, a.type) : 0;
+    await notifyUsers(managers, {
+      title: alarmTitle(a.name, bus.busNumber),
+      message: alarmMessage({ name: a.name, busNumber: bus.busNumber, alarmAt: a.alarmAt, place: nearestPlace(a.latitude, a.longitude, stops), countLastHour }),
+      url: `/transport-manager/buses/${bus.busId}`,
+      type: "MDVR_ALARM",
+      push:
+        a.kind === "critical"
+          ? { tag: `mdvr-critical-${bus.busId}-${a.type}`, requireInteraction: true, data: { kind: "MDVR_ALARM", severity: "critical" } }
+          : { tag: `mdvr-alarm-${bus.busId}-${a.type}`, data: { kind: "MDVR_ALARM", severity: "normal" } },
+    });
   }
   return fresh.length;
+}
+
+/**
+ * True when this bus + alarm type has not been notified in the last hour (and marks it as notified).
+ * Redis key alarmDedupeKey() with SET NX EX 3600. Without Redis (or on a Redis error): notify only if no
+ * earlier alarm of the type was stored for the bus in the last hour.
+ */
+async function claimAlarmHour(busId: number, type: number, freshOfType: number): Promise<boolean> {
+  if (redis) {
+    try {
+      const r = await redis.set(alarmDedupeKey(busId, type), Date.now(), { nx: true, ex: ALARM_DEDUPE_SECONDS });
+      return r === "OK";
+    } catch (e) {
+      console.warn("[mdvr] alarm dedupe key failed:", (e as Error)?.message);
+    }
+  }
+  return (await alarmsInLastHour(busId, type)) <= freshOfType;
+}
+
+async function alarmsInLastHour(busId: number, type: number): Promise<number> {
+  const since = new Date(Date.now() - ALARM_DEDUPE_SECONDS * 1000).toISOString();
+  const { count } = await db
+    .from("mdvr_alarms")
+    .select("guid", { count: "exact", head: true })
+    .eq("bus_id", busId)
+    .eq("alarm_type", type)
+    .gte("created_at", since);
+  return count ?? 0;
+}
+
+async function loadStops(): Promise<{ name: string | null; latitude: number | null; longitude: number | null }[]> {
+  const { data } = await supabaseAdmin.from("stops").select("name, latitude, longitude");
+  return (data || []) as { name: string | null; latitude: number | null; longitude: number | null }[];
 }
 
 export interface DiscoveredDevice {
@@ -233,7 +293,7 @@ export async function discoverDevices(): Promise<DiscoveredDevice[]> {
 }
 
 /** Link a Lagaam recorder to a bus (one recorder per bus; re-linking moves it). */
-export async function linkDevice(deviceId: string, busId: number, actor: { userId: string; role: string }) {
+export async function linkDevice(deviceId: string, busId: number, actor: AuditActor) {
   // Plate and channel names come from Lagaam, not from the request; this also checks the recorder is on the account.
   const vehicle = (await listVehicles()).find((v) => v.deviceId === deviceId);
   if (!vehicle) throw new Error("This recorder is not on the Lagaam account.");
@@ -243,7 +303,7 @@ export async function linkDevice(deviceId: string, busId: number, actor: { userI
     .from("mdvr_device_config")
     .upsert({ bus_id: busId, device_id_no: deviceId, cmsv6_plate: plate, channel_names: vehicle.channels, server1_host: process.env.CMSV6_BASE_URL ? new URL(process.env.CMSV6_BASE_URL).hostname : null, updated_at: new Date().toISOString() }, { onConflict: "bus_id" });
   if (error) throw new Error(error.message);
-  await supabaseAdmin.from("audit_logs").insert({ user_id: actor.userId, user_role: actor.role, action: "MDVR_LINKED", entity: "Bus", entity_id: String(busId), new_value: { device_id: deviceId, plate } });
+  await writeAudit(actor, { action: "MDVR_LINKED", entity: "Bus", entityId: busId, newValue: { device_id: deviceId, plate } });
 }
 
 export type RecorderChannel = { ok: true; deviceId: string; index: number; name: string } | { ok: false; status: number; error: string };

@@ -9,9 +9,6 @@ import { Alert, Badge, Card, Skeleton } from "@/components/ui";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 
-
-// Session/DB access: render per request.
-export const dynamic = "force-dynamic";
 type SignedPass = { type: "DYNAMIC_PASS"; studentId: string; window: number; sig: string; refreshInMs: number };
 
 /**

@@ -7,9 +7,6 @@ import { getSafePhotoUrl } from "@/lib/image-utils";
 import { ShieldCheck, CheckCircle2, AlertTriangle, Bus, MapPin, Clock, ArrowLeft, RefreshCw, GraduationCap } from "lucide-react";
 import { Badge, Button, EmptyState, Skeleton } from "@/components/ui";
 
-
-// Session/DB access: render per request.
-export const dynamic = "force-dynamic";
 function VerifyStudentContent() {
   const searchParams = useSearchParams();
   const studentId = searchParams.get("id") || searchParams.get("studentId");

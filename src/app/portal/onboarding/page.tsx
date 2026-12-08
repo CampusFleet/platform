@@ -24,9 +24,6 @@ import {
   type PickupOption,
 } from "@/components/portal/onboarding";
 
-// Session/DB access: render per request.
-export const dynamic = "force-dynamic";
-
 /**
  * Single-page onboarding: details → home and pickup stop → live pass photo → Face ID (required while
  * camera boarding is on in validation_locks; the server checks this again before payment) → pay.

@@ -2,9 +2,6 @@ import React from "react";
 import Link from "next/link";
 import { CheckCircle, ArrowRight } from "lucide-react";
 
-
-// Session/DB access: render per request.
-export const dynamic = "force-dynamic";
 export default function AccountDeletedPage() {
   return (
     <main id="main" className="min-h-dvh flex items-center justify-center bg-background p-4">

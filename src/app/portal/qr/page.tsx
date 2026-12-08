@@ -6,9 +6,6 @@ import { ArrowRight, CreditCard, QrCode, ScanFace, ScanLine, UserCheck } from "l
 import { useAttendancePolicy } from "@/lib/attendance";
 import { Card, PageHeader, cn } from "@/components/ui";
 
-
-// Session/DB access: render per request.
-export const dynamic = "force-dynamic";
 /**
  * Boarding hub. One card per boarding method the transport office has switched on
  * (transport_settings.validation_locks); nothing is shown for a method that is off.

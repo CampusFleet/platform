@@ -912,6 +912,13 @@ Writing rules: `docs/GUIDE_BRIEF.md`. Research basis: up-front tutorials are ski
 - `components/auth/OtpCodeStep.tsx` (used by the page and `AuthModal`): "Code expires in m:ss" (10 min, matches send-otp), "Resend code" with 30 s cooldown and the server's 429 `retryAfterSeconds`, auto-verify at 6 digits (double-submit guard), wrong code clears and refocuses. In-button loading instead of a full-screen overlay. Onboarding: no default stop (Laldant default removed), campus `Select`, stop `SearchableDropdown`, name not prefilled.
 - `POST /api/auth/update-profile`: zod-validated, session identity only, 400 for unknown stop/campus, 500 on any failed write; the page stays on the step and shows the error unless the save succeeded.
 
+### Camera functions per recorder channel (transport admin)
+- `src/lib/mdvr/camera-functions.ts` (pure): `CameraFunction` {face, headcount, intervalS 30/60/120/300, crewAllowance 0–3}, `CameraSettingsSchema`, `normalizeCameraFunctions`, `functionLabel`, `DEFAULT_HEADCOUNT_TOLERANCE` (2).
+- Migration `20261207_camera_functions.sql`: `mdvr_device_config.camera_functions JSONB`, `headcount_tolerance`.
+- `GET|PUT|POST /api/transport-admin/buses/[busId]/cameras`: GET (managers) channels + health + functions; PUT (admin, transport admin) save, audit `MDVR_CAMERA_FUNCTIONS`; POST {channel} "Test camera": one Lagaam snapshot → face service, returns the picture (not stored), faces found, largest face px; audit `MDVR_CAMERA_TEST`.
+- UI: `transport-admin/BusCamerasSheet.tsx` from the camera button on each bus card (`TransportAdminBusesView`).
+- Runner (not built yet, Phase B): during a trip in progress with the recorder online, snapshot each active channel every `intervalS`; face → match booked students; head count → alert manager + conductor when count > boarded + crew + tolerance on 3 snapshots in a row while moving.
+
 ### Coach-mark tours (all portals, Dec 2026)
 Rules: `design.md` 8b, `docs/TOUR_BRIEF.md`. Framework: `src/components/tour/TourProvider.tsx` (`TourProvider` in the root layout, `useTour`, `useAutoTour(id, steps, ready)`, `TourStep`), theme `src/components/tour/tour.css` over `driver.js/dist/driver.css` (Driver.js 1.14, MIT). Seen state: `users.guides_seen.tours[<id>]` via `/api/guides` (`?tour=` / `action: "tour"`), localStorage cache. Replay: `?tour=<id>` on the page; help pages show "Show me on the screen" for guide tasks with `tourId` (+ `tryHref`).
 - `src/lib/tours/student.ts`: home, board (`/portal/qr`), pass (`/portal/qr/show`), payments, radar, settings. `teacher.ts`: hub, attendance, gate passes, timetable, commute (shared `CommuteHome` anchors `student-*`).

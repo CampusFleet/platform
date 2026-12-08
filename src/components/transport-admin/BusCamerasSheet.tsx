@@ -1,0 +1,233 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { Camera } from "lucide-react";
+import type { RecorderChannel } from "@/lib/mdvr/channels";
+import { INTERVAL_CHOICES, functionLabel, type CameraFunctions } from "@/lib/mdvr/camera-functions";
+import { Alert, Badge, Button, Field, Select, Sheet, Skeleton, Switch, useToast } from "@/components/ui";
+import { ChannelHealthBadge } from "@/components/transport-manager/bus-monitor/channel-health";
+
+interface Loaded {
+  linked: boolean;
+  online?: boolean | null;
+  channels?: RecorderChannel[];
+  functions?: CameraFunctions;
+  headcountTolerance?: number;
+  canEdit?: boolean;
+}
+interface TestResult {
+  image: string;
+  bytes: number;
+  faces: { detected: number; largestFacePx: number | null; quality: number | null; usable: boolean; reasons: string[] } | null;
+  faceError: string | null;
+}
+
+/**
+ * Transport admin: choose what each recorder camera of a bus does (face attendance, head count, both, off),
+ * how often it takes a picture, and test it with one snapshot. Runs automatically only during a bus's trips.
+ */
+export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: number | null; busLabel: string; open: boolean; onClose: () => void }) {
+  const toast = useToast();
+  const [data, setData] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [fns, setFns] = useState<CameraFunctions>({});
+  const [tolerance, setTolerance] = useState(2);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState<string | null>(null);
+  const [tests, setTests] = useState<Record<string, TestResult | string>>({});
+
+  const load = useCallback(async () => {
+    if (busId == null) return;
+    setData(null);
+    setError(null);
+    setTests({});
+    try {
+      const r = await fetch(`/api/transport-admin/buses/${busId}/cameras`, { cache: "no-store" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || "Could not load the cameras.");
+      setData(d);
+      setFns(d.functions || {});
+      setTolerance(d.headcountTolerance ?? 2);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [busId]);
+
+  useEffect(() => {
+    if (open) void load();
+  }, [open, load]);
+
+  const update = (ch: string, patch: Partial<CameraFunctions[string]>) => setFns((f) => ({ ...f, [ch]: { ...f[ch], ...patch } }));
+
+  const save = async () => {
+    if (busId == null) return;
+    setSaving(true);
+    try {
+      const r = await fetch(`/api/transport-admin/buses/${busId}/cameras`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ functions: fns, headcountTolerance: tolerance }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || "Could not save.");
+      toast(`Camera settings saved for ${busLabel}.`);
+      onClose();
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const test = async (ch: string) => {
+    if (busId == null) return;
+    setTesting(ch);
+    try {
+      const r = await fetch(`/api/transport-admin/buses/${busId}/cameras`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ channel: ch }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || "Test failed.");
+      setTests((t) => ({ ...t, [ch]: d }));
+    } catch (e) {
+      setTests((t) => ({ ...t, [ch]: (e as Error).message }));
+    } finally {
+      setTesting(null);
+    }
+  };
+
+  const channels = data?.channels ?? [];
+  const canEdit = Boolean(data?.canEdit);
+  const anyHeadcount = Object.values(fns).some((f) => f.headcount);
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={`Cameras · ${busLabel}`}
+      className="sm:max-w-lg"
+      footer={
+        data?.linked && canEdit ? (
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={save} loading={saving}>
+              Save
+            </Button>
+          </div>
+        ) : undefined
+      }
+    >
+      <div className="space-y-4">
+        {error && <Alert tone="danger">{error}</Alert>}
+        {!data && !error && (
+          <div className="space-y-3" aria-busy>
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </div>
+        )}
+        {data && !data.linked && (
+          <Alert tone="info" title="No recorder linked">
+            Link this bus&apos;s Lagaam recorder first (Transport manager → Bus monitor → Lagaam recorders).
+          </Alert>
+        )}
+        {data?.linked && (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Cameras work only while this bus has a trip in progress and the recorder is online. Each picture uses about 0.1–0.2 MB of the bus SIM.
+            </p>
+            {data.online === false && <Alert tone="warning">The recorder is offline now. Settings still save; tests need it online.</Alert>}
+            {channels.length === 0 && <Alert tone="info">Channel list not loaded from Lagaam yet. Open Bus monitor → Lagaam recorders → Show.</Alert>}
+
+            <ul className="space-y-3">
+              {channels.map((c) => {
+                const f = fns[c.id];
+                if (!f) return null;
+                const t = tests[c.id];
+                return (
+                  <li key={c.id} className="rounded-2xl border border-border p-3 space-y-3 min-w-0">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">
+                          {c.id} · {c.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{functionLabel(f)}</p>
+                      </div>
+                      <ChannelHealthBadge channel={c} />
+                    </div>
+
+                    <Switch label="Face attendance" description="Match faces with students booked on the trip." checked={f.face} disabled={!canEdit} onChange={(v) => update(c.id, { face: v })} />
+                    <Switch label="Head count" description="Count people and alert if more than boarded students." checked={f.headcount} disabled={!canEdit} onChange={(v) => update(c.id, { headcount: v })} />
+
+                    {(f.face || f.headcount) && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Field label="Picture every">
+                          <Select value={f.intervalS} disabled={!canEdit} onChange={(e) => update(c.id, { intervalS: Number(e.target.value) })}>
+                            {INTERVAL_CHOICES.map((s) => (
+                              <option key={s} value={s}>
+                                {s < 60 ? `${s} s` : `${s / 60} min`}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="Crew in view" hint="Driver / conductor seen">
+                          <Select value={f.crewAllowance} disabled={!canEdit || !f.headcount} onChange={(e) => update(c.id, { crewAllowance: Number(e.target.value) })}>
+                            {[0, 1, 2, 3].map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                      </div>
+                    )}
+
+                    <Button variant="secondary" size="sm" onClick={() => test(c.id)} loading={testing === c.id} disabled={c.state === "NO_SIGNAL"}>
+                      <Camera aria-hidden className="w-4 h-4" /> Test camera
+                    </Button>
+                    {typeof t === "string" && <p className="text-xs text-danger">{t}</p>}
+                    {t && typeof t !== "string" && (
+                      <div className="space-y-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={t.image} alt={`Test picture from ${c.id}`} className="w-full rounded-xl bg-black object-contain max-h-64" />
+                        {t.faces ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            <Badge tone={t.faces.detected > 0 ? "green" : "amber"}>{t.faces.detected} face{t.faces.detected === 1 ? "" : "s"} found</Badge>
+                            {t.faces.largestFacePx != null && (
+                              <Badge tone={t.faces.largestFacePx >= 80 ? "green" : "amber"}>Largest face {Math.round(t.faces.largestFacePx)} px</Badge>
+                            )}
+                            <Badge tone={t.faces.usable ? "green" : "neutral"}>{t.faces.usable ? "Good enough to match" : "Too weak to match"}</Badge>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">{t.faceError}</p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          Faces need to be about 80 px or larger to be matched reliably. Head count uses a separate people detector (coming next).
+                        </p>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            {anyHeadcount && (
+              <Field label="Head count tolerance" hint="Alert only when the count is higher than boarded students + crew + this number, on 3 pictures in a row.">
+                <Select value={tolerance} disabled={!canEdit} onChange={(e) => setTolerance(Number(e.target.value))}>
+                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}

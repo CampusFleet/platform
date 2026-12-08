@@ -4,11 +4,12 @@ import React, { useEffect, useState } from "react";
 import { store } from "@/lib/client-store";
 import { Bus, VehicleStatus, Route, Trip } from "@/lib/types";
 import { parseSeatLayout, calculateBusCapacity } from "@/lib/utils";
-import { BusFront, Plus, Edit2, Trash2, Search, MapPin, QrCode, Printer } from "lucide-react";
+import { BusFront, Plus, Edit2, Trash2, Search, MapPin, QrCode, Printer, Video } from "lucide-react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Select, Sheet, useConfirm, useToast } from "@/components/ui";
 import { TransportAdminBusForm } from "./TransportAdminBusForm";
+import { BusCamerasSheet } from "./BusCamerasSheet";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_BUSES_TOUR_ID, taBusesTourSteps } from "@/lib/tours/transport-admin";
 
@@ -32,6 +33,7 @@ export default function TransportAdminBusesView({
   const [allocatingBus, setAllocatingBus] = useState<Bus | null>(null);
   const [viewingQrBus, setViewingQrBus] = useState<Bus | null>(null);
   const [selectedRouteIdToAllocate, setSelectedRouteIdToAllocate] = useState("");
+  const [camerasBus, setCamerasBus] = useState<Bus | null>(null);
   const toast = useToast();
   const confirmDialog = useConfirm();
   useAutoTour(TA_BUSES_TOUR_ID, taBusesTourSteps);
@@ -347,6 +349,7 @@ export default function TransportAdminBusesView({
                     <MapPin aria-hidden className="w-4 h-4" />
                     Allocate
                   </Button>
+                  <IconButton label={`Cameras of bus ${bus.busNumber}`} icon={<Video className="w-4 h-4" />} variant="secondary" onClick={() => setCamerasBus(bus)} data-tour="transport-admin-bus-cameras" />
                   <IconButton label={`Edit bus ${bus.busNumber}`} icon={<Edit2 className="w-4 h-4" />} variant="secondary" onClick={() => handleEditClick(bus)} />
                   <IconButton
                     label={`Delete bus ${bus.busNumber}`}
@@ -361,6 +364,13 @@ export default function TransportAdminBusesView({
           );
         })}
       </ul>
+
+      <BusCamerasSheet
+        open={camerasBus != null}
+        busId={camerasBus ? Number(camerasBus.id) : null}
+        busLabel={camerasBus ? `Bus ${camerasBus.busNumber}` : ""}
+        onClose={() => setCamerasBus(null)}
+      />
 
       <TransportAdminBusForm
         open={Boolean(isAddModalOpen || editingBus)}

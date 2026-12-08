@@ -137,6 +137,8 @@ How it works: the recorder keeps video on its own SD card / disk until it fills 
 - ⬜ Retention: saved clips kept 30 days unless attached to an incident.
 
 ### Phase B: camera attendance + head count pilot (Bus 4, CH1 cabin)
+- ✅ B1 per-camera functions set by transport admins (Buses → camera button): face attendance / head count / both / off, picture interval, crew in view, tolerance; "Test camera" shows one snapshot, faces found and largest face size. Apply `20261207_camera_functions.sql`.
+- ⬜ B2 runner in the minute poller (active only with a trip in progress + recorder online), people detector (Apache/MIT) in the face service, head-count alert to manager + conductor, face matching against booked students.
 - ⬜ Attendance spot sticker; CH1 main-stream snapshots while stopped with door open → face service (PAD on) → mark boarded.
 - ⬜ Head count with an Apache/MIT person detector (no YOLOv8/11, AGPL); 3 snapshots in a row while moving; tolerance ≥2; mismatch with boarded count → notify manager once per trip.
 - ⬜ Trip end: empty-bus check snapshot → alert if a person is still detected.

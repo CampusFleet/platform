@@ -18,7 +18,7 @@ interface Loaded {
 interface TestResult {
   image: string;
   bytes: number;
-  faces: { detected: number; largestFacePx: number | null; quality: number | null; usable: boolean; reasons: string[] } | null;
+  faces: { detected: number; largestFacePx: number | null; quality: number | null; usable: boolean; reasons: string[]; people: number | null } | null;
   faceError: string | null;
 }
 
@@ -195,6 +195,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                         <img src={t.image} alt={`Test picture from ${c.id}`} className="w-full rounded-xl bg-black object-contain max-h-64" />
                         {t.faces ? (
                           <div className="flex flex-wrap gap-1.5">
+                            {t.faces.people != null && <Badge tone="blue">{t.faces.people} {t.faces.people === 1 ? "person" : "people"} counted</Badge>}
                             <Badge tone={t.faces.detected > 0 ? "green" : "amber"}>{t.faces.detected} face{t.faces.detected === 1 ? "" : "s"} found</Badge>
                             {t.faces.largestFacePx != null && (
                               <Badge tone={t.faces.largestFacePx >= 80 ? "green" : "amber"}>Largest face {Math.round(t.faces.largestFacePx)} px</Badge>
@@ -205,7 +206,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                           <p className="text-xs text-muted-foreground">{t.faceError}</p>
                         )}
                         <p className="text-xs text-muted-foreground">
-                          Faces need to be about 80 px or larger to be matched reliably. Head count uses a separate people detector (coming next).
+                          Faces need to be about 80 px or larger to be matched reliably.
                         </p>
                       </div>
                     )}

@@ -7,6 +7,7 @@ import { useAttendancePolicy } from "@/lib/attendance";
 import { Card, PageHeader, cn } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_BOARD_TOUR_ID, studentBoardTourSteps } from "@/lib/tours/student";
+import { BusFaceScan } from "@/components/portal/BusFaceScan";
 
 /**
  * Boarding hub. One card per boarding method the transport office has switched on
@@ -35,6 +36,11 @@ export default function QRConnectPage() {
             title="Face ID at the door"
             text="Look at the camera above the door as you get on. Nothing to show or scan."
           />
+        )}
+        {locks.faceId && (
+          <li>
+            <BusFaceScan />
+          </li>
         )}
         {locks.staticQr && (
           <MethodCard

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { recordBusLocation } from "@/lib/telematics/location";
 import { newlyLostChannels, type ChannelHealth } from "./channels";
+import { runHeadcount } from "./bus-camera";
 import { busNumberFromPlate, getAlarms, getDeviceInfo, getStatuses, isCmsv6Configured, listVehicles } from "./cmsv6";
 
 /**
@@ -17,11 +18,12 @@ export interface PollResult {
   buses: number;
   positions: number;
   alarms: number;
+  headcounts: number;
   errors: string[];
 }
 
 export async function pollMdvr(): Promise<PollResult> {
-  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, errors: [] };
+  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, headcounts: 0, errors: [] };
   if (!out.configured) return out;
 
   const { data: links, error } = await db
@@ -53,6 +55,8 @@ export async function pollMdvr(): Promise<PollResult> {
   }
 
   const now = new Date().toISOString();
+  // Head counts run in parallel after the loop (each takes a Lagaam picture + a face-service call).
+  const counting: Promise<void>[] = [];
   for (const s of statuses) {
     const bus = byDevice.get(s.deviceId);
     if (!bus) continue;
@@ -89,6 +93,15 @@ export async function pollMdvr(): Promise<PollResult> {
       }
     }
     if (s.online) {
+      counting.push(
+        runHeadcount({ busId: bus.busId, busNumber: bus.busNumber }, { online: s.online, speedKmh: s.speedKmh })
+          .then((r) => {
+            if (r.ran) out.headcounts++;
+          })
+          .catch((e) => {
+            out.errors.push(`headcount ${bus.busId}: ${(e as Error).message}`);
+          })
+      );
       try {
         out.alarms += await recordAlarms(s.deviceId, bus);
       } catch (e) {
@@ -96,6 +109,7 @@ export async function pollMdvr(): Promise<PollResult> {
       }
     }
   }
+  await Promise.all(counting);
   return out;
 }
 

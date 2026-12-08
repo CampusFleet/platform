@@ -69,6 +69,58 @@ export async function createFaceTemplate(
   return (await res.json()) as FaceTemplateResult;
 }
 
+export interface AnalyzedFace {
+  bbox: number[];
+  template: number[] | null;
+  quality: { score: number; face_px: number; sharpness: number; yaw_ratio: number; det_score: number; passed: boolean; reasons: string[] };
+  pad: { real_score: number; passed: boolean } | null;
+}
+export interface AnalyzeResult {
+  model_version: string;
+  people_model_version: string;
+  people: { count: number; boxes: number[][]; scores: number[] } | null;
+  faces_detected: number;
+  faces: AnalyzedFace[];
+  elapsed_ms: number;
+}
+
+/** POST /v1/analyze: people count (YOLOX-s) and every face in a cabin picture. Nothing is stored by the service. */
+export async function analyzeImage(
+  image: Buffer,
+  opts: { people?: boolean; faces?: boolean; pad?: boolean; maxFaces?: number; requestId?: string; timeoutMs?: number } = {}
+): Promise<AnalyzeResult> {
+  const { url, key } = config();
+  const path = "/v1/analyze";
+  const q = new URLSearchParams({
+    people: String(opts.people ?? true),
+    faces: String(opts.faces ?? true),
+    pad: String(opts.pad ?? true),
+    max_faces: String(opts.maxFaces ?? 20),
+  });
+  const ts = String(Math.floor(Date.now() / 1000));
+  let res: Response;
+  try {
+    res = await fetch(`${url}${path}?${q}`, {
+      method: "POST",
+      headers: {
+        "content-type": "image/jpeg",
+        "x-cf-timestamp": ts,
+        "x-cf-signature": signFaceRequest(key, ts, path, image),
+        ...(opts.requestId ? { "x-request-id": opts.requestId } : {}),
+      },
+      body: new Uint8Array(image),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 15000),
+      cache: "no-store",
+    });
+  } catch (err: any) {
+    throw new FaceServiceError(`Face service unreachable: ${err?.name || err}`, true);
+  }
+  if (res.status === 400) throw new FaceServiceError("Image could not be decoded.", false);
+  if (res.status === 404) throw new FaceServiceError("Face service is too old (no /v1/analyze).", false);
+  if (!res.ok) throw new FaceServiceError(`Face service HTTP ${res.status}`, true);
+  return (await res.json()) as AnalyzeResult;
+}
+
 /** pgvector literal for a numeric array. */
 export function toVectorLiteral(v: number[]): string {
   return `[${v.map((x) => Number(x).toFixed(6)).join(",")}]`;

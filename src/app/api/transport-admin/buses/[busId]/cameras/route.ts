@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { buildRecorderChannels } from "@/lib/mdvr/channels";
 import { CameraSettingsSchema, DEFAULT_HEADCOUNT_TOLERANCE, normalizeCameraFunctions } from "@/lib/mdvr/camera-functions";
 import { captureSnapshot, isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
-import { createFaceTemplate, FaceServiceError } from "@/lib/face/client";
+import { analyzeImage, FaceServiceError } from "@/lib/face/client";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -90,16 +90,18 @@ export async function POST(req: NextRequest, { params }: { params: { busId: stri
   } catch (e) {
     return NextResponse.json({ success: false, error: isCmsv6Error(e) ? e.message : "Could not reach Lagaam." }, { status: 502 });
   }
-  let faces: { detected: number; largestFacePx: number | null; quality: number | null; usable: boolean; reasons: string[] } | null = null;
+  let faces: { detected: number; largestFacePx: number | null; quality: number | null; usable: boolean; reasons: string[]; people: number | null } | null = null;
   let faceError: string | null = null;
   try {
-    const t = await createFaceTemplate(jpeg, { pad: true, requestId: `camtest-${busId}-${parsed.data.channel}` });
+    const a = await analyzeImage(jpeg, { people: true, faces: true, pad: false, requestId: `camtest-${busId}-${parsed.data.channel}` });
+    const best = a.faces[0];
     faces = {
-      detected: t.faces_detected,
-      largestFacePx: t.quality?.face_px ?? null,
-      quality: t.quality?.score ?? null,
-      usable: Boolean(t.accepted),
-      reasons: t.rejection_reasons || [],
+      detected: a.faces_detected,
+      largestFacePx: best?.quality.face_px ?? null,
+      quality: best?.quality.score ?? null,
+      usable: a.faces.some((f) => f.quality.passed),
+      reasons: best?.quality.reasons ?? [],
+      people: a.people?.count ?? null,
     };
   } catch (e) {
     faceError = e instanceof FaceServiceError ? e.message : "Face service did not answer.";

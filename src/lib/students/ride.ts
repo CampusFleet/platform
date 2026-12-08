@@ -2,6 +2,7 @@ import { db } from "@/lib/supabaseClient";
 import { cacheGet, getOrFetchWithCache } from "@/lib/redis";
 import { getHaltRequest } from "@/lib/dispatch/halt";
 import { assignTripSeats } from "./seating";
+import { estimatedStopOffsets } from "@/lib/routes/stop-eta";
 
 /**
  * The signed-in student's ride today, for the live radar. Server-only.
@@ -19,6 +20,8 @@ export interface RideStop {
   order: number;
   /** "HH:MM" planned time from shift start + route offset, when both are known. */
   plannedTime: string | null;
+  /** True when the time comes from a road-time estimate (stop offset not set on the route). */
+  estimatedTime?: boolean;
 }
 
 export interface PublicRide {
@@ -140,7 +143,7 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
   ]);
 
   const start = hhmm(pick.shift?.start_time);
-  const stops: RideStop[] = ((rsRes.data || []) as any[])
+  const stops = ((rsRes.data || []) as any[])
     .filter((r) => r.stop && r.stop.latitude != null && r.stop.longitude != null)
     .map((r) => ({
       id: r.stop.id,
@@ -149,7 +152,23 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
       longitude: Number(r.stop.longitude),
       order: r.stop_order ?? 0,
       plannedTime: start && r.arrival_offset_minutes != null ? addMinutes(start, Number(r.arrival_offset_minutes)) : null,
-    }));
+      _offset: r.arrival_offset_minutes != null ? Number(r.arrival_offset_minutes) : null,
+    }))
+    .sort((a, b) => a.order - b.order) as (RideStop & { _offset: number | null })[];
+  // Offsets missing (null, or 0 after the first stop): estimate road time once per route (Redis, 7 days).
+  const missing = stops.some((s, i) => s._offset == null || (i > 0 && s._offset === 0));
+  if (start && missing && trip.route_id && stops.length > 1) {
+    const eta = await estimatedStopOffsets(String(trip.route_id), stops);
+    if (eta) {
+      stops.forEach((s, i) => {
+        if (s._offset == null || (i > 0 && s._offset === 0)) {
+          s.plannedTime = addMinutes(start, eta.offsets[i]);
+          s.estimatedTime = true;
+        }
+      });
+    }
+  }
+  stops.forEach((s) => delete (s as any)._offset);
   const campus = campusRes.data as { name: string | null; latitude: number | null; longitude: number | null } | null;
   const conductor = conductorRes.data as { full_name: string | null; phone: string | null } | null;
 

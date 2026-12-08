@@ -12,6 +12,7 @@ export interface RideTimes {
   reaches: string | null;
   /** Minutes from boarding to arrival, when both ends are known. */
   rideMinutes: number | null;
+  /** Live delay added, or a stop time estimated from road time. */
   estimated: boolean;
 }
 
@@ -39,6 +40,6 @@ export function rideTimes(ride: Pick<PublicRide, "departureTime" | "arrivalTime"
     reachLabel: goingHome ? "Reaches your stop" : "Reaches campus",
     reaches,
     rideMinutes,
-    estimated: delay > 0,
+    estimated: delay > 0 || Boolean(mine?.estimatedTime) || Boolean(!goingHome && last?.estimatedTime),
   };
 }

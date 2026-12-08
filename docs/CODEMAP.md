@@ -933,4 +933,5 @@ Rules: `design.md` 8b, `docs/TOUR_BRIEF.md`. Framework: `src/components/tour/Tou
 - Known gaps: transport-admin hub has no tour (`common/HubDashboardView` has no `tour` prop); bus-detail "Show me" opens the directory (no id-less detail page); fee Approve/Reject steps only show with a student expanded.
 
 ### My Commute times
+- Missing stop offsets (null, or 0 after the first stop): `src/lib/routes/stop-eta.ts` `estimatedStopOffsets(routeId, stops)` → one `getRoute` call (ROUTING_PROVIDER: Google Routes / OSRM / straight-line ×1.35 @30 km/h) per route + stop list, +1 min dwell per stop, Redis `eta:route:<route>:<hash>` 7 days; `RideStop.estimatedTime` marks them and the card says (estimated).
 - `src/lib/students/ride-times.ts` `rideTimes(ride, delayMinutes)` (pure, tested): departs, at my stop, reaches (inbound: last stop's planned time, else shift `end_time`; outbound: the student's stop), ride minutes; live delay added and marked estimated. Shown on `CommuteHome` ("Reaches campus · About 8:05 AM · 35 min ride"); tour `student-home-v2` step `student-reaches`.

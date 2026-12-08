@@ -234,6 +234,10 @@ export const studentGuide: Guide = {
   ],
   faqs: [
     {
+      q: "Why does my time say estimated?",
+      a: "Either the bus is running late, or the route has no set time for your stop yet, so we estimate it from the road distance.",
+    },
+    {
       q: "Scan my face says “You need to be on the bus”",
       a: "We check that your phone is next to the bus. Turn on location, get on the bus and try again.",
       when: (c) => c.locks.faceId,

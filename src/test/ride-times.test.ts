@@ -25,3 +25,23 @@ describe("rideTimes", () => {
     expect(t).toMatchObject({ reachLabel: "Reaches your stop", reaches: "07:30" });
   });
 });
+
+import { etaKey, offsetsFromLegs } from "@/lib/routes/stop-eta";
+describe("stop ETA estimates", () => {
+  it("adds road minutes plus one minute per stop", () => {
+    expect(offsetsFromLegs([10, 4.4, 20])).toEqual([0, 11, 16, 37]);
+  });
+  it("cache key changes when stops change", () => {
+    const a = [{ id: "s1", latitude: 29.1, longitude: 79.5 }, { id: "s2", latitude: 29.2, longitude: 79.6 }];
+    expect(etaKey("r", a)).toBe(etaKey("r", a.map((s) => ({ ...s }))));
+    expect(etaKey("r", a)).not.toBe(etaKey("r", [a[0], { ...a[1], latitude: 29.3 }]));
+  });
+  it("marks the arrival estimated when a stop time was estimated", async () => {
+    const { rideTimes } = await import("@/lib/students/ride-times");
+    const stops = [
+      { id: "a", name: "A", latitude: 0, longitude: 0, order: 1, plannedTime: "07:15" },
+      { id: "c", name: "C", latitude: 0, longitude: 0, order: 2, plannedTime: "07:55", estimatedTime: true },
+    ];
+    expect(rideTimes({ departureTime: "07:15", arrivalTime: null, direction: "HOME_TO_CAMPUS", stops, myStopId: "a" }).estimated).toBe(true);
+  });
+});

@@ -70,6 +70,7 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/boarding/scan", roles: STAFF },
   { prefix: "/api/boarding/rolling-token", roles: STAFF },
   { prefix: "/api/conductor", roles: STAFF },
+  { prefix: "/api/students/roll-call", roles: ["student"] }, // own row only (session → students.id)
   { prefix: "/api/crew", roles: STAFF },
   { prefix: "/api/biometrics/verify-gate", roles: STAFF },
   { prefix: "/api/maintenance", roles: STAFF },

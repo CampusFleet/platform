@@ -1,5 +1,5 @@
 // CampusFleet PWA Service Worker
-const CACHE_NAME = 'campusfleet-v4';
+const CACHE_NAME = 'campusfleet-v5';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -81,47 +81,53 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Push notification support
-self.addEventListener('push', (event) => {
-  let data = { title: 'CampusFleet Transit Alert', body: 'Your bus schedule or transit radar has been updated.' };
+// Web Push (payload contract: src/lib/push/types.ts, sender: src/lib/push/send.ts)
+const sameOriginUrl = (raw) => {
   try {
-    if (event.data) {
-      data = event.data.json();
-    }
+    const url = new URL(raw || '/', self.location.origin);
+    return url.origin === self.location.origin ? url : new URL('/', self.location.origin);
   } catch (e) {
-    if (event.data) {
-      data.body = event.data.text();
-    }
+    return new URL('/', self.location.origin);
   }
+};
 
+self.addEventListener('push', (event) => {
+  let data = { title: 'CampusFleet', body: 'You have a new notification.', url: '/' };
+  try {
+    if (event.data) data = Object.assign(data, event.data.json());
+  } catch (e) {
+    if (event.data) data.body = event.data.text();
+  }
   const options = {
     body: data.body,
     icon: '/icon.svg',
     badge: '/icon.svg',
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
+    requireInteraction: Boolean(data.requireInteraction),
+    actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : [],
     vibrate: [100, 50, 100],
-    data: {
-      url: data.url || '/portal',
-    },
+    data: Object.assign({}, data.data || {}, { url: sameOriginUrl(data.url).href }),
   };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
+  event.waitUntil(self.registration.showNotification(data.title || 'CampusFleet', options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const urlToOpen = event.notification.data?.url || '/portal';
+  const target = sameOriginUrl(event.notification.data && event.notification.data.url);
+  if (event.action) target.searchParams.set('pushAction', event.action);
+  const href = target.href;
   event.waitUntil(
-    clients.matchAll({ type: 'window' }).then((clientList) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Same page already open: focus it (and navigate when an action was chosen so the page can react).
       for (const client of clientList) {
-        if (client.url === urlToOpen && 'focus' in client) {
+        const open = new URL(client.url);
+        if (open.origin === target.origin && open.pathname === target.pathname && 'focus' in client) {
+          if (event.action && 'navigate' in client) return client.navigate(href).then((c) => (c || client).focus());
           return client.focus();
         }
       }
-      if (clients.openWindow) {
-        return clients.openWindow(urlToOpen);
-      }
+      if (self.clients.openWindow) return self.clients.openWindow(href);
     })
   );
 });

@@ -3,6 +3,7 @@ import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { analyzeImage, FaceServiceError, toVectorLiteral } from "@/lib/face/client";
 import { getMatchThreshold } from "@/lib/gate/processor";
 import { calculateDistanceKm } from "@/lib/utils";
+import { notifyUsers } from "@/lib/notifications/notify";
 import { captureSnapshot, isCmsv6Error } from "./cmsv6";
 import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunctions } from "./camera-functions";
 import { COOLDOWN_S, MOVING_KMH, STREAK, isOver, nextStreak, roundCount } from "./headcount";
@@ -60,10 +61,14 @@ const due = async (key: string, intervalS: number) => {
   return true;
 };
 
-async function notify(userIds: string[], title: string, message: string, url: string) {
-  const ids = Array.from(new Set(userIds.filter(Boolean)));
-  if (!ids.length) return;
-  await supabaseAdmin.from("notifications").insert(ids.map((user_id) => ({ user_id, title, message, type: "HEADCOUNT_ALERT", is_read: false, url })) as any);
+async function notify(userIds: string[], title: string, message: string, url: string, busId: number) {
+  await notifyUsers(userIds, {
+    title,
+    message,
+    url,
+    type: "HEADCOUNT_ALERT",
+    push: { tag: `headcount-${busId}`, data: { kind: "HEADCOUNT_ALERT" } },
+  });
 }
 
 // ── head count ─────────────────────────────────────────────────────────────
@@ -125,7 +130,7 @@ export async function runHeadcount(bus: { busId: number; busNumber: number | nul
       supabaseAdmin.from("users").select("id").in("role", ["admin", "transport_admin", "transport_manager"]),
       trip.conductor_id ? supabaseAdmin.from("staff").select("user_id").eq("id", trip.conductor_id).maybeSingle() : Promise.resolve({ data: null }),
     ]);
-    await notify([...(managers || []).map((m) => m.id), (conductor as any)?.user_id], `${label}: more people than boarded`, msg, `/transport-manager/buses/${bus.busId}`);
+    await notify([...(managers || []).map((m) => m.id), (conductor as any)?.user_id], `${label}: more people than boarded`, msg, `/transport-manager/buses/${bus.busId}`, bus.busId);
   }
 
   await db.from("bus_headcounts").insert({
@@ -177,7 +182,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   // Today's booking on a trip that is in progress.
   const { data: bookings } = await supabaseAdmin
     .from("bus_reservations")
-    .select("id, bus_id, trip_id, shift_id, seat_number, status")
+    .select("id, bus_id, trip_id, shift_id, chosen_seat, status")
     .eq("student_id", studentId)
     .eq("reservation_date", todayIst())
     .not("status", "in", "(CANCELLED,ABSENT,SWITCHED)");
@@ -196,7 +201,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   const busId = Number(booking.bus_id);
   const { data: busRow } = await supabaseAdmin.from("buses").select("bus_number").eq("id", busId).maybeSingle();
   const busNumber = (busRow as any)?.bus_number ?? null;
-  if (booking.status === "BOARDED") return { ok: true, busNumber, seatNumber: booking.seat_number ?? null, channel: "", alreadyBoarded: true };
+  if (booking.status === "BOARDED") return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: "", alreadyBoarded: true };
 
   const rec = await recorderFor(busId);
   const faceChannels = rec ? Object.entries(rec.fns).filter(([, f]) => f.face).map(([ch]) => ch) : [];
@@ -246,7 +251,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
       if (error) return fail("SERVICE_ERROR", "Face check is busy. Try again in a moment.");
       if ((m as any[])?.[0]?.student_id === studentId) {
         await markBoarded(studentId, busId, trip.id, booking, ch, Number((m as any[])[0].distance));
-        return { ok: true, busNumber, seatNumber: booking.seat_number ?? null, channel: ch, alreadyBoarded: false };
+        return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: ch, alreadyBoarded: false };
       }
     }
   }

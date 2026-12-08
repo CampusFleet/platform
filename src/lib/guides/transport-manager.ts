@@ -14,7 +14,7 @@ import {
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 3,
+  version: 4,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -75,6 +75,20 @@ export const transportManagerGuide: Guide = {
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",
       tourId: TM_BUS_OVERVIEW_TOUR_ID,
+    },
+    {
+      id: "roll-call",
+      title: "See a bus's roll call",
+      summary: "Who said they are in the bus, coming, not coming, or did not answer.",
+      steps: [
+        "Open Bus monitor and tap the bus.",
+        "On the “Overview” tab, the “Roll call” card shows the answers for the run that is on now.",
+        "Open a group to see names. “Says in bus, far away” means the phone was not near the bus.",
+        "A head-count warning means the cameras counted fewer people than “In bus” answers.",
+        "Only the conductor or driver of the bus starts, reminds or closes it. It also starts by itself.",
+      ],
+      tryHref: "/transport-manager/buses",
+      tryLabel: "Open Bus monitor",
     },
     {
       id: "live-view",
@@ -193,6 +207,10 @@ export const transportManagerGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "A student said “Not coming today” in the roll call",
+      a: "They are marked absent for that run only and their seat is freed. Other days and runs are not changed.",
+    },
     {
       q: "What is a “more people than boarded” alert?",
       a: "Bus cameras counted more people than students marked on board, 3 pictures in a row while moving. Check who has not scanned.",

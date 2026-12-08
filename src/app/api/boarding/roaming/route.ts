@@ -3,14 +3,21 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
 import { createAttendanceId } from "@/lib/id";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { isSafeId } from "@/lib/security/safe-id";
+import { isManageRole } from "@/lib/security/actor";
+import { actorFromSession, crewBusAccess, tripBusId } from "@/lib/boarding/roll-call-access";
+import { getActiveRollCall, isRollCallError, remindRollCall, startRollCall } from "@/lib/boarding/roll-call";
 
 /**
  * Digital Seat-Hold, Campus Roaming & Bus Departure Recall API
  * Pure Database Persistence — Zero Hardcoded State.
+ * Same-bus rule: conductors / drivers act only on the bus they crew today (crewsBusToday); managers any bus;
+ * students only on their own checked-in booking. TRIGGER_DEPARTURE_ALERT also starts (or reminds) the roll call.
  */
 
 const CREW_ACTION_ROLES = ["conductor", "driver", "transport_admin", "transport_manager", "admin"];
 const RIDER_ACTIONS = ["CONFIRM_ONBOARD", "RUNNING_TO_BUS"];
+const optId = (v: unknown) => (v == null || v === "" ? undefined : isSafeId(v) ? v : null);
 
 export async function GET(req: NextRequest) {
   try {
@@ -185,13 +192,21 @@ export async function POST(req: NextRequest) {
     if (!session) {
       return NextResponse.json({ success: false, message: "Authentication required." }, { status: 401 });
     }
-    const body = await req.json();
-    const { action, tripId, message } = body;
-    let { bookingId, studentId } = body;
+    const body = (await req.json().catch(() => null)) || {};
+    const action = typeof body.action === "string" ? body.action : "";
+    const message = typeof body.message === "string" ? body.message.slice(0, 500) : undefined;
+    let tripId = optId(body.tripId);
+    let bookingId = optId(body.bookingId);
+    let studentId = optId(body.studentId);
+    if (tripId === null || bookingId === null || studentId === null) {
+      return NextResponse.json({ success: false, message: "Invalid request." }, { status: 400 });
+    }
     const isCrew = CREW_ACTION_ROLES.includes(session.role);
+    const isManager = isManageRole(session.role);
+    const forbidden = (error: string, status = 403) => NextResponse.json({ success: false, message: error, error }, { status });
 
     if (!isCrew) {
-      // Riders may only answer the departure alarm for themselves.
+      // Riders may only answer the departure alarm for themselves, on their own checked-in booking.
       if (!RIDER_ACTIONS.includes(action)) {
         return NextResponse.json({ success: false, message: "Forbidden." }, { status: 403 });
       }
@@ -204,7 +219,36 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, message: "No student profile for this account." }, { status: 404 });
       }
       studentId = ownStudent.id;
-      bookingId = undefined;
+      let own = supabaseAdmin.from("bus_reservations").select("id, trip_id").eq("student_id", ownStudent.id).eq("status", "BOARDED");
+      if (bookingId) own = own.eq("id", bookingId);
+      if (tripId) own = own.eq("trip_id", tripId);
+      const { data: ownBookings } = await own.order("created_at", { ascending: false }).limit(1);
+      const mine = (ownBookings || [])[0];
+      if (!mine?.id) return forbidden("No checked-in booking found for you.", 404);
+      bookingId = mine.id;
+      tripId = mine.trip_id || tripId;
+    } else if (!isManager) {
+      // Conductor / driver: only the bus they crew today.
+      let busId: number | null = null;
+      if (action === "TRIGGER_DEPARTURE_ALERT" || action === "DISMISS_ALERT") {
+        if (!tripId) return NextResponse.json({ success: false, message: "tripId is required" }, { status: 400 });
+        const t = await tripBusId(tripId);
+        if (!t.found) return forbidden("Trip not found.", 404);
+        busId = t.busId;
+      } else {
+        if (!bookingId && !studentId) {
+          return NextResponse.json({ success: false, message: "bookingId or studentId is required" }, { status: 400 });
+        }
+        let q = supabaseAdmin.from("bus_reservations").select("id, bus_id, trip_id");
+        q = bookingId ? q.eq("id", bookingId) : q.eq("student_id", studentId!).eq("status", action === "CHECK_IN_ROAMING" ? "CONFIRMED" : "BOARDED");
+        const { data: found } = await q.limit(1);
+        const b = (found || [])[0];
+        if (!b) return forbidden("Booking not found for student", 404);
+        bookingId = b.id;
+        busId = b.bus_id != null ? Number(b.bus_id) : b.trip_id ? (await tripBusId(b.trip_id)).busId : null;
+      }
+      const access = await crewBusAccess(session, busId);
+      if (!access.ok) return forbidden(access.error, access.status);
     }
     // Who triggered crew actions comes from the session, not the request body.
     const conductorName = isCrew ? session.fullName || session.email : "Commuter";
@@ -276,9 +320,10 @@ export async function POST(req: NextRequest) {
         new_value: { status: "BOARDED", roamingStatus: "ROAMING" },
       });
 
-      // Notify Student
-      await supabaseAdmin.from("notifications").insert({
-        user_id: targetBooking.student_id,
+      // Notify Student (notifications.user_id is users.id, not students.id)
+      const { data: stuUser } = await supabaseAdmin.from("students").select("user_id").eq("id", targetBooking.student_id).maybeSingle();
+      if (stuUser?.user_id) await supabaseAdmin.from("notifications").insert({
+        user_id: stuUser.user_id,
         title: "Seat Secured! Roam in Campus 🎒",
         message: `Your seat (${targetBooking.seat_number || "Reserved"}) is officially held in the manifest. You can freely roam the campus. We'll ring your device when the bus is full or ready to roll!`,
         type: "BOARDING",
@@ -449,24 +494,25 @@ export async function POST(req: NextRequest) {
         status: "ACTIVE",
       });
 
-      // Disseminate push notifications to all booked students for this trip
-      const { data: tripBookings } = await supabaseAdmin
-        .from("bus_reservations")
-        .select("student_id")
-        .eq("trip_id", tripId)
-        .neq("status", "CANCELLED");
-
       await invalidateTrip(tripId);
-      if (tripBookings && tripBookings.length > 0) {
-        const notifs = tripBookings.map((b) => ({
-          user_id: b.student_id,
-          title: `🚨 ${busLabel} Departing Now!`,
-          message: alertMsg,
-          type: "BOARDING",
-          is_read: false,
-        }));
-        await supabaseAdmin.from("notifications").insert(notifs);
+      // The alarm is now the roll call: start it, or remind if one is open. The roll call sends the
+      // in-app notification and Web Push to the right users (it replaced the old per-student insert).
+      let rollCall: { id: string; round: number; asked: number } | null = null;
+      let rollCallNote = "";
+      try {
+        const actor = actorFromSession(session);
+        if (await getActiveRollCall(tripId)) {
+          const r = await remindRollCall(tripId, actor);
+          rollCall = { id: r.rollCall.id, round: r.rollCall.round, asked: r.reminded };
+        } else {
+          const r = await startRollCall(tripId, actor);
+          rollCall = { id: r.rollCall.id, round: r.rollCall.round, asked: r.recipients - r.preAnswered };
+        }
+      } catch (e) {
+        rollCallNote = isRollCallError(e) ? e.message : "Roll call could not be sent.";
+        if (!isRollCallError(e)) console.warn("[roaming] roll call:", (e as Error).message);
       }
+      const tripBookings = rollCall ? Array.from({ length: rollCall.asked }) : [];
 
       // Immutable Audit Log entry for ACID audit compliance
       await supabaseAdmin.from("audit_logs").insert({
@@ -482,7 +528,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         alertId,
-        message: `Departure recall alarm broadcasted to ${(tripBookings || []).length} passengers!`,
+        rollCallId: rollCall?.id ?? null,
+        rollCallRound: rollCall?.round ?? null,
+        message: rollCall
+          ? `Roll call sent to ${tripBookings.length} students.`
+          : `Departure alarm is on. ${rollCallNote}`.trim(),
       });
     }
 

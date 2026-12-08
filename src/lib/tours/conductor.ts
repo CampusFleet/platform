@@ -6,7 +6,7 @@ import type { TourStep } from "@/components/tour/TourProvider";
  * (mode tabs, "Start camera", alarm bar, "Not checked in" list), never the live camera view.
  */
 
-export const CONDUCTOR_HUB_TOUR_ID = "conductor-hub-v2";
+export const CONDUCTOR_HUB_TOUR_ID = "conductor-hub-v3";
 export const conductorHubTourSteps: TourStep[] = [
   {
     anchor: "conductor-today-runs",
@@ -24,6 +24,12 @@ export const conductorHubTourSteps: TourStep[] = [
     anchor: "conductor-hub-stats",
     title: "Rider counts",
     description: "Riders on the chart, how many boarded, who is not on the bus yet and who has no seat.",
+    side: "bottom",
+  },
+  {
+    anchor: "conductor-rollcall-card",
+    title: "Roll call",
+    description: "Asks every student “Are you in the bus?” before you leave. Use “Start roll call”, “Remind” and “Close”.",
     side: "bottom",
   },
   {
@@ -68,8 +74,14 @@ export const conductorScannerTourSteps: TourStep[] = [
   },
 ];
 
-export const CONDUCTOR_MANIFEST_TOUR_ID = "conductor-manifest-v1";
+export const CONDUCTOR_MANIFEST_TOUR_ID = "conductor-manifest-v2";
 export const conductorManifestTourSteps: TourStep[] = [
+  {
+    anchor: "conductor-rollcall-tally",
+    title: "Roll call answers",
+    description: "In bus, Coming, Not coming and No reply. Open a group below to see names and call them.",
+    side: "bottom",
+  },
   {
     anchor: "conductor-manifest-stops",
     title: "Filter by stop",

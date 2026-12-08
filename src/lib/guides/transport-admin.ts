@@ -15,7 +15,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 3,
+  version: 4,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, approve bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,
@@ -182,6 +182,20 @@ export const transportAdminGuide: Guide = {
       tourId: TA_TRANSIT_TOUR_ID,
     },
     {
+      id: "roll-call-setting",
+      title: "Set when the roll call starts",
+      summary: "The roll call asks every student on a bus “Are you in the bus?” before it leaves.",
+      steps: [
+        "Open Smart Transit & Attendance.",
+        "Under “Roll call before departure”, choose how many minutes before the shift start it begins (1–30).",
+        "A reminder goes out 2 minutes before departure to students who have not answered or are coming.",
+        "Tap “Save settings”. Conductors can also start the roll call themselves.",
+      ],
+      tryHref: "/transport-admin/transit",
+      tryLabel: "Open Transit settings",
+      tourId: TA_TRANSIT_TOUR_ID,
+    },
+    {
       id: "bus-qr",
       title: "Print the bus door QR",
       summary: "Students scan this poster or seat sticker to check in.",
@@ -193,6 +207,10 @@ export const transportAdminGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "Does the roll call need a bus camera or recorder?",
+      a: "No. It starts from the shift time for every scheduled run. Cameras only add the head-count check.",
+    },
     {
       q: "The payment reference is not on our bank statement.",
       a: "Reject it with the reason “Transaction reference / UTR not found on institution bank account”. The student is asked to pay again.",

@@ -19,6 +19,7 @@ import type { FleetBusMarkerData } from "@/lib/types";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Skeleton } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
+import { RollCallCard } from "@/components/conductor/RollCallCard";
 import { TM_BUS_OVERVIEW_TOUR_ID, tmBusOverviewTourSteps } from "@/lib/tours/transport-manager";
 const sentence = (v: string) => {
   const t = v.replace(/_/g, " ").toLowerCase();
@@ -57,6 +58,8 @@ export function BusOverviewTab({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   useAutoTour(TM_BUS_OVERVIEW_TOUR_ID, tmBusOverviewTourSteps, !editing);
+  // Roll call of the run that is on now (else the next one not finished). Read-only; hidden when there is none.
+  const rollCallTrip = todayTrips.find((t) => t.status === "IN_PROGRESS") || todayTrips.find((t) => t.status === "SCHEDULED") || null;
 
   const [deviceIdNo, setDeviceIdNo] = useState(mdvr?.deviceIdNo || "");
   const [plateNo, setPlateNo] = useState(mdvr?.plateNo || bus.registrationNo || "");
@@ -274,6 +277,7 @@ export function BusOverviewTab({
           </div>
         </Card>
       </div>
+      {rollCallTrip && <RollCallCard tripId={rollCallTrip.tripId} readOnly />}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader

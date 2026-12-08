@@ -44,7 +44,7 @@ export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
  */
 export const conductorGuide: Guide = {
   role: "conductor",
-  version: 3,
+  version: 4,
   title: "How the conductor app works",
   intro: "Check passes at the door, keep the passenger list right, and call riders back before the bus leaves.",
   helpHref: HELP_HREF.conductor,
@@ -76,7 +76,7 @@ export const conductorGuide: Guide = {
     },
     {
       title: "Call riders back before you leave",
-      body: "The departure alarm rings the phones of riders who are not on the bus yet.",
+      body: "The roll call asks every student “Are you in the bus?” before you leave. Answers come in live.",
       href: "/conductor/manifest",
       icon: "alert",
     },
@@ -151,18 +151,21 @@ export const conductorGuide: Guide = {
       tourId: CONDUCTOR_SEAT_MAP_TOUR_ID,
     },
     {
-      id: "conductor-alarm",
-      title: "Call riders back (departure alarm)",
-      summary: "Ring the phones of riders who are not on the bus yet.",
+      id: "conductor-roll-call",
+      title: "Run the roll call before leaving",
+      summary: "Find out who is really in the bus and who is still walking around campus.",
       steps: [
-        "In Manifest, tap “Alarm” at the bottom. The number is how many riders are not on the bus.",
-        "Change the message if you want, then tap “Ring” to send it.",
-        "Riders answer “I'm in the bus” or “Running to the bus”. Running holds the bus for 2 minutes.",
-        "The scanner also has “Sound alarm” at the top.",
-        "Tap “Stop alarm” when the bus leaves.",
+        "The roll call starts by itself a few minutes before departure. You can also tap “Start roll call”.",
+        "Every student on the list is asked “Are you in the bus?”. Face scans on the bus count as “In bus”.",
+        "The card shows In bus, Coming, Not coming and No reply. Open a group to see names; tap the phone to call.",
+        "“Says in bus, far away” means their phone was not near the bus. Check them.",
+        "A red head-count warning means the cameras saw fewer people than “In bus” answers.",
+        "Tap “Remind” to ask No reply and Coming once more. Tap “Close” when the bus leaves.",
+        "The “Alarm” button in Manifest also starts the roll call, or sends the reminder.",
       ],
-      tryHref: "/conductor/manifest",
-      tryLabel: "Open Manifest",
+      tryHref: "/conductor",
+      tryLabel: "Open the hub",
+      tourId: CONDUCTOR_HUB_TOUR_ID,
     },
     {
       id: "conductor-wait-requests",
@@ -207,6 +210,14 @@ export const conductorGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "The roll call says “Reminder sent” and I can't remind again",
+      a: "Each roll call has one reminder. Call the students with no reply using the phone button.",
+    },
+    {
+      q: "A student said “Not coming today”",
+      a: "They are marked absent for this run only and their seat is free. They can still change the answer until you close it.",
+    },
     {
       q: "I got a “more people than boarded” alert",
       a: "The bus cameras see more riders than are checked in. Walk the bus and scan anyone not on the boarded list.",

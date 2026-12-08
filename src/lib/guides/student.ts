@@ -7,12 +7,13 @@ import {
   STUDENT_PASS_TOUR_ID,
   STUDENT_PAYMENTS_TOUR_ID,
   STUDENT_RADAR_TOUR_ID,
+  STUDENT_ROLL_CALL_TOUR_ID,
   STUDENT_SETTINGS_TOUR_ID,
 } from "@/lib/tours/student";
 
 /**
  * Student "How it works" (docs/GUIDE_BRIEF.md). Words match the real screens: CommuteHome, /portal/qr,
- * FullScreenLiveRadarView, PortalPaymentsView, LeaveEarlyForm, OutgoingSeatPrompt, BusDepartureAlertModal,
+ * FullScreenLiveRadarView, PortalPaymentsView, LeaveEarlyForm, OutgoingSeatPrompt, RollCallSheet, BusDepartureAlertModal,
  * HomeStopSettings and onboarding. Boarding steps follow transport_settings.validation_locks.
  */
 
@@ -20,7 +21,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 3,
+  version: 4,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -165,72 +166,35 @@ export const studentGuide: Guide = {
       ],
     },
     {
-      id: "departure-alert",
-      title: "Answer the departure alarm",
-      summary: "What to tap when your bus is about to leave.",
-      steps: [
-        "If you are not checked in at the final check, the app shows “Your bus is about to leave” with an alarm.",
-        "Already on the bus? Tap “Yes, I'm on the bus”.",
-        "On your way? Tap “I'm coming, wait 2 minutes”. The crew sees you are coming.",
-        "When you get on, tap “I'm on the bus now”.",
-        "Tap “Silence alarm” to stop the sound. The alarm only shows while the app is open.",
-      ],
-    },
-    {
-      id: "leave-early",
-      title: "Leave early on an earlier bus",
-      summary: "Ask your teacher for an earlier bus home today.",
-      tryHref: "/portal/leave-early",
-      tryLabel: "Open Leave early",
-      steps: [
-        "On My Commute, tap “Need to leave early?”.",
-        "Pick the earlier bus under “Which bus?”.",
-        "Write a reason (at least 5 characters) and tap “Send to my teacher”.",
-        "The request shows “Waiting for teacher”. Tap “Withdraw request” if plans change.",
-        "When approved, you are booked on that bus and your usual bus home is released.",
-      ],
-    },
-    {
-      id: "seat-home",
-      title: "Not taking the bus home",
-      summary: "Free your seat home after missing the morning bus.",
+      id: "roll-call",
+      title: "Answer the roll call",
+      summary: "Before the bus leaves, tell the conductor if you are in the bus.",
       tryHref: "/portal",
       tryLabel: "Open My Commute",
+      tourId: STUDENT_ROLL_CALL_TOUR_ID,
       steps: [
-        "If you missed the morning bus, My Commute asks “Need the bus home today?”.",
-        "Tap “Not today” to free your seat for someone else.",
-        "Tap “Keep my seat” if you still need the bus home.",
-        "Answer before the time shown, or the seat goes to someone else.",
-      ],
-    },
-    {
-      id: "home-stop",
-      title: "Change your home or pickup stop",
-      summary: "Moved, or a closer stop suits you better.",
-      tryHref: "/portal/settings",
-      tryLabel: "Open Settings",
-      tourId: STUDENT_SETTINGS_TOUR_ID,
-      steps: [
-        "Open Settings and find “Home and pickup stop”.",
-        "Search your address or tap “Use my location”. Drag the pin to your gate if needed.",
-        "Pick a pickup stop from the list.",
-        "Tap “Save home and stop”.",
-        "After you pay, only stops in your zone can be picked. For another zone, contact the transport office.",
-      ],
-    },
-    {
-      id: "crew",
-      title: "Contact your bus crew",
-      summary: "Call the conductor of today's bus.",
-      tryHref: "/portal",
-      steps: [
-        "Tap the phone button (“Call crew”) in the top bar.",
-        "Or tap “Call conductor” on My Commute.",
-        "If it says “Conductor not assigned yet”, try again closer to the departure time.",
+        "A few minutes before your bus leaves you get “Roll call: are you in the bus?”.",
+        "Turn on notifications on My Commute so it reaches you even when the app is closed.",
+        "Seated? Tap “I'm in the bus”. Allow location so we can check you are near the bus.",
+        "On your way? Tap “Coming, 2 min”. The conductor sees you are coming.",
+        "Not taking the bus? Tap “Not coming today” and confirm. Your seat goes to someone else.",
+        "You can change your answer until the bus leaves. Tap the “Roll call” button at the bottom.",
       ],
     },
   ],
   faqs: [
+    {
+      q: "I answered “Not coming today” by mistake",
+      a: "Open the roll call again and tap “I'm in the bus” or “Coming, 2 min” before the bus leaves. You get a seat when you board.",
+    },
+    {
+      q: "The roll call says my phone is far from the bus",
+      a: "Your location did not match the bus. If you are on board, show yourself to the conductor.",
+    },
+    {
+      q: "I did not get the roll call notification",
+      a: "Tap “Turn on” on the notifications card on My Commute. On iPhone, add the app to your Home Screen first.",
+    },
     {
       q: "Why does my time say estimated?",
       a: "Either the bus is running late, or the route has no set time for your stop yet, so we estimate it from the road distance.",

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { AlertTriangle, ArrowRightLeft, CheckCircle2, CreditCard, MapPin, QrCode, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, BellRing, CheckCircle2, CreditCard, MapPin, QrCode, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, PageHeader, Skeleton, cn, useToast } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_TRANSIT_TOUR_ID, taTransitTourSteps } from "@/lib/tours/transport-admin";
@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS: TransportSettings = {
   maxRideTimeMins: 90,
   capacityBufferPercent: 10,
   switchAutoApproveBelowPct: 90,
+  rollCallMinutesBefore: 5,
 };
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -317,6 +318,25 @@ export default function StaffTransportSettingsView() {
             unit="min"
             onChange={(v) => updateSetting("maxRideTimeMins", v)}
             hint={`The route generator won't create routes longer than this (${Math.round((settings.maxRideTimeMins / 60) * 10) / 10} hours).`}
+          />
+        </SettingsCard>
+
+        <SettingsCard
+          tour="ta-transit-rollcall"
+          icon={<BellRing className="w-5 h-5" />}
+          title="Roll call before departure"
+          description="Asks every student on the bus list: are you in the bus?"
+        >
+          <RangeField
+            id="roll-call-minutes"
+            label="Start the roll call this long before the bus leaves"
+            min={1}
+            max={30}
+            step={1}
+            value={settings.rollCallMinutesBefore ?? 5}
+            unit="min"
+            onChange={(v) => updateSetting("rollCallMinutesBefore", v)}
+            hint={`Students get a notification ${settings.rollCallMinutesBefore ?? 5} min before the shift starts, and one reminder 2 min before. The conductor can also start it.`}
           />
         </SettingsCard>
 

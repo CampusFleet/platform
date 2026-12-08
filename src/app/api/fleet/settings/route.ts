@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { invalidateAttendancePolicy } from "@/lib/attendance/server-policy";
+import { clampRollCallMinutes, ROLL_CALL_MINUTES_DEFAULT } from "@/lib/boarding/roll-call-rules";
 
 // The rotating QR pass is a permanent staff-scanned backup, not a switchable method:
 // dynamicQr is always stored and returned as false.
@@ -45,6 +46,8 @@ export async function GET() {
           maxRideTimeMins: data.max_ride_time_mins,
           capacityBufferPercent: data.capacity_buffer_percent,
           switchAutoApproveBelowPct: data.switch_auto_approve_below_pct,
+          // Column from migration 20261209_roll_calls; default until it is applied.
+          rollCallMinutesBefore: clampRollCallMinutes((data as any).roll_call_minutes_before ?? ROLL_CALL_MINUTES_DEFAULT),
           updatedAt: data.updated_at,
           updatedBy: data.updated_by,
         }
@@ -59,6 +62,7 @@ export async function GET() {
           maxRideTimeMins: 90,
           capacityBufferPercent: 10,
           switchAutoApproveBelowPct: 90,
+          rollCallMinutesBefore: ROLL_CALL_MINUTES_DEFAULT,
           updatedAt: null,
           updatedBy: null,
         };
@@ -85,6 +89,7 @@ export async function POST(req: NextRequest) {
       maxRideTimeMins,
       capacityBufferPercent,
       switchAutoApproveBelowPct,
+      rollCallMinutesBefore,
     } = body;
 
     // 1. Resolve and validate updater user ID against public.users
@@ -168,6 +173,7 @@ export async function POST(req: NextRequest) {
     if (maxRideTimeMins !== undefined) updates.max_ride_time_mins = Number(maxRideTimeMins);
     if (capacityBufferPercent !== undefined) updates.capacity_buffer_percent = Number(capacityBufferPercent);
     if (switchAutoApproveBelowPct !== undefined) updates.switch_auto_approve_below_pct = Number(switchAutoApproveBelowPct);
+    if (rollCallMinutesBefore !== undefined) updates.roll_call_minutes_before = clampRollCallMinutes(rollCallMinutesBefore);
     if (validUserId !== null) {
       updates.updated_by = validUserId;
     }
@@ -181,13 +187,14 @@ export async function POST(req: NextRequest) {
 
     let result;
     if (existing) {
-      const { data, error } = await supabaseAdmin
-        .from("transport_settings")
-        .update(updates)
-        .eq("id", existing.id)
-        .select()
-        .single();
-      if (error) throw error;
+      const save = () => supabaseAdmin.from("transport_settings").update(updates).eq("id", existing.id).select().single();
+      let { data, error } = await save();
+      // roll_call_minutes_before arrives with migration 20261209; save the other settings until then.
+      if (error && "roll_call_minutes_before" in updates && /roll_call_minutes_before/.test(error.message || "")) {
+        delete updates.roll_call_minutes_before;
+        ({ data, error } = await save());
+      }
+      if (error || !data) throw error || new Error("Settings not saved.");
       result = data;
     } else {
       const { data, error } = await supabaseAdmin
@@ -236,6 +243,7 @@ export async function POST(req: NextRequest) {
         maxRideTimeMins: result.max_ride_time_mins,
         capacityBufferPercent: result.capacity_buffer_percent,
         switchAutoApproveBelowPct: result.switch_auto_approve_below_pct,
+        rollCallMinutesBefore: clampRollCallMinutes((result as any).roll_call_minutes_before ?? ROLL_CALL_MINUTES_DEFAULT),
         updatedAt: result.updated_at,
         updatedBy: result.updated_by,
       },

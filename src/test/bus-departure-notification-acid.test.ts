@@ -18,6 +18,13 @@ vi.mock("@/lib/jwt", () => ({
   }),
 }));
 
+vi.mock("@/lib/gate/ingest", () => ({ crewsBusToday: vi.fn(async () => true) }));
+vi.mock("@/lib/boarding/roll-call", () => ({
+  getActiveRollCall: vi.fn(async () => null),
+  startRollCall: vi.fn(async () => ({ rollCall: { id: "rc_1", round: 1 }, created: true, recipients: 2, preAnswered: 0, notified: 2, pushed: 0 })),
+  remindRollCall: vi.fn(),
+  isRollCallError: () => false,
+}));
 vi.mock("@/lib/redis", () => ({
   redis: {
     keys: vi.fn().mockResolvedValue([]),

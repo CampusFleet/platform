@@ -439,7 +439,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /transport-manager/scan | page | Manager scanner (`ManagerPassScanView`), tour `transport-manager-scan-v1` | MANAGE (page guard) | via /api/boarding/scan |
 | /api/boarding/rolling-token | GET | Bus rolling-QR payload for the conductor screen | MW STAFF | buses |
 | /api/students/board-self-service | POST | Student scans the bus rolling QR (or static seat QR) | H | attendance_records, bus_reservations, buses, students, trips |
-| /api/boarding/roaming | GET, POST | Roaming and departure alerts (polled every 5 s by the portal) | H | attendance_records, bus_departure_alerts, bus_reservations, students, trips, notifications, audit_logs |
+| /api/boarding/roaming | GET, POST | Roaming and departure alerts (polled every 5 s by the portal). POST same-bus rule: conductor/driver only for a bus they crew today (`crewBusAccess` → `crewsBusToday`), managers any; students only CONFIRM_ONBOARD / RUNNING_TO_BUS on their own BOARDED booking. `TRIGGER_DEPARTURE_ALERT` also starts the roll call, or sends its reminder if one is open (see "Roll call") | H | attendance_records, bus_departure_alerts, bus_reservations, students, trips, notifications, audit_logs, roll_calls |
 | /api/conductor/sync | GET | Conductor live state; also reads halt keys | MW STAFF | bus_reservations_full, attendance_records, bus_departure_alerts |
 | /api/dispatch/halt-requests | GET, POST, PATCH | Halt requests stored only in Redis `halt_request:{trip}:{student}` | MW write STAFF+student+teacher | students_full |
 | /api/students/early-departure | GET, POST, DELETE | Leave early (student, session only): GET options + today's requests, POST `{shiftId, reason}`, DELETE `{requestId}` withdraws. See "Leave early" | H (student) | early_departure_requests, students, shifts, trips, buses, class_shift_schedules, notifications |
@@ -479,6 +479,35 @@ Handler helpers in `src/lib/security/actor.ts`:
 - A halt_requests table migration exists, but the route stores halt requests only in Redis.
 - `DEVICE_PATHS` uses exact match, so `/api/telematics/rfid/map` and `/latest-tap` need a session and are not device-accessible (api-access.ts L97).
 
+### Roll call (pre-departure "Are you in the bus?", Dec 2026)
+**Problem:** students check in (face, RFID, bus QR, pass, seat hold) and then walk around campus; nobody knows who is in the bus.
+**Flow:** a roll call per trip asks everyone on the list. Auto start N min before the shift start (`transport_settings.roll_call_minutes_before`, default 5, 1–30, edited in `/transport-admin/transit` "Roll call before departure"); one auto reminder 2 min before; auto close at departure + 15 min (or start + 20 min). The conductor/driver can Start / Remind / Close; the manifest "Alarm" button (`TRIGGER_DEPARTURE_ALERT`) also starts or reminds it.
+- **Recipients** (`selectRecipients`): reservations on the trip (plus same bus + shift + date rows without `trip_id`) except CANCELLED / ABSENT / SWITCHED / ALIGHTED / NO_SHOW. Checked in = BOARDED or `roaming_status` ROAMING / RUNNING_TO_BUS / ONBOARD_CONFIRMED. Students whose attendance `verified_by` starts with "Bus camera" ("Scan my face on the bus") are pre-answered IN_BUS (`source = BUS_CAMERA`) and not notified. Teachers are not included.
+- **Notifications:** `notifyUsers` (in-app row type `ROLL_CALL`, url `/portal?rollcall=<id>`) + Web Push (tag `rollcall-<tripId>`, `requireInteraction`, actions `in_bus` / `coming` / `not_coming`, data `{kind: "ROLL_CALL", rollCallId}`). Text: bus number and departure time only.
+- **Answers** (rpc `roll_call_answer`, one transaction, own row only): IN_BUS → `location_ok` true within 50 m of a bus fix younger than 3 min (Redis `telematics:bus:<busId>`, else `mdvr_device_config.last_*`), false farther ("Says in bus, far away"), null without phone location or fresh fix; sets `roaming_status = ONBOARD_CONFIRMED` when BOARDED. COMING → `eta_at = now + 2 min`, reservation RUNNING_TO_BUS + `running_grace_until` (same as the old "Running to bus"). NOT_COMING (UI confirm + `confirmNotComing: true`) → that trip's reservation only: ABSENT, `chosen_seat` NULL (seat freed), previous status kept in `prev_reservation_status` and restored if the student changes the answer before close.
+- **Tally** (`getRollCallTally`): counts + names per answer, `farAway`, `notCheckedIn` (says in bus, never checked in), `headcountWarning` when the latest `bus_headcounts` row for the trip (last 5 min) has `people` < IN_BUS answers.
+**API routes:**
+| Route | Methods | What it does | Auth | Tables |
+|---|---|---|---|---|
+| /api/conductor/roll-call | GET `?tripId=` | Tally of the trip's open (else last) roll call, `{ tally: null }` if none | MW STAFF; crew only a bus they crew today (`rollCallTripAccess`), managers any | roll_calls, roll_call_answers, students_full, bus_reservations, bus_headcounts, trips |
+| /api/conductor/roll-call | POST `{tripId, action: start\|remind\|close}` | Start (idempotent), remind (round 2, max 2 rounds; 409 `MAX_ROUNDS`), close; returns the tally | same | + notifications, audit_logs, push_subscriptions |
+| /api/students/roll-call/active | GET | The student's open roll call: bus number, shift, route, departure time ("07:45 AM"), round, their answer. No trip ids | MW student; session → students.id | roll_calls, roll_call_answers, trips |
+| /api/students/roll-call/answer | POST `{rollCallId, answer: IN_BUS\|COMING\|NOT_COMING, latitude?, longitude?, confirmNotComing?}` | Answer own row (strict zod: no studentId accepted); 403 `NOT_ON_LIST`, 409 `CLOSED` | same | rpc roll_call_answer, mdvr_device_config |
+| /api/cron/mdvr-poll | GET | Also runs `runRollCallTick()` every minute (independent of recorders; `rollCalls` in the response) | CRON_SECRET | trips, roll_calls, transport_settings |
+**Lib:**
+- `src/lib/boarding/roll-call-rules.ts` (pure, tests `src/test/roll-call.test.ts`): `selectRecipients`, `isCheckedIn`, `isOnList`, `isBusCameraVerification`, `judgeInBusLocation`, `distanceMeters`, `canRemind`, `remindTargets`, `inAutoStartWindow`, `shouldAutoRemind`, `tallyRollCall`, `headcountWarning`, `tallyLine`, `clampRollCallMinutes`, `PUSH_ACTION_TO_ANSWER`, constants (`ROLL_CALL_MAX_ROUNDS` 2, `IN_BUS_RADIUS_M` 50, `BUS_FIX_MAX_AGE_MS` 3 min, `COMING_ETA_MS` 2 min, `HEADCOUNT_MAX_AGE_MS` 5 min).
+- `src/lib/boarding/roll-call.ts` (server): `startRollCall`, `remindRollCall`, `closeRollCall`, `answerRollCall`, `getActiveRollCall`, `getStudentActiveRollCall`, `getRollCallTally`, `getRollCallMinutesBefore`, `runRollCallTick`, `RollCallError`, `SYSTEM_ACTOR`, `formatClock12`.
+- `src/lib/boarding/roll-call-access.ts`: `rollCallTripAccess(session, tripId)`, `crewBusAccess(session, busId)`, `tripBusId`, `actorFromSession` (also used by `/api/boarding/roaming`).
+**UI:**
+- Student: `src/components/portal/RollCallSheet.tsx`, mounted in `ClientPortalLayout` (students with an active pass). Polls `/api/students/roll-call/active` every 15 s while visible; opens itself for a new roll call / reminder (alarm via `playBusFullAlarm`, "Silence"); `?rollcall=<id>` opens it, `?pushAction=in_bus|coming` submits, `not_coming` submits after the confirm dialog; the query is removed with `history.replaceState`. Buttons "I'm in the bus", "Coming, 2 min", "Not coming today"; answer can change until close; a "Roll call" pill above the bottom nav reopens it. While a roll call is open the old `BusDepartureAlertModal` is hidden. `EnablePushCard` sits above the bus card in `CommuteHome` (students only).
+- Conductor: `src/components/conductor/RollCallCard.tsx` on the hub (`/conductor`, with `EnablePushCard`) and in `ManifestTab`. Polls every 10 s while open (30 s otherwise); tally badges, warnings, name lists per answer with call buttons (phone from `students_full`, already shown in the manifest).
+- Manager: same card `readOnly` in `BusOverviewTab` (bus monitor overview) for the IN_PROGRESS run, else the next SCHEDULED one; hidden when there is no roll call.
+- Tours: `student-rollcall-v1` (sheet: `student-rollcall-bus`, `-in-bus`, `-coming`, `-not-coming`), `conductor-hub-v3` (+ `conductor-rollcall-card`), `conductor-manifest-v2` (+ `conductor-rollcall-tally`), `transport-admin-transit-v3` (+ `ta-transit-rollcall`). Guides v4: student "roll-call", conductor "conductor-roll-call", transport manager "roll-call", transport admin "roll-call-setting" + FAQs.
+**DB migration:** `20261209_roll_calls.sql` (apply in SQL Editor): tables `roll_calls` (`uq_roll_calls_active_trip`: one ACTIVE per trip; `round` 1–2; `closed_at`) and `roll_call_answers` (PK `(roll_call_id, student_id)`, extra `source`, `prev_reservation_status`), RLS on with no policies, rpc `roll_call_answer` (service role), column `transport_settings.roll_call_minutes_before`, pg_cron retention 60 days. Not in `database.types` yet (queries cast). No FK to trips/students (id types differ between environments).
+**Gotchas:**
+- Auto start uses the shift start time for every SCHEDULED trip today, including morning pick-up runs (students at home stops get the roll call too).
+- NOT_COMING does not touch `attendance_records` (a BOARDED record from an earlier scan stays).
+- Before the migration: tick logs `close: …` and stops; settings save retries without `roll_call_minutes_before`.
 ## 9. Biometrics / face-service and evidence storage
 
 **Purpose:** consent, Face ID enrollment (embedding from the external face-service), gate camera captures with match decisions, security incidents, retention.
@@ -700,9 +729,19 @@ Tables for `/api/telematics/devices`: buses, audit_logs.
   - New column `notifications.url` (where a tap goes).
 - **Inbox:** `GET /api/notifications` (latest 30 + unread count), `PATCH /api/notifications` (`{ids}` or `{all:true}` → read). Session only; rows filtered by `session.userId`. Lib `src/lib/notifications/inbox.ts` (`listInbox`, `markRead`; reads without `url` until the migration runs). UI `src/components/common/NotificationBell.tsx` in `UnifiedAppHeader`: badge + `Sheet`, polls every 60 s while visible.
 - **Cancelled runs (migration `20261118_rehome_cancelled_runs.sql`, apply in SQL Editor):** a `RUN_CANCELLED` reservation is moved to another run on the same route, shift and day (most free seats first) while that run's final chart is still open. `_rehome_reservation(id)` does one move and writes `SEAT_MOVED`; `_notify_seat_change` tries it at cancel time before sending "bus cancelled"; `rehome_cancelled_riders()` runs after a trip insert or bus change (statement triggers) and every 5 min (pg_cron `rehome-cancelled-riders`). Student-cancelled and not-confirmed seats never move; another route is never used. Needed because `bus_reservations` is unique per (student, shift, date) and the chart's ON CONFLICT skipped these students. Teachers on a cancelled run are not moved yet.
-- **Not yet:** push to a closed app (the service worker has a `push` handler but nothing subscribes; needs VAPID keys + a sender).
+- **Push to a closed app:** see "Push notifications" below. `notifyUsers` (`src/lib/notifications/notify.ts`) writes the in-app rows and sends push; used by the head-count alert and MDVR alarms / camera-signal-lost. Other callers still insert rows directly (in-app only).
 - **Preferences:** `/api/users/notifications` (users table; migration `20260924_add_notification_prefs.sql`).
-- **Departure alerts:** `bus_departure_alerts`, through `/api/boarding/roaming` and `BusDepartureAlertModal`.
+- **Departure alerts:** `bus_departure_alerts`, through `/api/boarding/roaming` and `BusDepartureAlertModal` (hidden while a roll call is open; the alarm now starts the roll call, see "Roll call").
+
+### Push notifications (Web Push)
+- **Env:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret), `VAPID_SUBJECT` (`mailto:…`), `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (same as the public key, read by the browser). Generate once with `npx web-push generate-vapid-keys`. Missing keys → `isPushConfigured()` false, `sendPush` returns `configured:false`, only in-app rows are written. Keys are never logged.
+- **Table:** `push_subscriptions` (migration `20261209_push_subscriptions.sql`, apply in SQL Editor): `id`, `user_id` → `users.id` (cascade), `endpoint` unique, `p256dh`, `auth`, `user_agent`, `created_at`, `last_used_at`, `last_error`. RLS on, no policies (service role only). Not in `database.types` yet (cast as `any`). Missing table → `configured:false` / 503.
+- **Routes:** `POST /api/push/subscribe` (session; zod `PushSubscriptionJSON`; endpoint must be a browser push service: FCM, Mozilla, Apple, WNS; upsert by endpoint bound to `session.userId`; newest 10 per user kept), `DELETE /api/push/subscribe` `{endpoint}` (own rows only), `GET /api/push/public-key` → `{ key | null }`. Any signed-in user (no `ROLE_RULES` entry).
+- **Lib:** `src/lib/push/types.ts` (contract: `PushPayload`, `PushResult`), `send.ts` (`sendPush`, `isPushConfigured`, `getVapidPublicKey`; TTL 300 s, urgency `high` when `requireInteraction`, 10 at a time, 404/410 → row deleted (`pruned`), else `last_error`; success → `last_used_at`), `endpoint.ts` (`isAllowedPushEndpoint`), `subscriptions.ts` (`saveSubscription`, `removeSubscription`, zod schemas). `src/lib/notifications/notify.ts` `notifyUsers(userIds, { title, message, url, type, push })`: inserts rows (retries without `url` before migration 20261117), push via `waitUntil`; never throws.
+- **Service worker:** `public/sw.js` (`CACHE_NAME` `campusfleet-v5`): `push` → `showNotification` (icon/badge `/icon.svg`, `tag`, `requireInteraction`, up to 2 `actions`, `data.url`); `notificationclick` focuses an open tab on that path or opens it; an action button adds `?pushAction=<id>`. Only same-origin URLs are opened.
+- **Client:** `src/lib/client/push.ts` (`pushSupported`, `pushPermission`, `getPushStatus`, `enablePush` (call from a tap), `disablePush`, `PUSH_STATUS_LABEL`). iPhone/iPad only in the Home Screen app (iOS 16.4+): status `needs-install`.
+- **UI:** Settings → Notifications → "Notifications on this phone" (`src/components/common/settings/PushNotificationsRow.tsx`, words On / Off / Blocked in browser settings / Install the app first on iPhone). `src/components/common/EnablePushCard.tsx` one-time prompt (dismissal in localStorage `campusfleet_push_card_dismissed`), placed on the student home (`CommuteHome`) and the conductor hub. Shared hook `src/components/common/usePushToggle.ts`.
+- **Known gap:** the head-count alert sends the conductor to `/transport-manager/buses/<id>`, which conductors cannot open (same URL as before push).
 
 ### Leave early (teacher gate pass)
 - **Flow:** student opens `/portal/leave-early` (link "Need to leave early?" on My Commute), picks an earlier ride home and writes a reason → class teachers are notified (managers if the class has no teacher) → teacher decides on `/teacher/gate-passes` → student is notified.
@@ -810,12 +849,15 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 | /api/cron/daily-rollover | CRON_SECRET or MANAGE session; GET and POST | no (the legacy client trigger was deleted with the store) |
 | /api/cron/reconcile-attendance | CRON_SECRET; calls merges POST through an internal NextRequest that forwards the authorization header (L15-24) | no |
 | /api/cron/reconcile-payments | CRON_SECRET | no |
+| /api/cron/mdvr-poll | CRON_SECRET | no; Supabase pg_cron every minute (migration 20261201). Runs `pollMdvr` and `runRollCallTick` side by side |
 
 ## 20. setInterval polling loops
 
 | File:line | Period | Target |
 |---|---|---|
 | src/app/portal/ClientPortalLayout.tsx:156 | 5 s, visible tab only | GET /api/boarding/roaming?studentId= |
+| src/components/portal/RollCallSheet.tsx | 15 s, visible tab only | GET /api/students/roll-call/active |
+| src/components/conductor/RollCallCard.tsx | 10 s while a roll call is open, else 30 s | GET /api/conductor/roll-call?tripId= |
 | src/lib/telematicsService.ts:190 | 2.5 s | GET /api/telematics/live?busId= |
 
 `telematicsService.startPolling` is called from FullScreenLiveRadarView:561, SmartTransitCockpit:308 and ConductorLiveRadarView:238. LiveFleetTelematicsView:129 only subscribes.
@@ -862,6 +904,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Maps and routing:** GOOGLE_MAPS_API_KEY, NEXT_PUBLIC_GOOGLE_MAPS_API_KEY (geo routes, road-distance, map components); ROUTING_PROVIDER, OSRM_BASE_URL (road-distance).
 - **Email:** GMAIL_USER, GMAIL_APP_PASSWORD, SMTP_PASS (email.ts).
 - **Accounts:** ADMIN_EMAIL (account-service.ts).
+- **Web Push:** VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (push/send.ts); NEXT_PUBLIC_VAPID_PUBLIC_KEY (client/push.ts).
 
 ## Maps (Google only)
 - All maps use the Google Maps JavaScript API with `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`. Leaflet is not installed.

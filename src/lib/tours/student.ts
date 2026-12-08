@@ -208,3 +208,32 @@ export const studentSettingsTourSteps: TourStep[] = [
     description: "Ask for an earlier pick-up or a later drop-off than your class default, then save.",
   },
 ];
+
+/** Roll call sheet (RollCallSheet, opens over any /portal page when the conductor or the app asks "Are you in the bus?"). */
+export const STUDENT_ROLL_CALL_TOUR_ID = "student-rollcall-v1";
+export const studentRollCallTourSteps: TourStep[] = [
+  {
+    anchor: "student-rollcall-bus",
+    title: "Roll call for your bus",
+    description: "Your bus and when it leaves. The conductor checks who is in the bus before it goes.",
+    side: "bottom",
+  },
+  {
+    anchor: "student-rollcall-in-bus",
+    title: "I'm in the bus",
+    description: "Tap this once you are seated. Your location is checked against the bus if you allow it.",
+    side: "top",
+  },
+  {
+    anchor: "student-rollcall-coming",
+    title: "Coming, 2 min",
+    description: "Tells the conductor you are on your way. The bus is asked to wait 2 minutes.",
+    side: "top",
+  },
+  {
+    anchor: "student-rollcall-not-coming",
+    title: "Not coming today",
+    description: "Marks you absent for this bus only and frees your seat. You can change it until the bus leaves.",
+    side: "top",
+  },
+];

@@ -9,6 +9,8 @@ import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "@/comp
 import { useAttendancePolicy } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { CONDUCTOR_HUB_TOUR_ID, conductorHubTourSteps } from "@/lib/tours/conductor";
+import { RollCallCard } from "@/components/conductor/RollCallCard";
+import { EnablePushCard } from "@/components/common/EnablePushCard";
 
 /** Conductor hub: today's run at a glance, then the tools. "Scan a pass" sits in thumb reach. */
 export default function ConductorHubPage() {
@@ -77,6 +79,10 @@ export default function ConductorHubPage() {
         <Stat label="Not boarded" value={outsideCount} />
         <Stat label="No seat yet" value={unseatedCount} />
       </div>
+
+      <EnablePushCard message="Get roll call answers, wait requests and SOS alerts on this phone, even when the app is closed." />
+
+      {activeTrip && activeTrip.status !== "COMPLETED" && <RollCallCard tripId={activeTrip.id} />}
 
       {alerts.length > 0 && (
         <Alert tone="warning" title={`${alerts.length} student(s) still on board past their stop`}>

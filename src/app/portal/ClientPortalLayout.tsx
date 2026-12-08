@@ -14,6 +14,7 @@ import { isStudentSubscriptionActive } from "@/lib/subscription-utils";
 import { BusFront, QrCode, CreditCard, ArrowRight, ShieldAlert, Radio, PhoneCall, MessageSquare, Settings as SettingsIcon } from "lucide-react";
 import { Button, Card, Skeleton } from "@/components/ui";
 import BusDepartureAlertModal from "@/components/portal/BusDepartureAlertModal";
+import RollCallSheet from "@/components/portal/RollCallSheet";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
 
 export default function ClientPortalLayout({
@@ -40,6 +41,8 @@ export default function ClientPortalLayout({
     bus: any;
   } | null>(null);
   const [isContactCrewOpen, setIsContactCrewOpen] = useState(false);
+  // An open roll call replaces the old departure alarm modal (the conductor's alarm now starts a roll call).
+  const [rollCallActive, setRollCallActive] = useState(false);
 
   // ── Sticky Subscription Guard ──────────────────────────────────────
   // Once we confirm subscription is active, we NEVER downgrade it to
@@ -293,7 +296,9 @@ export default function ClientPortalLayout({
       />
 
       {/* Global Campus Bus Departure Alert Siren & Takeover Modal */}
-      {departureAlertData?.activeAlert && (
+      {/* Pre-departure roll call: "Are you in the bus?" (polls every 15 s, opens from push notifications) */}
+      <RollCallSheet enabled={isStudent && isSubscriptionActive} onActiveChange={setRollCallActive} />
+      {departureAlertData?.activeAlert && !rollCallActive && (
         <BusDepartureAlertModal
           booking={departureAlertData.studentBooking}
           trip={departureAlertData.trip}

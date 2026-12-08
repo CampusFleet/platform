@@ -5,8 +5,9 @@ import { Bell } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui";
 import { useTranslation } from "@/components/common/LanguageProvider";
 import { Divider, SettingRow, Toggle } from "./SettingRow";
+import { PushNotificationsRow } from "./PushNotificationsRow";
 
-/** Email preferences: cached in localStorage, loaded from and saved to /api/users/notifications. */
+/** Push on this phone (PushNotificationsRow) + email preferences: cached in localStorage, loaded from and saved to /api/users/notifications. */
 export function NotificationsSection({ currentUser, email }: { currentUser: unknown; email: string | null }) {
   const { t } = useTranslation();
   const [allEmails, setAllEmails] = useState(true);
@@ -115,6 +116,8 @@ export function NotificationsSection({ currentUser, email }: { currentUser: unkn
     <Card>
       <CardHeader title={t("notifications")} icon={<Bell className="w-5 h-5" />} />
       <div className="space-y-5">
+        <PushNotificationsRow />
+        <Divider />
         <SettingRow
           title={t("emailNotifications")}
           description={email ? `Manage which emails you receive at ${email}.` : "Manage which emails you receive."}

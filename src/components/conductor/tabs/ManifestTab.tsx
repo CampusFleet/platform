@@ -7,6 +7,7 @@ import { Booking, Student, Stop, Bus, Route, Shift } from "@/lib/types";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useConductorContext, type EnrichedPassenger, type BusDepartureAlert } from "../ConductorContext";
 import { GateOccupancyCard } from "../GateOccupancyCard";
+import { RollCallCard } from "../RollCallCard";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Sheet, Stat, Textarea, cn } from "@/components/ui";
 import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "../crewStyles";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -184,6 +185,8 @@ export function ManifestTab({
           </div>
         </Alert>
       ) : null}
+
+      {duty?.trip?.id && duty.trip.status !== "COMPLETED" && <RollCallCard tripId={duty.trip.id} />}
 
       {stopSummaries.length > 0 && (
         <div data-tour="conductor-manifest-stops">
@@ -388,7 +391,7 @@ export function ManifestTab({
       >
         <div className="space-y-3 text-sm text-muted-foreground">
           <p>
-            {outside} riders not on the bus will hear an alarm and can answer &ldquo;I&apos;m in the bus&rdquo; or &ldquo;Running to the bus&rdquo; (2 min hold).
+            This starts the roll call (or sends its reminder if one is open). Students answer &ldquo;I&apos;m in the bus&rdquo;, &ldquo;Coming, 2 min&rdquo; or &ldquo;Not coming today&rdquo;. {outside} riders are not on the bus yet.
           </p>
           <Field label="Message">
             <Textarea value={recallMessage} onChange={(ev) => setRecallMessage(ev.target.value)} rows={3} />

@@ -848,6 +848,8 @@ export interface TransportSettings {
   maxRideTimeMins: number;
   capacityBufferPercent: number;
   switchAutoApproveBelowPct: number;
+  /** Minutes before the shift start that the pre-departure roll call starts by itself (1–30, default 5). */
+  rollCallMinutesBefore?: number;
   updatedAt?: string;
   updatedBy?: string;
 }

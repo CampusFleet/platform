@@ -10,6 +10,7 @@ import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_HOME_TOUR_ID, studentHomeTourSteps } from "@/lib/tours/student";
 import { TEACHER_COMMUTE_TOUR_ID, teacherCommuteTourSteps } from "@/lib/tours/teacher";
+import { EnablePushCard } from "@/components/common/EnablePushCard";
 
 /**
  * Student "My Commute" home. Data is the student's own ride (lib/students/ride.ts) rendered by the
@@ -151,6 +152,8 @@ export default function CommuteHome({
 
   return (
     <div className="space-y-4">
+      {/* Push for roll calls and bus alerts; hides itself when push is on, blocked or dismissed. */}
+      {!teacher && <EnablePushCard message="Get the roll call and bus alerts on this phone, even when the app is closed." />}
       {/* Today's bus: the clearest thing on the screen. */}
       <Card className="space-y-4">
         <div className="flex items-start justify-between gap-3 min-w-0">

@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { recordBusLocation } from "@/lib/telematics/location";
 import { newlyLostChannels, type ChannelHealth } from "./channels";
 import { runHeadcount } from "./bus-camera";
+import { notifyUsers } from "@/lib/notifications/notify";
 import { busNumberFromPlate, getAlarms, getDeviceInfo, getStatuses, isCmsv6Configured, listVehicles } from "./cmsv6";
 
 /**
@@ -143,14 +144,24 @@ async function refreshChannelHealth(deviceId: string, bus: LinkedRecorder): Prom
   if (lost.length === 0) return 0;
   const label = bus.busNumber != null ? `Bus ${bus.busNumber}` : "A bus";
   const names = lost.map((i) => `CH${i + 1}${bus.channelNames[i] ? ` (${bus.channelNames[i]})` : ""}`).join(", ");
-  await notifyManagers(`${label}: camera signal lost`, `${names} stopped sending video. Check the camera cable and power.`);
+  await notifyManagers(`${label}: camera signal lost`, `${names} stopped sending video. Check the camera cable and power.`, bus.busId, `camera-lost-${bus.busId}`);
   return lost.length;
 }
 
-async function notifyManagers(title: string, message: string) {
+async function managerIds(): Promise<string[]> {
   const { data: managers } = await supabaseAdmin.from("users").select("id").in("role", ["admin", "transport_admin", "transport_manager"]);
-  if (!managers?.length) return;
-  await supabaseAdmin.from("notifications").insert(managers.map((m) => ({ user_id: m.id, title, message, type: "MDVR_ALARM", is_read: false })));
+  return (managers || []).map((m) => m.id);
+}
+
+/** In-app + push to managers; a tap opens the bus page. `tag` replaces an older push for the same thing. */
+async function notifyManagers(title: string, message: string, busId: number, tag: string, ids?: string[]) {
+  await notifyUsers(ids ?? (await managerIds()), {
+    title,
+    message,
+    url: `/transport-manager/buses/${busId}`,
+    type: "MDVR_ALARM",
+    push: { tag, data: { kind: "MDVR_ALARM" } },
+  });
 }
 
 async function recordAlarms(deviceId: string, bus: { busId: number; busNumber: number | null }): Promise<number> {
@@ -174,20 +185,12 @@ async function recordAlarms(deviceId: string, bus: { busId: number; busNumber: n
     .select("guid, description");
   const fresh = (inserted || []) as { guid: string; description: string }[];
   if (fresh.length === 0) return 0;
-  const { data: managers } = await supabaseAdmin.from("users").select("id").in("role", ["admin", "transport_admin", "transport_manager"]);
+  const managers = await managerIds();
   const label = bus.busNumber != null ? `Bus ${bus.busNumber}` : "A bus";
-  if (managers?.length) {
-    await supabaseAdmin.from("notifications").insert(
-      managers.flatMap((m) =>
-        fresh.slice(0, 3).map((a) => ({
-          user_id: m.id,
-          title: `${label}: recorder alarm`,
-          message: a.description,
-          type: "MDVR_ALARM",
-          is_read: false,
-        }))
-      )
-    );
+  if (managers.length) {
+    for (const a of fresh.slice(0, 3)) {
+      await notifyManagers(`${label}: recorder alarm`, a.description, bus.busId, `mdvr-alarm-${a.guid}`, managers);
+    }
   }
   return fresh.length;
 }

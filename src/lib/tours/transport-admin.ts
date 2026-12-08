@@ -250,7 +250,7 @@ export function taUsersTourSteps(): TourStep[] {
   ];
 }
 
-export const TA_TRANSIT_TOUR_ID = "transport-admin-transit-v2";
+export const TA_TRANSIT_TOUR_ID = "transport-admin-transit-v3";
 export const taTransitTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-boarding-checks",
@@ -271,6 +271,11 @@ export const taTransitTourSteps: TourStep[] = [
     anchor: "transport-admin-walk-distance",
     title: "Walking distance",
     description: "How far a student may walk to their stop. Bus switch requests use it too.",
+  },
+  {
+    anchor: "ta-transit-rollcall",
+    title: "Roll call before departure",
+    description: "How many minutes before the bus leaves students are asked “Are you in the bus?”.",
   },
   {
     anchor: "transport-admin-save-settings",

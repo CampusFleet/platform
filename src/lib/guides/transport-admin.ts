@@ -3,6 +3,7 @@ import { HELP_HREF } from "./help-href";
 import { boardingWays, joinWays } from "@/lib/attendance";
 import {
   TA_BUSES_TOUR_ID,
+  TA_CAMERAS_TOUR_ID,
   TA_CREATE_CORRIDOR_TOUR_ID,
   TA_FEES_TOUR_ID,
   TA_SHIFTS_TOUR_ID,
@@ -14,7 +15,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 1,
+  version: 2,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, approve bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,
@@ -48,6 +49,20 @@ export const transportAdminGuide: Guide = {
     },
   ],
   tasks: [
+    {
+      id: "bus-cameras",
+      title: "Set what each bus camera does",
+      summary: "Turn on face attendance or head count per recorder camera.",
+      steps: [
+        "Open Buses and tap the camera button on the bus.",
+        "For each camera, switch on “Face attendance”, “Head count” or both.",
+        "Pick how often it takes a picture and how many crew it sees.",
+        "Tap “Test camera” to check people counted and face size.",
+        "Set the head count tolerance and tap “Save”.",
+      ],
+      tryHref: "/transport-admin/buses",
+      tourId: TA_CAMERAS_TOUR_ID,
+    },
     {
       id: "fee-approval",
       title: "Approve or reject a fee payment",

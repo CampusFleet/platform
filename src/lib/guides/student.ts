@@ -20,7 +20,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 1,
+  version: 2,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -57,6 +57,21 @@ export const studentGuide: Guide = {
     },
   ],
   tasks: [
+    {
+      id: "bus-face-scan",
+      title: "Scan your face on the bus",
+      summary: "Check in with the bus camera after you get on.",
+      when: (c) => c.locks.faceId,
+      steps: [
+        "Get on your bus and stand on the marked spot under the camera.",
+        "Open How to board and tap “I'm in front of the camera”.",
+        "Look up at the camera during the 3-second countdown.",
+        "You see “You are on board” with your bus and seat.",
+        "If it says try again, follow the hint (move closer, look up) and tap “Try again”.",
+      ],
+      tryHref: "/portal/qr",
+      tourId: STUDENT_BOARD_TOUR_ID,
+    },
     {
       id: "activate",
       title: "Activate your pass",
@@ -218,6 +233,16 @@ export const studentGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "Scan my face says “You need to be on the bus”",
+      a: "We check that your phone is next to the bus. Turn on location, get on the bus and try again.",
+      when: (c) => c.locks.faceId,
+    },
+    {
+      q: "Scan my face keeps saying try again",
+      a: "Stand on the marked spot, take off a mask or cap and look up at the camera. After 3 tries use another way to board.",
+      when: (c) => c.locks.faceId,
+    },
     {
       q: "My pass is not active. What do I do?",
       a: "Open Pass & Fees and pay what is due. If the fee says “Not set”, contact the transport office.",

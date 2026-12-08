@@ -45,6 +45,8 @@ export function Sheet({
     openStack.push(me);
     const onKey = (e: KeyboardEvent) => {
       if (openStack[openStack.length - 1] !== me) return;
+      // A coach-mark tour running over the sheet owns Escape and Tab (its popover lives outside the panel).
+      if (document.body.classList.contains("driver-active") || (e.target as HTMLElement | null)?.closest?.(".driver-popover")) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();

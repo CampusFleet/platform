@@ -13,7 +13,7 @@ import {
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 1,
+  version: 2,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -176,6 +176,10 @@ export const transportManagerGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "What is a “more people than boarded” alert?",
+      a: "Bus cameras counted more people than students marked on board, 3 pictures in a row while moving. Check who has not scanned.",
+    },
     {
       q: "The recorder is not in the list.",
       a: "Tap “Refresh” on the Lagaam recorders card. If it says “Lagaam is not connected”, the Lagaam sign-in is not set up yet. Ask your admin.",

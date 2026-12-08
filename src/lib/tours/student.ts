@@ -47,13 +47,25 @@ export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
 }
 
 /** How to board (/portal/qr). Cards exist only for methods the transport office switched on. */
-export const STUDENT_BOARD_TOUR_ID = "student-board-v1";
+export const STUDENT_BOARD_TOUR_ID = "student-board-v2";
 
 export const studentBoardTourSteps: TourStep[] = [
   {
     anchor: "student-board-face",
     title: "Face ID at the door",
     description: "Look at the camera above the door as you get on. Nothing to show or scan.",
+    when: (c) => c.locks.faceId,
+  },
+  {
+    anchor: "student-bus-face-scan",
+    title: "Scan your face on the bus",
+    description: "Once on the bus, stand on the marked spot, look up at the camera and press the button.",
+    when: (c) => c.locks.faceId,
+  },
+  {
+    anchor: "student-bus-face-scan-button",
+    title: "Press when you are ready",
+    description: "After a 3-second countdown we check your face and show your bus and seat.",
     when: (c) => c.locks.faceId,
   },
   {

@@ -89,7 +89,7 @@ export function BusFaceScan() {
   }
 
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-3" data-tour="student-bus-face-scan">
       <div className="flex items-start gap-3">
         <span aria-hidden className="w-10 h-10 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center">
           <ScanFace className="w-6 h-6" />
@@ -120,7 +120,7 @@ export function BusFaceScan() {
       {fails >= 3 && <p className="text-sm text-muted-foreground">Still not working? Use one of the other ways to board below, or ask the conductor.</p>}
 
       {(phase === "idle" || (phase === "failed" && error?.retry)) && (
-        <Button block size="lg" onClick={start}>
+        <Button block size="lg" onClick={start} data-tour="student-bus-face-scan-button">
           <ScanFace aria-hidden className="w-5 h-5" /> {phase === "failed" ? "Try again" : "I'm in front of the camera"}
         </Button>
       )}

@@ -22,7 +22,7 @@ function checkNames(locks: ValidationLocksConfig): string[] {
   return [locks.faceId && "Face ID", locks.staticQr && "bus QR", locks.dynamicQr && "QR pass", locks.rfid && "RFID card"].filter(Boolean) as string[];
 }
 
-export const TA_BUSES_TOUR_ID = "transport-admin-buses-v1";
+export const TA_BUSES_TOUR_ID = "transport-admin-buses-v2";
 export const taBusesTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-add-bus",
@@ -44,6 +44,12 @@ export const taBusesTourSteps: TourStep[] = [
     anchor: "transport-admin-bus-allocate",
     title: "Put the bus on a route",
     description: "“Allocate” lets you choose the route this bus serves.",
+    side: "top",
+  },
+  {
+    anchor: "transport-admin-bus-cameras",
+    title: "Bus cameras",
+    description: "The camera button sets what each recorder camera does: face attendance or head count.",
     side: "top",
   },
   {
@@ -271,5 +277,30 @@ export const taTransitTourSteps: TourStep[] = [
     title: "Save settings",
     description: "Nothing changes on the buses or student apps until you tap “Save settings”.",
     side: "bottom",
+  },
+];
+
+/** Camera settings sheet of one bus (opened from the camera button on a bus card). */
+export const TA_CAMERAS_TOUR_ID = "transport-admin-cameras-v1";
+export const taCamerasTourSteps: TourStep[] = [
+  {
+    anchor: "transport-admin-camera-channel",
+    title: "One card per camera",
+    description: "Each recorder camera (CH1–CH4) with its name from Lagaam and whether it has a signal.",
+  },
+  {
+    anchor: "transport-admin-camera-functions",
+    title: "Choose its job",
+    description: "Face attendance matches students; head count alerts when more people ride than boarded.",
+  },
+  {
+    anchor: "transport-admin-camera-test",
+    title: "Test camera",
+    description: "Takes one picture now and shows people counted and face size. Faces need about 80 px.",
+  },
+  {
+    anchor: "transport-admin-camera-tolerance",
+    title: "Head count tolerance",
+    description: "Alerts only when the count beats boarded students plus this number, 3 pictures in a row.",
   },
 ];

@@ -5,6 +5,8 @@ import { Camera } from "lucide-react";
 import type { RecorderChannel } from "@/lib/mdvr/channels";
 import { INTERVAL_CHOICES, functionLabel, type CameraFunctions } from "@/lib/mdvr/camera-functions";
 import { Alert, Badge, Button, Field, Select, Sheet, Skeleton, Switch, useToast } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_CAMERAS_TOUR_ID, taCamerasTourSteps } from "@/lib/tours/transport-admin";
 import { ChannelHealthBadge } from "@/components/transport-manager/bus-monitor/channel-health";
 
 interface Loaded {
@@ -99,6 +101,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
   };
 
   const channels = data?.channels ?? [];
+  useAutoTour(TA_CAMERAS_TOUR_ID, taCamerasTourSteps, open && Boolean(data?.linked) && channels.length > 0);
   const canEdit = Boolean(data?.canEdit);
   const anyHeadcount = Object.values(fns).some((f) => f.headcount);
 
@@ -148,7 +151,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                 if (!f) return null;
                 const t = tests[c.id];
                 return (
-                  <li key={c.id} className="rounded-2xl border border-border p-3 space-y-3 min-w-0">
+                  <li key={c.id} className="rounded-2xl border border-border p-3 space-y-3 min-w-0" data-tour="transport-admin-camera-channel">
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-foreground truncate">
@@ -159,8 +162,10 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                       <ChannelHealthBadge channel={c} />
                     </div>
 
+                    <div data-tour="transport-admin-camera-functions" className="space-y-1">
                     <Switch label="Face attendance" description="Match faces with students booked on the trip." checked={f.face} disabled={!canEdit} onChange={(v) => update(c.id, { face: v })} />
                     <Switch label="Head count" description="Count people and alert if more than boarded students." checked={f.headcount} disabled={!canEdit} onChange={(v) => update(c.id, { headcount: v })} />
+                    </div>
 
                     {(f.face || f.headcount) && (
                       <div className="grid grid-cols-2 gap-2">
@@ -185,7 +190,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                       </div>
                     )}
 
-                    <Button variant="secondary" size="sm" onClick={() => test(c.id)} loading={testing === c.id} disabled={c.state === "NO_SIGNAL"}>
+                    <Button variant="secondary" size="sm" data-tour="transport-admin-camera-test" onClick={() => test(c.id)} loading={testing === c.id} disabled={c.state === "NO_SIGNAL"}>
                       <Camera aria-hidden className="w-4 h-4" /> Test camera
                     </Button>
                     {typeof t === "string" && <p className="text-xs text-danger">{t}</p>}
@@ -216,6 +221,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
             </ul>
 
             {anyHeadcount && (
+              <div data-tour="transport-admin-camera-tolerance">
               <Field label="Head count tolerance" hint="Alert only when the count is higher than boarded students + crew + this number, on 3 pictures in a row.">
                 <Select value={tolerance} disabled={!canEdit} onChange={(e) => setTolerance(Number(e.target.value))}>
                   {[0, 1, 2, 3, 4, 5].map((n) => (
@@ -225,6 +231,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                   ))}
                 </Select>
               </Field>
+              </div>
             )}
           </>
         )}

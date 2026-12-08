@@ -50,7 +50,7 @@ export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
  */
 export const conductorGuide: Guide = {
   role: "conductor",
-  version: 1,
+  version: 2,
   title: "How the conductor app works",
   intro: "Check passes at the door, keep the passenger list right, and call riders back before the bus leaves.",
   helpHref: HELP_HREF.conductor,
@@ -215,6 +215,10 @@ export const conductorGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "I got a “more people than boarded” alert",
+      a: "The bus cameras see more riders than are checked in. Walk the bus and scan anyone not on the boarded list.",
+    },
     {
       q: "The scan says “Not allowed”.",
       a: (ctx) =>

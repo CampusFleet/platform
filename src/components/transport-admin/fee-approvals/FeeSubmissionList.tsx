@@ -53,6 +53,7 @@ export function FeeStudentGroups({
               onClick={() => onToggle(student.id)}
               aria-expanded={isExpanded}
               aria-controls={panelId}
+              data-tour="transport-admin-fee-item"
               className="w-full p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex items-center gap-3 min-w-0">
@@ -114,7 +115,7 @@ export function FeeStream({ submissions, handlers }: { submissions: any[]; handl
   return (
     <ul className="space-y-3">
       {submissions.map((sub) => (
-        <li key={sub.id} className="p-4 rounded-2xl border border-border bg-card">
+        <li key={sub.id} className="p-4 rounded-2xl border border-border bg-card" data-tour="transport-admin-fee-item">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <StudentAvatar url={sub.photo_url} name={sub.full_name || sub.student_name} />
@@ -215,10 +216,10 @@ function TransactionRowActions({ sub, handlers }: { sub: any; handlers: RowHandl
       )}
       {isPending && (
         <>
-          <Button size="sm" variant="success" className="h-11 sm:h-9" loading={busy} onClick={() => handlers.onApprove(sub)}>
+          <Button size="sm" variant="success" className="h-11 sm:h-9" loading={busy} onClick={() => handlers.onApprove(sub)} data-tour="transport-admin-fee-approve">
             Approve
           </Button>
-          <Button size="sm" variant="secondary" className="h-11 sm:h-9 text-danger" disabled={busy} onClick={() => handlers.onReject(sub)}>
+          <Button size="sm" variant="secondary" className="h-11 sm:h-9 text-danger" disabled={busy} onClick={() => handlers.onReject(sub)} data-tour="transport-admin-fee-reject">
             Reject
           </Button>
         </>

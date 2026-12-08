@@ -83,7 +83,7 @@ export default function BusCommandCenterView({
         title={`Bus ${detail.bus.busNumber}`}
         description={`Route: ${detail.bus.routeName || "Not set"} · Driver: ${detail.crew.driverName || "Not set"}`}
         actions={
-          <Button variant="secondary" onClick={refresh} loading={loading}>
+          <Button data-tour="tm-bus-refresh" variant="secondary" onClick={refresh} loading={loading}>
             {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
           </Button>
         }
@@ -95,7 +95,7 @@ export default function BusCommandCenterView({
         </Badge>
         {openAlerts > 0 && <Badge tone="red">{openAlerts} open alert{openAlerts > 1 ? "s" : ""}</Badge>}
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div data-tour="tm-bus-stats" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <Stat
           label="Recorder"
           value={detail.mdvr ? `#${detail.mdvr.deviceIdNo}` : "Not set"}
@@ -127,6 +127,7 @@ export default function BusCommandCenterView({
         />
       </div>
 
+      <div data-tour="tm-bus-tabs">
       <Segmented
         label="Bus sections"
         value={tab}
@@ -139,6 +140,7 @@ export default function BusCommandCenterView({
         { value: "roster", label: `Roster (${detail.roster.length})` },
         ]}
       />
+      </div>
 
       {tab === "overview" && <BusOverviewTab detail={detail} onRefresh={refresh} />}
       {tab === "live" && <BusLiveFeedTab detail={detail} onJumpToOverview={() => setTab("overview")} />}

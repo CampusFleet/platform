@@ -49,9 +49,10 @@ interface ListProps {
   onPreview: (img: LightboxImage) => void;
 }
 
-function RowActions({ req, onApprove, onComplete, onCancel }: Omit<ListProps, "requests" | "onPreview"> & { req: MaintenanceRequest }) {
+/** `tour` sets data-tour on the actions group (coach-mark anchor, src/lib/tours/admin.ts). */
+function RowActions({ req, onApprove, onComplete, onCancel, tour }: Omit<ListProps, "requests" | "onPreview"> & { req: MaintenanceRequest; tour?: string }) {
   return (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-2" data-tour={tour}>
       {req.status === "OPEN" && (
         <Button size="md" className="md:h-9 md:px-3 md:text-xs" onClick={() => onApprove(req)} title="Approve and send to the workshop">
           Approve
@@ -113,7 +114,7 @@ export function MaintenanceList({ requests, onApprove, onComplete, onCancel, onP
           </thead>
           <tbody className="divide-y divide-border">
             {requests.map((req) => (
-              <tr key={req.id} className="align-top hover:bg-subtle/60 transition-colors">
+              <tr key={req.id} className="align-top hover:bg-subtle/60 transition-colors" data-tour="admin-maintenance-row-wide">
                 <td className="p-3 text-center font-mono text-xs text-muted-foreground tabular-nums">#{req.serialNo}</td>
                 <td className="p-3 font-mono text-xs text-muted-foreground whitespace-nowrap tabular-nums">{req.date}</td>
                 <td className="p-3">
@@ -188,7 +189,7 @@ export function MaintenanceList({ requests, onApprove, onComplete, onCancel, onP
                   )}
                 </td>
                 <td className="p-3">
-                  <RowActions req={req} onApprove={onApprove} onComplete={onComplete} onCancel={onCancel} />
+                  <RowActions tour="admin-maintenance-actions-wide" req={req} onApprove={onApprove} onComplete={onComplete} onCancel={onCancel} />
                 </td>
               </tr>
             ))}
@@ -199,7 +200,7 @@ export function MaintenanceList({ requests, onApprove, onComplete, onCancel, onP
       {/* Phone cards */}
       <ul className="md:hidden divide-y divide-border">
         {requests.map((req) => (
-          <li key={req.id} className="p-4 space-y-3">
+          <li key={req.id} className="p-4 space-y-3" data-tour="admin-maintenance-row">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="font-semibold text-foreground font-mono truncate">{req.vehicleNo}</div>
@@ -239,7 +240,7 @@ export function MaintenanceList({ requests, onApprove, onComplete, onCancel, onP
                 <span className="text-base font-semibold tabular-nums text-foreground">{rupees(req.amount)}</span>{" "}
                 <span className="text-xs text-muted-foreground">Qty {req.quantity}</span>
               </div>
-              <RowActions req={req} onApprove={onApprove} onComplete={onComplete} onCancel={onCancel} />
+              <RowActions tour="admin-maintenance-actions" req={req} onApprove={onApprove} onComplete={onComplete} onCancel={onCancel} />
             </div>
           </li>
         ))}

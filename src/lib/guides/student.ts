@@ -1,6 +1,14 @@
 import { boardingWays, joinWays } from "@/lib/attendance";
 import { HELP_HREF } from "./help-href";
 import type { Guide, GuideContext } from "./types";
+import {
+  STUDENT_BOARD_TOUR_ID,
+  STUDENT_HOME_TOUR_ID,
+  STUDENT_PASS_TOUR_ID,
+  STUDENT_PAYMENTS_TOUR_ID,
+  STUDENT_RADAR_TOUR_ID,
+  STUDENT_SETTINGS_TOUR_ID,
+} from "@/lib/tours/student";
 
 /**
  * Student "How it works" (docs/GUIDE_BRIEF.md). Words match the real screens: CommuteHome, /portal/qr,
@@ -70,6 +78,7 @@ export const studentGuide: Guide = {
       summary: "Your bus, times, stop and seat on My Commute.",
       tryHref: "/portal",
       tryLabel: "Open My Commute",
+      tourId: STUDENT_HOME_TOUR_ID,
       steps: [
         "Open My Commute. The big number is your bus for this shift.",
         "“Departs” is when the bus starts. “At your stop” is when it should reach you.",
@@ -84,7 +93,7 @@ export const studentGuide: Guide = {
       summary: "How the bus checks you in.",
       tryHref: "/portal/qr",
       tryLabel: "Open Boarding",
-      practiceId: "student-board",
+      tourId: STUDENT_BOARD_TOUR_ID,
       steps: [],
       dynamicSteps: (ctx) => {
         const s = ["Be at your pickup stop before the time under “At your stop”."];
@@ -98,12 +107,27 @@ export const studentGuide: Guide = {
       },
     },
     {
+      id: "show-pass",
+      title: "Show your QR pass",
+      summary: "The live code the conductor scans at the door.",
+      when: (c) => c.locks.dynamicQr,
+      tryHref: "/portal/qr/show",
+      tryLabel: "Open my QR pass",
+      tourId: STUDENT_PASS_TOUR_ID,
+      steps: [
+        "On My Commute, tap “Show my QR pass”.",
+        "Hold the screen up for the conductor's scanner.",
+        "The code changes every minute, so a screenshot does not work.",
+        "If it says “Not loaded”, wait a few seconds. It tries again by itself.",
+      ],
+    },
+    {
       id: "pay",
       title: "Pay your fee",
       summary: "See what is due, pay it and get a receipt.",
       tryHref: "/portal/payments",
       tryLabel: "Open Pass & Fees",
-      practiceId: "student-pay",
+      tourId: STUDENT_PAYMENTS_TOUR_ID,
       steps: [
         "Open Pass & Fees (under More on a phone).",
         "Check “Semester fee”, “Paid” and “Due”.",
@@ -118,7 +142,7 @@ export const studentGuide: Guide = {
       summary: "Live location and time to your stop.",
       tryHref: "/portal/radar",
       tryLabel: "Open Radar",
-      practiceId: "student-track",
+      tourId: STUDENT_RADAR_TOUR_ID,
       steps: [
         "Tap Radar in the bottom bar, or “Live bus map” on My Commute.",
         "“Live” means the bus is sending its location. The panel shows about how many minutes to your stop.",
@@ -131,7 +155,6 @@ export const studentGuide: Guide = {
       id: "departure-alert",
       title: "Answer the departure alarm",
       summary: "What to tap when your bus is about to leave.",
-      practiceId: "student-departure-alert",
       steps: [
         "If you are not checked in at the final check, the app shows “Your bus is about to leave” with an alarm.",
         "Already on the bus? Tap “Yes, I'm on the bus”.",
@@ -146,7 +169,6 @@ export const studentGuide: Guide = {
       summary: "Ask your teacher for an earlier bus home today.",
       tryHref: "/portal/leave-early",
       tryLabel: "Open Leave early",
-      practiceId: "student-leave-early",
       steps: [
         "On My Commute, tap “Need to leave early?”.",
         "Pick the earlier bus under “Which bus?”.",
@@ -174,7 +196,7 @@ export const studentGuide: Guide = {
       summary: "Moved, or a closer stop suits you better.",
       tryHref: "/portal/settings",
       tryLabel: "Open Settings",
-      practiceId: "student-home-stop",
+      tourId: STUDENT_SETTINGS_TOUR_ID,
       steps: [
         "Open Settings and find “Home and pickup stop”.",
         "Search your address or tap “Use my location”. Drag the pin to your gate if needed.",

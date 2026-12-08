@@ -6,6 +6,8 @@ import { AlertCircle, Camera, Radio, Settings2, Video } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
 import { CHANNEL_STATE_META, ChannelDot, ChannelHealthBadge, healthAgeText } from "./channel-health";
 import { Alert, Button, Card, CardHeader, cn } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps } from "@/lib/tours/transport-manager";
 
 
 function HlsVideoPlayer({ src }: { src: string }) {
@@ -102,6 +104,8 @@ export function BusLiveFeedTab({
   const [snapUrl, setSnapUrl] = useState<string | null>(null);
   const [snapError, setSnapError] = useState<string | null>(null);
   const [snapping, setSnapping] = useState(false);
+  // Tour only once a recorder is linked: before that the live and snapshot buttons are not shown.
+  useAutoTour(TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps, Boolean(detail.mdvr));
   useEffect(() => {
     setLiveUrl(null);
     setLiveError(null);
@@ -170,6 +174,7 @@ export function BusLiveFeedTab({
             return (
               <button
                 key={ch.id}
+                data-tour="tm-bus-live-camera"
                 type="button"
                 onClick={() => setActiveCh(ch.id)}
                 aria-pressed={selected}
@@ -232,7 +237,7 @@ export function BusLiveFeedTab({
               </p>
               <div className="pt-1">
                 {detail.mdvr && active && !noSignal ? (
-                  <Button onClick={startLive} loading={starting}>
+                  <Button data-tour="tm-bus-live-start" onClick={startLive} loading={starting}>
                     {!starting && <Radio aria-hidden className="w-4 h-4" />} Start live view
                   </Button>
                 ) : (
@@ -257,7 +262,7 @@ export function BusLiveFeedTab({
             title={`Snapshot · ${activeCh}`}
             subtitle="One 1024×768 picture from the recorder. Not stored."
             action={
-              <Button variant="secondary" onClick={takeSnapshot} loading={snapping}>
+              <Button data-tour="tm-bus-live-snapshot" variant="secondary" onClick={takeSnapshot} loading={snapping}>
                 {!snapping && <Camera aria-hidden className="w-4 h-4" />} Take snapshot
               </Button>
             }

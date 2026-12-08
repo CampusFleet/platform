@@ -110,7 +110,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
                 })}
               </div>
             ) : (
-              <TodayRuns trips={dutyTrips} currentId={activeTrip?.id} />
+              <TodayRuns trips={dutyTrips} currentId={activeTrip?.id} tour="conductor-today-runs" />
             )}
           </div>
         </div>

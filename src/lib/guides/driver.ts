@@ -1,5 +1,6 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
+import { DRIVER_CABIN_CAMERA_TOUR_ID, DRIVER_HOME_TOUR_ID } from "@/lib/tours/driver";
 
 /**
  * "How it works" for the driver console (/driver, src/components/driver/DriverConsole.tsx).
@@ -50,6 +51,7 @@ export const driverGuide: Guide = {
       ],
       tryHref: "/driver",
       tryLabel: "Open Drive",
+      tourId: DRIVER_HOME_TOUR_ID,
     },
     {
       id: "driver-start",
@@ -63,7 +65,7 @@ export const driverGuide: Guide = {
       ],
       tryHref: "/driver",
       tryLabel: "Open Drive",
-      practiceId: "driver-start",
+      tourId: DRIVER_HOME_TOUR_ID,
     },
     {
       id: "driver-stops",
@@ -78,7 +80,7 @@ export const driverGuide: Guide = {
       ],
       tryHref: "/driver",
       tryLabel: "Open Drive",
-      practiceId: "driver-arrive",
+      tourId: DRIVER_HOME_TOUR_ID,
     },
     {
       id: "driver-sos",
@@ -92,7 +94,7 @@ export const driverGuide: Guide = {
       ],
       tryHref: "/driver",
       tryLabel: "Open Drive",
-      practiceId: "driver-sos",
+      tourId: DRIVER_HOME_TOUR_ID,
     },
     {
       id: "driver-past-stop",
@@ -118,6 +120,7 @@ export const driverGuide: Guide = {
       ],
       tryHref: "/driver",
       tryLabel: "Open Drive",
+      tourId: DRIVER_CABIN_CAMERA_TOUR_ID,
     },
     {
       id: "driver-end",
@@ -131,7 +134,7 @@ export const driverGuide: Guide = {
       ],
       tryHref: "/driver",
       tryLabel: "Open Drive",
-      practiceId: "driver-end",
+      tourId: DRIVER_HOME_TOUR_ID,
     },
   ],
   faqs: [

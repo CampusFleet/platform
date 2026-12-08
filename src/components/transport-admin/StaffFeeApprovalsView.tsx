@@ -24,6 +24,8 @@ import {
 import { FeeStream, FeeStudentGroups, type RowHandlers } from "./fee-approvals/FeeSubmissionList";
 import { FeeInspectSheet, FeeRejectSheet, ReceiptPreviewSheet } from "./fee-approvals/FeeSheets";
 import { rupees } from "./fee-approvals/shared";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_FEES_TOUR_ID, taFeesTourSteps } from "@/lib/tours/transport-admin";
 
 interface StaffFeeApprovalsViewProps {
   initialUser?: any;
@@ -43,6 +45,7 @@ export default function StaffFeeApprovalsView({
   const [currentUser] = useState(initialUser || store.getCurrentUser());
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(true);
+  useAutoTour(TA_FEES_TOUR_ID, taFeesTourSteps, !isLoadingSubmissions);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [reverifyingId, setReverifyingId] = useState<string | null>(null);
 
@@ -401,7 +404,7 @@ export default function StaffFeeApprovalsView({
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-tour="transport-admin-fee-stats">
         <Stat label="Approved revenue" value={`₹${totalApprovedAmount.toLocaleString("en-IN")}`} hint={`${approvedCount} passes cleared`} />
         <Stat
           label="Razorpay automatic"
@@ -418,7 +421,7 @@ export default function StaffFeeApprovalsView({
       </div>
 
       <Card className="space-y-5">
-        <div className="space-y-3">
+        <div className="space-y-3" data-tour="transport-admin-fee-filters">
           <Segmented
             label="Filter by status"
             value={statusFilter}

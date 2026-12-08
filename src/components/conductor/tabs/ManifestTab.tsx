@@ -9,6 +9,8 @@ import { useConductorContext, type EnrichedPassenger, type BusDepartureAlert } f
 import { GateOccupancyCard } from "../GateOccupancyCard";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Sheet, Stat, Textarea, cn } from "@/components/ui";
 import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "../crewStyles";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { CONDUCTOR_MANIFEST_TOUR_ID, conductorManifestTourSteps } from "@/lib/tours/conductor";
 
 interface ManifestTabProps {
   tripBookings: (EnrichedPassenger | Booking)[];
@@ -71,6 +73,7 @@ export function ManifestTab({
   const [recallOpen, setRecallOpen] = useState(false);
   const [recallMessage, setRecallMessage] = useState("");
   const [sendingRecall, setSendingRecall] = useState(false);
+  useAutoTour(CONDUCTOR_MANIFEST_TOUR_ID, conductorManifestTourSteps, true);
 
   const studentMap = useMemo(() => {
     const map = new Map<string, Student>();
@@ -183,6 +186,7 @@ export function ManifestTab({
       ) : null}
 
       {stopSummaries.length > 0 && (
+        <div data-tour="conductor-manifest-stops">
         <Segmented
           label="Filter by stop"
           value={selectedStopId}
@@ -200,9 +204,11 @@ export function ManifestTab({
             })),
           ]}
         />
+        </div>
       )}
 
       <Card className="space-y-3">
+        <div data-tour="conductor-manifest-status">
         <Segmented<StatusFilter>
           label="Filter by status"
           value={statusFilter}
@@ -215,6 +221,7 @@ export function ManifestTab({
             { value: "ROAMING", label: `Roaming (${roamingCount})` },
           ]}
         />
+        </div>
         <Field label="Search passengers">
           <div className="relative">
             <Input
@@ -334,10 +341,10 @@ export function ManifestTab({
                       </>
                     ) : (
                       <>
-                        <Button variant="success" className="flex-1 sm:flex-initial px-5" onClick={() => onMarkAttendance(b.studentId, "BOARDED")}>
+                        <Button variant="success" className="flex-1 sm:flex-initial px-5" data-tour="conductor-manifest-board" onClick={() => onMarkAttendance(b.studentId, "BOARDED")}>
                           <CheckCircle2 aria-hidden className="w-4 h-4" /> Board
                         </Button>
-                        <Button variant="secondary" onClick={() => onMarkAttendance(b.studentId, "ABSENT")}>
+                        <Button variant="secondary" data-tour="conductor-manifest-absent" onClick={() => onMarkAttendance(b.studentId, "ABSENT")}>
                           Absent
                         </Button>
                       </>
@@ -357,11 +364,11 @@ export function ManifestTab({
             <QrCode aria-hidden className="w-5 h-5" /> Scan pass
           </Link>
           {activeDepartureAlert ? (
-            <Button variant="secondary" size="lg" className="flex-1" onClick={async () => onDismissDepartureAlert && (await onDismissDepartureAlert())}>
+            <Button variant="secondary" size="lg" className="flex-1" data-tour="conductor-manifest-alarm" onClick={async () => onDismissDepartureAlert && (await onDismissDepartureAlert())}>
               <VolumeX aria-hidden className="w-5 h-5" /> Stop alarm
             </Button>
           ) : (
-            <Button variant="danger" size="lg" className="flex-1" onClick={openRecall}>
+            <Button variant="danger" size="lg" className="flex-1" data-tour="conductor-manifest-alarm" onClick={openRecall}>
               <BellRing aria-hidden className="w-5 h-5" /> Alarm ({outside})
             </Button>
           )}

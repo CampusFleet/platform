@@ -6,6 +6,8 @@ import { Users, CheckCircle2, XCircle, Search, ArrowLeft, BusFront, MapPin, Refr
 import { Badge, Button, Card, EmptyState, IconButton, Input, PageHeader, Segmented, Stat } from "@/components/ui";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { getSafePhotoUrl } from "@/lib/image-utils";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TEACHER_ATTENDANCE_TOUR_ID, teacherAttendanceTourSteps } from "@/lib/tours/teacher";
 
 export interface StudentArrivalItem {
   id: string;
@@ -45,6 +47,7 @@ export default function TeacherAttendanceView({
   const [searchQuery, setSearchQuery] = useState("");
   const [arrivals, setArrivals] = useState<StudentArrivalItem[]>(initialArrivals);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  useAutoTour(TEACHER_ATTENDANCE_TOUR_ID, teacherAttendanceTourSteps);
 
   // Filter arrivals by selected class, status, and search query
   const filteredArrivals = useMemo(() => {
@@ -142,20 +145,20 @@ export default function TeacherAttendanceView({
           title="Attendance and arrivals"
           description="Students in your classes who boarded a bus today."
           actions={
-            <Button variant="secondary" onClick={handleRefresh} loading={isRefreshing}>
+            <Button data-tour="teacher-attendance-refresh" variant="secondary" onClick={handleRefresh} loading={isRefreshing}>
               {!isRefreshing && <RefreshCw aria-hidden className="w-4 h-4" />}
               Refresh
             </Button>
           }
         />
 
-        <div className="grid grid-cols-3 gap-3">
+        <div data-tour="teacher-attendance-stats" className="grid grid-cols-3 gap-3">
           <Stat label="Students" value={stats.total} />
           <Stat label="Boarded" value={stats.present} />
           <Stat label="Not boarded" value={stats.absent} />
         </div>
 
-        <Card className="space-y-3">
+        <Card data-tour="teacher-attendance-filters" className="space-y-3">
           {initialClasses.length > 0 && (
             <Segmented
               label="Class"
@@ -180,6 +183,7 @@ export default function TeacherAttendanceView({
               <Search aria-hidden className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="attendance-search"
+                data-tour="teacher-attendance-search"
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -193,7 +197,7 @@ export default function TeacherAttendanceView({
           </div>
         </Card>
 
-        <Card className="p-0 sm:p-0 overflow-hidden" aria-busy={isRefreshing}>
+        <Card data-tour="teacher-attendance-list" className="p-0 sm:p-0 overflow-hidden" aria-busy={isRefreshing}>
           {filteredArrivals.length === 0 ? (
             <EmptyState icon={<Users className="w-6 h-6" />} title="No matching students">
               Change the filters, or refresh after the morning buses arrive.

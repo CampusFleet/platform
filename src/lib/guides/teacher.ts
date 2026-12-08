@@ -1,5 +1,12 @@
 import { HELP_HREF } from "./help-href";
 import type { Guide } from "./types";
+import {
+  TEACHER_ATTENDANCE_TOUR_ID,
+  TEACHER_COMMUTE_TOUR_ID,
+  TEACHER_GATE_PASSES_TOUR_ID,
+  TEACHER_HUB_TOUR_ID,
+  TEACHER_TIMETABLE_TOUR_ID,
+} from "@/lib/tours/teacher";
 
 /**
  * Teacher "How it works" (docs/GUIDE_BRIEF.md). Words match TeacherHubDashboard, TeacherAttendanceView,
@@ -39,12 +46,26 @@ export const teacherGuide: Guide = {
   ],
   tasks: [
     {
+      id: "desk",
+      title: "Find your way around Teacher desk",
+      summary: "Today's numbers and the screens you use most.",
+      tryHref: "/teacher",
+      tryLabel: "Open Teacher desk",
+      tourId: TEACHER_HUB_TOUR_ID,
+      steps: [
+        "Open Teacher desk. The numbers at the top are for today.",
+        "“Gate passes” shows how many leave-early requests are waiting for you.",
+        "Under “What do you need?”, tap a card to open that screen.",
+        "“Your classes” lists the classes linked to your profile.",
+      ],
+    },
+    {
       id: "attendance",
       title: "See who boarded today",
       summary: "Bus arrivals for students in your classes.",
       tryHref: "/teacher/attendance",
       tryLabel: "Open attendance",
-      practiceId: "teacher-attendance",
+      tourId: TEACHER_ATTENDANCE_TOUR_ID,
       steps: [
         "On Teacher desk, tap “Attendance and arrivals”.",
         "Pick a class, or keep “All classes”.",
@@ -59,7 +80,7 @@ export const teacherGuide: Guide = {
       summary: "Approve or decline a gate pass.",
       tryHref: "/teacher/gate-passes",
       tryLabel: "Open gate passes",
-      practiceId: "teacher-gate-pass",
+      tourId: TEACHER_GATE_PASSES_TOUR_ID,
       steps: [
         "On Teacher desk, tap “Gate passes”. New requests are under “Waiting”.",
         "Read the bus they want and their reason.",
@@ -74,7 +95,7 @@ export const teacherGuide: Guide = {
       summary: "The bus to campus and the bus home for each weekday.",
       tryHref: "/teacher/schedule",
       tryLabel: "Open timetable",
-      practiceId: "teacher-timetable",
+      tourId: TEACHER_TIMETABLE_TOUR_ID,
       steps: [
         "On Teacher desk, tap “Class timetable” and pick your class.",
         "Use a quick preset, or set each day by hand.",
@@ -89,7 +110,6 @@ export const teacherGuide: Guide = {
       summary: "Route, stop, shifts and days you ride.",
       tryHref: "/teacher/settings",
       tryLabel: "Open Settings",
-      practiceId: "teacher-my-bus",
       steps: [
         "Open Settings and find “My bus”.",
         "Choose your route, then your pickup stop.",
@@ -104,6 +124,7 @@ export const teacherGuide: Guide = {
       summary: "Your bus, times, stop and seat.",
       tryHref: "/teacher/commute",
       tryLabel: "Open My commute",
+      tourId: TEACHER_COMMUTE_TOUR_ID,
       steps: [
         "On Teacher desk, tap “My commute”.",
         "The big number is your bus. “Departs” and “At your stop” are today's times.",

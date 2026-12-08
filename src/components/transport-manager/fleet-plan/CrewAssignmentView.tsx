@@ -5,6 +5,8 @@ import { BusFront, IdCard, Phone, UserRound } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Select, Sheet } from "@/components/ui";
 import type { FleetPlan, PlanBus } from "@/lib/manager/fleet-plan";
 import { NotReady, Notice, PageHead, Stat, Toolbar, useFleetPlan } from "./shared";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_CREW_TOUR_ID, tmCrewTourSteps } from "@/lib/tours/transport-manager";
 
 /**
  * Staff → bus. Each bus's regular driver and conductor. A person is the regular crew of one bus:
@@ -21,6 +23,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
   const [driverId, setDriverId] = useState("");
   const [conductorId, setConductorId] = useState("");
   const [applyToday, setApplyToday] = useState(true);
+  useAutoTour(TM_CREW_TOUR_ID, tmCrewTourSteps, !editing);
 
   const person = (id: string | null) => plan.staff.find((s) => s.id === id) || null;
   const busOf = (staffId: string, except?: number) =>
@@ -73,7 +76,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
 
   return (
     <div className="max-w-5xl mx-auto py-2 space-y-4">
-      <PageHead title="Bus crew" subtitle="The regular driver and conductor of each bus. Every run of the bus uses them.">
+      <PageHead tour="tm-crew-stats" title="Bus crew" subtitle="The regular driver and conductor of each bus. Every run of the bus uses them.">
         <Stat label="Buses in service" value={inService.length} />
         <Stat label="Fully crewed" value={inService.length - missing.length} />
         <Stat label="Missing crew" value={missing.length} />
@@ -83,6 +86,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
       {!plan.ready && <NotReady />}
 
       <Toolbar<Filter>
+        tour="tm-crew-filters"
         query={query}
         onQuery={setQuery}
         placeholder="Search bus, driver, conductor or route"
@@ -105,6 +109,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
             return (
               <li key={b.id}>
                 <button
+                  data-tour="tm-crew-bus"
                   type="button"
                   onClick={() => open(b)}
                   className="w-full text-left p-4 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

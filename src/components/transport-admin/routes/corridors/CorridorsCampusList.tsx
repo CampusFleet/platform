@@ -45,6 +45,7 @@ export function CorridorsCampusList({
                 <button
                   type="button"
                   aria-pressed={isSelected}
+                  data-tour="transport-admin-campus-card"
                   onClick={() => {
                     setSelectedCampusId(c.id);
                   }}

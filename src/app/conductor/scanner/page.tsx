@@ -5,6 +5,8 @@ import { useConductorContext } from "@/components/conductor/ConductorContext";
 import { QRPassScanner } from "@/components/scanner/QRPassScanner";
 import { BellRing, QrCode, VolumeX } from "lucide-react";
 import { Badge, Button, EmptyState } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { CONDUCTOR_SCANNER_TOUR_ID, conductorScannerTourSteps } from "@/lib/tours/conductor";
 
 export default function ScannerPage() {
   const {
@@ -15,6 +17,7 @@ export default function ScannerPage() {
   } = useConductorContext();
 
   const [isAlertSubmitting, setIsAlertSubmitting] = useState(false);
+  useAutoTour(CONDUCTOR_SCANNER_TOUR_ID, conductorScannerTourSteps, Boolean(activeTrip));
 
   if (!activeTrip) {
     return (
@@ -43,6 +46,7 @@ export default function ScannerPage() {
           <Button
             variant="secondary"
             className="shrink-0"
+            data-tour="conductor-scan-alarm"
             loading={isAlertSubmitting}
             onClick={async () => {
               setIsAlertSubmitting(true);
@@ -61,6 +65,7 @@ export default function ScannerPage() {
           <Button
             variant="danger"
             className="shrink-0"
+            data-tour="conductor-scan-alarm"
             loading={isAlertSubmitting}
             title="Rings the phones of students who are not on the bus"
             onClick={async () => {

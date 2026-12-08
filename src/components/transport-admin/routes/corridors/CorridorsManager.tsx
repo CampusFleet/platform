@@ -5,6 +5,8 @@ import { ArrowRight, LayoutGrid, Map as MapIcon, Truck, Eye } from 'lucide-react
 import { Badge, Button, Card, EmptyState, PageHeader, cn, useConfirm, useToast } from '@/components/ui';
 import { AllocateBusModal } from './AllocateBusModal';
 import { CorridorsCampusList } from './CorridorsCampusList';
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_CREATE_CORRIDOR_TOUR_ID, TA_ROUTES_TOUR_ID, taCreateCorridorTourSteps, taRoutesTourSteps } from "@/lib/tours/transport-admin";
 import TransitStudioMap from "@/components/maps/TransitStudioMap";
 import Link from "next/link";
 import React, { useEffect, useState, useMemo } from "react";
@@ -126,6 +128,9 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     const primary = campuses.find(c => c.isPrimary);
     return primary || campuses[0] || null;
   }, [campuses, selectedCampusId]);
+  // One tour per screen: the corridor list (view) and the builder (create).
+  useAutoTour(TA_ROUTES_TOUR_ID, taRoutesTourSteps, mode === "view" && Boolean(selectedCampus));
+  useAutoTour(TA_CREATE_CORRIDOR_TOUR_ID, taCreateCorridorTourSteps, mode === "create");
 
   // Handler for Deploy Corridor from Fullscreen Transit Studio
   const handleSaveCorridorFromStudio = async (data: {
@@ -924,6 +929,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
 {mode !== "create" && (
               <Link
                 href="/transport-admin/routes/corridors/create"
+                data-tour="transport-admin-create-route"
                 className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 <Plus aria-hidden className="w-4 h-4" />
@@ -968,7 +974,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
           builderMetrics={builderMetrics}
         />
       ) : selectedCampus ? (
-        <section aria-labelledby="studio-title" className="space-y-3">
+        <section aria-labelledby="studio-title" className="space-y-3" data-tour="transport-admin-corridor-map">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 id="studio-title" className="text-base font-semibold text-foreground">
               Corridor map: {selectedCampus.name}

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { CreditCard, Printer, ShieldCheck } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { STUDENT_PAYMENTS_TOUR_ID, studentPaymentsTourSteps } from "@/lib/tours/student";
 
 /** Server-built view model from src/app/portal/payments/page.tsx. null means "not set". */
 export interface PaymentsData {
@@ -34,6 +36,7 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
   const [verifying, setVerifying] = useState(false);
   const [paying, setPaying] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  useAutoTour(STUDENT_PAYMENTS_TOUR_ID, studentPaymentsTourSteps, !verifying);
 
   // Return from Razorpay hosted checkout
   useEffect(() => {
@@ -100,14 +103,14 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
 
   return (
     <div className="w-full max-w-screen-sm mx-auto space-y-4">
-      <PageHeader title="Pass and payments" description="Semester bus pass, fees and receipts" actions={statusBadge} />
+      <PageHeader title="Pass and payments" description="Semester bus pass, fees and receipts" actions={<span data-tour="student-pay-status">{statusBadge}</span>} />
 
       {verifying && (
         <Alert tone="info" title="Confirming your payment…">Keep this page open. It takes a few seconds.</Alert>
       )}
       {notice && <Alert tone={notice.ok ? "success" : "danger"}>{notice.text}</Alert>}
 
-      <Card>
+      <Card data-tour="student-pay-pass">
         <CardHeader icon={<ShieldCheck className="w-5 h-5" />} title="Semester pass" subtitle={data.fullName || undefined} />
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted-foreground">Valid until</dt>
@@ -126,7 +129,7 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
         )}
       </Card>
 
-      <Card>
+      <Card data-tour="student-pay-fees">
         <CardHeader icon={<CreditCard className="w-5 h-5" />} title="Fees" />
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">
           <dt className="text-muted-foreground">Semester fee</dt>
@@ -140,7 +143,7 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
           <Alert tone="warning" className="mt-3">Your fee is not set yet. Contact the transport office.</Alert>
         )}
         {data.due != null && data.due > 0 && (
-          <Button block size="lg" className="mt-4" onClick={pay} loading={paying} disabled={!data.studentId || verifying}>
+          <Button data-tour="student-pay-button" block size="lg" className="mt-4" onClick={pay} loading={paying} disabled={!data.studentId || verifying}>
             Pay {formatCurrency(data.due)}
           </Button>
         )}
@@ -154,7 +157,7 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
         )}
       </Card>
 
-      <Card>
+      <Card data-tour="student-pay-history">
         <CardHeader title="Payment history" />
         {data.history.length === 0 ? (
           <EmptyState title="No payments yet">Payments you make show here with their receipt number.</EmptyState>

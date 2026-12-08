@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import type { BusDirectoryItem } from "@/lib/manager/bus-monitor";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Stat } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_BUSES_TOUR_ID, tmBusesTourSteps } from "@/lib/tours/transport-manager";
 import MdvrRecordersPanel from "./MdvrRecordersPanel";
 import { CHANNEL_STATE_META, ChannelDot } from "./bus-monitor/channel-health";
 
@@ -80,6 +82,8 @@ export default function BusFleetDirectoryView({
     });
   }, [buses, filter, query]);
 
+  useAutoTour(TM_BUSES_TOUR_ID, tmBusesTourSteps);
+
   return (
     <div className="space-y-4 max-w-6xl mx-auto">
       <PageHeader
@@ -104,7 +108,7 @@ export default function BusFleetDirectoryView({
           Apply <code className="font-mono">20261130_mdvr_device_config.sql</code>. Live GPS, trips, alerts and Face ID captures already load normally.
         </Alert>
       )}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div data-tour="tm-buses-stats" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Stat label="Buses" value={stats.total} />
         <Stat label="GPS live" value={stats.gpsLive} hint="Position in the last 3 min" />
         <Stat label="Recorder linked" value={stats.mdvrReady} hint="Set up or active" />
@@ -117,7 +121,7 @@ export default function BusFleetDirectoryView({
 
       {migrationReady && <MdvrRecordersPanel buses={buses.map((b) => ({ id: b.id, busNumber: b.busNumber }))} onLinked={refresh} />}
 
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div data-tour="tm-buses-filters" className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <Segmented
           label="Filter buses"
           value={filter}
@@ -175,6 +179,7 @@ export default function BusFleetDirectoryView({
             return (
               <Link
                 key={bus.id}
+                data-tour="tm-buses-card"
                 href={`/transport-manager/buses/${bus.id}`}
                 className="group block rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 p-4 space-y-3 transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

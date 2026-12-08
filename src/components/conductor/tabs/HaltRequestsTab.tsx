@@ -7,6 +7,8 @@ import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui";
 import { linkButton } from "../crewStyles";
 import { calculateDistanceKm } from "@/lib/utils";
 import { getSafePhotoUrl } from "@/lib/image-utils";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { CONDUCTOR_WAIT_REQUESTS_TOUR_ID, conductorWaitRequestsTourSteps } from "@/lib/tours/conductor";
 
 /**
  * "Wait for me" requests from riders on the conductor's current run. Data comes with the duty poll
@@ -44,6 +46,7 @@ export default function HaltRequestsTab() {
   const [now, setNow] = useState(Date.now());
   const pendingCount = requests.filter((r) => r.status === "PENDING").length;
   const prevPending = useRef(pendingCount);
+  useAutoTour(CONDUCTOR_WAIT_REQUESTS_TOUR_ID, conductorWaitRequestsTourSteps, Boolean(activeTrip));
 
   useEffect(() => {
     if (pendingCount > prevPending.current) chime();
@@ -89,16 +92,16 @@ export default function HaltRequestsTab() {
       <PageHeader
         title="Wait requests"
         description="Students who asked the bus to wait for them"
-        actions={pendingCount > 0 ? <Badge tone="amber" dot>{pendingCount} waiting</Badge> : <Badge tone="green">None waiting</Badge>}
+        actions={<span data-tour="conductor-halt-count">{pendingCount > 0 ? <Badge tone="amber" dot>{pendingCount} waiting</Badge> : <Badge tone="green">None waiting</Badge>}</span>}
       />
       {requests.length === 0 ? (
-        <Card>
+        <Card data-tour="conductor-halt-list">
           <EmptyState icon={<Hand className="w-6 h-6" />} title="No requests on this run">
             You will hear a chime when a student asks the bus to wait.
           </EmptyState>
         </Card>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2" data-tour="conductor-halt-list">
           {requests.map((r) => {
             const phone = duty?.manifest.find((p) => p.studentId === r.studentId)?.phone || null;
             const km = bus && Number.isFinite(r.latitude) ? calculateDistanceKm(bus.latitude, bus.longitude, r.latitude, r.longitude) : null;
@@ -136,16 +139,16 @@ export default function HaltRequestsTab() {
                 <div className="flex flex-wrap gap-2">
                   {r.status === "PENDING" && (
                     <>
-                      <Button variant="success" className="flex-1" loading={busy === r.studentId} onClick={() => act(r.studentId, "APPROVED")}>
+                      <Button variant="success" className="flex-1" loading={busy === r.studentId} data-tour="conductor-halt-wait" onClick={() => act(r.studentId, "APPROVED")}>
                         <Check aria-hidden className="w-4 h-4" /> Wait
                       </Button>
-                      <Button variant="secondary" className="flex-1" disabled={busy === r.studentId} onClick={() => act(r.studentId, "REJECTED")}>
+                      <Button variant="secondary" className="flex-1" disabled={busy === r.studentId} data-tour="conductor-halt-reject" onClick={() => act(r.studentId, "REJECTED")}>
                         <X aria-hidden className="w-4 h-4" /> Can&apos;t wait
                       </Button>
                     </>
                   )}
                   {r.status === "APPROVED" && (
-                    <Button variant="secondary" className="flex-1" loading={busy === r.studentId} onClick={() => act(r.studentId, "COMPLETED")}>
+                    <Button variant="secondary" className="flex-1" loading={busy === r.studentId} data-tour="conductor-halt-done" onClick={() => act(r.studentId, "COMPLETED")}>
                       Done
                     </Button>
                   )}

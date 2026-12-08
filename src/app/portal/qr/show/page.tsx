@@ -8,6 +8,8 @@ import { ArrowLeft, RefreshCw, UserRound } from "lucide-react";
 import { Alert, Badge, Card, Skeleton } from "@/components/ui";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { STUDENT_PASS_TOUR_ID, studentPassTourSteps } from "@/lib/tours/student";
 
 type SignedPass = { type: "DYNAMIC_PASS"; studentId: string; window: number; sig: string; refreshInMs: number };
 
@@ -85,6 +87,7 @@ export default function ShowQRPage() {
     [pass]
   );
   const secondsRemaining = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  useAutoTour(STUDENT_PASS_TOUR_ID, studentPassTourSteps, locks.dynamicQr && Boolean(pass));
 
   if (!locks.dynamicQr) {
     return (
@@ -123,7 +126,7 @@ export default function ShowQRPage() {
           )}
         </div>
 
-        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-subtle border-2 border-success flex items-center justify-center">
+        <div data-tour="student-pass-photo" className="w-20 h-20 rounded-2xl overflow-hidden bg-subtle border-2 border-success flex items-center justify-center">
           {safePhotoUrl && !photoError ? (
             <img src={safePhotoUrl} alt={studentName ? `Photo of ${studentName}` : "Your photo"} className="w-full h-full object-cover" onError={() => setPhotoError(true)} />
           ) : studentName ? (
@@ -136,7 +139,7 @@ export default function ShowQRPage() {
         </div>
 
         {/* QR stays on white in dark mode so scanners can read it. */}
-        <div className="p-4 bg-white rounded-2xl border border-border w-full max-w-[260px] aspect-square flex items-center justify-center" aria-live="polite">
+        <div data-tour="student-pass-qr" className="p-4 bg-white rounded-2xl border border-border w-full max-w-[260px] aspect-square flex items-center justify-center" aria-live="polite">
           {pass ? (
             <QRCodeSVG value={qrValue} size={220} level="M" includeMargin={false} style={{ width: "100%", height: "100%" }} role="img" aria-label="Your boarding QR code" />
           ) : passError ? (
@@ -149,7 +152,7 @@ export default function ShowQRPage() {
         </div>
 
         {pass && (
-          <div className="w-full space-y-1.5">
+          <div data-tour="student-pass-timer" className="w-full space-y-1.5">
             <p className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
               <RefreshCw aria-hidden className="w-4 h-4 text-primary" />
               <span>
@@ -162,7 +165,7 @@ export default function ShowQRPage() {
           </div>
         )}
 
-        <div className="space-y-0.5 min-w-0 w-full">
+        <div data-tour="student-pass-name" className="space-y-0.5 min-w-0 w-full">
           <p className="text-xl font-bold text-foreground truncate">{studentName || "Name not set"}</p>
           <p className="text-sm text-muted-foreground truncate">Student ID: {studentIdCode}</p>
         </div>

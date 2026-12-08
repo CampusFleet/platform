@@ -6,6 +6,8 @@ import { ArrowLeft, Check, GraduationCap, X } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, IconButton, PageHeader } from "@/components/ui";
 import { TeacherScheduleDayCard } from "./TeacherScheduleDayCard";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TEACHER_TIMETABLE_TOUR_ID, teacherTimetableTourSteps } from "@/lib/tours/teacher";
 
 export interface TeacherClassItem {
   id: string;
@@ -130,6 +132,7 @@ export default function TeacherScheduleShiftView({
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  useAutoTour(TEACHER_TIMETABLE_TOUR_ID, teacherTimetableTourSteps, initialClasses.length > 0);
 
   // Class currently selected
   const activeClass = useMemo(
@@ -426,7 +429,7 @@ export default function TeacherScheduleShiftView({
                   </label>
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div data-tour="teacher-schedule-classes" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {initialClasses.map((cls) => {
                   const isSelected = cls.id === selectedClassId;
                   return (
@@ -474,7 +477,7 @@ export default function TeacherScheduleShiftView({
               </div>
             </section>
 
-            <Card>
+            <Card data-tour="teacher-schedule-presets">
               <CardHeader
                 title="Quick presets"
                 subtitle={`Applies to ${applyToAllClasses ? `all ${initialClasses.length} classes` : activeClass?.name || "this class"}. Save afterwards.`}
@@ -525,7 +528,7 @@ export default function TeacherScheduleShiftView({
               <p className="text-sm text-muted-foreground">
                 Saving updates student passes and the crew&apos;s passenger lists.
               </p>
-              <Button size="lg" className="w-full sm:w-auto" loading={isSaving} onClick={handleSaveSchedule}>
+              <Button data-tour="teacher-schedule-save" size="lg" className="w-full sm:w-auto" loading={isSaving} onClick={handleSaveSchedule}>
                 {!isSaving && <Check aria-hidden className="w-4 h-4" />}
                 <span className="truncate">
                   {isSaving

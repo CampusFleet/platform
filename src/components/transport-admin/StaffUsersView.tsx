@@ -7,6 +7,8 @@ import { authService } from "@/lib/auth-service";
 import { UserAccount, UserRole, Campus } from "@/lib/types";
 import { BookOpen, Briefcase, BusFront, GraduationCap, Plus, Search, Shield, ShieldCheck, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Sheet, Stat, useToast } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_USERS_TOUR_ID, taUsersTourSteps } from "@/lib/tours/transport-admin";
 
 export interface StaffStaffProps {
   initialUsers?: UserAccount[];
@@ -49,6 +51,7 @@ export default function StaffUsersView({
 }: StaffStaffProps = {}) {
   const router = useRouter();
   const toast = useToast();
+  useAutoTour(TA_USERS_TOUR_ID, taUsersTourSteps());
   const [users, setUsers] = useState<UserAccount[]>(initialUsers || []);
   const [currentUser, setCurrentUser] = useState(initialUser || store.getCurrentUser());
   const [searchQuery, setSearchQuery] = useState("");
@@ -245,14 +248,14 @@ export default function StaffUsersView({
         title="Users and roles"
         description="Everyone who can sign in, and what they can access."
         actions={
-          <Button onClick={() => setIsAddUserOpen(true)}>
+          <Button onClick={() => setIsAddUserOpen(true)} data-tour="transport-admin-add-user">
             <Plus aria-hidden className="w-4 h-4" />
             Add user
           </Button>
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" data-tour="transport-admin-user-stats">
         <Stat label="Administrators" value={adminCount} />
         <Stat label="Transport managers" value={transportManagerCount} />
         <Stat label="Transport admins" value={transportAdminCount} />
@@ -262,7 +265,7 @@ export default function StaffUsersView({
         <Stat label="Students" value={studentCount} />
       </div>
 
-      <Card className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
+      <Card className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]" data-tour="transport-admin-user-filters">
         <Field label="Search users">
           <div className="relative">
             <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
@@ -318,6 +321,7 @@ export default function StaffUsersView({
                     </div>
                     <Field label={`Change role for ${user.fullName}`}>
                       <Select
+                        data-tour="transport-admin-change-role"
                         disabled={updatingUserId === user.id}
                         value={user.role}
                         onChange={e => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
@@ -363,6 +367,7 @@ export default function StaffUsersView({
                         <td className="p-3 text-right">
                           <Select
                             aria-label={`Change role for ${user.fullName}`}
+                            data-tour="transport-admin-change-role-wide"
                             disabled={updatingUserId === user.id}
                             value={user.role}
                             onChange={e => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}

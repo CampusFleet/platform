@@ -50,3 +50,33 @@ describe.each(Object.values(GUIDES))("guide $role", (guide) => {
     expect(text).not.toMatch(/trip[ _-]?(id|code)/i);
   });
 });
+import { readdirSync, readFileSync, statSync } from "node:fs";
+
+/** Every data-tour value used anywhere in src (string literals only). */
+function allAnchors(): Set<string> {
+  const found = new Set<string>();
+  const walk = (dir: string) => {
+    for (const f of readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.(tsx|ts)$/.test(f)) Array.from(readFileSync(p, "utf8").matchAll(/(?:data-tour|tour)=["{`]+([a-z0-9-]+)["}`]/g)).forEach((m) => found.add(m[1]));
+    }
+  };
+  walk(path.join(process.cwd(), "src"));
+  return found;
+}
+
+describe("coach-mark tours", () => {
+  const tourDir = path.join(process.cwd(), "src/lib/tours");
+  const anchors = allAnchors();
+  const files = readdirSync(tourDir).filter((f) => f.endsWith(".ts"));
+  it.each(files)("%s: every step anchor exists on a real element", (f) => {
+    const src = readFileSync(path.join(tourDir, f), "utf8");
+    const used = Array.from(src.matchAll(/anchor:\s*"([a-z0-9-]+)"/g)).map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(0);
+    for (const a of used) expect(anchors.has(a), `missing data-tour="${a}"`).toBe(true);
+  });
+  it("guide tasks with a tour point at a real page", () => {
+    for (const g of Object.values(GUIDES)) for (const t of g.tasks) if (t.tourId) expect(t.tryHref, `${g.role}/${t.id} needs tryHref`).toBeTruthy();
+  });
+});

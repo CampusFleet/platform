@@ -20,6 +20,7 @@ export function QRBoardingQueue({
   return (
     <section
       aria-labelledby="qr-queue-title"
+      data-tour="conductor-scan-queue"
       className={cn(
         "space-y-2",
         fullScreenMode

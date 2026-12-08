@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Card, EmptyState, cn } from "@/components/ui";
 import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_HOME_TOUR_ID, studentHomeTourSteps } from "@/lib/tours/student";
+import { TEACHER_COMMUTE_TOUR_ID, teacherCommuteTourSteps } from "@/lib/tours/teacher";
 
 /**
  * Student "My Commute" home. Data is the student's own ride (lib/students/ride.ts) rendered by the
@@ -52,7 +53,7 @@ export default function CommuteHome({
   const [live, setLive] = useState(initialLive);
   const [refreshing, setRefreshing] = useState(false);
   const { locks } = useAttendancePolicy();
-  useAutoTour(STUDENT_HOME_TOUR_ID, studentHomeTourSteps(locks), ride.hasRide);
+  useAutoTour(teacher ? TEACHER_COMMUTE_TOUR_ID : STUDENT_HOME_TOUR_ID, teacher ? teacherCommuteTourSteps : studentHomeTourSteps(locks), ride.hasRide);
 
   const refreshLive = useCallback(async () => {
     try {
@@ -178,7 +179,7 @@ export default function CommuteHome({
             <dd className="text-base font-semibold text-foreground truncate">{myStop?.name || "Not set"}</dd>
             {ride.myStopLandmark && <dd className="text-xs text-muted-foreground truncate">Near {ride.myStopLandmark}</dd>}
           </div>
-          <div className="col-span-2 min-w-0 flex items-center justify-between gap-3 px-1">
+          <div data-tour="student-seat" className="col-span-2 min-w-0 flex items-center justify-between gap-3 px-1">
             <dt className="text-xs font-medium text-muted-foreground">Seat</dt>
             <dd className="text-sm font-semibold text-foreground truncate">{seatText}</dd>
           </div>
@@ -202,9 +203,10 @@ export default function CommuteHome({
       </Card>
 
       <nav aria-label="More for today" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {!teacher && <RowLink data-tour="student-live-map" href="/portal/radar" icon={<Navigation className="w-5 h-5 text-primary" />} title="Live bus map" />}
+        {!teacher && <RowLink tour="student-live-map" href="/portal/radar" icon={<Navigation className="w-5 h-5 text-primary" />} title="Live bus map" />}
         {ride.conductor?.phone ? (
           <RowLink
+            tour="student-call-conductor"
             href={`tel:${ride.conductor.phone}`}
             external
             icon={<Phone className="w-5 h-5 text-success" />}
@@ -235,7 +237,7 @@ export default function CommuteHome({
   );
 }
 
-function RowLink({ href, icon, title, sub, external, className }: { href: string; icon: React.ReactNode; title: string; sub?: string; external?: boolean; className?: string }) {
+function RowLink({ href, icon, title, sub, external, className, tour }: { href: string; icon: React.ReactNode; title: string; sub?: string; external?: boolean; className?: string; tour?: string }) {
   const cls = cn(
     "flex items-center justify-between gap-3 min-h-[56px] px-4 py-3 rounded-2xl bg-card border border-border shadow-sm hover:bg-subtle min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     className
@@ -253,11 +255,11 @@ function RowLink({ href, icon, title, sub, external, className }: { href: string
     </>
   );
   return external ? (
-    <a href={href} className={cls}>
+    <a href={href} className={cls} data-tour={tour}>
       {body}
     </a>
   ) : (
-    <Link href={href} className={cls}>
+    <Link href={href} className={cls} data-tour={tour}>
       {body}
     </Link>
   );

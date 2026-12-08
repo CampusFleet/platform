@@ -10,13 +10,16 @@ import { cn } from "@/components/ui";
 export function TodayRuns({
   trips,
   currentId,
+  tour,
 }: {
   trips: { id: string; status: string; shift?: { name?: string | null; startTime?: string | null } | null }[];
   currentId: string | null | undefined;
+  /** data-tour anchor for coach-mark tours. */
+  tour?: string;
 }) {
   if (trips.length < 2) return null;
   return (
-    <ol className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs" aria-label="Today's runs">
+    <ol className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs" aria-label="Today's runs" data-tour={tour}>
       {trips.map((t) => {
         const now = t.id === currentId;
         const done = t.status === "COMPLETED";

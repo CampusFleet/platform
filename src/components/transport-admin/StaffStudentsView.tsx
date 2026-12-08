@@ -7,6 +7,8 @@ import { Student } from "@/lib/types";
 import { AlertTriangle, BookOpen, Camera, Lock, Pencil, Radio, Search, Upload, User, Users } from "lucide-react";
 import type { Stop, Route, Guardian } from "@/lib/types";
 import { getSafePhotoUrl } from "@/lib/image-utils";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_STUDENTS_TOUR_ID, taStudentsTourSteps } from "@/lib/tours/transport-admin";
 import {
   Alert,
   Badge,
@@ -45,6 +47,7 @@ export default function StaffStudentsView({
   const [classesList, setClassesList] = useState<any[]>(() => initialClasses.length > 0 ? initialClasses : []);
   const [searchQuery, setSearchQuery] = useState("");
   const toast = useToast();
+  useAutoTour(TA_STUDENTS_TOUR_ID, taStudentsTourSteps());
 
   // Class reassignment sheet
   const [reassignModalOpen, setReassignModalOpen] = useState(false);
@@ -255,6 +258,7 @@ export default function StaffStudentsView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Name, email, student ID or class"
+              data-tour="transport-admin-student-search"
               autoComplete="off"
               className="pl-9"
             />
@@ -273,7 +277,7 @@ export default function StaffStudentsView({
               {filteredStudents.map((s) => {
                 const stop = stops.find((st) => st.id === s.primaryStopId);
                 return (
-                  <li key={s.id} className="p-4 space-y-3 min-w-0">
+                  <li key={s.id} className="p-4 space-y-3 min-w-0" data-tour="transport-admin-student-row">
                     <div className="flex items-start gap-3 min-w-0">
                       <PhotoTile student={s} onUpload={() => handleOpenPhotoModal(s)} />
                       <div className="min-w-0 flex-1 space-y-0.5">
@@ -293,6 +297,7 @@ export default function StaffStudentsView({
                     </dl>
                     <RowActions
                       student={s}
+                      tour="transport-admin-student-suspend"
                       onClass={() => handleOpenReassignModal(s)}
                       onPhoto={() => handleOpenPhotoModal(s)}
                       onToggle={() => handleToggleSuspension(s)}
@@ -319,7 +324,7 @@ export default function StaffStudentsView({
                   {filteredStudents.map((s) => {
                     const stop = stops.find((st) => st.id === s.primaryStopId);
                     return (
-                      <tr key={s.id} className="hover:bg-subtle/50 align-top">
+                      <tr key={s.id} className="hover:bg-subtle/50 align-top" data-tour="transport-admin-student-row-wide">
                         <td className="p-3"><PhotoTile student={s} onUpload={() => handleOpenPhotoModal(s)} /></td>
                         <td className="p-3">
                           <div className="font-semibold text-foreground">{s.fullName}</div>
@@ -355,6 +360,7 @@ export default function StaffStudentsView({
                           <RowActions
                             student={s}
                             dense
+                            tour="transport-admin-student-suspend-wide"
                             onClass={() => handleOpenReassignModal(s)}
                             onPhoto={() => handleOpenPhotoModal(s)}
                             onToggle={() => handleToggleSuspension(s)}
@@ -543,12 +549,15 @@ function EmergencyText({ student }: { student: Student }) {
 function RowActions({
   student,
   dense,
+  tour,
   onClass,
   onPhoto,
   onToggle,
 }: {
   student: Student;
   dense?: boolean;
+  /** data-tour on the Suspend/Restore button (coach-mark anchor). */
+  tour?: string;
   onClass: () => void;
   onPhoto: () => void;
   onToggle: () => void;
@@ -574,7 +583,7 @@ function RowActions({
         <Camera aria-hidden className="w-4 h-4" />
         {hasValidPhoto ? "Photo" : "Upload photo"}
       </Button>
-      <Button size={size} variant="secondary" className={student.transportAccessSuspended ? "text-success" : "text-danger"} onClick={onToggle}>
+      <Button size={size} variant="secondary" className={student.transportAccessSuspended ? "text-success" : "text-danger"} onClick={onToggle} data-tour={tour}>
         {student.transportAccessSuspended ? "Restore" : "Suspend"}
       </Button>
     </div>

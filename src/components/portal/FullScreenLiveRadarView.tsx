@@ -10,6 +10,8 @@ import type { PublicRide, RideLive } from "@/lib/students/ride";
 import { Alert, Badge, Button, EmptyState, IconButton, Skeleton, cn } from "@/components/ui";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { MapBoundary } from "@/components/maps/MapBoundary";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { STUDENT_RADAR_TOUR_ID, studentRadarTourSteps } from "@/lib/tours/student";
 
 const CommuterCorridorMap = dynamic(() => import("@/components/maps/CommuterCorridorMap"), {
   ssr: false,
@@ -49,6 +51,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
   const [live, setLive] = useState<RideLive | null>(null);
   const [haltBusy, setHaltBusy] = useState(false);
   const [haltError, setHaltError] = useState<string | null>(null);
+  useAutoTour(STUDENT_RADAR_TOUR_ID, studentRadarTourSteps, ride.hasRide && live !== null);
 
   // One status call, paused while the tab is hidden.
   useEffect(() => {
@@ -180,7 +183,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
 
   return (
     <div className="h-[100dvh] flex flex-col bg-background overflow-hidden">
-      <TopBar title={ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"} badge={statusBadge(live)} />
+      <TopBar title={ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"} badge={<span data-tour="student-radar-status" className="shrink-0">{statusBadge(live)}</span>} />
 
       <div className="relative flex-1 min-h-[220px]">
         <MapBoundary where="radar">
@@ -198,7 +201,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
             hideInlineControls
           />
         </MapBoundary>
-        <div className="absolute right-3 bottom-6 flex flex-col gap-2 z-[500]">
+        <div data-tour="student-radar-map-buttons" className="absolute right-3 bottom-6 flex flex-col gap-2 z-[500]">
           <MapButton label="Show bus" onClick={() => mapRef.current?.recenterOnBus()} disabled={!busLive} icon={<BusIcon className="w-5 h-5" />} />
           <MapButton label="Show my stop" onClick={() => mapRef.current?.recenterOnStop(mapMyStop)} disabled={!mapMyStop} icon={<MapPin className="w-5 h-5" />} />
           <MapButton label="Show me" onClick={() => mapRef.current?.recenterOnGps()} icon={<LocateFixed className="w-5 h-5" />} />
@@ -212,7 +215,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
       >
         <div className="w-10 h-1 rounded-full bg-border mx-auto mt-2" aria-hidden />
         <div className="px-4 pt-3 space-y-3">
-          <div className="flex items-start justify-between gap-3">
+          <div data-tour="student-radar-summary" className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-base font-semibold text-foreground truncate">
                 {ride.shiftName || "Today's ride"}
@@ -243,7 +246,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
           {(canAskToWait || ride.conductor?.phone) && (
             <div className="flex flex-wrap gap-2">
               {canAskToWait && (
-                <Button variant="secondary" onClick={askToWait} loading={haltBusy}>
+                <Button data-tour="student-radar-wait" variant="secondary" onClick={askToWait} loading={haltBusy}>
                   <Hand aria-hidden className="w-4 h-4" /> Ask bus to wait
                 </Button>
               )}
@@ -261,7 +264,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
           {live?.halt?.status === "REJECTED" && <Alert tone="warning">The crew could not wait this time.</Alert>}
           {haltError && <Alert tone="danger">{haltError}</Alert>}
 
-          <div className="rounded-xl border border-border p-2">
+          <div data-tour="student-radar-stops" className="rounded-xl border border-border p-2">
             <h2 className="sr-only">Stops</h2>
             <ol>
               {stops.map((s, i) => {

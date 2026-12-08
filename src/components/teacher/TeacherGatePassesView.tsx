@@ -7,6 +7,8 @@ import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select } from "@/components/ui";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import type { GatePassItem } from "@/lib/teachers/gate-passes";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TEACHER_GATE_PASSES_TOUR_ID, teacherGatePassesTourSteps } from "@/lib/tours/teacher";
 
 /**
  * Teacher review of leave-early requests. Approving books the student on the bus they picked
@@ -42,6 +44,8 @@ export default function TeacherGatePassesView({
   const [remarks, setRemarks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Request steps point at the first card shown (same data-tour on every card; the tour uses the first).
+  useAutoTour(TEACHER_GATE_PASSES_TOUR_ID, teacherGatePassesTourSteps);
 
   const counts = useMemo(
     () => ({
@@ -122,7 +126,7 @@ export default function TeacherGatePassesView({
           </Alert>
         )}
         <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-          <div className="min-w-0">
+          <div data-tour="teacher-gate-filter" className="min-w-0">
             <Segmented<Filter>
               label="Request status"
               value={filter}
@@ -152,7 +156,7 @@ export default function TeacherGatePassesView({
         ) : (
           <div className="space-y-3">
             {shown.map((r) => (
-              <Card key={r.id} className="space-y-3">
+              <Card key={r.id} data-tour="teacher-gate-request" className="space-y-3">
                 <div className="flex items-start gap-3 min-w-0">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -189,6 +193,7 @@ export default function TeacherGatePassesView({
                   <div className="space-y-2">
                     <Field label="Note for the student (optional)">
                       <Input
+                        data-tour="teacher-gate-note"
                         type="text"
                         autoComplete="off"
                         value={remarks[r.id] || ""}
@@ -197,10 +202,10 @@ export default function TeacherGatePassesView({
                       />
                     </Field>
                     <div className="grid grid-cols-2 gap-2">
-                      <Button variant="success" loading={busy === r.id} onClick={() => decide(r, true)}>
+                      <Button data-tour="teacher-gate-approve" variant="success" loading={busy === r.id} onClick={() => decide(r, true)}>
                         <Check aria-hidden className="w-4 h-4" /> Approve
                       </Button>
-                      <Button variant="secondary" disabled={busy === r.id} onClick={() => decide(r, false)}>
+                      <Button data-tour="teacher-gate-decline" variant="secondary" disabled={busy === r.id} onClick={() => decide(r, false)}>
                         <X aria-hidden className="w-4 h-4" /> Don&apos;t approve
                       </Button>
                     </div>

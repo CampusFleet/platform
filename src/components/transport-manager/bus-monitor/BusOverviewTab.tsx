@@ -18,6 +18,8 @@ import { ChannelHealthBadge, healthAgeText } from "./channel-health";
 import type { FleetBusMarkerData } from "@/lib/types";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Skeleton } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_BUS_OVERVIEW_TOUR_ID, tmBusOverviewTourSteps } from "@/lib/tours/transport-manager";
 const sentence = (v: string) => {
   const t = v.replace(/_/g, " ").toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -54,6 +56,7 @@ export function BusOverviewTab({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useAutoTour(TM_BUS_OVERVIEW_TOUR_ID, tmBusOverviewTourSteps, !editing);
 
   const [deviceIdNo, setDeviceIdNo] = useState(mdvr?.deviceIdNo || "");
   const [plateNo, setPlateNo] = useState(mdvr?.plateNo || bus.registrationNo || "");
@@ -196,7 +199,7 @@ export function BusOverviewTab({
                   </span>
                 </InfoTile>
               </div>
-              <div className="space-y-2">
+              <div data-tour="tm-bus-cameras" className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-foreground">Cameras (from the recorder)</h3>
                   <span className="text-xs text-muted-foreground">{healthAgeText(mdvr?.channelHealthAt ?? null)}</span>

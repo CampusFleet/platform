@@ -9,6 +9,8 @@ import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Select, Sheet, useConfirm, useToast } from "@/components/ui";
 import { TransportAdminBusForm } from "./TransportAdminBusForm";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_BUSES_TOUR_ID, taBusesTourSteps } from "@/lib/tours/transport-admin";
 
 export interface TransportAdminBusesProps {
   initialBuses?: Bus[];
@@ -32,6 +34,7 @@ export default function TransportAdminBusesView({
   const [selectedRouteIdToAllocate, setSelectedRouteIdToAllocate] = useState("");
   const toast = useToast();
   const confirmDialog = useConfirm();
+  useAutoTour(TA_BUSES_TOUR_ID, taBusesTourSteps);
 
   const [formData, setFormData] = useState<{
     busNumber: number;
@@ -214,7 +217,7 @@ export default function TransportAdminBusesView({
         title="Bus fleet"
         description="Add buses, set seat layouts and allocate buses to routes."
         actions={
-          <Button onClick={handleOpenAddModal}>
+          <Button onClick={handleOpenAddModal} data-tour="transport-admin-add-bus">
             <Plus aria-hidden className="w-4 h-4" />
             Add bus
           </Button>
@@ -230,6 +233,7 @@ export default function TransportAdminBusesView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Bus number, registration, model"
+              data-tour="transport-admin-bus-search"
               autoComplete="off"
               className="pl-9"
             />
@@ -274,7 +278,7 @@ export default function TransportAdminBusesView({
 
           return (
             <li key={bus.id} className="min-w-0">
-              <Card className="h-full flex flex-col justify-between gap-4">
+              <Card className="h-full flex flex-col justify-between gap-4" data-tour="transport-admin-bus-card">
                 <div className="space-y-4 min-w-0">
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0">
@@ -335,11 +339,11 @@ export default function TransportAdminBusesView({
                 </div>
 
                 <div className="flex items-center gap-2 pt-3 border-t border-border">
-                  <Button variant="secondary" className="flex-1" onClick={() => setViewingQrBus(bus)}>
+                  <Button variant="secondary" className="flex-1" onClick={() => setViewingQrBus(bus)} data-tour="transport-admin-bus-qr">
                     <QrCode aria-hidden className="w-4 h-4" />
                     QR
                   </Button>
-                  <Button variant="secondary" className="flex-1" onClick={() => setAllocatingBus(bus)}>
+                  <Button variant="secondary" className="flex-1" onClick={() => setAllocatingBus(bus)} data-tour="transport-admin-bus-allocate">
                     <MapPin aria-hidden className="w-4 h-4" />
                     Allocate
                   </Button>

@@ -211,11 +211,11 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
           </EmptyState>
         ) : (
           <>
-            <TodayRuns trips={duty?.trips || []} currentId={trip.id} />
+            <TodayRuns trips={duty?.trips || []} currentId={trip.id} tour="driver-today-runs" />
 
             {/* Trip card: who, where, and the one main action */}
             <Card className="space-y-4">
-              <div className="flex items-start gap-3 min-w-0">
+              <div className="flex items-start gap-3 min-w-0" data-tour="driver-trip-info">
                 <div aria-hidden className="w-16 h-16 shrink-0 rounded-2xl bg-primary text-primary-foreground flex flex-col items-center justify-center leading-none">
                   <span className="text-xs font-medium opacity-90">Bus</span>
                   <span className="text-2xl font-bold tabular-nums">{trip.bus.busNumber}</span>

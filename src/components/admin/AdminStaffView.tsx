@@ -8,6 +8,8 @@ import { UserAccount, UserRole, Campus } from "@/lib/types";
 import { Shield, ShieldCheck, Search, Plus, BusFront, GraduationCap, BookOpen, Briefcase, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Sheet, Stat, useConfirm, useToast } from "@/components/ui";
 import { CustomDropdown } from "@/components/common/CustomDropdown";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { ADMIN_USERS_TOUR_ID, adminUsersTourSteps } from "@/lib/tours/admin";
 
 export interface AdminStaffProps {
   initialUsers?: UserAccount[];
@@ -20,6 +22,7 @@ export default function AdminStaffView({
 }: AdminStaffProps = {}) {
   const router = useRouter();
   const toast = useToast();
+  useAutoTour(ADMIN_USERS_TOUR_ID, adminUsersTourSteps());
   const confirm = useConfirm();
   const [users, setUsers] = useState<UserAccount[]>(initialUsers || []);
   const [currentUser, setCurrentUser] = useState(initialUser || store.getCurrentUser());
@@ -232,21 +235,21 @@ export default function AdminStaffView({
         title="Accounts and roles"
         description="Find people and change what they can open."
         actions={
-          <Button onClick={() => setIsAddUserOpen(true)}>
+          <Button onClick={() => setIsAddUserOpen(true)} data-tour="admin-add-user">
             <Plus aria-hidden className="w-4 h-4" />
             Add user
           </Button>
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" data-tour="admin-role-counts">
         {counts.map(c => (
           <Stat key={c.role} label={ROLE_LABEL[c.role]} value={c.count} />
         ))}
       </div>
 
       <Card className="flex flex-col sm:flex-row sm:items-end gap-3">
-        <div className="relative w-full sm:max-w-sm">
+        <div className="relative w-full sm:max-w-sm" data-tour="admin-user-search">
           <label htmlFor="user-search" className="sr-only">Search users</label>
           <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
           <Input
@@ -258,7 +261,7 @@ export default function AdminStaffView({
             className="pl-10"
           />
         </div>
-        <div className="w-full sm:w-64 sm:ml-auto">
+        <div className="w-full sm:w-64 sm:ml-auto" data-tour="admin-role-filter">
           <CustomDropdown
             value={roleFilter}
             onChange={val => setRoleFilter(val)}
@@ -316,7 +319,7 @@ export default function AdminStaffView({
                           <RoleBadge role={user.role} />
                         </td>
                         <td className="py-3 px-4">
-                          <div className="w-52 ml-auto">
+                          <div className="w-52 ml-auto" data-tour="admin-change-role-wide">
                             <CustomDropdown
                               disabled={updatingUserId === user.id}
                               value={user.role}
@@ -355,7 +358,7 @@ export default function AdminStaffView({
                       </div>
                       <RoleBadge role={user.role} />
                     </div>
-                    <div>
+                    <div data-tour="admin-change-role">
                       <span className="block text-xs font-medium text-foreground mb-1.5">Change role</span>
                       <CustomDropdown
                         disabled={updatingUserId === user.id}

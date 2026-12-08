@@ -19,6 +19,8 @@ import {
 import type { HubModule } from "@/components/common/HubDashboardView";
 import { Badge, PageHeader } from "@/components/ui";
 import { useAttendancePolicy } from "@/lib/attendance";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_HUB_TOUR_ID, tmHubTourSteps } from "@/lib/tours/transport-manager";
 
 type Tone = "neutral" | "blue" | "green" | "amber" | "red";
 type Module = Omit<HubModule, "badgeColor"> & { badgeTone?: Tone };
@@ -120,6 +122,7 @@ export default function TransportManagerHubView() {
     );
     return list;
   }, [mode, rules]);
+  useAutoTour(TM_HUB_TOUR_ID, tmHubTourSteps);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-4">
@@ -128,6 +131,7 @@ export default function TransportManagerHubView() {
         description="Fleet, routes, seat demand and bus merging."
         actions={
           <Link
+            data-tour="tm-hub-boarding-mode"
             href="/transport-admin/transit"
             className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card hover:bg-subtle text-sm font-medium text-foreground min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -137,12 +141,13 @@ export default function TransportManagerHubView() {
           </Link>
         }
       />
-      <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <ul data-tour="tm-hub-modules" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {modules.map((mod) => {
           const Icon = mod.icon;
           return (
             <li key={mod.href + mod.title} className="min-w-0">
               <Link
+                data-tour="tm-hub-module"
                 href={mod.href}
                 className="group flex h-full flex-col gap-3 p-4 sm:p-5 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

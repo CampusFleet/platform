@@ -7,6 +7,8 @@ import { useConductorContext } from "@/components/conductor/ConductorContext";
 import { Alert, Badge, PageHeader, Stat } from "@/components/ui";
 import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "@/components/conductor/crewStyles";
 import { useAttendancePolicy } from "@/lib/attendance";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { CONDUCTOR_HUB_TOUR_ID, conductorHubTourSteps } from "@/lib/tours/conductor";
 
 /** Conductor hub: today's run at a glance, then the tools. "Scan a pass" sits in thumb reach. */
 export default function ConductorHubPage() {
@@ -14,6 +16,7 @@ export default function ConductorHubPage() {
     useConductorContext();
   const { rules } = useAttendancePolicy();
   const trip = duty?.trip;
+  useAutoTour(CONDUCTOR_HUB_TOUR_ID, conductorHubTourSteps, Boolean(activeTrip));
 
   const modules: { title: string; description: string; icon: React.ElementType; href: string; badge?: React.ReactNode }[] = [
     {
@@ -51,7 +54,7 @@ export default function ConductorHubPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={bus?.busNumber ? `Bus ${bus.busNumber}` : "Conductor hub"}
+        title={<span data-tour="conductor-hub-bus">{bus?.busNumber ? `Bus ${bus.busNumber}` : "Conductor hub"}</span>}
         description={
           [shift?.name, shift?.startTime && `${shift.startTime}–${shift.endTime}`, route?.name].filter(Boolean).join(" · ") || undefined
         }
@@ -68,7 +71,7 @@ export default function ConductorHubPage() {
       />
       {trip?.driverName && <p className="-mt-3 text-sm text-muted-foreground truncate">Driver: {trip.driverName}</p>}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-tour="conductor-hub-stats">
         <Stat label="On chart" value={tripBookings.length - absentCount} />
         <Stat label="Boarded" value={boardedCount} hint={capacity ? `${pct}% of seats` : undefined} />
         <Stat label="Not boarded" value={outsideCount} />
@@ -87,7 +90,7 @@ export default function ConductorHubPage() {
         </Alert>
       )}
 
-      <nav aria-label="Conductor tools">
+      <nav aria-label="Conductor tools" data-tour="conductor-hub-tools">
         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {modules.map(({ title, description, icon: Icon, href, badge }) => (
             <li key={href}>
@@ -115,7 +118,7 @@ export default function ConductorHubPage() {
       <div className={THUMB_BAR_SPACER} />
       <div className={THUMB_BAR}>
         <div className={THUMB_BAR_INNER}>
-          <Link href="/conductor/scanner" className={linkButton({ size: "lg", block: true })}>
+          <Link href="/conductor/scanner" className={linkButton({ size: "lg", block: true })} data-tour="conductor-hub-scan">
             <QrCode aria-hidden className="w-5 h-5" />
             {rules.conductorScannerRole === "PRIMARY" ? "Scan a pass" : "Scan a pass (backup)"}
           </Link>

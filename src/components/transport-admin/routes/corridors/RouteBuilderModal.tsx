@@ -62,11 +62,12 @@ function StopPicker({ label, stops, search, setSearch, onPick, onClose }: any) {
   );
 }
 
-function GapButton({ onClick }: { onClick: () => void }) {
+/** `tour` sets data-tour on the button (coach-mark anchor, src/lib/tours/transport-admin.ts). */
+function GapButton({ onClick, tour }: { onClick: () => void; tour?: string }) {
   return (
     <div className="relative py-1 flex items-center justify-center">
       <div aria-hidden className="absolute inset-x-12 h-0.5 bg-border" />
-      <Button size="sm" variant="secondary" className="relative z-10 h-11 sm:h-9 rounded-full" onClick={onClick}>
+      <Button size="sm" variant="secondary" className="relative z-10 h-11 sm:h-9 rounded-full" onClick={onClick} data-tour={tour}>
         <Plus aria-hidden className="w-4 h-4" />
         Insert stop
       </Button>
@@ -206,7 +207,7 @@ export function RouteBuilderModal({
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-subtle rounded-xl border border-border">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-subtle rounded-xl border border-border" data-tour="transport-admin-route-details">
           <Field label="Route name" required>
             <Input type="text" required autoComplete="off" placeholder="Express inbound" value={routeBuilderData.name} onChange={(e) => setRouteBuilderData({ ...routeBuilderData, name: e.target.value })} />
           </Field>
@@ -223,7 +224,7 @@ export function RouteBuilderModal({
           </Field>
         </div>
 
-        <ol className="space-y-2 lg:max-h-[60dvh] lg:overflow-y-auto lg:pr-1" aria-label="Stops in order">
+        <ol className="space-y-2 lg:max-h-[60dvh] lg:overflow-y-auto lg:pr-1" aria-label="Stops in order" data-tour="transport-admin-route-stops">
           {/* 1. Start */}
           <li className="p-3 rounded-xl bg-success-soft border-2 border-success/40 space-y-2">
             <div className="flex items-start justify-between gap-2">
@@ -268,7 +269,7 @@ export function RouteBuilderModal({
           </li>
 
           <li className="list-none">
-            <GapButton onClick={() => setInsertingAtGapIndex(0)} />
+            <GapButton tour="transport-admin-insert-stop" onClick={() => setInsertingAtGapIndex(0)} />
             {insertingAtGapIndex === 0 && picker("Insert a stop after the start")}
           </li>
 
@@ -382,7 +383,7 @@ export function RouteBuilderModal({
           </p>
           <span className="text-xs text-muted-foreground tabular-nums">{builderStops.length} stops linked</span>
         </div>
-        <div className="flex-1 rounded-2xl overflow-hidden border border-border min-h-[360px] relative flex flex-col">
+        <div className="flex-1 rounded-2xl overflow-hidden border border-border min-h-[360px] relative flex flex-col" data-tour="transport-admin-route-map">
           <CampusFleetMap stops={builderStops} campuses={campuses} routeCoordinates={builderStops.map((s) => [s.latitude, s.longitude])} height="100%" />
         </div>
         <dl className="grid grid-cols-3 gap-2 text-center p-3 bg-subtle rounded-xl">
@@ -435,7 +436,7 @@ export function RouteBuilderModal({
         <Button variant="secondary" onClick={() => setIsRouteBuilderOpen(false)}>
           Cancel
         </Button>
-        <Button onClick={saveAction} disabled={builderStops.length < 2}>
+        <Button onClick={saveAction} disabled={builderStops.length < 2} data-tour="transport-admin-create-corridor">
           <Check aria-hidden className="w-4 h-4" />
           {editingRouteId ? "Save corridor" : "Create corridor"}
         </Button>

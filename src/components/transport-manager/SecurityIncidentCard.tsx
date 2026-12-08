@@ -31,7 +31,7 @@ export function SecurityIncidentCard({
   const hasEvidence = incident.hasEvidence || sightings.some((x) => x.hasEvidence);
 
   return (
-    <Card className={cn(isActive && isCritical && "border-danger/60")}>
+    <Card data-tour="tm-security-incident" className={cn(isActive && isCritical && "border-danger/60")}>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
           <div
@@ -148,12 +148,12 @@ export function SecurityIncidentCard({
             <Send aria-hidden className="w-4 h-4" /> Alert driver
           </Button>
           {incident.status === "ACTIVE" && (
-            <Button variant="secondary" onClick={onAcknowledge}>
+            <Button data-tour="tm-security-acknowledge" variant="secondary" onClick={onAcknowledge}>
               <Clock aria-hidden className="w-4 h-4" /> Acknowledge
             </Button>
           )}
           {incident.status !== "RESOLVED" && (
-            <Button variant="success" onClick={onResolve}>
+            <Button data-tour="tm-security-resolve" variant="success" onClick={onResolve}>
               <CheckCircle2 aria-hidden className="w-4 h-4" /> Resolve
             </Button>
           )}

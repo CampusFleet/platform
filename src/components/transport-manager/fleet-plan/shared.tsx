@@ -35,11 +35,11 @@ export function useFleetPlan(initial: FleetPlan) {
   return { plan, saving, notice, setNotice, save };
 }
 
-export function PageHead({ title, subtitle, children }: { title: string; subtitle: string; children?: React.ReactNode }) {
+export function PageHead({ title, subtitle, children, tour }: { title: string; subtitle: string; children?: React.ReactNode; tour?: string }) {
   return (
     <div className="space-y-3">
       <PageHeader title={title} description={subtitle} />
-      {children && <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">{children}</div>}
+      {children && <div data-tour={tour} className="grid grid-cols-2 sm:grid-cols-4 gap-3">{children}</div>}
     </div>
   );
 }
@@ -68,6 +68,7 @@ export function Toolbar<T extends string>({
   filter,
   onFilter,
   filters,
+  tour,
 }: {
   query: string;
   onQuery: (q: string) => void;
@@ -75,9 +76,11 @@ export function Toolbar<T extends string>({
   filter: T;
   onFilter: (f: T) => void;
   filters: { value: T; label: string }[];
+  /** data-tour on the toolbar root, for coach-mark tours. */
+  tour?: string;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+    <div data-tour={tour} className="flex flex-col sm:flex-row gap-3 sm:items-end">
       <Field label="Search" className="flex-1">
         <div className="relative">
           <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />

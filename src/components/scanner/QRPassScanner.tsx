@@ -140,7 +140,7 @@ export function QRPassScanner({
           </header>
           {headerSlot}
           <div className="relative z-30 px-3 py-1 bg-card border-b border-border shrink-0 w-full">
-            <div className="max-w-sm mx-auto">{modeTabs}</div>
+            <div className="max-w-sm mx-auto" data-tour="conductor-scan-mode">{modeTabs}</div>
           </div>
         </>
       ) : (
@@ -202,7 +202,7 @@ export function QRPassScanner({
                     Start the camera and point it at the student&apos;s QR pass.
                   </p>
                 </div>
-                <Button size="lg" block className="max-w-xs" onClick={() => startCamera(cameraFacing)}>
+                <Button size="lg" block className="max-w-xs" onClick={() => startCamera(cameraFacing)} data-tour="conductor-scan-start">
                   <Camera aria-hidden className="w-5 h-5" /> Start camera
                 </Button>
               </div>

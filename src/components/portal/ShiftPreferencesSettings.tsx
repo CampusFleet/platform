@@ -92,7 +92,7 @@ export function ShiftPreferencesSettings() {
   };
 
   return (
-    <Card>
+    <Card data-tour="student-settings-shift">
       <CardHeader
         icon={<Clock className="w-5 h-5" />}
         title="Shift preferences"

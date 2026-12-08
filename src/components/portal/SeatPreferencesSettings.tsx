@@ -105,7 +105,7 @@ export function SeatPreferencesSettings() {
   const otherName = (r: PartnerReq) => (r.sender_id === me ? r.receiver_name : r.sender_name) || "your partner";
 
   return (
-    <Card>
+    <Card data-tour="student-settings-seat">
       <CardHeader icon={<Armchair className="w-5 h-5" />} title="Seat preferences" subtitle="Your seat is assigned by the boarding chart. It uses these when it can." />
       {!loaded ? (
         <div className="space-y-3" aria-busy="true">

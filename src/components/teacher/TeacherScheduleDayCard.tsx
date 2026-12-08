@@ -52,6 +52,7 @@ export function TeacherScheduleDayCard({
 
   return (
     <li
+      data-tour="teacher-schedule-day"
       className={cn(
         "p-4 sm:p-5 rounded-2xl border bg-card",
         isToday ? "border-primary ring-1 ring-primary/30" : "border-border",
@@ -70,7 +71,7 @@ export function TeacherScheduleDayCard({
               {isOff ? "Day off" : "Classes on"}
             </p>
           </div>
-          <Button variant="secondary" aria-pressed={!isOff} onClick={() => onChange("is_today_off", !isOff)}>
+          <Button data-tour="teacher-schedule-day-off" variant="secondary" aria-pressed={!isOff} onClick={() => onChange("is_today_off", !isOff)}>
             {isOff ? "Turn on" : "Mark day off"}
           </Button>
         </div>

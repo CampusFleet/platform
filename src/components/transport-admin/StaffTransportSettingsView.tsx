@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { AlertTriangle, ArrowRightLeft, CheckCircle2, CreditCard, MapPin, QrCode, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, PageHeader, Skeleton, cn, useToast } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_TRANSIT_TOUR_ID, taTransitTourSteps } from "@/lib/tours/transport-admin";
 import type { TransportSettings, SeatSelectionMode, TransitAttendanceMode, ValidationLocksConfig } from "@/lib/types";
 import { DEFAULT_VALIDATION_LOCKS } from "@/lib/types";
 import { broadcastAttendanceModeChange } from "@/lib/attendance";
@@ -29,6 +31,7 @@ export default function StaffTransportSettingsView() {
   const [settings, setSettings] = useState<TransportSettings>(DEFAULT_SETTINGS);
   const [originalSettings, setOriginalSettings] = useState<TransportSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
+  useAutoTour(TA_TRANSIT_TOUR_ID, taTransitTourSteps, !loading);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const [hasChanges, setHasChanges] = useState(false);
@@ -199,7 +202,7 @@ export default function StaffTransportSettingsView() {
             <Button variant="secondary" onClick={resetToDefaults}>
               Reset to defaults
             </Button>
-            <Button onClick={handleSave} loading={saving} disabled={!hasChanges}>
+            <Button onClick={handleSave} loading={saving} disabled={!hasChanges} data-tour="transport-admin-save-settings">
               {!saving && <Save aria-hidden className="w-4 h-4" />}
               {saving ? "Saving…" : "Save settings"}
             </Button>
@@ -221,7 +224,7 @@ export default function StaffTransportSettingsView() {
           description="Turn on the ways students can check in at the bus door. All active checks work at the same time; a student is only counted once."
         >
           <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-subtle border border-border">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-subtle border border-border" data-tour="transport-admin-checks-summary">
               <p className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-2">
                 <span className="tabular-nums">{activeLocksCount} of 4 checks on</span>
                 <Badge tone={activeLocksCount > 1 ? "green" : "blue"}>{activeLocksCount > 1 ? "Any check works" : "Single check"}</Badge>
@@ -231,7 +234,7 @@ export default function StaffTransportSettingsView() {
               </p>
             </div>
 
-            <ul className="space-y-2">
+            <ul className="space-y-2" data-tour="transport-admin-boarding-checks">
               {LOCKS.map((lock) => {
                 const on = Boolean(currentLocks[lock.key]);
                 return (
@@ -286,7 +289,7 @@ export default function StaffTransportSettingsView() {
           </div>
         </SettingsCard>
 
-        <SettingsCard icon={<MapPin className="w-5 h-5" />} title="Walking distance" description="How far a student may walk from home to their bus stop.">
+        <SettingsCard tour="transport-admin-walk-distance" icon={<MapPin className="w-5 h-5" />} title="Walking distance" description="How far a student may walk from home to their bus stop.">
           <div className="space-y-4">
             <RangeField
               id="max-walk"
@@ -376,7 +379,10 @@ function SettingsCard({
   description,
   children,
   fullWidth,
+  tour,
 }: {
+  /** data-tour on the card (coach-mark anchor). */
+  tour?: string;
   icon: React.ReactNode;
   title: string;
   description: string;
@@ -384,7 +390,7 @@ function SettingsCard({
   fullWidth?: boolean;
 }) {
   return (
-    <Card className={fullWidth ? "lg:col-span-2" : ""}>
+    <Card className={fullWidth ? "lg:col-span-2" : ""} data-tour={tour}>
       <CardHeader icon={icon} title={title} subtitle={description} />
       {children}
     </Card>

@@ -82,6 +82,7 @@ export default function MdvrRecordersPanel({
         subtitle="Link each bus recorder once. GPS and alarms then update every minute."
         action={
           <Button
+            data-tour="tm-buses-recorders-show"
             variant="secondary"
             aria-expanded={open}
             loading={loading}

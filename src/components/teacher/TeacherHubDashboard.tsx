@@ -5,6 +5,17 @@ import Link from "next/link";
 import { Clock, ShieldCheck, BusFront, Settings, ArrowRight, GraduationCap, CheckCircle2, ChevronRight } from "lucide-react";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TEACHER_HUB_TOUR_ID, teacherHubTourSteps } from "@/lib/tours/teacher";
+
+type HubModule = {
+  title: string;
+  description: string;
+  icon: typeof Clock;
+  href: string;
+  badge: string;
+  tone: "neutral" | "blue" | "green" | "amber";
+};
 
 export interface TeacherHubStats {
   assignedClassesCount: number;
@@ -41,15 +52,9 @@ export default function TeacherHubDashboard({
   stats,
   classes,
 }: TeacherHubDashboardProps) {
-  const modules: {
-    title: string;
-    description: string;
-    icon: typeof Clock;
-    href: string;
-    badge: string;
-    tone: "neutral" | "blue" | "green" | "amber";
-  }[] = [
-    {
+  useAutoTour(TEACHER_HUB_TOUR_ID, teacherHubTourSteps);
+  const modules: Record<"attendance" | "timetable" | "gatePasses" | "commute" | "settings", HubModule> = {
+    attendance: {
       title: "Attendance and arrivals",
       description: "See which students in your classes boarded a bus today.",
       icon: CheckCircle2,
@@ -57,7 +62,7 @@ export default function TeacherHubDashboard({
       badge: `${stats.todayBoarded} boarded today`,
       tone: "green",
     },
-    {
+    timetable: {
       title: "Class timetable",
       description: "Set the weekly arrival and departure shift for each class.",
       icon: Clock,
@@ -65,7 +70,7 @@ export default function TeacherHubDashboard({
       badge: `${stats.assignedClassesCount} ${stats.assignedClassesCount === 1 ? "class" : "classes"}`,
       tone: "blue",
     },
-    {
+    gatePasses: {
       title: "Gate passes",
       description: "Approve or reject early-leave requests from your students.",
       icon: ShieldCheck,
@@ -73,7 +78,7 @@ export default function TeacherHubDashboard({
       badge: `${stats.pendingGatePasses} waiting`,
       tone: stats.pendingGatePasses > 0 ? "amber" : "neutral",
     },
-    {
+    commute: {
       title: "My commute",
       description: "Your bus, seat, live location and boarding pass for today.",
       icon: BusFront,
@@ -81,7 +86,7 @@ export default function TeacherHubDashboard({
       badge: "Your pass",
       tone: "blue",
     },
-    {
+    settings: {
       title: "Settings",
       description: "Pickup stop, alerts, emergency contacts and preferences.",
       icon: Settings,
@@ -89,7 +94,7 @@ export default function TeacherHubDashboard({
       badge: "Preferences",
       tone: "neutral",
     },
-  ];
+  };
 
   return (
     <div className="min-h-dvh bg-background text-foreground pb-20">
@@ -114,7 +119,7 @@ export default function TeacherHubDashboard({
           }
         />
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div data-tour="teacher-hub-stats" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Stat label="Classes" value={stats.assignedClassesCount} hint="Assigned to you" />
           <Stat label="Students" value={stats.totalStudents} hint="In your classes" />
           <Stat label="Arrived today" value={stats.todayBoarded} hint="Boarded a bus" />
@@ -124,30 +129,11 @@ export default function TeacherHubDashboard({
         <section aria-labelledby="teacher-modules" className="space-y-3">
           <h2 id="teacher-modules" className="text-base font-semibold text-foreground">What do you need?</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            {modules.map((mod) => {
-              const Icon = mod.icon;
-              return (
-                <Link
-                  key={mod.href}
-                  href={mod.href}
-                  className="group flex flex-col justify-between gap-4 p-4 sm:p-5 bg-card border border-border hover:bg-subtle transition-colors rounded-2xl shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span aria-hidden className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center">
-                        <Icon className="w-5 h-5" />
-                      </span>
-                      <ArrowRight aria-hidden className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                    </div>
-                    <h3 className="text-base font-semibold text-foreground">{mod.title}</h3>
-                    <p className="text-sm text-muted-foreground">{mod.description}</p>
-                  </div>
-                  <div>
-                    <Badge tone={mod.tone}>{mod.badge}</Badge>
-                  </div>
-                </Link>
-              );
-            })}
+            <ModuleCard mod={modules.attendance} tour="teacher-hub-attendance" />
+            <ModuleCard mod={modules.timetable} tour="teacher-hub-timetable" />
+            <ModuleCard mod={modules.gatePasses} tour="teacher-hub-gate-passes" />
+            <ModuleCard mod={modules.commute} tour="teacher-hub-commute" />
+            <ModuleCard mod={modules.settings} />
           </div>
         </section>
 
@@ -190,5 +176,31 @@ export default function TeacherHubDashboard({
         </Card>
       </main>
     </div>
+  );
+}
+
+/** One "What do you need?" card. `tour` sets data-tour on the link for the coach-mark tour. */
+function ModuleCard({ mod, tour }: { mod: HubModule; tour?: string }) {
+  const Icon = mod.icon;
+  return (
+    <Link
+      href={mod.href}
+      data-tour={tour}
+      className="group flex flex-col justify-between gap-4 p-4 sm:p-5 bg-card border border-border hover:bg-subtle transition-colors rounded-2xl shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span aria-hidden className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center">
+            <Icon className="w-5 h-5" />
+          </span>
+          <ArrowRight aria-hidden className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+        </div>
+        <h3 className="text-base font-semibold text-foreground">{mod.title}</h3>
+        <p className="text-sm text-muted-foreground">{mod.description}</p>
+      </div>
+      <div>
+        <Badge tone={mod.tone}>{mod.badge}</Badge>
+      </div>
+    </Link>
   );
 }

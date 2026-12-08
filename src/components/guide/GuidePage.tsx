@@ -73,8 +73,13 @@ export function GuidePage({ guide }: { guide: Guide }) {
                 </ol>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-2">
+                    {t.tryHref && t.tourId && (
+                      <LinkButton href={`${t.tryHref}${t.tryHref.includes("?") ? "&" : "?"}tour=${encodeURIComponent(t.tourId)}`} size="md">
+                        Show me on the screen
+                      </LinkButton>
+                    )}
                     {t.tryHref && (
-                      <LinkButton href={t.tryHref} size="md">
+                      <LinkButton href={t.tryHref} size="md" variant={t.tourId ? "secondary" : "primary"}>
                         {t.tryLabel || "Open the screen"}
                       </LinkButton>
                     )}

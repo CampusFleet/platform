@@ -29,7 +29,9 @@ export interface GuideTask {
   /** Hide the whole task when its feature is off. */
   when?: (ctx: GuideContext) => boolean;
   /** Steps may be built from live settings instead of a fixed list. */
-  dynamicSteps?: (ctx: GuideContext) => string[];  practiceId?: string;
+  dynamicSteps?: (ctx: GuideContext) => string[];
+  /** Coach-mark tour id (src/lib/tours/<role>.ts) run on `tryHref` via `?tour=<id>` ("Show me on the screen"). */
+  tourId?: string;
 }
 
 export interface GuideFaq {

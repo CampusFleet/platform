@@ -1,5 +1,14 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
+import {
+  TM_BUSES_TOUR_ID,
+  TM_BUS_LIVE_TOUR_ID,
+  TM_BUS_OVERVIEW_TOUR_ID,
+  TM_BUS_RECORDINGS_TOUR_ID,
+  TM_CREW_TOUR_ID,
+  TM_FLEET_TOUR_ID,
+  TM_SECURITY_TOUR_ID,
+} from "@/lib/tours/transport-manager";
 
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
@@ -49,7 +58,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",
-      practiceId: "transport-manager-link-recorder",
+      tourId: TM_BUSES_TOUR_ID,
     },
     {
       id: "camera-health",
@@ -64,7 +73,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",
-      practiceId: "transport-manager-camera-health",
+      tourId: TM_BUS_OVERVIEW_TOUR_ID,
     },
     {
       id: "live-view",
@@ -79,7 +88,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",
-      practiceId: "transport-manager-live-view",
+      tourId: TM_BUS_LIVE_TOUR_ID,
     },
     {
       id: "security-incident",
@@ -96,7 +105,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/security",
       tryLabel: "Open Security",
-      practiceId: "transport-manager-security-incident",
+      tourId: TM_SECURITY_TOUR_ID,
     },
     {
       id: "assign-crew",
@@ -112,7 +121,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/crew",
       tryLabel: "Open Bus crew",
-      practiceId: "transport-manager-assign-crew",
+      tourId: TM_CREW_TOUR_ID,
     },
     {
       id: "dispatch",
@@ -138,6 +147,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/live",
       tryLabel: "Open Live fleet",
+      tourId: TM_FLEET_TOUR_ID,
     },
     {
       id: "recordings",
@@ -150,6 +160,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",
+      tourId: TM_BUS_RECORDINGS_TOUR_ID,
     },
     {
       id: "combine",

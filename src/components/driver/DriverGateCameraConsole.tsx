@@ -9,6 +9,8 @@ import { Alert, Badge, Button, Card, IconButton, Stat, cn } from "@/components/u
 import { playGateSound, gateHaptic, type GateSound } from "./gateCameraFeedback";
 import { GateEventFeed, type GateStreamEvent } from "./GateEventFeed";
 import { GateCameraStandby } from "./GateCameraStandby";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { DRIVER_CABIN_CAMERA_TOUR_ID, driverCabinCameraTourSteps } from "@/lib/tours/driver";
 
 interface DriverGateCameraConsoleProps {
   busId: number;
@@ -341,6 +343,15 @@ export function DriverGateCameraConsole({
 
   const occupancyPercent = Math.min(100, Math.round((occupancyCount / capacity) * 100));
 
+  // Cabin camera tour: first time the camera is on (so it never cuts into the console tour on page load),
+  // or right away when replayed from "How it works" (?tour=).
+  const [tourReplay, setTourReplay] = useState(false);
+  useEffect(() => {
+    setTourReplay(new URLSearchParams(window.location.search).get("tour") === DRIVER_CABIN_CAMERA_TOUR_ID);
+  }, []);
+  const cameraConsoleShown = policyRules.isDriverGateCameraActive || isDiagnosticOverride;
+  useAutoTour(DRIVER_CABIN_CAMERA_TOUR_ID, driverCabinCameraTourSteps, cameraConsoleShown && (isCameraActive || tourReplay));
+
   // Power-Saving Hardware Standby when attendance policy does not require live gate cameras
   if (!policyRules.isDriverGateCameraActive && !isDiagnosticOverride) {
     return (
@@ -356,7 +367,7 @@ export function DriverGateCameraConsole({
     occupancyPercent > 90 ? { tone: "red" as const, label: "Full" } : occupancyPercent > 70 ? { tone: "amber" as const, label: "Busy" } : { tone: "green" as const, label: "Normal" };
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4" data-tour="driver-cabin-camera">
       {/* ── HEADER & HEADCOUNT ── */}
       <div className="flex items-start gap-3 min-w-0">
         <div aria-hidden className="w-11 h-11 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center">
@@ -428,20 +439,20 @@ export function DriverGateCameraConsole({
 
       {/* ── CONTROLS: one big action, small toggles under it ── */}
       {!isCameraActive ? (
-        <Button size="lg" block onClick={() => startCamera()}>
+        <Button size="lg" block onClick={() => startCamera()} data-tour="driver-camera-action">
           <Camera aria-hidden className="w-5 h-5" /> Start camera
         </Button>
       ) : (
-        <Button variant={cabinExiting ? "primary" : "success"} size="lg" block loading={isScanning} onClick={handleTriggerGateScan}>
+        <Button variant={cabinExiting ? "primary" : "success"} size="lg" block loading={isScanning} onClick={handleTriggerGateScan} data-tour="driver-camera-action">
           {!isScanning && <ScanFace aria-hidden className="w-5 h-5" />}
           {isScanning ? "Checking face" : cabinExiting ? "Scan now (getting off)" : "Scan now"}
         </Button>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" className="flex-1" aria-pressed={cabinExiting} onClick={() => setCabinExiting((v) => !v)} title="Turn on when scanning a passenger who is getting off">
+        <Button variant="secondary" className="flex-1" aria-pressed={cabinExiting} data-tour="driver-camera-direction" onClick={() => setCabinExiting((v) => !v)} title="Turn on when scanning a passenger who is getting off">
           {cabinExiting ? "Getting off" : "Getting on"}
         </Button>
-        <Button variant="secondary" className="flex-1" aria-pressed={autoScan} onClick={() => setAutoScan((v) => !v)} title="Scan automatically when a face is steady in front of the camera">
+        <Button variant="secondary" className="flex-1" aria-pressed={autoScan} data-tour="driver-camera-auto" onClick={() => setAutoScan((v) => !v)} title="Scan automatically when a face is steady in front of the camera">
           {autoScan ? "Auto scan on" : "Auto scan off"}
         </Button>
         <IconButton label="Switch front / back camera" variant="secondary" icon={<SwitchCamera className="w-5 h-5" />} onClick={toggleCameraFacing} />

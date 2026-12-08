@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { Film } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_BUS_RECORDINGS_TOUR_ID, tmBusRecordingsTourSteps } from "@/lib/tours/transport-manager";
 
 interface Recording {
   channel: string;
@@ -25,6 +27,7 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<Recording[] | null>(null);
+  useAutoTour(TM_BUS_RECORDINGS_TOUR_ID, tmBusRecordingsTourSteps, Boolean(detail.mdvr));
   const names = new Map((detail.mdvr?.channels ?? []).map((c) => [c.id, c.name]));
 
   const load = async () => {
@@ -47,7 +50,7 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
   for (const r of items ?? []) byChannel.set(r.channel, [...(byChannel.get(r.channel) ?? []), r]);
 
   return (
-    <Card>
+    <Card data-tour="tm-bus-recordings">
       <CardHeader
         icon={<Film className="w-5 h-5" />}
         title="Recordings"
@@ -61,9 +64,9 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
         <div className="space-y-3">
           <div className="flex items-end gap-2">
             <Field label="Day" className="flex-1 sm:flex-none sm:w-48">
-              <Input type="date" value={date} max={todayIst()} onChange={(e) => setDate(e.target.value)} />
+              <Input data-tour="tm-bus-recordings-day" type="date" value={date} max={todayIst()} onChange={(e) => setDate(e.target.value)} />
             </Field>
-            <Button onClick={load} loading={loading} disabled={!date}>
+            <Button data-tour="tm-bus-recordings-search" onClick={load} loading={loading} disabled={!date}>
               Search
             </Button>
           </div>

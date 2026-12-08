@@ -7,6 +7,8 @@ import type { MaintenanceRequest, Bus, MaintenanceRequestStatus } from "@/lib/ty
 import { CustomDropdown } from "@/components/common/CustomDropdown";
 import { Button, Card, IconButton, Input, PageHeader, Segmented, Stat, useConfirm, useToast } from "@/components/ui";
 import { MaintenanceList, type LightboxImage } from "./MaintenanceList";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { ADMIN_MAINTENANCE_TOUR_ID, adminMaintenanceTourSteps } from "@/lib/tours/admin";
 import { MaintenanceCompleteForm, MaintenanceEntryForm, MaintenancePhotoSheet } from "./MaintenanceForm";
 
 export interface AdminMaintenanceProps {
@@ -36,6 +38,7 @@ export default function AdminMaintenanceView({
 }: AdminMaintenanceProps) {
   const toast = useToast();
   const confirm = useConfirm();
+  useAutoTour(ADMIN_MAINTENANCE_TOUR_ID, adminMaintenanceTourSteps());
   const [requests, setRequests] = useState<MaintenanceRequest[]>(initialRequests);
   const [buses] = useState<Bus[]>(initialBuses);
   const [searchTerm, setSearchTerm] = useState("");
@@ -249,7 +252,7 @@ export default function AdminMaintenanceView({
               <Download aria-hidden className="w-4 h-4" />
               Export
             </Button>
-            <Button onClick={() => setIsNewEntryOpen(true)}>
+            <Button onClick={() => setIsNewEntryOpen(true)} data-tour="admin-maintenance-new">
               <Plus aria-hidden className="w-4 h-4" />
               New entry
             </Button>
@@ -257,14 +260,14 @@ export default function AdminMaintenanceView({
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-tour="admin-maintenance-stats">
         <Stat label="Entries" value={stats.total} />
         <Stat label="Open" value={stats.open} />
         <Stat label="In workshop" value={stats.inProgress} />
         <Stat label="Spent on completed" value={`₹${stats.totalSpend.toLocaleString("en-IN")}`} />
       </div>
 
-      <Card className="space-y-3">
+      <Card className="space-y-3" data-tour="admin-maintenance-filters">
         <div className="flex flex-col md:flex-row md:items-end gap-3">
           <div className="relative w-full md:max-w-sm">
             <label htmlFor="maintenance-search" className="sr-only">Search the register</label>

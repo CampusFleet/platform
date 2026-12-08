@@ -6,6 +6,8 @@ import { Button, Card, EmptyState, PageHeader, cn } from "@/components/ui";
 import { Booking, Student, Bus, Route, Shift } from "@/lib/types";
 import { generateSeatLayout, parseSeatLayout, getTeacherStartingSeats } from "@/lib/utils";
 import type { EnrichedPassenger } from "../ConductorContext";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { CONDUCTOR_SEAT_MAP_TOUR_ID, conductorSeatMapTourSteps } from "@/lib/tours/conductor";
 
 interface SeatMapTabProps {
   bus?: Bus;
@@ -35,6 +37,7 @@ export function SeatMapTab({
   pickedStudentId = null,
   onPickPassenger,
 }: SeatMapTabProps) {
+  useAutoTour(CONDUCTOR_SEAT_MAP_TOUR_ID, conductorSeatMapTourSteps, true);
   const capacity = Number(bus?.capacity || 40);
   const layout = bus?.seatLayout || "TWO_BY_TWO";
   const customRows = (bus as any)?.totalRows;
@@ -204,7 +207,7 @@ export function SeatMapTab({
         title="Seat map"
         description={`Bus ${bus?.busNumber || "not set"}. Tap a seat to see who sits there or to board a student.`}
       />
-      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-foreground" aria-label="Seat colours">
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-foreground" aria-label="Seat colours" data-tour="conductor-seatmap-legend">
         {legend.map(({ cls, Icon, label }) => (
           <li key={label} className="flex items-center gap-1.5">
             <span aria-hidden className={cn("w-5 h-5 rounded-md border flex items-center justify-center", cls)}>
@@ -217,7 +220,7 @@ export function SeatMapTab({
 
       {/* ── STUDENTS ON THE CHART WITHOUT A SEAT ── */}
       {waiting.length > 0 && (
-        <Card className="space-y-3 border-warning/30 bg-warning-soft">
+        <Card className="space-y-3 border-warning/30 bg-warning-soft" data-tour="conductor-seatmap-unseated">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-foreground flex items-center gap-1.5 min-w-0">
               <Users aria-hidden className="w-4 h-4 shrink-0 text-warning" />
@@ -270,7 +273,7 @@ export function SeatMapTab({
 
       {/* ── BUS FLOOR PLAN ── */}
       <Card className="max-w-md mx-auto p-3 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground" data-tour="conductor-seatmap-front">
           <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-subtle">
             <DoorOpen aria-hidden className="w-4 h-4" /> Front door
           </span>
@@ -279,7 +282,7 @@ export function SeatMapTab({
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2" data-tour="conductor-seatmap-seats">
           {rows.length === 0 ? (
             <EmptyState icon={<LayoutGrid className="w-6 h-6" />} title="No seat layout">
               This bus has no seats set up yet. Ask the transport office to add the layout.

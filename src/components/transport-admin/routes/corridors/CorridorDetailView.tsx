@@ -10,6 +10,8 @@ import { useRoutesContext } from "@/components/transport-admin/routes/RoutesCont
 import { store } from "@/lib/client-store";
 import { RouteBuilderModal } from "./RouteBuilderModal";
 import { AllocateBusModal } from "./AllocateBusModal";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_CORRIDOR_TOUR_ID, taCorridorTourSteps } from "@/lib/tours/transport-admin";
 
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), { ssr: false });
 import WhereIsMyBusFlowchart from "@/components/transit/WhereIsMyBusFlowchart";
@@ -81,6 +83,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
     if (!routes || routes.length === 0) return null;
     return routes.find(r => r.id === routeId || r.code === routeId) || routes[0];
   }, [routes, routeId]);
+  useAutoTour(TA_CORRIDOR_TOUR_ID, taCorridorTourSteps, Boolean(activeRoute));
 
   const assignedBuses = useMemo(() => {
     if (!activeRoute) return [];
@@ -399,7 +402,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="secondary" onClick={handleOpenEditRoute}>
+                <Button variant="secondary" onClick={handleOpenEditRoute} data-tour="transport-admin-corridor-edit">
                   <Edit3 aria-hidden className="w-4 h-4" />
                   Edit
                 </Button>
@@ -437,7 +440,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
               ]}
             />
 
-            <div className="h-[420px] sm:h-[500px] bg-subtle rounded-xl border border-border overflow-hidden relative isolate">
+            <div className="h-[420px] sm:h-[500px] bg-subtle rounded-xl border border-border overflow-hidden relative isolate" data-tour="transport-admin-corridor-stops">
               {routeViewMode === "MAP" ? (
                 <CampusFleetMap stops={mapStops.length > 0 ? mapStops : stops} campuses={campuses} routeCoordinates={corridorCoordinates} height="100%" />
               ) : (
@@ -451,7 +454,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
               icon={<Truck className="w-5 h-5" />}
               title="Buses on this corridor"
               action={
-                <Button size="sm" variant="secondary" className="h-11 sm:h-9" onClick={() => setIsAllocateBusModalOpen(true)}>
+                <Button size="sm" variant="secondary" className="h-11 sm:h-9" onClick={() => setIsAllocateBusModalOpen(true)} data-tour="transport-admin-corridor-assign-bus">
                   <Plus aria-hidden className="w-4 h-4" />
                   Assign bus
                 </Button>

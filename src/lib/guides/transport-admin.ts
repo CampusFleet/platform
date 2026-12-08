@@ -1,6 +1,15 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
 import { boardingWays, joinWays } from "@/lib/attendance";
+import {
+  TA_BUSES_TOUR_ID,
+  TA_CREATE_CORRIDOR_TOUR_ID,
+  TA_FEES_TOUR_ID,
+  TA_SHIFTS_TOUR_ID,
+  TA_STUDENTS_TOUR_ID,
+  TA_TRANSIT_TOUR_ID,
+  TA_USERS_TOUR_ID,
+} from "@/lib/tours/transport-admin";
 
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
@@ -52,7 +61,7 @@ export const transportAdminGuide: Guide = {
       ],
       tryHref: "/transport-admin/billing/approvals",
       tryLabel: "Open payment approvals",
-      practiceId: "transport-admin-fee-approval",
+      tourId: TA_FEES_TOUR_ID,
     },
     {
       id: "add-bus",
@@ -67,7 +76,7 @@ export const transportAdminGuide: Guide = {
       ],
       tryHref: "/transport-admin/buses",
       tryLabel: "Open Bus Fleet",
-      practiceId: "transport-admin-add-bus",
+      tourId: TA_BUSES_TOUR_ID,
     },
     {
       id: "build-route",
@@ -83,7 +92,7 @@ export const transportAdminGuide: Guide = {
       ],
       tryHref: "/transport-admin/routes/corridors/create",
       tryLabel: "Create a route",
-      practiceId: "transport-admin-build-route",
+      tourId: TA_CREATE_CORRIDOR_TOUR_ID,
     },
     {
       id: "allocate-bus",
@@ -92,6 +101,22 @@ export const transportAdminGuide: Guide = {
       steps: ["Open Bus Fleet.", "On the bus card, tap “Allocate”.", "Choose the “Route” and tap “Allocate”."],
       tryHref: "/transport-admin/buses",
       tryLabel: "Open Bus Fleet",
+      tourId: TA_BUSES_TOUR_ID,
+    },
+    {
+      id: "create-shift",
+      title: "Create a shift",
+      summary: "A shift is a departure window, such as a morning pick-up, with a booking cutoff.",
+      steps: [
+        "Open Shifts and tap “Create shift”.",
+        "Enter the “Shift name” and choose the “Direction”.",
+        "Set the “Start time” and “End time”, or tap one of the quick times.",
+        "Set “Final boarding chart (minutes before departure)”, then tap “Create shift”.",
+        "On the shift card, tap “Schedule trip” to put a bus and route on it.",
+      ],
+      tryHref: "/transport-admin/shifts",
+      tryLabel: "Open Shifts",
+      tourId: TA_SHIFTS_TOUR_ID,
     },
     {
       id: "suspend-student",
@@ -110,7 +135,7 @@ export const transportAdminGuide: Guide = {
       steps: [],
       tryHref: "/transport-admin/academics/students",
       tryLabel: "Open students",
-      practiceId: "transport-admin-suspend-student",
+      tourId: TA_STUDENTS_TOUR_ID,
     },
     {
       id: "invite-user",
@@ -125,7 +150,7 @@ export const transportAdminGuide: Guide = {
       ],
       tryHref: "/transport-admin/system/users",
       tryLabel: "Open user accounts",
-      practiceId: "transport-admin-invite-user",
+      tourId: TA_USERS_TOUR_ID,
     },
     {
       id: "boarding-methods",
@@ -139,7 +164,7 @@ export const transportAdminGuide: Guide = {
       ],
       tryHref: "/transport-admin/transit",
       tryLabel: "Open Transit settings",
-      practiceId: "transport-admin-boarding-methods",
+      tourId: TA_TRANSIT_TOUR_ID,
     },
     {
       id: "bus-qr",
@@ -149,6 +174,7 @@ export const transportAdminGuide: Guide = {
       steps: ["Open Bus Fleet.", "On the bus card, tap “QR”.", "Tap “Print bus QR”, or print the seat QR codes."],
       tryHref: "/transport-admin/buses",
       tryLabel: "Open Bus Fleet",
+      tourId: TA_BUSES_TOUR_ID,
     },
   ],
   faqs: [

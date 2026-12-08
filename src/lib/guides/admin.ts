@@ -1,5 +1,6 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
+import { ADMIN_MAINTENANCE_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
 
 /** "How it works" for the admin portal. Steps match the real screens under src/app/admin. */
 export const adminGuide: Guide = {
@@ -42,7 +43,7 @@ export const adminGuide: Guide = {
       ],
       tryHref: "/admin/users",
       tryLabel: "Open Accounts and roles",
-      practiceId: "admin-change-role",
+      tourId: ADMIN_USERS_TOUR_ID,
     },
     {
       id: "add-user",
@@ -56,6 +57,7 @@ export const adminGuide: Guide = {
       ],
       tryHref: "/admin/users",
       tryLabel: "Open Accounts and roles",
+      tourId: ADMIN_USERS_TOUR_ID,
     },
     {
       id: "log-maintenance",
@@ -70,7 +72,7 @@ export const adminGuide: Guide = {
       ],
       tryHref: "/admin/maintenance",
       tryLabel: "Open Maintenance",
-      practiceId: "admin-log-maintenance",
+      tourId: ADMIN_MAINTENANCE_TOUR_ID,
     },
     {
       id: "complete-repair",
@@ -85,7 +87,7 @@ export const adminGuide: Guide = {
       ],
       tryHref: "/admin/maintenance",
       tryLabel: "Open Maintenance",
-      practiceId: "admin-complete-repair",
+      tourId: ADMIN_MAINTENANCE_TOUR_ID,
     },
     {
       id: "fare-zones",

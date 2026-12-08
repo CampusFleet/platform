@@ -5,6 +5,8 @@ import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { Download, Printer, Maximize2, Minimize2, ShieldCheck, Clock } from "lucide-react";
 import { Badge, Button, Card, PageHeader, Segmented, Skeleton, cn } from "@/components/ui";
 import { Bus, Trip, Route } from "@/lib/types";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { CONDUCTOR_BUS_QR_TOUR_ID, conductorBusQrTourSteps } from "@/lib/tours/conductor";
 // Rolling tokens are minted server-side only (/api/boarding/rolling-token).
 // Never import rolling-bus-crypto here: it would ship the HMAC secret to the browser.
 interface RollingQrState {
@@ -61,6 +63,7 @@ export function BusQrTab({ activeTrip, bus, route }: BusQrTabProps) {
     };
   }, [bus, activeView]);
 
+  useAutoTour(CONDUCTOR_BUS_QR_TOUR_ID, conductorBusQrTourSteps, Boolean(bus && rollingData));
   if (!bus) return null;
 
   const handleDownload = () => {
@@ -108,10 +111,12 @@ export function BusQrTab({ activeTrip, bus, route }: BusQrTabProps) {
           <PageHeader title="Bus door QR" description="Students scan this code with their phone to check in. No card needed." />
         )}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <Segmented label="QR view" value={activeView} onChange={setActiveView} options={views} />
+          <div className="min-w-0" data-tour="conductor-busqr-views">
+            <Segmented label="QR view" value={activeView} onChange={setActiveView} options={views} />
+          </div>
           <div className="flex items-center gap-2 flex-wrap">
             {activeView === "LIVE_ROLLING" ? (
-              <Button variant="secondary" onClick={() => setIsFullscreen(!isFullscreen)}>
+              <Button variant="secondary" onClick={() => setIsFullscreen(!isFullscreen)} data-tour="conductor-busqr-fullscreen">
                 {isFullscreen ? <Minimize2 aria-hidden className="w-4 h-4" /> : <Maximize2 aria-hidden className="w-4 h-4" />}
                 {isFullscreen ? "Exit full screen" : "Full screen"}
               </Button>
@@ -134,7 +139,7 @@ export function BusQrTab({ activeTrip, bus, route }: BusQrTabProps) {
       {/* ── VIEW 1: LIVE ROLLING CODE (kiosk / screen at the door) ── */}
       {activeView === "LIVE_ROLLING" ? (
         rollingData ? (
-          <Card className="max-w-lg w-full mx-auto text-center space-y-5 p-6 sm:p-8">
+          <Card className="max-w-lg w-full mx-auto text-center space-y-5 p-6 sm:p-8" data-tour="conductor-busqr-code">
             <div className="space-y-1">
               <Badge tone="green" dot>Live</Badge>
               <p className="text-2xl font-bold tabular-nums text-foreground">Bus {bus.busNumber}</p>

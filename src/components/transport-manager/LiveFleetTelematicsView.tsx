@@ -10,6 +10,8 @@ import type { CrewDuty } from "@/lib/crew/duty";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 import { CrewLiveMap } from "@/components/conductor/CrewLiveMap";
 import { Badge, Button, Card, EmptyState, PageHeader, Segmented, Skeleton } from "@/components/ui";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_FLEET_TOUR_ID, tmFleetTourSteps } from "@/lib/tours/transport-manager";
 
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), {
   ssr: false,
@@ -106,6 +108,8 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
         })) as FleetBusMarkerData[],
     [runs]
   );
+  // Not while a run's live map covers the screen.
+  useAutoTour(TM_FLEET_TOUR_ID, tmFleetTourSteps, !open);
   const count = (s: Filter) => (s === "ALL" ? runs.length : runs.filter((r) => r.status === s || (s === "SCHEDULED" && r.status === "DELAYED")).length);
 
   if (open) {
@@ -128,7 +132,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
           </Button>
         }
       />
-      <div className="h-[45dvh] min-h-[260px] rounded-2xl overflow-hidden border border-border">
+      <div data-tour="tm-fleet-map" className="h-[45dvh] min-h-[260px] rounded-2xl overflow-hidden border border-border">
         <MapBoundary where="fleet">
           <CampusFleetMap
             fleetBuses={markers}
@@ -145,6 +149,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
           />
         </MapBoundary>
       </div>
+      <div data-tour="tm-fleet-filter">
       <Segmented
         label="Filter runs"
         value={filter}
@@ -156,6 +161,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
           { value: "COMPLETED", label: `Done (${count("COMPLETED")})` },
         ]}
       />
+      </div>
       {shown.length === 0 ? (
         <Card>
           <EmptyState
@@ -179,6 +185,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
             return (
               <li key={r.tripId} className="rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 min-w-0 flex flex-col">
                 <button
+                  data-tour="tm-fleet-run"
                   type="button"
                   onClick={() => void openRun(r.tripId)}
                   aria-busy={opening === r.tripId || undefined}
@@ -206,6 +213,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
                 {r.bus && (
                   <div className="px-4 pb-3 mt-auto flex justify-end">
                     <Link
+                      data-tour="tm-fleet-bus-monitor"
                       href={`/transport-manager/buses/${r.bus.id}`}
                       className="inline-flex items-center gap-1.5 h-11 px-2 rounded-xl text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >

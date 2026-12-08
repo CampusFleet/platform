@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
 import { Alert, Button, Skeleton } from "@/components/ui";
 import { HomePickupSection, type HomeLocation, type PickupOption } from "@/components/portal/onboarding";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { STUDENT_SETTINGS_TOUR_ID, studentSettingsTourSteps } from "@/lib/tours/student";
 
 /**
  * Settings: change home location and pickup stop. Same picker as onboarding; saved through
@@ -24,6 +26,8 @@ export function HomeStopSettings() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const picked = useRef(true);
+  // Settings tour (home stop + seat and shift preference cards below it on the same page).
+  useAutoTour(STUDENT_SETTINGS_TOUR_ID, studentSettingsTourSteps, loaded && !loadError);
 
   useEffect(() => {
     fetch("/api/students/home-location", { cache: "no-store" })
@@ -107,7 +111,7 @@ export function HomeStopSettings() {
   };
 
   return (
-    <div className="space-y-3">
+    <div data-tour="student-settings-home" className="space-y-3">
       {zoneLocked && (
         <p className="text-xs text-muted-foreground flex items-start gap-1.5">
           <Lock aria-hidden className="w-4 h-4 shrink-0" />
@@ -134,7 +138,7 @@ export function HomeStopSettings() {
       />
       {otherZone && <Alert tone="warning">This stop is in a different zone from your paid pass. Pick a stop in your zone.</Alert>}
       {msg && <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert>}
-      <Button block className="sm:w-auto" onClick={save} loading={saving} disabled={!dirty || !home || !stopId || Boolean(otherZone)}>
+      <Button data-tour="student-settings-save-stop" block className="sm:w-auto" onClick={save} loading={saving} disabled={!dirty || !home || !stopId || Boolean(otherZone)}>
         Save home and stop
       </Button>
     </div>

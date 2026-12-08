@@ -7,6 +7,8 @@ import { Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Select, 
 import { SecurityIncidentCard } from "./SecurityIncidentCard";
 import type { BusSecurityIncident, IncidentStatus, SecuritySeverity } from "@/lib/types";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TM_SECURITY_TOUR_ID, tmSecurityTourSteps } from "@/lib/tours/transport-manager";
 
 interface SecurityIncidentsCenterViewProps {
   initialIncidents?: BusSecurityIncident[];
@@ -99,6 +101,9 @@ export function SecurityIncidentsCenterView({
       return true;
     });
   }, [incidents, statusFilter, severityFilter, searchQuery]);
+
+  // Only when the security centre is on and the first load has finished (no skeleton).
+  useAutoTour(TM_SECURITY_TOUR_ID, tmSecurityTourSteps, (mode === "FACE_ID" || mode === "ALL") && !(loading && incidents.length === 0));
 
   const handleUpdateStatus = async (
     incidentId: string,
@@ -193,14 +198,14 @@ export function SecurityIncidentsCenterView({
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div data-tour="tm-security-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="Open" value={stats.activeCount} hint={`${stats.criticalCount} critical`} />
         <Stat label="Under review" value={stats.acknowledgedCount} hint="Acknowledged" />
         <Stat label="Resolved" value={stats.resolvedCount} hint="Closed" />
         <Stat label="Total recorded" value={stats.totalCount} hint="Last 100" />
       </div>
 
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+      <div data-tour="tm-security-filters" className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <Segmented<IncidentStatus | "ALL">
           label="Incident status"
           value={statusFilter}

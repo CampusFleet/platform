@@ -1,6 +1,14 @@
 import type { ValidationLocksConfig } from "@/lib/types";
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
+import {
+  CONDUCTOR_BUS_QR_TOUR_ID,
+  CONDUCTOR_HUB_TOUR_ID,
+  CONDUCTOR_MANIFEST_TOUR_ID,
+  CONDUCTOR_SCANNER_TOUR_ID,
+  CONDUCTOR_SEAT_MAP_TOUR_ID,
+  CONDUCTOR_WAIT_REQUESTS_TOUR_ID,
+} from "@/lib/tours/conductor";
 
 /** How students mark themselves on board without the conductor, one phrase per method that is switched on. */
 export function selfBoardingWays(locks: ValidationLocksConfig): string {
@@ -94,6 +102,7 @@ export const conductorGuide: Guide = {
       ],
       tryHref: "/conductor",
       tryLabel: "Open the hub",
+      tourId: CONDUCTOR_HUB_TOUR_ID,
     },
     {
       id: "conductor-scan",
@@ -103,7 +112,7 @@ export const conductorGuide: Guide = {
       dynamicSteps: (ctx) => conductorScanSteps(ctx.locks),
       tryHref: "/conductor/scanner",
       tryLabel: "Open the scanner",
-      practiceId: "conductor-scan",
+      tourId: CONDUCTOR_SCANNER_TOUR_ID,
     },
     {
       id: "conductor-identity",
@@ -118,7 +127,6 @@ export const conductorGuide: Guide = {
       ],
       tryHref: "/conductor/scanner",
       tryLabel: "Open the scanner",
-      practiceId: "conductor-scan",
     },
     {
       id: "conductor-manifest",
@@ -134,7 +142,7 @@ export const conductorGuide: Guide = {
       ],
       tryHref: "/conductor/manifest",
       tryLabel: "Open Manifest",
-      practiceId: "conductor-manifest",
+      tourId: CONDUCTOR_MANIFEST_TOUR_ID,
     },
     {
       id: "conductor-seat-map",
@@ -148,7 +156,7 @@ export const conductorGuide: Guide = {
       ],
       tryHref: "/conductor/seat-map",
       tryLabel: "Open Seat Map",
-      practiceId: "conductor-seat-map",
+      tourId: CONDUCTOR_SEAT_MAP_TOUR_ID,
     },
     {
       id: "conductor-alarm",
@@ -163,7 +171,6 @@ export const conductorGuide: Guide = {
       ],
       tryHref: "/conductor/manifest",
       tryLabel: "Open Manifest",
-      practiceId: "conductor-alarm",
     },
     {
       id: "conductor-wait-requests",
@@ -178,6 +185,7 @@ export const conductorGuide: Guide = {
       ],
       tryHref: "/conductor/late-requests",
       tryLabel: "Open wait requests",
+      tourId: CONDUCTOR_WAIT_REQUESTS_TOUR_ID,
     },
     {
       id: "conductor-bus-qr",
@@ -191,6 +199,7 @@ export const conductorGuide: Guide = {
       ],
       tryHref: "/conductor/bus-qr",
       tryLabel: "Open Bus QR",
+      tourId: CONDUCTOR_BUS_QR_TOUR_ID,
     },
     {
       id: "conductor-audit",

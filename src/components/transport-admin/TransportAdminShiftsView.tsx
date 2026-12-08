@@ -8,6 +8,8 @@ import { formatTime } from "@/lib/utils";
 import { Building2, Clock, Edit2, Home, Layers, Navigation, Plus, Search, Shuffle, Trash2, GraduationCap } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Stat, useConfirm, useToast } from "@/components/ui";
 import { TransportAdminShiftForm } from "./TransportAdminShiftForm";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_SHIFTS_TOUR_ID, taShiftsTourSteps } from "@/lib/tours/transport-admin";
 import type { Shift, Trip, Route, Bus, Staff, TripDirection, ShiftType } from "@/lib/types";
 
 export interface TransportAdminShiftsProps {
@@ -40,6 +42,7 @@ export default function TransportAdminShiftsView({
   const [isSaving, setIsSaving] = useState(false);
   const toast = useToast();
   const confirmDialog = useConfirm();
+  useAutoTour(TA_SHIFTS_TOUR_ID, taShiftsTourSteps);
 
   useEffect(() => {
     const unsub = store.subscribe(() => {
@@ -184,7 +187,7 @@ export default function TransportAdminShiftsView({
               <Navigation aria-hidden className="w-4 h-4" />
               Trips
             </Link>
-            <Button onClick={handleOpenNewForm}>
+            <Button onClick={handleOpenNewForm} data-tour="transport-admin-create-shift">
               <Plus aria-hidden className="w-4 h-4" />
               Create shift
             </Button>
@@ -199,7 +202,7 @@ export default function TransportAdminShiftsView({
         <Stat label="Inter-campus and special" value={stats.special} />
       </div>
 
-      <Card className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+      <Card className="flex flex-col md:flex-row md:items-end justify-between gap-3" data-tour="transport-admin-shift-filters">
         <Segmented
           label="Filter shifts by direction"
           value={selectedDirectionFilter}
@@ -251,7 +254,7 @@ export default function TransportAdminShiftsView({
 
             return (
               <li key={sh.id} className="min-w-0">
-                <Card className="h-full flex flex-col justify-between gap-4">
+                <Card className="h-full flex flex-col justify-between gap-4" data-tour="transport-admin-shift-card">
                   <div className="space-y-3 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge tone={dirTone}>
@@ -295,6 +298,7 @@ export default function TransportAdminShiftsView({
                   <div className="pt-3 border-t border-border flex items-center gap-2">
                     <Link
                       href={`/transport-admin/trips?shiftId=${encodeURIComponent(sh.id)}`}
+                      data-tour="transport-admin-shift-schedule"
                       className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-3 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Navigation aria-hidden className="w-4 h-4" />

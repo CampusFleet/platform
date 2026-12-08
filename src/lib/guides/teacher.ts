@@ -14,7 +14,7 @@ import {
  */
 export const teacherGuide: Guide = {
   role: "teacher",
-  version: 1,
+  version: 2,
   title: "How it works",
   intro: "See who came by bus, answer leave-early requests, set your class timetable and manage your own bus.",
   helpHref: HELP_HREF.teacher,
@@ -128,6 +128,7 @@ export const teacherGuide: Guide = {
       steps: [
         "On Teacher desk, tap “My commute”.",
         "The big number is your bus. “Departs” and “At your stop” are today's times.",
+        "“Reaches campus” is about when you arrive, with the ride time. “(estimated)” means it may change.",
         "Your seat shows once it is assigned. Teachers get front seats.",
         "Tap “Call conductor” to reach the crew.",
         "If you see “No bus assigned yet”, tap “Set my bus” and check your settings.",

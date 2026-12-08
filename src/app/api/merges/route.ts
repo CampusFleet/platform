@@ -10,6 +10,7 @@ import {
 import { Bus, Route, Booking } from "@/lib/types";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isAuthorizedCron } from "@/lib/security/cron-auth";
+import { writeAudit, actorFromSession, SYSTEM_ACTOR } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -509,19 +510,16 @@ export async function POST(req: NextRequest) {
           ? "EXECUTE_ROUTE_STITCH_CONSOLIDATION"
           : "EXECUTE_INTRA_CORRIDOR_DISASSEMBLY";
 
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_email: session.email,
-        user_role: session.role,
+      await writeAudit(userSession ? actorFromSession(userSession) : SYSTEM_ACTOR, {
         action: actionName,
         entity: "BusMergeSuggestion",
-        entity_id: suggestionId,
+        entityId: suggestionId,
         reason: `Executed ${suggestion.orchestration_type}: Bus ${sourceBus.bus_number || sourceBus.id} stood down. Passengers re-assigned to Bus ${targetBus.bus_number || targetBus.id}. Saved ~${suggestion.estimated_fuel_saved_liters || 0}L fuel.`,
-        previous_value: {
+        oldValue: {
           sourceOccupancy: sourceRiders,
           targetOccupancy: targetRiders,
         },
-        new_value: {
+        newValue: {
           targetOccupancy: combined,
           sourceStatus: "STANDBY_DISASSEMBLED",
         },
@@ -622,13 +620,10 @@ export async function POST(req: NextRequest) {
         })
         .eq("id", suggestionId);
 
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_email: session.email,
-        user_role: session.role,
+      await writeAudit(userSession ? actorFromSession(userSession) : SYSTEM_ACTOR, {
         action: "REJECT_BUS_MERGE",
         entity: "BusMergeSuggestion",
-        entity_id: suggestionId,
+        entityId: suggestionId,
         reason: `Rejected suggestion: ${rejectionReason || "Operational override"}`,
       });
 

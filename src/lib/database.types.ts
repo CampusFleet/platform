@@ -182,14 +182,14 @@ isOneToOne: false
                   ]
                 },"audit_logs": {
                   Row: {
-                    "action": string | null,"created_at": string | null,"entity": string | null,"entity_id": string | null,"id": string,"new_value": Json | null,"previous_value": Json | null,"reason": string | null,"user_email": string | null,"user_id": string | null,"user_role": string | null
+                    "action": string | null,"actor_email": string | null,"actor_name": string | null,"created_at": string | null,"entity": string | null,"entity_id": string | null,"id": string,"new_value": Json | null,"previous_value": Json | null,"reason": string | null,"user_email": string | null,"user_id": string | null,"user_role": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
+                    "action"?: string | null,"actor_email"?: string | null,"actor_name"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
                   }
                   Update: {
-                    "action"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
+                    "action"?: string | null,"actor_email"?: string | null,"actor_name"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
                   }
                   Relationships: [
                     {

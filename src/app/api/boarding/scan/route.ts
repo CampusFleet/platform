@@ -8,6 +8,7 @@ import { isSafeId } from "@/lib/security/safe-id";
 import { isManageRole } from "@/lib/security/actor";
 import { crewsBusToday } from "@/lib/gate/ingest";
 import { crewScanDecision, managerScanDecision, type TodaysBooking } from "@/lib/attendance/scan-scope";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 /**
  * QR-Based Bus Boarding (Attendance Architecture)
@@ -317,16 +318,13 @@ export async function POST(req: NextRequest) {
           if (!bookingOnThisRun || bookingOnThisRun.length === 0) {
             // Audit log
             try {
-              await supabaseAdmin.from("audit_logs").insert({
-                user_id: student.id,
-                user_email: student.email,
-                user_role: "student",
+              await writeAudit(actorFromSession(session), {
                 action: "BOARDING_DENIED_SCHEDULED_CLASS",
                 entity: "BoardingScan",
-                entity_id: tripId,
+                entityId: tripId,
                 reason: `Departure before scheduled outgoing shift (${shiftStart.substring(0, 5)}) without a booking on this run.`,
-                previous_value: { status: "PENDING" },
-                new_value: { status: "DENIED", class: student.class_name },
+                oldValue: { status: "PENDING" },
+                newValue: { status: "DENIED", class: student.class_name, studentId: student.id, studentName: student.full_name ?? null },
               });
             } catch (auditErr) {
               console.error("[AUDIT_FAIL] BOARDING_DENIED audit log failed:", auditErr);
@@ -451,18 +449,15 @@ export async function POST(req: NextRequest) {
 
     // 7b. Record Audit Log (AWAITED — security-critical attendance verification)
     try {
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: student.id,
-        user_email: student.email,
-        user_role: "student",
+      await writeAudit(actorFromSession(session), {
         action: "PASSENGER_BOARDED_SUCCESS",
         entity: "AttendanceRecord",
-        entity_id: attendanceId,
+        entityId: attendanceId,
         reason: isDynamicPass
           ? `Backup QR pass verified by ${session.role} ${conductorName}.`
           : `QR scan verified by ${session.role} ${conductorName}.`,
-        previous_value: { status: "PENDING" },
-        new_value: { status: "BOARDED", tripId: tripId, isRoaming },
+        oldValue: { status: "PENDING" },
+        newValue: { status: "BOARDED", tripId: tripId, isRoaming, studentId: student.id, studentName: student.full_name ?? null },
       });
     } catch (auditErr) {
       console.error("[AUDIT_FAIL] PASSENGER_BOARDED_SUCCESS audit log failed:", auditErr);

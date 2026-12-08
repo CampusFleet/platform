@@ -5,6 +5,7 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { db } from "@/lib/supabaseClient";
 import { getOwnStudentId } from "@/lib/security/actor";
 import { getRideInternal } from "@/lib/students/ride";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
           Array.from(ids).map((user_id) => ({ user_id, title: "🚨 Rider SOS", message: text, type: "SOS", is_read: false }))
         );
       }
-      await db.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "RIDER_SOS", entity: "Student", entity_id: studentId, reason: text });
+      await writeAudit(actorFromSession(session), { action: "RIDER_SOS", entity: "Student", entityId: studentId, reason: text });
     })().catch((e) => console.error("[sos] notify:", e?.message))
   );
   return NextResponse.json({ success: true });

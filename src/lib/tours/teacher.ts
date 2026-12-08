@@ -133,7 +133,7 @@ export const teacherTimetableTourSteps: TourStep[] = [
 ];
 
 /** My commute (CommuteHome audience="teacher", /teacher/commute). Shares the commute card's anchors. */
-export const TEACHER_COMMUTE_TOUR_ID = "teacher-commute-v1";
+export const TEACHER_COMMUTE_TOUR_ID = "teacher-commute-v2";
 
 export const teacherCommuteTourSteps: TourStep[] = [
   {
@@ -144,12 +144,12 @@ export const teacherCommuteTourSteps: TourStep[] = [
   {
     anchor: "student-departs",
     title: "When it leaves",
-    description: "“Departs” is when the bus starts its run. “At your stop” is when it should reach you.",
+    description: "“Departs” is when the bus starts its run. “At your stop” is your pickup stop, set under “My bus”.",
   },
   {
-    anchor: "student-pickup-stop",
-    title: "Your pickup stop",
-    description: "Where the bus picks you up. Change it in Settings under “My bus”.",
+    anchor: "student-reaches",
+    title: "When you arrive",
+    description: "About when the bus reaches campus or your stop, and the ride time. “Estimated” means it may change.",
   },
   {
     anchor: "student-seat",

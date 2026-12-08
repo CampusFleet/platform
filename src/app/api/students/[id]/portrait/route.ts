@@ -5,6 +5,7 @@ import { db } from "@/lib/supabaseClient";
 import { isManageRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
 import { savePortrait } from "@/lib/students/portrait";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -27,12 +28,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!student?.user_id) return NextResponse.json({ success: false, error: "Student not found." }, { status: 404 });
   try {
     const photoUrl = await savePortrait({ studentId: student.id, userId: student.user_id, image: parsed.data.portrait, byStaff: true });
-    await db.from("audit_logs").insert({
-      user_id: session.userId,
-      user_role: session.role,
+    await writeAudit(actorFromSession(session), {
       action: "STUDENT_PHOTO_REPLACED",
       entity: "Student",
-      entity_id: student.id,
+      entityId: student.id,
       reason: "Pass photo replaced by transport staff",
     });
     return NextResponse.json({ success: true, photoUrl });

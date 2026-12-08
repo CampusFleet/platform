@@ -6,14 +6,9 @@ import type { TourStep } from "@/components/tour/TourProvider";
  * (mode tabs, "Start camera", alarm bar, "Not checked in" list), never the live camera view.
  */
 
-export const CONDUCTOR_HUB_TOUR_ID = "conductor-hub-v3";
+/** Hub (/conductor). The notifications card shows only until push is on or dismissed; the roll call card only for a run not completed. */
+export const CONDUCTOR_HUB_TOUR_ID = "conductor-hub-v4";
 export const conductorHubTourSteps: TourStep[] = [
-  {
-    anchor: "conductor-today-runs",
-    title: "Your runs today",
-    description: "Every run you work today, in order. The one marked “now” is the current run.",
-    side: "bottom",
-  },
   {
     anchor: "conductor-hub-bus",
     title: "Today's run",
@@ -27,16 +22,16 @@ export const conductorHubTourSteps: TourStep[] = [
     side: "bottom",
   },
   {
+    anchor: "conductor-push-card",
+    title: "Turn on notifications",
+    description: "Roll call answers, wait requests and SOS alerts then reach this phone when the app is closed.",
+    side: "bottom",
+  },
+  {
     anchor: "conductor-rollcall-card",
     title: "Roll call",
     description: "Asks every student “Are you in the bus?” before you leave. Use “Start roll call”, “Remind” and “Close”.",
     side: "bottom",
-  },
-  {
-    anchor: "conductor-hub-tools",
-    title: "Your tools",
-    description: "Open the passenger manifest, seat map, wait requests and attendance audit from here.",
-    side: "top",
   },
   {
     anchor: "conductor-hub-scan",
@@ -45,8 +40,7 @@ export const conductorHubTourSteps: TourStep[] = [
     side: "top",
   },
 ];
-
-export const CONDUCTOR_SCANNER_TOUR_ID = "conductor-scanner-v2";
+export const CONDUCTOR_SCANNER_TOUR_ID = "conductor-scanner-v3";
 export const conductorScannerTourSteps: TourStep[] = [
   {
     anchor: "conductor-scan-mode",
@@ -63,7 +57,7 @@ export const conductorScannerTourSteps: TourStep[] = [
   {
     anchor: "conductor-scan-alarm",
     title: "Departure alarm",
-    description: "“Sound alarm” rings the phones of riders not on the bus yet. “Stop” ends it.",
+    description: "“Sound alarm” rings riders not on the bus and starts the roll call. “Stop” ends the alarm.",
     side: "bottom",
   },
   {
@@ -73,8 +67,7 @@ export const conductorScannerTourSteps: TourStep[] = [
     side: "top",
   },
 ];
-
-export const CONDUCTOR_MANIFEST_TOUR_ID = "conductor-manifest-v2";
+export const CONDUCTOR_MANIFEST_TOUR_ID = "conductor-manifest-v3";
 export const conductorManifestTourSteps: TourStep[] = [
   {
     anchor: "conductor-rollcall-tally",
@@ -96,24 +89,17 @@ export const conductorManifestTourSteps: TourStep[] = [
   },
   {
     anchor: "conductor-manifest-board",
-    title: "Board",
-    description: "Tap “Board” when the rider gets on. An undo button appears next to “Boarded”.",
-    side: "top",
-  },
-  {
-    anchor: "conductor-manifest-absent",
-    title: "Absent",
-    description: "Tap “Absent” for a rider who did not come today.",
+    title: "Board or Absent",
+    description: "Tap “Board” when the rider gets on, “Absent” if they did not come. Undo shows next to “Boarded”.",
     side: "top",
   },
   {
     anchor: "conductor-manifest-alarm",
     title: "Departure alarm",
-    description: "“Alarm” rings the phones of riders not on the bus; the number is how many. “Stop alarm” ends it.",
+    description: "“Alarm” starts the roll call, or its reminder, and rings riders not on the bus. “Stop alarm” ends it.",
     side: "top",
   },
 ];
-
 export const CONDUCTOR_SEAT_MAP_TOUR_ID = "conductor-seat-map-v1";
 export const conductorSeatMapTourSteps: TourStep[] = [
   {

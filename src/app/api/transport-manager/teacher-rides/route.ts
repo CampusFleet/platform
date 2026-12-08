@@ -4,6 +4,7 @@ import { db } from "@/lib/supabaseClient";
 import { isManageRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
 import { getTeacherRideSettings, saveTeacherRideSettings, teacherRideInput, TeacherRideError } from "@/lib/teachers/ride";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message || "Invalid settings." }, { status: 400 });
   try {
     await saveTeacherRideSettings(body.userId, parsed.data);
-    await db.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "TEACHER_RIDE_UPDATED", entity: "User", entity_id: body.userId, reason: "Teacher bus settings changed by transport office" });
+    await writeAudit(actorFromSession(session), { action: "TEACHER_RIDE_UPDATED", entity: "User", entityId: body.userId, reason: "Teacher bus settings changed by transport office" });
     return NextResponse.json({ success: true, message: "Saved." });
   } catch (e) {
     if (e instanceof TeacherRideError) return NextResponse.json({ success: false, error: e.message }, { status: e.status });

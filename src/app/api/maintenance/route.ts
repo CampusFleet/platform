@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // GET /api/maintenance - Fetch all maintenance records
 export async function GET(req: NextRequest) {
@@ -123,13 +124,12 @@ export async function POST(req: NextRequest) {
       .single();
 
     // 3. Audit trail
-    await supabaseAdmin.from("audit_logs").insert({
-      user_role: "admin",
+    await writeAudit(actorFromSession(session), {
       action: "RECORD_BUS_MAINTENANCE",
       entity: "Bus",
-      entity_id: busId,
+      entityId: busId,
       reason: `Maintenance recorded: ${maintenanceType} - Status set to ${status} (Vehicle status: ${newBusStatus})`,
-      new_value: { log, busStatus: newBusStatus },
+      newValue: { log, busStatus: newBusStatus },
     });
 
     return NextResponse.json({

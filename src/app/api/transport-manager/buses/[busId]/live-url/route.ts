@@ -4,6 +4,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { resolveRecorderChannel } from "@/lib/mdvr/sync";
 import { isCmsv6Configured, isCmsv6Error, liveHlsUrl } from "@/lib/mdvr/cmsv6";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   const ch = `CH${rc.index + 1}`;
   try {
     const url = await liveHlsUrl(rc.deviceId, rc.index, 1);
-    await supabaseAdmin.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "MDVR_LIVE_VIEW", entity: "Bus", entity_id: String(busId), new_value: { channel: ch, name: rc.name } });
+    await writeAudit(actorFromSession(session), { action: "MDVR_LIVE_VIEW", entity: "Bus", entityId: String(busId), newValue: { channel: ch, name: rc.name } });
     return NextResponse.json({ success: true, url, channel: ch }, { headers: { "cache-control": "no-store, private" } });
   } catch (e) {
     return NextResponse.json({ success: false, error: isCmsv6Error(e) ? e.message : "Could not reach Lagaam." }, { status: 502 });

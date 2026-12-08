@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -57,13 +58,11 @@ export async function POST(req: NextRequest) {
     const { error } = await db.from("users").update({ guides_seen: next }).eq("id", session.userId);
     return NextResponse.json({ success: true, stored: !error });
   }
-  await supabaseAdmin.from("audit_logs").insert({
-    user_id: session.userId,
-    user_role: session.role,
+  await writeAudit(actorFromSession(session), {
     action: "GUIDE_FEEDBACK",
     entity: "Guide",
-    entity_id: `${b.role}:${b.taskId}`,
-    new_value: { helpful: b.helpful },
+    entityId: `${b.role}:${b.taskId}`,
+    newValue: { helpful: b.helpful },
   });
   return NextResponse.json({ success: true });
 }

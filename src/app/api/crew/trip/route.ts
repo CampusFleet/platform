@@ -4,6 +4,7 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { canActOnTrip } from "@/lib/crew/duty";
 import { reconcileCiboOnStopAdvance, reconcileCiboOnTripEnd } from "@/lib/gate/cibo";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -58,13 +59,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (action !== "SET_STOP") {
-    await supabaseAdmin.from("audit_logs").insert({
-      user_id: session.userId,
-      user_role: session.role,
+    await writeAudit(actorFromSession(session), {
       action: action === "START" ? "TRIP_STARTED" : "TRIP_COMPLETED",
       entity: "Trip",
-      entity_id: tripId,
-      new_value: data,
+      entityId: tripId,
+      newValue: data,
     });
   }
   return NextResponse.json({ success: true, trip: data });

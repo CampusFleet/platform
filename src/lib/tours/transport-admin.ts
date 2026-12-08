@@ -22,18 +22,13 @@ function checkNames(locks: ValidationLocksConfig): string[] {
   return [locks.faceId && "Face ID", locks.staticQr && "bus QR", locks.rfid && "RFID card"].filter(Boolean) as string[];
 }
 
-export const TA_BUSES_TOUR_ID = "transport-admin-buses-v2";
+export const TA_BUSES_TOUR_ID = "transport-admin-buses-v3";
 export const taBusesTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-add-bus",
     title: "Add a bus",
     description: "Opens the form for a new bus: number, registration, GPS device and seat layout.",
     side: "bottom",
-  },
-  {
-    anchor: "transport-admin-bus-search",
-    title: "Find a bus",
-    description: "Type a bus number, registration or model to filter the cards below.",
   },
   {
     anchor: "transport-admin-bus-card",
@@ -286,7 +281,7 @@ export const taTransitTourSteps: TourStep[] = [
 ];
 
 /** Camera settings sheet of one bus (opened from the camera button on a bus card). */
-export const TA_CAMERAS_TOUR_ID = "transport-admin-cameras-v1";
+export const TA_CAMERAS_TOUR_ID = "transport-admin-cameras-v2";
 export const taCamerasTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-camera-channel",
@@ -299,6 +294,11 @@ export const taCamerasTourSteps: TourStep[] = [
     description: "Face attendance matches students; head count alerts when more people ride than boarded.",
   },
   {
+    anchor: "transport-admin-camera-interval",
+    title: "How often and crew",
+    description: "“Picture every” sets how often it takes a picture. “Crew in view” is how many crew it sees.",
+  },
+  {
     anchor: "transport-admin-camera-test",
     title: "Test camera",
     description: "Takes one picture now and shows people counted and face size. Faces need about 80 px.",
@@ -306,6 +306,6 @@ export const taCamerasTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-camera-tolerance",
     title: "Head count tolerance",
-    description: "Alerts only when the count beats boarded students plus this number, 3 pictures in a row.",
+    description: "Alerts only when the count beats boarded students, crew and this number on 3 pictures in a row.",
   },
 ];

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -136,12 +138,12 @@ export async function POST(req: NextRequest) {
     if (error) throw error;
 
     // Log to audit_logs
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "CREATE_CAMPUS_LOCATION",
       entity: "Campus",
-      entity_id: campusId,
+      entityId: campusId,
       reason: `Created new institutional campus location: ${newRow.name} (${newRow.code})`,
-      new_value: newRow,
+      newValue: newRow,
     });
 
     const campus = mapCampusRow(newRow);
@@ -233,12 +235,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     // Insert audit log record
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "UPDATE_CAMPUS_LOCATION",
       entity: "Campus",
-      entity_id: id,
+      entityId: id,
       reason: `Updated campus location ${updatedRow.name} (${updatedRow.latitude}, ${updatedRow.longitude})`,
-      new_value: updatedRow,
+      newValue: updatedRow,
     });
 
     const campus = mapCampusRow(updatedRow);
@@ -308,10 +310,10 @@ export async function DELETE(req: NextRequest) {
     }
 
     // Audit log
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "DELETE_CAMPUS_LOCATION",
       entity: "Campus",
-      entity_id: id,
+      entityId: id,
       reason: `Deleted campus location: ${target.name}`,
     });
 

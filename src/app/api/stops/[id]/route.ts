@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // PATCH /api/stops/[id] - Update stop & toggle is_bus_merge_stop
 export async function PATCH(
@@ -52,12 +54,12 @@ export async function PATCH(
       }
     }
 
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "UPDATE_STOP",
       entity: "Stop",
-      entity_id: stopId,
+      entityId: stopId,
       reason: `Updated stop ${updatedStop.name} (Merge Stop: ${updatedStop.is_bus_merge_stop ? "ON" : "OFF"})`,
-      new_value: updatedStop,
+      newValue: updatedStop,
     });
 
     return NextResponse.json({ success: true, stop: updatedStop });
@@ -84,10 +86,10 @@ export async function DELETE(
     const { error } = await supabaseAdmin.from("stops").delete().eq("id", stopId);
     if (error) throw error;
 
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "DELETE_STOP",
       entity: "Stop",
-      entity_id: stopId,
+      entityId: stopId,
       reason: `Deleted stop ${stopId}`,
     });
 

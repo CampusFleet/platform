@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -224,11 +225,12 @@ export async function POST(req: NextRequest) {
 
     // 5. Audit Log
     try {
-      await supabaseAdmin.from("audit_logs").insert({
-        user_role: session.role,
+      await writeAudit(actorFromSession(session), {
         action: cleanDeviceId ? "MAP_ESP32_TO_BUS" : "UNMAP_ESP32_FROM_BUS",
-        new_value: {
-          adminUserId: session.userId,
+        entity: "Bus",
+        entityId: busId,
+        oldValue: { deviceId: previousDeviceId },
+        newValue: {
           busId,
           busNumber: updatedBus.bus_number,
           deviceId: cleanDeviceId,

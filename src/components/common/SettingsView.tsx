@@ -22,6 +22,9 @@ import { NotificationsSection } from "./settings/NotificationsSection";
 import { PrivacySection } from "./settings/PrivacySection";
 import { DataSection } from "./settings/DataSection";
 import { DangerZoneSection } from "./settings/DangerZoneSection";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { SETTINGS_INSTALL_TOUR_ID, settingsInstallTourSteps } from "@/lib/tours/settings";
+import { STUDENT_SETTINGS_TOUR_ID } from "@/lib/tours/student";
 
 const EMPTY_PROFILE: ProfileFormState = {
   fullName: "",
@@ -148,6 +151,8 @@ export function SettingsView() {
   const isStudent = (currentUser as any)?.role === "student" || (currentUser as any)?.role === "portal" || !currentUser?.role;
   const isTeacherRole = (currentUser as any)?.role === "teacher" || (currentUser as any)?.role === "faculty";
   const isCommuter = isStudent || (currentUser as any)?.role === "teacher" || (currentUser as any)?.role === "faculty" || (currentUser as any)?.role === "staff";
+  const installTourReady = useInstallTourReady(mounted, isStudent);
+  useAutoTour(SETTINGS_INSTALL_TOUR_ID, settingsInstallTourSteps, installTourReady);
 
   // Bus switch / transfer requests (loaded for commuters; kept from the previous version).
   const [, setSwitchRequests] = useState<any[]>([]);
@@ -469,4 +474,25 @@ export function SettingsView() {
       {!isEnclosedInPortalLayout && <MobileBottomNav navItems={mobileBottomNavItems} />}
     </div>
   );
+}
+/**
+ * "Install the app" tour: only in a browser tab (not the installed app). Students also have the
+ * home-stop tour on this page; two tours at once would close each other, so on a student's first
+ * visit the install tour waits until that one was seen (same localStorage key as TourProvider), unless
+ * it is replayed with ?tour=settings-install-v1.
+ */
+function useInstallTourReady(mounted: boolean, isStudent: boolean): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!mounted) return;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (window.navigator as { standalone?: boolean }).standalone === true;
+    if (standalone) return;
+    const replay = new URLSearchParams(window.location.search).get("tour") === SETTINGS_INSTALL_TOUR_ID;
+    let otherTourSeen = true;
+    try {
+      otherTourSeen = !isStudent || localStorage.getItem(`campusfleet_tour_${STUDENT_SETTINGS_TOUR_ID}`) === "1";
+    } catch {}
+    setReady(replay || otherTourSeen);
+  }, [mounted, isStudent]);
+  return ready;
 }

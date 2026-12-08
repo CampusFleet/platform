@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isSafeId } from "@/lib/security/safe-id";
 import { STUDENT_ADMIN_ROLES } from "@/lib/security/student-scope";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // PATCH /api/students/[id]/class
 export async function PATCH(
@@ -66,13 +67,12 @@ export async function PATCH(
     if (upErr) throw upErr;
 
     // 4. Audit Log
-    await supabaseAdmin.from("audit_logs").insert({
-      user_role: "admin",
+    await writeAudit(actorFromSession(session), {
       action: "UPDATE_STUDENT_CLASS",
       entity: "Student",
-      entity_id: student.id,
-      previous_value: { class_id: student.class_id },
-      new_value: { class_id: classItem?.id, class_name: classItem?.name },
+      entityId: student.id,
+      oldValue: { class_id: student.class_id },
+      newValue: { class_id: classItem?.id, class_name: classItem?.name },
       reason: classItem
         ? `Reassigned ${student.full_name} to ${classItem.name}`
         : `Removed ${student.full_name} from assigned class`,

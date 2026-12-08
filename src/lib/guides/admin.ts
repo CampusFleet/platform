@@ -5,7 +5,7 @@ import { ADMIN_MAINTENANCE_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admi
 /** "How it works" for the admin portal. Steps match the real screens under src/app/admin. */
 export const adminGuide: Guide = {
   role: "admin",
-  version: 1,
+  version: 2,
   title: "Welcome to admin",
   intro: "Manage accounts and roles, keep the repair register, set fare zones and pay staff.",
   helpHref: HELP_HREF.admin,

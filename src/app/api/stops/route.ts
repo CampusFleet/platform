@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // GET /api/stops - List all stops from database
 export async function GET() {
@@ -101,12 +103,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Log audit trail
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "CREATE_STOP",
       entity: "Stop",
-      entity_id: stopId,
+      entityId: stopId,
       reason: `Created station ${name} (Merge Stop: ${isBusMergeStop ? "YES" : "NO"})`,
-      new_value: stop,
+      newValue: stop,
     });
 
     return NextResponse.json({ success: true, stop });

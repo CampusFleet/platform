@@ -9,14 +9,17 @@ const DISMISS_KEY = "campusfleet_push_card_dismissed";
 /**
  * One-time prompt to turn on push for this phone. Hidden when push is already on, blocked or unsupported,
  * and once dismissed (remembered in localStorage). On iPhone in a Safari tab it explains installing first.
- * Not placed anywhere yet (student home and conductor hub will use it).
+ * Placed on the student home (CommuteHome) and the conductor hub. `tour` sets data-tour for coach-mark tours.
  */
 export function EnablePushCard({
   message = "Get bus alerts on this phone, even when the app is closed.",
   className,
+  tour,
 }: {
   message?: string;
   className?: string;
+  /** data-tour anchor for coach-mark tours. */
+  tour?: string;
 }) {
   const { status, busy, turnOn } = usePushToggle();
   const [dismissed, setDismissed] = useState(true);
@@ -42,7 +45,7 @@ export function EnablePushCard({
 
   const needsInstall = status === "needs-install";
   return (
-    <Card className={className} role="region" aria-label="Turn on notifications">
+    <Card className={className} role="region" aria-label="Turn on notifications" data-tour={tour}>
       <div className="flex items-start gap-3 min-w-0">
         <div aria-hidden className="w-10 h-10 shrink-0 rounded-xl bg-info-soft text-info flex items-center justify-center">
           <BellRing className="w-5 h-5" />

@@ -44,7 +44,7 @@ export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
  */
 export const conductorGuide: Guide = {
   role: "conductor",
-  version: 4,
+  version: 5,
   title: "How the conductor app works",
   intro: "Check passes at the door, keep the passenger list right, and call riders back before the bus leaves.",
   helpHref: HELP_HREF.conductor,
@@ -210,6 +210,10 @@ export const conductorGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "Roll call answers and wait requests only show when the app is open",
+      a: "Turn on “Notifications on this phone” in Settings, or tap “Turn on” on the hub card. On iPhone, install the app first (iOS 16.4 or later).",
+    },
     {
       q: "The roll call says “Reminder sent” and I can't remind again",
       a: "Each roll call has one reminder. Call the students with no reply using the phone button.",

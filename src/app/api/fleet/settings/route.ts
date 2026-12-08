@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { invalidateAttendancePolicy } from "@/lib/attendance/server-policy";
 import { clampRollCallMinutes, ROLL_CALL_MINUTES_DEFAULT } from "@/lib/boarding/roll-call-rules";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // The rotating QR pass is a permanent staff-scanned backup, not a switchable method:
 // dynamicQr is always stored and returned as false.
@@ -220,14 +221,12 @@ export async function POST(req: NextRequest) {
     await invalidateAttendancePolicy();
 
     // Audit log
-    await supabaseAdmin.from("audit_logs").insert({
-      user_id: validUserId,
-      user_role: session?.role || "transport_admin",
+    await writeAudit({ ...actorFromSession(session), userId: validUserId }, {
       action: "UPDATE_TRANSPORT_SETTINGS",
       entity: "TransportSettings",
-      entity_id: result.id,
+      entityId: result.id,
       reason: `Transport settings updated: validation locks: ${JSON.stringify(result.validation_locks)}, max walk ${result.max_walk_distance_km}km, seat selection: ${result.seat_selection_mode}, attendance mode: ${result.attendance_mode}`,
-      new_value: result,
+      newValue: result,
     });
 
     return NextResponse.json({

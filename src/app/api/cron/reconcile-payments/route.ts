@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isAuthorizedCron } from "@/lib/security/cron-auth";
+import { writeAudit, SYSTEM_ACTOR } from "@/lib/audit/log";
 
 export async function GET(request: NextRequest) {
   // 1. Verify Cron Secret (header only — secrets in query strings end up in access logs)
@@ -97,10 +98,11 @@ export async function GET(request: NextRequest) {
             .eq("id", studentId);
         }
 
-        await supabaseAdmin.from("audit_logs").insert({
+        await writeAudit(SYSTEM_ACTOR, {
           action: "RAZORPAY_CRON_RECONCILED",
-          user_id: payment.notes?.userId || studentId,
-          new_value: { paymentId, orderId, amountPaid },
+          entity: "Student",
+          entityId: studentId,
+          newValue: { paymentId, orderId, amountPaid, payerUserId: payment.notes?.userId || null },
         });
 
         reconciledCount++;

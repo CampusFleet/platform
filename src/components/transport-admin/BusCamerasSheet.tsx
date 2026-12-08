@@ -168,7 +168,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                     </div>
 
                     {(f.face || f.headcount) && (
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 gap-2" data-tour="transport-admin-camera-interval">
                         <Field label="Picture every">
                           <Select value={f.intervalS} disabled={!canEdit} onChange={(e) => update(c.id, { intervalS: Number(e.target.value) })}>
                             {INTERVAL_CHOICES.map((s) => (

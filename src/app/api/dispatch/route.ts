@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 const MANAGE_ROLES = ["admin", "transport_admin", "transport_manager"];
 
@@ -123,14 +124,12 @@ export async function POST(req: NextRequest) {
         updatedConfig = data;
       }
 
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_role: session.role,
+      await writeAudit(actorFromSession(session), {
         action: "UPDATE_DISPATCH_CONFIG",
         entity: "DispatchConfig",
-        entity_id: updatedConfig.id,
+        entityId: updatedConfig.id,
         reason: `Progressive dispatch threshold set to ${updatedConfig.min_occupancy_percent}% occupancy, max wait ${updatedConfig.max_wait_minutes} min`,
-        new_value: updatedConfig,
+        newValue: updatedConfig,
       });
 
       return NextResponse.json({ success: true, config: updatedConfig });
@@ -163,15 +162,13 @@ export async function POST(req: NextRequest) {
       if (upErr) throw upErr;
 
       // Audit log
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: session.userId,
-        user_role: session.role,
+      await writeAudit(actorFromSession(session), {
         action: "PROGRESSIVE_BUS_DISPATCH",
         entity: "Bus",
-        entity_id: busId,
+        entityId: busId,
         reason: `Bus ${bus.bus_number || bus.plate_number || bus.name} progressively dispatched at ${Math.round(((bus.occupancy || 0) / (bus.capacity || 50)) * 100)}% occupancy by ${dispatcherName || "Traffic Controller"}`,
-        previous_value: { status: bus.status },
-        new_value: { status: "DISPATCHED" },
+        oldValue: { status: bus.status },
+        newValue: { status: "DISPATCHED" },
       });
 
       return NextResponse.json({

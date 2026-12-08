@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 /**
  * GET /api/payments/approvals
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { submissionId, action, reviewedBy, rejectionReason, verifiedAmount } = body;
+    const { submissionId, action, rejectionReason, verifiedAmount } = body;
 
     if (!submissionId || !action) {
       return NextResponse.json(
@@ -136,7 +137,8 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date().toISOString();
-    const reviewerName = reviewedBy || session.email || "Transport Staff";
+    // The reviewer is the signed-in person; a name sent in the body is not trusted.
+    const reviewerName = session.fullName || session.email || "Transport Staff";
 
     // ── REVERIFY_RAZORPAY ──────────────────────────────────────────────
     if (action === "REVERIFY_RAZORPAY") {
@@ -316,10 +318,11 @@ export async function POST(request: NextRequest) {
 
       // ── Audit Log ─────────────────────────────────────────────────────
       try {
-        await supabaseAdmin.from("audit_logs").insert({
+        await writeAudit(actorFromSession(session), {
           action: "PAYMENT_APPROVED",
-          user_id: session.userId,
-          new_value: {
+          entity: "PaymentSubmission",
+          entityId: submissionId,
+          newValue: {
             submissionId,
             studentId: submission.student_id,
             approvedAmount,
@@ -396,10 +399,11 @@ export async function POST(request: NextRequest) {
 
       // ── Audit Log ─────────────────────────────────────────────────────
       try {
-        await supabaseAdmin.from("audit_logs").insert({
+        await writeAudit(actorFromSession(session), {
           action: "PAYMENT_REJECTED",
-          user_id: session.userId,
-          new_value: {
+          entity: "PaymentSubmission",
+          entityId: submissionId,
+          newValue: {
             submissionId,
             studentId: submission.student_id,
             rejectedAmount: submission.amount,

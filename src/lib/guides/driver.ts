@@ -8,7 +8,7 @@ import { DRIVER_CABIN_CAMERA_TOUR_ID, DRIVER_HOME_TOUR_ID } from "@/lib/tours/dr
  */
 export const driverGuide: Guide = {
   role: "driver",
-  version: 1,
+  version: 2,
   title: "How the driver console works",
   intro: "Your trip for today, the stops in order, and help when something goes wrong. Everything is on the Drive screen.",
   helpHref: HELP_HREF.driver,

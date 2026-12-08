@@ -8,12 +8,17 @@ import type { ValidationLocksConfig } from "@/lib/types";
  * No demo data: students see their own bus, their own stop. Never mention trip ids or codes.
  */
 
-/** My Commute (CommuteHome, /portal). */
-export const STUDENT_HOME_TOUR_ID = "student-home-v3";
-
+/** My Commute (CommuteHome, /portal). The notifications card shows only until push is on or dismissed. */
+export const STUDENT_HOME_TOUR_ID = "student-home-v4";
 export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
   const ways = boardingWays(locks);
   return [
+    {
+      anchor: "student-push-card",
+      title: "Turn on notifications",
+      description: "Lets the roll call and bus alerts reach this phone when the app is closed.",
+      side: "bottom",
+    },
     {
       anchor: "student-bus-number",
       title: "Your bus today",
@@ -22,12 +27,12 @@ export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
     {
       anchor: "student-departs",
       title: "When it leaves",
-      description: "“Departs” is when the bus starts its run. “At your stop” is when it should reach you.",
+      description: "“Departs” is when the bus starts its run. “At your stop” is when it reaches your pickup stop.",
     },
     {
-      anchor: "student-pickup-stop",
-      title: "Your pickup stop",
-      description: "Where the bus picks you up. If it is wrong, change it in Settings.",
+      anchor: "student-reaches",
+      title: "When you arrive",
+      description: "About when the bus reaches campus or your stop, and the ride time. “Estimated” means it may change.",
     },
     {
       anchor: "student-show-pass",
@@ -36,17 +41,10 @@ export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
         ? `Tap “How to board” for the steps. You can ${joinWays(ways)}.`
         : "Tap “How to board” to see how the conductor checks you in.",
     },
-    {
-      anchor: "student-live-map",
-      title: "Track your bus live",
-      description: "Opens the map with your bus and about how many minutes until it reaches your stop.",
-    },
   ];
 }
-
-/** How to board (/portal/qr). Cards exist only for methods the transport office switched on. */
-export const STUDENT_BOARD_TOUR_ID = "student-board-v3";
-
+/** How to board (/portal/qr). Cards exist only for methods the transport office switched on (at most 5 steps). */
+export const STUDENT_BOARD_TOUR_ID = "student-board-v4";
 export const studentBoardTourSteps: TourStep[] = [
   {
     anchor: "student-board-face",
@@ -58,12 +56,6 @@ export const studentBoardTourSteps: TourStep[] = [
     anchor: "student-bus-face-scan",
     title: "Scan your face on the bus",
     description: "Once on the bus, stand on the marked spot, look up at the camera and press the button.",
-    when: (c) => c.locks.faceId,
-  },
-  {
-    anchor: "student-bus-face-scan-button",
-    title: "Press when you are ready",
-    description: "After a 3-second countdown we check your face and show your bus and seat.",
     when: (c) => c.locks.faceId,
   },
   {
@@ -79,17 +71,11 @@ export const studentBoardTourSteps: TourStep[] = [
     when: (c) => c.locks.rfid,
   },
   {
-    anchor: "student-board-fallback",
-    title: "If that does not work",
-    description: "The conductor can still check you in from the passenger list using your pass photo.",
-  },
-  {
     anchor: "student-board-pass",
-    title: "Your backup pass",
-    description: "“Show my backup pass” opens a QR code. Show it to the conductor or a transport manager.",
+    title: "If that does not work",
+    description: "Tap “Show my backup pass” for the conductor or a transport manager. They can also check you in from the list.",
   },
 ];
-
 /** Backup QR pass (/portal/qr/show). Always available; staff scan it. */
 export const STUDENT_PASS_TOUR_ID = "student-pass-v2";
 

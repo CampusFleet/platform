@@ -5,6 +5,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isCmsv6Configured, isCmsv6Error, listRecordings } from "@/lib/mdvr/cmsv6";
 import { resolveRecorderChannel } from "@/lib/mdvr/sync";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   if (!rc.ok) return NextResponse.json({ success: false, error: rc.error }, { status: rc.status });
   try {
     const files = await listRecordings(rc.deviceId, q.data.date, q.data.channel ? rc.index : -1);
-    await supabaseAdmin.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "MDVR_RECORDINGS_LIST", entity: "Bus", entity_id: String(busId), new_value: { date: q.data.date, channel: q.data.channel ?? "ALL" } });
+    await writeAudit(actorFromSession(session), { action: "MDVR_RECORDINGS_LIST", entity: "Bus", entityId: String(busId), newValue: { date: q.data.date, channel: q.data.channel ?? "ALL" } });
     return NextResponse.json(
       {
         success: true,

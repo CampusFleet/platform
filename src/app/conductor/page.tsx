@@ -80,7 +80,7 @@ export default function ConductorHubPage() {
         <Stat label="No seat yet" value={unseatedCount} />
       </div>
 
-      <EnablePushCard message="Get roll call answers, wait requests and SOS alerts on this phone, even when the app is closed." />
+      <EnablePushCard tour="conductor-push-card" message="Get roll call answers, wait requests and SOS alerts on this phone, even when the app is closed." />
 
       {activeTrip && activeTrip.status !== "COMPLETED" && <RollCallCard tripId={activeTrip.id} />}
 

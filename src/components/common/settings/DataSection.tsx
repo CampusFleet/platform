@@ -12,7 +12,7 @@ import { Divider, SettingRow } from "./SettingRow";
 export function DataSection() {
   const { t } = useTranslation();
   const confirm = useConfirm();
-  const { promptInstall } = usePWAInstall();
+  const { promptInstall, canInstallNative, isIOS, isAndroid } = usePWAInstall();
   const [showInstallModal, setShowInstallModal] = useState(false);
 
   const handleInstallClick = async () => {
@@ -39,8 +39,12 @@ export function DataSection() {
     <Card>
       <CardHeader title={t("dataStorage")} icon={<Database className="w-5 h-5" />} />
       <div className="space-y-5">
-        <SettingRow title={t("installApp")} description="Add this app to your home screen or desktop for quicker access">
-          <Button variant="secondary" onClick={handleInstallClick}>
+        <SettingRow
+          tour="settings-install-why"
+          title={t("installApp")}
+          description="Add this app to your home screen or desktop for quicker access"
+        >
+          <Button variant="secondary" onClick={handleInstallClick} data-tour="settings-install-button">
             <Download aria-hidden className="w-4 h-4" />
             {t("installApp")}
           </Button>
@@ -71,7 +75,14 @@ export function DataSection() {
         </SettingRow>
       </div>
 
-      <InstallAppModal isOpen={showInstallModal} onClose={() => setShowInstallModal(false)} />
+      <InstallAppModal
+        isOpen={showInstallModal}
+        onClose={() => setShowInstallModal(false)}
+        canInstallNative={canInstallNative}
+        onPromptInstall={promptInstall}
+        isIOS={isIOS}
+        isAndroid={isAndroid}
+      />
     </Card>
   );
 }

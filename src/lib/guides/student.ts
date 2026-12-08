@@ -21,7 +21,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 4,
+  version: 5,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -98,6 +98,7 @@ export const studentGuide: Guide = {
       steps: [
         "Open My Commute. The big number is your bus for this shift.",
         "“Departs” is when the bus starts. “At your stop” is when it should reach you.",
+        "“Reaches campus” (or “Reaches your stop” on the way home) is about when you arrive, with the ride time.",
         "Check “Pickup stop”. If it is wrong, change it in Settings.",
         "Your seat shows after you check in on the bus.",
         "If you see “No bus assigned yet”, tap “Check again” a bit later.",
@@ -174,7 +175,7 @@ export const studentGuide: Guide = {
       tourId: STUDENT_ROLL_CALL_TOUR_ID,
       steps: [
         "A few minutes before your bus leaves you get “Roll call: are you in the bus?”.",
-        "Turn on notifications on My Commute so it reaches you even when the app is closed.",
+        "Turn on notifications (the card on My Commute, or Settings) so it reaches you when the app is closed.",
         "Seated? Tap “I'm in the bus”. Allow location so we can check you are near the bus.",
         "On your way? Tap “Coming, 2 min”. The conductor sees you are coming.",
         "Not taking the bus? Tap “Not coming today” and confirm. Your seat goes to someone else.",
@@ -193,7 +194,7 @@ export const studentGuide: Guide = {
     },
     {
       q: "I did not get the roll call notification",
-      a: "Tap “Turn on” on the notifications card on My Commute. On iPhone, add the app to your Home Screen first.",
+      a: "In Settings, turn on “Notifications on this phone”, or tap “Turn on” on My Commute. On iPhone, install the app from the Home Screen first (iOS 16.4 or later).",
     },
     {
       q: "Why does my time say estimated?",

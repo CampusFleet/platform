@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -169,12 +170,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (error) throw error;
 
     // Log audit
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(session), {
       action: "UPDATE_CLASS",
       entity: "Class",
-      entity_id: classId,
+      entityId: classId,
       reason: `Updated class details`,
-      new_value: updated,
+      newValue: updated,
     });
 
     return NextResponse.json({ success: true, class: updated });
@@ -200,10 +201,10 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     const { error } = await supabaseAdmin.from("classes").delete().eq("id", classId);
     if (error) throw error;
 
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(session), {
       action: "DELETE_CLASS",
       entity: "Class",
-      entity_id: classId,
+      entityId: classId,
       reason: `Deleted class ${classId}`,
     });
 

@@ -20,12 +20,12 @@ export function PushNotificationsRow() {
   const words = status ? PUSH_STATUS_LABEL[status] : "Checking…";
 
   return (
-    <div aria-busy={status === null || busy || undefined}>
+    <div aria-busy={status === null || busy || undefined} data-tour="settings-push-switch">
       <Switch
         label="Notifications on this phone"
         description={
           <>
-            <span className="font-medium text-foreground">{words}.</span> {status ? HELP[status] : ""}
+            <span className="font-medium text-foreground" data-tour="settings-push-status">{words}.</span> {status ? HELP[status] : ""}
           </>
         }
         checked={checked}

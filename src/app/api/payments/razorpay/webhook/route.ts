@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, systemActor } from "@/lib/audit/log";
 
 export async function POST(request: NextRequest) {
   try {
@@ -114,10 +115,12 @@ export async function POST(request: NextRequest) {
         console.warn("Redis webhook cache sync error (non-fatal):", cacheErr);
       }
 
-      await supabaseAdmin.from("audit_logs").insert({
+      // The actor is Razorpay (no person); the payer is the record.
+      await writeAudit(systemActor("Razorpay (payment webhook)"), {
         action: "RAZORPAY_WEBHOOK_PROCESSED",
-        user_id: payment.notes?.userId || studentId,
-        new_value: { paymentId, orderId, amountPaid },
+        entity: "Student",
+        entityId: studentId,
+        newValue: { paymentId, orderId, amountPaid, payerUserId: payment.notes?.userId || null },
       });
     }
 

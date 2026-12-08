@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // GET /api/merges/points?routeId=...
 export async function GET(req: NextRequest) {
@@ -104,12 +106,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Audit log
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "CREATE_BUS_MERGE_POINT",
       entity: "BusMergePoint",
-      entity_id: point.id,
+      entityId: point.id,
       reason: `Configured merge point ${name} (${code}) on route ${route.name}`,
-      new_value: point,
+      newValue: point,
     });
 
     return NextResponse.json({ success: true, point });
@@ -134,10 +136,10 @@ export async function DELETE(req: NextRequest) {
     const { error } = await supabaseAdmin.from("bus_merge_points").delete().eq("id", id);
     if (error) throw error;
 
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "DELETE_BUS_MERGE_POINT",
       entity: "BusMergePoint",
-      entity_id: id,
+      entityId: id,
       reason: `Removed merge point ${id}`,
     });
 

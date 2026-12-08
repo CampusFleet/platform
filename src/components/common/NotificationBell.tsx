@@ -4,11 +4,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BusFront, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Button, EmptyState, Sheet, Skeleton, cn } from "@/components/ui";
+import type { InboxAudience } from "@/lib/notifications/audience";
 
 /**
  * Header bell: unread count + inbox sheet, fed by GET /api/notifications.
  * Polls every 60 s while the tab is visible and refreshes when the tab comes back,
  * matching the app's "poll while visible" approach (no Realtime with our custom auth).
+ * `audience` limits the inbox to the portal on screen (see src/lib/notifications/audience.ts).
  */
 type Item = {
   id: string;
@@ -39,7 +41,7 @@ function iconFor(type: string | null) {
   return <CheckCircle2 aria-hidden className="w-4 h-4 text-muted-foreground" />;
 }
 
-export function NotificationBell() {
+export function NotificationBell({ audience = "all" }: { audience?: InboxAudience }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
@@ -52,7 +54,7 @@ export function NotificationBell() {
     if (busy.current) return;
     busy.current = true;
     try {
-      const res = await fetch("/api/notifications", { credentials: "include", cache: "no-store" });
+      const res = await fetch(`/api/notifications?audience=${audience}`, { credentials: "include", cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
       const body = await res.json();
       setItems(body.items || []);
@@ -79,7 +81,7 @@ export function NotificationBell() {
     };
   }, [load]);
 
-  const mark = async (body: { ids: string[] } | { all: true }) => {
+  const mark = async (body: { ids: string[] } | { all: true; audience: InboxAudience }) => {
     const ids = "all" in body ? null : new Set(body.ids);
     setItems((prev) => prev.map((n) => (!ids || ids.has(n.id) ? { ...n, isRead: true } : n)));
     setUnread((u) => (ids ? Math.max(0, u - items.filter((n) => ids.has(n.id) && !n.isRead).length) : 0));
@@ -125,7 +127,7 @@ export function NotificationBell() {
         title="Notifications"
         footer={
           unread > 0 ? (
-            <Button variant="secondary" block onClick={() => void mark({ all: true })}>
+            <Button variant="secondary" block onClick={() => void mark({ all: true, audience })}>
               Mark all as read
             </Button>
           ) : undefined

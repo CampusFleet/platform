@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // POST /api/bookings/cancel
 export async function POST(req: NextRequest) {
@@ -113,13 +114,12 @@ export async function POST(req: NextRequest) {
 
     // 4. Log audit entry
     try {
-      await supabaseAdmin.from("audit_logs").insert({
-        user_id: studentId || booking.student_id,
-        user_role: "student",
+      await writeAudit(actorFromSession(session), {
         action: "BOOKING_CANCELLED",
         entity: "Booking",
-        entity_id: bookingId,
-        new_value: {
+        entityId: bookingId,
+        oldValue: { status: booking.status ?? null, studentId: booking.student_id },
+        newValue: {
           bookingCode: booking.booking_code,
           seatNumber: booking.seat_number,
           reason,

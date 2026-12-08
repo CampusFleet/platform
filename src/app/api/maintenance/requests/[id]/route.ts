@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 // PATCH /api/maintenance/requests/[id] - Update a maintenance request
 export async function PATCH(
@@ -78,14 +79,12 @@ export async function PATCH(
     if (error) throw error;
 
     // Audit trail
-    await supabaseAdmin.from("audit_logs").insert({
-      user_id: session.userId,
-      user_role: session.role,
+    await writeAudit(actorFromSession(session), {
       action: "UPDATE_MAINTENANCE_REQUEST",
       entity: "MaintenanceRequest",
-      entity_id: id,
+      entityId: id,
       reason: `Maintenance request updated${body.status ? ` - Status: ${body.status}` : ""}`,
-      new_value: updated,
+      newValue: updated,
     });
 
     return NextResponse.json({

@@ -10,15 +10,18 @@ export function SettingRow({
   children,
   titleId,
   tone,
+  tour,
 }: {
   title: React.ReactNode;
   description?: React.ReactNode;
   children?: React.ReactNode;
   titleId?: string;
   tone?: "danger";
+  /** data-tour anchor for coach-mark tours. */
+  tour?: string;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0" data-tour={tour}>
       <div className="min-w-0">
         <h3 id={titleId} className={cn("text-sm font-semibold", tone === "danger" ? "text-danger" : "text-foreground")}>
           {title}

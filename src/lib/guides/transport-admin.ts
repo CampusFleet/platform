@@ -15,7 +15,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 4,
+  version: 5,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, approve bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,

@@ -14,7 +14,7 @@ import {
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 4,
+  version: 5,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -89,6 +89,7 @@ export const transportManagerGuide: Guide = {
       ],
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",
+      tourId: TM_BUS_OVERVIEW_TOUR_ID,
     },
     {
       id: "live-view",

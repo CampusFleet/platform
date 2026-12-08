@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -129,12 +130,12 @@ export async function POST(req: NextRequest) {
 
     // 4. Audit Log
     try {
-      await supabaseAdmin.from("audit_logs").insert({
-        user_role: session.role,
+      await writeAudit(actorFromSession(session), {
         action: cleanRfid ? "MAP_RFID_CARD" : "UNMAP_RFID_CARD",
-        new_value: {
-          adminUserId: session.userId,
-          adminEmail: session.email,
+        entity: "Student",
+        entityId: student.id,
+        oldValue: { rfidCardId: student.rfid_card_id },
+        newValue: {
           studentId: student.id,
           studentName: student.full_name,
           studentIdCode: cleanStudentIdCode || student.student_id_code,

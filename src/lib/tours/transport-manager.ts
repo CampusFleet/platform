@@ -56,7 +56,7 @@ export const tmBusesTourSteps: TourStep[] = [
   },
 ];
 
-export const TM_BUS_OVERVIEW_TOUR_ID = "transport-manager-bus-overview-v1";
+export const TM_BUS_OVERVIEW_TOUR_ID = "transport-manager-bus-overview-v2";
 export const tmBusOverviewTourSteps: TourStep[] = [
   {
     anchor: "tm-bus-stats",
@@ -74,6 +74,12 @@ export const tmBusOverviewTourSteps: TourStep[] = [
     anchor: "tm-bus-cameras",
     title: "Camera health",
     description: "Each camera shows “Signal”, “No signal” or “Unknown”, and when it was last checked.",
+    side: "top",
+  },
+  {
+    anchor: "conductor-rollcall-card",
+    title: "Roll call",
+    description: "Answers to “Are you in the bus?” for the run on now, or the next one. The crew runs it.",
     side: "top",
   },
   {
@@ -218,7 +224,7 @@ export const tmCrewTourSteps: TourStep[] = [
 ];
 
 /** Scan a pass (/transport-manager/scan, ManagerPassScanView). No trip is picked: the student's own bus today is used. */
-export const TM_SCAN_TOUR_ID = "transport-manager-scan-v1";
+export const TM_SCAN_TOUR_ID = "transport-manager-scan-v2";
 export const tmScanTourSteps: TourStep[] = [
   {
     anchor: "tm-scan-intro",
@@ -233,9 +239,15 @@ export const tmScanTourSteps: TourStep[] = [
     side: "top",
   },
   {
-    anchor: "tm-scan-help",
+    anchor: "conductor-scan-start",
     title: "Check, then board",
-    description: "Compare the face with the photo, check the fee status and bus, then tap “Matches, board”.",
+    description: "Point the camera at the pass. Compare the face with the photo, then tap “Matches, board”.",
+    side: "top",
+  },
+  {
+    anchor: "tm-scan-help",
+    title: "No bus booked today?",
+    description: "The scan says so and boards nobody. Ask the transport office to give the student a bus first.",
     side: "top",
   },
 ];

@@ -4,6 +4,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { resolveRecorderChannel } from "@/lib/mdvr/sync";
 import { captureSnapshot, isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   const ch = `CH${rc.index + 1}`;
   try {
     const jpeg = await captureSnapshot(rc.deviceId, rc.index);
-    await supabaseAdmin.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "MDVR_SNAPSHOT", entity: "Bus", entity_id: String(busId), new_value: { channel: ch, name: rc.name } });
+    await writeAudit(actorFromSession(session), { action: "MDVR_SNAPSHOT", entity: "Bus", entityId: String(busId), newValue: { channel: ch, name: rc.name } });
     return new NextResponse(new Uint8Array(jpeg), { headers: { "content-type": "image/jpeg", "cache-control": "no-store, private" } });
   } catch (e) {
     return NextResponse.json({ success: false, error: isCmsv6Error(e) ? e.message : "Could not reach Lagaam." }, { status: 502 });

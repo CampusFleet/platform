@@ -7,6 +7,7 @@ import { buildRecorderChannels } from "@/lib/mdvr/channels";
 import { CameraSettingsSchema, DEFAULT_HEADCOUNT_TOLERANCE, normalizeCameraFunctions } from "@/lib/mdvr/camera-functions";
 import { captureSnapshot, isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
 import { analyzeImage, FaceServiceError } from "@/lib/face/client";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -63,7 +64,7 @@ export async function PUT(req: NextRequest, { params }: { params: { busId: strin
     .update({ camera_functions: parsed.data.functions, headcount_tolerance: parsed.data.headcountTolerance, updated_at: new Date().toISOString() })
     .eq("bus_id", busId);
   if (error) return NextResponse.json({ success: false, error: "Could not save." }, { status: 500 });
-  await supabaseAdmin.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "MDVR_CAMERA_FUNCTIONS", entity: "Bus", entity_id: String(busId), new_value: parsed.data });
+  await writeAudit(actorFromSession(session), { action: "MDVR_CAMERA_FUNCTIONS", entity: "Bus", entityId: String(busId), newValue: parsed.data });
   return NextResponse.json({ success: true });
 }
 
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest, { params }: { params: { busId: stri
   } catch (e) {
     faceError = e instanceof FaceServiceError ? e.message : "Face service did not answer.";
   }
-  await supabaseAdmin.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "MDVR_CAMERA_TEST", entity: "Bus", entity_id: String(busId), new_value: { channel: parsed.data.channel, faces: faces?.detected ?? null } });
+  await writeAudit(actorFromSession(session), { action: "MDVR_CAMERA_TEST", entity: "Bus", entityId: String(busId), newValue: { channel: parsed.data.channel, faces: faces?.detected ?? null } });
   return NextResponse.json(
     { success: true, channel: parsed.data.channel, image: `data:image/jpeg;base64,${jpeg.toString("base64")}`, bytes: jpeg.length, faces, faceError },
     { headers: { "cache-control": "no-store, private" } }

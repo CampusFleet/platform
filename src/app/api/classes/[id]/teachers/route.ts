@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -103,12 +105,12 @@ export async function POST(
     if (error) throw error;
 
     // Audit log
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "ALLOCATE_TEACHER_CLASS",
       entity: "ClassTeacher",
-      entity_id: allocation.id,
+      entityId: allocation.id,
       reason: `Allocated teacher ${user.full_name} (${teacherId}) to class ${classId}`,
-      new_value: allocation,
+      newValue: allocation,
     });
 
     return NextResponse.json({
@@ -154,10 +156,10 @@ export async function DELETE(
 
     if (error) throw error;
 
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "DEALLOCATE_TEACHER_CLASS",
       entity: "ClassTeacher",
-      entity_id: `${classId}-${teacherId}`,
+      entityId: `${classId}-${teacherId}`,
       reason: `Removed teacher ${teacherId} from class ${classId}`,
     });
 

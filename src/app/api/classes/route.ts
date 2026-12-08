@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -163,12 +165,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Log audit trail
-    await supabaseAdmin.from("audit_logs").insert({
+    await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
       action: "CREATE_CLASS",
       entity: "Class",
-      entity_id: newClass.id,
+      entityId: newClass.id,
       reason: `Created class ${name}${assignedTeacherId ? " with primary teacher assigned" : ""}`,
-      new_value: newClass,
+      newValue: newClass,
     });
 
     return NextResponse.json({ success: true, class: newClass });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { deriveDeviceKey, isValidMac, normalizeMac } from "@/lib/gate/device-auth";
+import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 const MANAGE = ["admin", "transport_admin", "transport_manager"];
@@ -73,14 +74,11 @@ export async function POST(req: NextRequest) {
     await supabaseAdmin.from("buses").update({ rfid_device_id: mac }).eq("id", bus.id);
   }
 
-  await supabaseAdmin.from("audit_logs").insert({
-    user_id: session.userId,
-    user_email: session.email,
-    user_role: session.role,
+  await writeAudit(actorFromSession(session), {
     action: existing ? "GATE_DEVICE_REPAIRED_KEY_ROTATED" : "GATE_DEVICE_PAIRED",
     entity: "GateDevice",
-    entity_id: dev.id,
-    new_value: { mac, busId: bus.id, door, kind, keyVersion },
+    entityId: dev.id,
+    newValue: { mac, busId: bus.id, door, kind, keyVersion },
   });
 
   return NextResponse.json(
@@ -105,6 +103,6 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
   const { error } = await supabaseAdmin.from("gate_devices").update({ revoked_at: new Date().toISOString() }).eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  await supabaseAdmin.from("audit_logs").insert({ user_id: session.userId, user_role: session.role, action: "GATE_DEVICE_REVOKED", entity: "GateDevice", entity_id: id });
+  await writeAudit(actorFromSession(session), { action: "GATE_DEVICE_REVOKED", entity: "GateDevice", entityId: id });
   return NextResponse.json({ success: true });
 }

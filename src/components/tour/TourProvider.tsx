@@ -85,7 +85,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
           nextBtnText: "Next",
           prevBtnText: "Back",
           doneBtnText: "Done",
-          overlayOpacity: 0.5,
+          overlayColor: "#000",
+          overlayOpacity: 0.55,
           stagePadding: 6,
           stageRadius: 12,
           disableActiveInteraction: true, // pointing only: the highlighted button can't be pressed by accident

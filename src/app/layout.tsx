@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import "driver.js/dist/driver.css";
 import "@/components/tour/tour.css";
 import { Suspense } from "react";
 import { ThemeProvider } from "@/components/common/ThemeProvider";

@@ -1,119 +1,152 @@
-/* Driver.js driver overrides: use our brand tokens and match design.md's radius/shadow/spacing. */
-
-/* popover container */
-#driver-popover-content {
+/*
+ * CampusFleet coach marks: theme over Driver.js's base stylesheet (imported first in src/app/layout.tsx).
+ * Pattern (design.md + common coach-mark guidance): one element, a title, ≤ 2 short sentences, "Step n of m",
+ * Back / Next, close (X) top-right. 44 px targets, 12 px text floor, tokens for light/dark, never wider than the
+ * phone, no colour-only cues (the ring is thick and the text names the control), reduced motion respected.
+ */
+.driver-popover.campusfleet-tour-popover {
+  --driver-popover-font-family: inherit;
   font-family: inherit;
   color: hsl(var(--foreground));
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  border-radius: 1rem; /* rounded-2xl */
-  box-shadow: 0 4px 24px -4px rgb(0 0 0 / 0.14);
-  padding: 0.75rem 1rem;
-  max-width: min(calc(100vw - 2rem), 20rem); /* never wider than the phone at 360 px */
+  border-radius: 1rem;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.28);
+  padding: 1rem 1rem 0.875rem;
+  min-width: 0;
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-width: min(22rem, calc(100vw - 1.5rem));
 }
 
-/* title */
-#driver-popover-content .driver-popover-title {
-  font-size: 0.9375rem;
+.campusfleet-tour-popover .driver-popover-title {
+  font: inherit;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.375;
   color: hsl(var(--foreground));
-  line-height: 1.4;
-  padding: 0 0 0.25rem;
+  padding-right: 2.5rem; /* room for the close button */
   margin: 0;
 }
 
-/* body */
-#driver-popover-content .driver-popover-description {
-  font-size: 0.8125rem;
-  color: hsl(var(--muted-foreground));
+.campusfleet-tour-popover .driver-popover-title:not([style*="none"]) + .driver-popover-description {
+  margin-top: 0.375rem;
+}
+.campusfleet-tour-popover .driver-popover-description {
+  font: inherit;
+  font-size: 0.875rem;
   line-height: 1.5;
-  margin: 0 0 0.75rem;
-}
-
-/* progress "Step n of m" */
-#driver-popover-content .driver-popover-progress-text {
-  font-size: 0.75rem; /* 12 px floor */
   color: hsl(var(--muted-foreground));
-  margin: 0 auto 0 0;
-  align-self: center;
+  margin: 0;
 }
 
-/* footer buttons row */
-#driver-popover-content .driver-popover-footer {
+.campusfleet-tour-popover .driver-popover-footer {
   display: flex;
-  gap: 0.375rem;
   align-items: center;
-  padding: 0;
-  border: none;
+  gap: 0.5rem;
+  margin-top: 1rem;
 }
 
-/* navigation buttons */
-#driver-popover-content .driver-popover-prev-btn,
-#driver-popover-content .driver-popover-next-btn,
-#driver-popover-content .driver-popover-close-btn {
-  font-family: inherit;
-  font-size: 0.8125rem;
+.campusfleet-tour-popover .driver-popover-progress-text {
+  font-size: 0.75rem;
   font-weight: 500;
-  height: 2.75rem; /* 44 px touch target */
-  padding: 0 0.75rem;
-  border-radius: 0.625rem;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.15s, opacity 0.15s;
-  min-width: 2.5rem;
-  text-shadow: none;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-#driver-popover-content .driver-popover-next-btn {
+.campusfleet-tour-popover .driver-popover-navigation-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-grow: 1;
+}
+.campusfleet-tour-popover .driver-popover-navigation-btns button + button {
+  margin-left: 0;
+}
+
+.campusfleet-tour-popover .driver-popover-footer button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  text-shadow: none;
+  transition: background-color 0.15s ease-out;
+}
+.campusfleet-tour-popover .driver-popover-footer .driver-popover-next-btn {
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
-  margin-left: auto;
 }
-#driver-popover-content .driver-popover-next-btn:hover {
-  opacity: 0.9;
+.campusfleet-tour-popover .driver-popover-footer .driver-popover-next-btn:hover {
+  background: hsl(var(--primary) / 0.9);
+}
+.campusfleet-tour-popover .driver-popover-footer .driver-popover-prev-btn {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: inset 0 0 0 1px hsl(var(--border));
+}
+.campusfleet-tour-popover .driver-popover-footer .driver-popover-prev-btn:hover {
+  background: hsl(var(--subtle));
+}
+.campusfleet-tour-popover .driver-popover-footer .driver-popover-btn-disabled {
+  display: none; /* no greyed-out Back on step 1 */
+}
+.campusfleet-tour-popover .driver-popover-footer button:focus-visible,
+.campusfleet-tour-popover .driver-popover-close-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
-#driver-popover-content .driver-popover-prev-btn {
-  background: transparent;
+/* Close (X): 44 px target in the corner */
+.campusfleet-tour-popover .driver-popover-close-btn {
+  all: unset;
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1;
   color: hsl(var(--muted-foreground));
-  border: 1px solid hsl(var(--border));
+  cursor: pointer;
 }
-#driver-popover-content .driver-popover-prev-btn:hover {
+.campusfleet-tour-popover .driver-popover-close-btn:hover {
+  color: hsl(var(--foreground));
   background: hsl(var(--subtle));
 }
 
-/* close / "Skip" button */
-#driver-popover-content .driver-popover-close-btn {
-  font-size: 0.75rem;
-  color: hsl(var(--muted-foreground));
-  background: transparent;
-  position: static;
-  opacity: 1;
-  padding: 0 0.375rem;
+/* Arrow: Driver.js draws it with borders; only the side facing the element is coloured. */
+.campusfleet-tour-popover .driver-popover-arrow {
+  border-width: 8px;
+  border-color: hsl(var(--card));
 }
-#driver-popover-content .driver-popover-close-btn:hover {
-  color: hsl(var(--foreground));
-}
+.campusfleet-tour-popover .driver-popover-arrow-side-top { border-left-color: transparent; border-right-color: transparent; border-bottom-color: transparent; }
+.campusfleet-tour-popover .driver-popover-arrow-side-bottom { border-left-color: transparent; border-right-color: transparent; border-top-color: transparent; }
+.campusfleet-tour-popover .driver-popover-arrow-side-left { border-top-color: transparent; border-bottom-color: transparent; border-right-color: transparent; }
+.campusfleet-tour-popover .driver-popover-arrow-side-right { border-top-color: transparent; border-bottom-color: transparent; border-left-color: transparent; }
 
-/* arrow */
-.driver-popover-arrow-side-top { border-bottom-color: hsl(var(--card)); }
-.driver-popover-arrow-side-bottom { border-top-color: hsl(var(--card)); }
-.driver-popover-arrow-side-left { border-right-color: hsl(var(--card)); }
-.driver-popover-arrow-side-right { border-left-color: hsl(var(--card)); }
-
-/* spotlight ring */
-.driver-active-element {
-  outline: 3px solid hsl(var(--primary)) !important;
-  outline-offset: 3px !important;
-  border-radius: inherit;
+/* Highlighted element: thick brand ring outside the cut-out */
+.driver-active .driver-active-element {
+  outline: 3px solid hsl(var(--primary));
+  outline-offset: 4px;
 }
 
-/* overlay */
-.driver-overlay { background: rgba(0,0,0,0.42) !important; }
-
-/* dark mode: card is already #000, borders adjust automatically via tokens */
-
-/* Respect reduced-motion */
 @media (prefers-reduced-motion: reduce) {
-  #driver-popover-content, .driver-active-element { transition: none !important; }
+  .driver-fade .driver-popover,
+  .driver-fade .driver-overlay {
+    animation: none !important;
+  }
 }

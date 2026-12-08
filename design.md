@@ -97,6 +97,9 @@ Rules: no `text-[8px]`–`text-[11px]`; `font-black` (900) only for the boarding
 - **Sign-in:** OTP fields accept paste and autofill (`autocomplete="one-time-code"`); no puzzles (3.3.8).
 - **Help:** the help/support entry sits in the same place on every portal (3.2.6).
 
+## 8b. Coach-mark tours
+Driver.js on the real screens (`src/components/tour`). One element per step, title + ≤ 2 sentences (≈ 30–110 characters), "Step n of m", Back / Next / X, 3–5 steps per tour, one task per tour. Starts once per user when the screen first has the element, replays from "How it works" (`?tour=<id>`). Pointing only: never clicks, fills or submits. Popover ≤ 22 rem and ≤ screen − 1.5 rem, 44 px buttons, 12 px floor, tokens for light/dark, thick ring on the element, reduced motion respected.
+
 ## 9. Review checklist (run per screen before merge)
 1. Visibility of status: does the user always know what is happening (loading, saved, offline, live)?
 2. Match with the real world: our words (bus, shift, stop, pass), no internal ids or codes.

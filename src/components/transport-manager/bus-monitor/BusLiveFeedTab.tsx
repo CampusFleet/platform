@@ -1,106 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import Hls from "hls.js";
-import { AlertCircle, Camera, Loader2, Radio, RefreshCw, Settings2, Square, Video } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AlertCircle, Camera, Radio, RefreshCw, Settings2, Square, Video } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
-import { CHANNEL_STATE_META, ChannelDot, ChannelHealthBadge, healthAgeText } from "./channel-health";
+import { HlsVideoPlayer, LagaamPlayerFrame, readPlayerMode, savePlayerMode, type LiveLinks, type PlayerMode } from "./live-player";
+import { CHANNEL_STATE_META, ChannelDot, ChannelHealthBadge, healthAgeText, offlineText } from "./channel-health";
 import { Alert, Button, Card, CardHeader, Segmented, cn } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps } from "@/lib/tours/transport-manager";
 
 
-/** Lagaam's HLS server answers 404 until the recorder starts sending (often 5–20 s on 4G), so keep asking for ~40 s. */
-const HLS_START_RETRY = { maxNumRetry: 12, retryDelayMs: 2000, maxRetryDelayMs: 4000 };
-function HlsVideoPlayer({ src }: { src: string }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [streamError, setStreamError] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    setStreamError(null);
-    setPlaying(false);
-    const onPlaying = () => setPlaying(true);
-    video.addEventListener("playing", onPlaying);
-    const cleanupVideo = () => video.removeEventListener("playing", onPlaying);
-    // Safari / iOS play HLS natively.
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = src;
-      video.play().catch(() => {});
-      const onError = () => setStreamError("The recorder did not send video. Try again, or switch to the Lagaam player.");
-      video.addEventListener("error", onError);
-      return () => {
-        cleanupVideo();
-        video.removeEventListener("error", onError);
-        video.removeAttribute("src");
-        video.load();
-      };
-    }
-    if (!Hls.isSupported()) {
-      setStreamError("This browser cannot play HLS video. Use the Lagaam player.");
-      return cleanupVideo;
-    }
-    const policy = { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: HLS_START_RETRY, errorRetry: HLS_START_RETRY };
-    const hls = new Hls({
-      enableWorker: true,
-      lowLatencyMode: false, // Lagaam serves plain HLS (no LL-HLS parts)
-      liveSyncDurationCount: 2,
-      backBufferLength: 30,
-      manifestLoadPolicy: { default: policy },
-      playlistLoadPolicy: { default: policy },
-      fragLoadPolicy: { default: { ...policy, maxLoadTimeMs: 30_000 } },
-    });
-    let mediaRecoveries = 0;
-    hls.loadSource(src);
-    hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED, () => {
-      video.play().catch(() => {});
-    });
-    hls.on(Hls.Events.ERROR, (_event, data) => {
-      if (!data.fatal) return;
-      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
-        mediaRecoveries++;
-        hls.recoverMediaError();
-        return;
-      }
-      const code = "response" in data && data.response?.code ? ` (HTTP ${data.response.code})` : "";
-      setStreamError(`The recorder did not start the stream${code}. Try again, or switch to the Lagaam player.`);
-      hls.destroy();
-    });
-    return () => {
-      cleanupVideo();
-      hls.destroy();
-    };
-  }, [src]);
-  return (
-    <div className="relative w-full h-full flex items-center justify-center bg-black">
-      <video ref={videoRef} controls autoPlay muted playsInline className="w-full h-full object-contain bg-black" />
-      {!playing && !streamError && (
-        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/80 text-sm pointer-events-none">
-          <Loader2 aria-hidden className="w-6 h-6 animate-spin" />
-          <span>Connecting to the bus… this can take up to 20 seconds.</span>
-        </div>
-      )}
-      {streamError && (
-        <div role="alert" className="absolute inset-x-4 bottom-4 rounded-xl bg-black/80 border border-white/20 px-3 py-2 text-sm text-white flex items-center gap-2">
-          <AlertCircle aria-hidden className="w-4 h-4 shrink-0" />
-          <span>{streamError}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-/** "Offline · last online 2 h ago" from the recorder's last heartbeat. */
-function offlineText(lastHeartbeat: string | null, nowMs = Date.now()): string {
-  if (!lastHeartbeat) return "Offline";
-  const min = Math.max(0, Math.round((nowMs - new Date(lastHeartbeat).getTime()) / 60_000));
-  const ago = min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`;
-  return `Offline · last online ${ago} ago`;
-}
-type PlayerMode = "lagaam" | "hls";
-const PLAYER_KEY = "cf.liveView.player";
-type LiveLinks = { playerUrl: string; hlsUrl: string };
 /** Matches LIVE_PLAYER_CLOSE_S in lib/mdvr/cmsv6.ts (server-only module). */
 const LIVE_STOP_MIN = 10;
 export function BusLiveFeedTab({
@@ -134,13 +43,10 @@ export function BusLiveFeedTab({
   const [snapping, setSnapping] = useState(false);
   // Tour only once a recorder is linked: before that the live and snapshot buttons are not shown.
   useAutoTour(TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps, Boolean(detail.mdvr));
-  useEffect(() => {
-    const saved = window.localStorage.getItem(PLAYER_KEY);
-    if (saved === "hls" || saved === "lagaam") setMode(saved);
-  }, []);
+  useEffect(() => setMode(readPlayerMode()), []);
   const chooseMode = (m: PlayerMode) => {
     setMode(m);
-    window.localStorage.setItem(PLAYER_KEY, m);
+    savePlayerMode(m);
   };
   useEffect(() => {
     setLinks(null);
@@ -294,16 +200,7 @@ export function BusLiveFeedTab({
             mode === "hls" ? (
               <HlsVideoPlayer key={links.hlsUrl} src={links.hlsUrl} />
             ) : (
-              <iframe
-                key={links.playerUrl}
-                src={links.playerUrl}
-                title={`Bus ${detail.bus.busNumber} ${activeCh} live video`}
-                allow="autoplay; fullscreen"
-                allowFullScreen
-                sandbox="allow-scripts allow-same-origin"
-                referrerPolicy="no-referrer"
-                className="w-full h-full border-0 bg-black"
-              />
+              <LagaamPlayerFrame key={links.playerUrl} src={links.playerUrl} title={`Bus ${detail.bus.busNumber} ${activeCh} live video`} />
             )
           ) : (
             <div className="p-6 text-center max-w-md space-y-3 text-white/80">

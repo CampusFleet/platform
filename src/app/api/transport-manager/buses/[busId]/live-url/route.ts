@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
-import { isCmsv6Configured, isCmsv6Error, isRecorderOnline, liveHlsUrl, livePlayerUrl } from "@/lib/mdvr/cmsv6";
+import { isCmsv6Configured, isCmsv6Error, isRecorderOnline, LIVE_PLAYER_CLOSE_S, liveHlsUrl, livePlayerUrl } from "@/lib/mdvr/cmsv6";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 export const dynamic = "force-dynamic";
 /**
- * GET /api/transport-manager/buses/:busId/live-url?channel=CH1 (CH<n>, checked against the recorder's Lagaam channels)
+ * GET /api/transport-manager/buses/:busId/live-url?channel=CH1[&close=120] (CH<n>, checked against the recorder's Lagaam channels;
+ * close = seconds before the Lagaam player stops, 30–600, default 600)
  * Managers only. Checks the recorder is online, then returns two ways to watch that channel:
  * - playerUrl: Lagaam's H5 player page (same player as the Lagaam portal), shown in an iframe;
  * - hlsUrl: the HTTPS HLS stream (port 16604) for the built-in player.
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
         { status: 409, headers: { "cache-control": "no-store, private" } }
       );
     }
-    const [playerUrl, hlsUrl] = await Promise.all([livePlayerUrl(rc.deviceId, rc.index, 1), liveHlsUrl(rc.deviceId, rc.index, 1)]);
+    const closeS = Number(req.nextUrl.searchParams.get("close")) || LIVE_PLAYER_CLOSE_S;
+    const [playerUrl, hlsUrl] = await Promise.all([livePlayerUrl(rc.deviceId, rc.index, 1, closeS), liveHlsUrl(rc.deviceId, rc.index, 1)]);
     await writeAudit(actorFromSession(session), { action: "MDVR_LIVE_VIEW", entity: "Bus", entityId: String(busId), newValue: { channel: ch, name: rc.name } });
     return NextResponse.json({ success: true, playerUrl, hlsUrl, channel: ch }, { headers: { "cache-control": "no-store, private" } });
   } catch (e) {

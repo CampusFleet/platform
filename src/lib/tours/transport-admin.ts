@@ -281,7 +281,7 @@ export const taTransitTourSteps: TourStep[] = [
 ];
 
 /** Camera settings sheet of one bus (opened from the camera button on a bus card). */
-export const TA_CAMERAS_TOUR_ID = "transport-admin-cameras-v2";
+export const TA_CAMERAS_TOUR_ID = "transport-admin-cameras-v3";
 export const taCamerasTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-camera-channel",
@@ -297,6 +297,11 @@ export const taCamerasTourSteps: TourStep[] = [
     anchor: "transport-admin-camera-interval",
     title: "How often and crew",
     description: "“Picture every” sets how often it takes a picture. “Crew in view” is how many crew it sees.",
+  },
+  {
+    anchor: "transport-admin-camera-live",
+    title: "Watch live",
+    description: "Shows this camera live for 2 minutes, to see where it points before you choose its job.",
   },
   {
     anchor: "transport-admin-camera-test",

@@ -69,6 +69,12 @@ describe("CMSV6 client", () => {
     expect(u.origin + u.pathname).toBe("https://fleet.lagaam.in/808gps/open/player/video.html");
     expect(Object.fromEntries(u.searchParams)).toMatchObject({ devIdno: "118202502855", jsession: "S4", index: "2", stream: "1", close: "600" });
   });
+  it("keeps the player auto-close between 30 s and 10 min", async () => {
+    cache.set("cmsv6:jsession", "S6");
+    expect(new URL(await livePlayerUrl("1", 0, 1, 120)).searchParams.get("close")).toBe("120");
+    expect(new URL(await livePlayerUrl("1", 0, 1, 5)).searchParams.get("close")).toBe("30");
+    expect(new URL(await livePlayerUrl("1", 0, 1, 99999)).searchParams.get("close")).toBe("600");
+  });
   it("reports whether the recorder is online", async () => {
     cache.set("cmsv6:jsession", "S5");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ result: 0, status: [{ id: "1", ol: 0 }] }))));

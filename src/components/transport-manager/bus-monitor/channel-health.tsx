@@ -28,3 +28,10 @@ export function healthAgeText(at: string | null, nowMs = Date.now()): string {
   const min = Math.max(0, Math.round((nowMs - new Date(at).getTime()) / 60_000));
   return min < 1 ? "Checked just now" : `Checked ${min} min ago`;
 }
+/** "Offline · last online 2 h ago" from the recorder's last heartbeat. */
+export function offlineText(lastHeartbeat: string | null, nowMs = Date.now()): string {
+  if (!lastHeartbeat) return "Offline";
+  const min = Math.max(0, Math.round((nowMs - new Date(lastHeartbeat).getTime()) / 60_000));
+  const ago = min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`;
+  return `Offline · last online ${ago} ago`;
+}

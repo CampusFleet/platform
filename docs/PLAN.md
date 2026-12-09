@@ -144,6 +144,7 @@ Steps:
 - [x] MongoDB connects lazily with a handled rejection (fixes exit 128 on live-url and other routes).
 - [x] Admin data cache trimmed (trips: 14 days + future, listed columns) to stop Upstash request timeouts.
 - [x] cacheSet skips values over 900 KB and no longer copies cached data into logs.
+- [x] Admin cameras sheet: "Watch live" preview per camera (2 min, one at a time) next to Test camera; offline state + Check now.
 - [x] Offline recorder: Check now instead of Start, snapshot disabled, "last online" time; Lagaam error 32 named.
 
 ## Remaining phases (in order)

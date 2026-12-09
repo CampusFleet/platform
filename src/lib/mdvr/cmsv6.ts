@@ -302,7 +302,7 @@ export const LIVE_PLAYER_CLOSE_S = 10 * 60;
  * Lagaam portal uses. It streams over Lagaam's WebSocket port, so it starts faster than HLS and works on
  * recorders whose HLS output is slow. `index` is 1-based (index=1 → channel 0).
  */
-export async function livePlayerUrl(deviceId: string, channelIndex: number, stream: 0 | 1 = 1): Promise<string> {
+export async function livePlayerUrl(deviceId: string, channelIndex: number, stream: 0 | 1 = 1, closeS = LIVE_PLAYER_CLOSE_S): Promise<string> {
   const { base } = config();
   const jsession = await getSession();
   const q = new URLSearchParams({
@@ -311,7 +311,7 @@ export async function livePlayerUrl(deviceId: string, channelIndex: number, stre
     jsession,
     index: String(channelIndex + 1),
     stream: String(stream),
-    close: String(LIVE_PLAYER_CLOSE_S),
+    close: String(Math.round(Math.min(Math.max(closeS, 30), LIVE_PLAYER_CLOSE_S))),
   });
   return `${base}/808gps/open/player/video.html?${q}`;
 }

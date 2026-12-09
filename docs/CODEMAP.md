@@ -744,7 +744,7 @@ Tables for `/api/telematics/devices`: buses, audit_logs.
 - **Departure alerts:** `bus_departure_alerts`, through `/api/boarding/roaming` and `BusDepartureAlertModal` (hidden while a roll call is open; the alarm now starts the roll call, see "Roll call").
 
 ### Push notifications (Web Push)
-- **Env:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret), `VAPID_SUBJECT` (`mailto:…`), `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (same as the public key, read by the browser). Generate once with `npx web-push generate-vapid-keys`. Missing keys → `isPushConfigured()` false, `sendPush` returns `configured:false`, only in-app rows are written. Keys are never logged.
+- **Env:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret), `VAPID_SUBJECT` (`mailto:…`) (the browser gets the public key from `GET /api/push/public-key`, so there is no `NEXT_PUBLIC_` copy). Generate once with `npx web-push generate-vapid-keys`. Missing keys → `isPushConfigured()` false, `sendPush` returns `configured:false`, only in-app rows are written. Keys are never logged.
 - **Table:** `push_subscriptions` (migration `20261209_push_subscriptions.sql`, apply in SQL Editor): `id`, `user_id` → `users.id` (cascade), `endpoint` unique, `p256dh`, `auth`, `user_agent`, `created_at`, `last_used_at`, `last_error`. RLS on, no policies (service role only). Not in `database.types` yet (cast as `any`). Missing table → `configured:false` / 503.
 - **Routes:** `POST /api/push/subscribe` (session; zod `PushSubscriptionJSON`; endpoint must be a browser push service: FCM, Mozilla, Apple, WNS; upsert by endpoint bound to `session.userId`; newest 10 per user kept), `DELETE /api/push/subscribe` `{endpoint}` (own rows only), `GET /api/push/public-key` → `{ key | null }`. Any signed-in user (no `ROLE_RULES` entry).
 - **Lib:** `src/lib/push/types.ts` (contract: `PushPayload`, `PushResult`), `send.ts` (`sendPush`, `isPushConfigured`, `getVapidPublicKey`; TTL 300 s, urgency `high` when `requireInteraction`, 10 at a time, 404/410 → row deleted (`pruned`), else `last_error`; success → `last_used_at`), `endpoint.ts` (`isAllowedPushEndpoint`), `subscriptions.ts` (`saveSubscription`, `removeSubscription`, zod schemas). `src/lib/notifications/notify.ts` `notifyUsers(userIds, { title, message, url, type, push })`: inserts rows (retries without `url` before migration 20261117), push via `waitUntil`; never throws.
@@ -915,7 +915,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Maps and routing:** GOOGLE_MAPS_API_KEY, NEXT_PUBLIC_GOOGLE_MAPS_API_KEY (geo routes, road-distance, map components); ROUTING_PROVIDER, OSRM_BASE_URL (road-distance).
 - **Email:** GMAIL_USER, GMAIL_APP_PASSWORD, SMTP_PASS (email.ts).
 - **Accounts:** ADMIN_EMAIL (account-service.ts).
-- **Web Push:** VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (push/send.ts); NEXT_PUBLIC_VAPID_PUBLIC_KEY (client/push.ts).
+- **Web Push:** VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (push/send.ts; the browser reads the public key from /api/push/public-key).
 
 ## Maps (Google only)
 - All maps use the Google Maps JavaScript API with `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`. Leaflet is not installed.

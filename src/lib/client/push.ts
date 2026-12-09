@@ -64,9 +64,8 @@ export async function getPushStatus(): Promise<PushStatus> {
   }
 }
 
+/** Public VAPID key from the server (VAPID_PUBLIC_KEY), so there is one env var and it can never be out of sync. */
 async function publicKey(): Promise<string | null> {
-  const fromEnv = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  if (fromEnv) return fromEnv;
   try {
     const res = await fetch("/api/push/public-key", { cache: "no-store" });
     const json = (await res.json()) as { key?: string | null };

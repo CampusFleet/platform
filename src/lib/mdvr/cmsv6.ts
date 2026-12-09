@@ -72,6 +72,7 @@ const ERRORS: Record<number, string> = {
   5: "Lagaam session expired",
   7: "Lagaam rejected the request parameters",
   8: "Lagaam account has no permission for this",
+  32: "The recorder is offline: the bus is switched off or has no 4G signal",
 };
 
 async function login(): Promise<string> {

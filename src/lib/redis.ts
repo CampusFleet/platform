@@ -68,6 +68,8 @@ export function withJitter(ttlSeconds: number, jitterPercent = 0.1): number {
 /**
  * Set a value in Redis with optional TTL and automatic jitter.
  */
+/** Largest value cacheSet will send (Upstash request limit is 1 MB on the free plan). */
+export const MAX_CACHE_VALUE_BYTES = 900 * 1024;
 export async function cacheSet<T>(
   key: string,
   value: T,
@@ -76,6 +78,12 @@ export async function cacheSet<T>(
 ): Promise<boolean> {
   if (!redis) return false;
   try {
+    // Upstash rejects or times out on very large requests; skip caching instead (the caller still has the data).
+    const bytes = Buffer.byteLength(typeof value === "string" ? value : JSON.stringify(value) ?? "");
+    if (bytes > MAX_CACHE_VALUE_BYTES) {
+      console.warn(`[Redis] cacheSet skipped for key "${key}": value is ${Math.round(bytes / 1024)} KB (limit ${MAX_CACHE_VALUE_BYTES / 1024} KB)`);
+      return false;
+    }
     if (ttlSeconds && ttlSeconds > 0) {
       const finalTtl = addJitter ? withJitter(ttlSeconds) : ttlSeconds;
       await redis.set(key, value, { ex: finalTtl });
@@ -84,7 +92,8 @@ export async function cacheSet<T>(
     }
     return true;
   } catch (err) {
-    console.warn(`[Redis] cacheSet error for key "${key}":`, err);
+    // Message only: the error object echoes the whole command, which would copy cached data into the logs.
+    console.warn(`[Redis] cacheSet error for key "${key}": ${(err as Error)?.message?.split(", command was")[0] || err}`);
     return false;
   }
 }

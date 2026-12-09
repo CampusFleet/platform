@@ -91,6 +91,13 @@ function HlsVideoPlayer({ src }: { src: string }) {
     </div>
   );
 }
+/** "Offline · last online 2 h ago" from the recorder's last heartbeat. */
+function offlineText(lastHeartbeat: string | null, nowMs = Date.now()): string {
+  if (!lastHeartbeat) return "Offline";
+  const min = Math.max(0, Math.round((nowMs - new Date(lastHeartbeat).getTime()) / 60_000));
+  const ago = min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`;
+  return `Offline · last online ${ago} ago`;
+}
 type PlayerMode = "lagaam" | "hls";
 const PLAYER_KEY = "cf.liveView.player";
 type LiveLinks = { playerUrl: string; hlsUrl: string };
@@ -190,6 +197,11 @@ export function BusLiveFeedTab({
     try {
       const r = await fetch(`/api/transport-manager/buses/${detail.bus.id}/live-url?channel=${activeCh}`, { cache: "no-store" });
       const d = await r.json().catch(() => ({}));
+      if (d.offline && detail.mdvr) {
+        // Lagaam says offline right now: show the offline state (Check now) instead of an error.
+        onDetail?.({ ...detail, mdvr: { ...detail.mdvr, online: false } });
+        return;
+      }
       if (!r.ok || !d.success) throw new Error(d.error || "Could not start live video.");
       setLinks({ playerUrl: d.playerUrl, hlsUrl: d.hlsUrl });
     } catch (e) {
@@ -200,7 +212,7 @@ export function BusLiveFeedTab({
   };
   const stopLive = () => setLinks(null);
   const recorderLine = detail.mdvr
-    ? `Recorder ${detail.mdvr.deviceIdNo} · ${offline ? "Offline" : healthAgeText(detail.mdvr.channelHealthAt)}`
+    ? `Recorder ${detail.mdvr.deviceIdNo} · ${offline ? offlineText(detail.mdvr.lastHeartbeat) : healthAgeText(detail.mdvr.channelHealthAt)}`
     : "No recorder linked";
   return (
     <div className="space-y-4">
@@ -303,7 +315,9 @@ export function BusLiveFeedTab({
                   ? `${activeCh} reports no camera signal`
                   : !detail.mdvr
                     ? "No Lagaam recorder linked to this bus"
-                    : liveError || (offline ? "Recorder is offline" : `Live view of ${activeCh} is off`)}
+                    : offline
+                      ? "Recorder is offline"
+                      : liveError || `Live view of ${activeCh} is off`}
               </h3>
               <p className="text-sm text-white/70">
                 {noSignal
@@ -316,9 +330,15 @@ export function BusLiveFeedTab({
               </p>
               <div className="pt-1">
                 {detail.mdvr && active && !noSignal ? (
-                  <Button data-tour="tm-bus-live-start" onClick={startLive} loading={starting}>
-                    {!starting && <Radio aria-hidden className="w-4 h-4" />} {liveError ? "Try again" : "Start live view"}
-                  </Button>
+                  offline ? (
+                    <Button onClick={checkNow} loading={checking}>
+                      {!checking && <RefreshCw aria-hidden className="w-4 h-4" />} Check now
+                    </Button>
+                  ) : (
+                    <Button data-tour="tm-bus-live-start" onClick={startLive} loading={starting}>
+                      {!starting && <Radio aria-hidden className="w-4 h-4" />} {liveError ? "Try again" : "Start live view"}
+                    </Button>
+                  )
                 ) : (
                   <Button variant="secondary" onClick={onJumpToOverview}>
                     <Settings2 aria-hidden className="w-4 h-4" /> Recorder settings
@@ -338,9 +358,9 @@ export function BusLiveFeedTab({
           <CardHeader
             icon={<Camera className="w-5 h-5" />}
             title={`Snapshot · ${activeCh}`}
-            subtitle="One 1024×768 picture from the recorder. Not stored."
+            subtitle={offline ? "Available when the recorder is online." : "One 1024×768 picture from the recorder. Not stored."}
             action={
-              <Button data-tour="tm-bus-live-snapshot" variant="secondary" onClick={takeSnapshot} loading={snapping}>
+              <Button data-tour="tm-bus-live-snapshot" variant="secondary" onClick={takeSnapshot} loading={snapping} disabled={offline}>
                 {!snapping && <Camera aria-hidden className="w-4 h-4" />} Take snapshot
               </Button>
             }

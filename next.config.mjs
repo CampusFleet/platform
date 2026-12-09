@@ -1,3 +1,17 @@
+/**
+ * Lagaam (CMSV6) video origins for the CSP: the manager live view plays HLS from the stream server
+ * (HTTPS port 16604, fetched by hls.js and played from a blob:) or embeds Lagaam's own H5 player page.
+ */
+const lagaamHost = (() => {
+  try {
+    return process.env.CMSV6_BASE_URL ? new URL(process.env.CMSV6_BASE_URL).hostname : "fleet.lagaam.in";
+  } catch {
+    return "fleet.lagaam.in";
+  }
+})();
+const lagaamHls = `https://${lagaamHost}:16604`;
+const lagaamWeb = `https://${lagaamHost}`;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -87,9 +101,10 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://translate.googleapis.com https://www.gstatic.com https://maps.googleapis.com",
               "img-src 'self' data: blob: https: http: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.cartocdn.com https://*.tile.openstreetmap.org https://*.openstreetmap.org https://translate.googleapis.com https://www.gstatic.com",
               "font-src 'self' https://fonts.gstatic.com",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com https://maps.googleapis.com https://*.googleapis.com https://*.google.com https://*.gstatic.com https://*.cartocdn.com https://router.project-osrm.org https://routing.openstreetmap.de https://translate.googleapis.com https://*.vercel.app https://*.upstash.io https://www.google.com/recaptcha/ https://cdn.jsdelivr.net",
+              `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com https://maps.googleapis.com https://*.googleapis.com https://*.google.com https://*.gstatic.com https://*.cartocdn.com https://router.project-osrm.org https://routing.openstreetmap.de https://translate.googleapis.com https://*.vercel.app https://*.upstash.io https://www.google.com/recaptcha/ https://cdn.jsdelivr.net ${lagaamHls}`,
+              `media-src 'self' blob: ${lagaamHls}`,
               "worker-src 'self' blob:",
-              "frame-src 'self' https://accounts.google.com https://www.google.com/recaptcha/",
+              `frame-src 'self' https://accounts.google.com https://www.google.com/recaptcha/ ${lagaamWeb}`,
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self' https://accounts.google.com",

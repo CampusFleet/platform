@@ -18,45 +18,47 @@ const options = {
   serverSelectionTimeoutMS: 5000,
 };
 
-let client: MongoClient | null = null;
-let clientPromise: Promise<MongoClient> | null = null;
-
 declare global {
   // eslint-disable-next-line no-var
   var _mongoClientPromise: Promise<MongoClient> | undefined;
 }
-
-if (uri) {
-  if (process.env.NODE_ENV === "development") {
-    // Preserve connection across HMR (Hot Module Replacement)
-    if (!global._mongoClientPromise) {
-      client = new MongoClient(uri, options);
-      global._mongoClientPromise = client.connect();
-    }
-    clientPromise = global._mongoClientPromise;
-  } else {
-    client = new MongoClient(uri, options);
-    clientPromise = client.connect();
-  }
-} else {
-  // MONGODB_URI not configured in current environment
-  // System will gracefully fall back to in-memory / Redis cache
+/** After a failed connect, wait this long before trying again (each try can block a request for 5 s). */
+const RETRY_AFTER_MS = 60_000;
+let clientPromise: Promise<MongoClient> | null = null;
+let failedAt = 0;
+/**
+ * Connect on first use, never at import time. A connect() promise created at import has no handler when
+ * nothing awaits it, so a failed connection became an unhandled rejection that killed the Vercel
+ * function (exit 128) on routes that never use MongoDB.
+ */
+function connect(): Promise<MongoClient> | null {
+  if (!uri) return null; // Not configured: callers fall back to Redis.
+  if (process.env.NODE_ENV === "development" && global._mongoClientPromise) return global._mongoClientPromise;
+  if (clientPromise) return clientPromise;
+  if (failedAt && Date.now() - failedAt < RETRY_AFTER_MS) return null;
+  const p = new MongoClient(uri, options).connect();
+  // Handled here so a failure is never unhandled; the next call after RETRY_AFTER_MS tries again.
+  p.catch((err) => {
+    failedAt = Date.now();
+    clientPromise = null;
+    if (process.env.NODE_ENV === "development") global._mongoClientPromise = undefined;
+    console.warn("MongoDB connection warning:", (err as Error)?.message || err);
+  });
+  clientPromise = p;
+  if (process.env.NODE_ENV === "development") global._mongoClientPromise = p; // survive HMR
+  return p;
 }
-
 export async function getMongoDb(): Promise<Db | null> {
-  if (!clientPromise) {
-    return null;
-  }
+  const pending = connect();
+  if (!pending) return null;
   try {
-    const connectedClient = await clientPromise;
+    const connectedClient = await pending;
     const dbName = process.env.MONGODB_DB_NAME || "campusfleet";
     return connectedClient.db(dbName);
-  } catch (err) {
-    console.warn("MongoDB connection warning:", (err as Error)?.message || err);
-    return null;
+  } catch {
+    return null; // logged once in connect()
   }
 }
-
 export interface LiveLocationDocument {
   busId: string;
   tripId?: string;

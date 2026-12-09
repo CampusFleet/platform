@@ -6,7 +6,7 @@ vi.mock("@/lib/redis", () => ({
   cacheSet: vi.fn(async (k: string, v: any) => void cache.set(k, v)),
   cacheDel: vi.fn(async (k: string) => void cache.delete(k)),
 }));
-import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, listRecordings, liveHlsUrl, parseChannels } from "@/lib/mdvr/cmsv6";
+import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, isRecorderOnline, listRecordings, liveHlsUrl, livePlayerUrl, parseChannels } from "@/lib/mdvr/cmsv6";
 import { buildRecorderChannels, newlyLostChannels } from "@/lib/mdvr/channels";
 
 process.env.CMSV6_BASE_URL = "https://fleet.lagaam.in";
@@ -62,6 +62,17 @@ describe("CMSV6 client", () => {
   it("builds the HTTPS live link on port 16604", async () => {
     cache.set("cmsv6:jsession", "S3");
     expect(await liveHlsUrl("118202502855", 0)).toBe("https://fleet.lagaam.in:16604/hls/1_118202502855_0_1.m3u8?jsession=S3");
+  });
+  it("builds the Lagaam H5 player link with a 1-based channel index and auto-close", async () => {
+    cache.set("cmsv6:jsession", "S4");
+    const u = new URL(await livePlayerUrl("118202502855", 1));
+    expect(u.origin + u.pathname).toBe("https://fleet.lagaam.in/808gps/open/player/video.html");
+    expect(Object.fromEntries(u.searchParams)).toMatchObject({ devIdno: "118202502855", jsession: "S4", index: "2", stream: "1", close: "600" });
+  });
+  it("reports whether the recorder is online", async () => {
+    cache.set("cmsv6:jsession", "S5");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ result: 0, status: [{ id: "1", ol: 0 }] }))));
+    expect(await isRecorderOnline("1")).toBe(false);
   });
 });
 

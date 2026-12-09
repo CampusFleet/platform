@@ -205,7 +205,14 @@ export function mapStaffRow(st: any): Staff {
   };
 }
 
-const STAFF_RAW_KEY = "staff:transport_admin_raw_tables_v3";
+const STAFF_RAW_KEY = "staff:transport_admin_raw_tables_v4";
+/**
+ * Trips kept in the cached admin data set: undated ones plus the last TRIP_HISTORY_DAYS days and all future ones.
+ * Loading every trip ever made the Redis value too large (Upstash request timeouts on cacheSet).
+ */
+const TRIP_HISTORY_DAYS = 14;
+const TRIP_COLUMNS =
+  "id, trip_code, route_id, bus_id, shift_id, driver_id, conductor_id, trip_date, created_at, status, started_at, completed_at, delay_minutes, manifest_locked, manifest_locked_at, current_stop_index, is_special, facility_type";
 
 /**
  * Typed admin data set (every table the transport-admin screens show), cached 20 s in Redis.
@@ -249,7 +256,11 @@ export async function loadStaffData(options: { fresh?: boolean } = {}) {
         { data: dbShifts },
         { data: dbRestZones },
       ] = await Promise.all([
-        supabaseAdmin.from("trips").select("*").order("trip_code"),
+        supabaseAdmin
+          .from("trips")
+          .select(TRIP_COLUMNS)
+          .or(`trip_date.is.null,trip_date.gte.${new Date(Date.now() - TRIP_HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10)}`)
+          .order("trip_code"),
         supabaseAdmin.from("buses").select("*"),
         supabaseAdmin.from("routes").select("*"),
         supabaseAdmin.from("bus_reservations_full").select("*").order("created_at", { ascending: false }).limit(250),

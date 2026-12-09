@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { resolveRecorderChannel } from "@/lib/mdvr/sync";
+import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
 import { captureSnapshot, isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 

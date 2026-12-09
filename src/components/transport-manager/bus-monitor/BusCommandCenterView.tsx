@@ -143,7 +143,7 @@ export default function BusCommandCenterView({
       </div>
 
       {tab === "overview" && <BusOverviewTab detail={detail} onRefresh={refresh} />}
-      {tab === "live" && <BusLiveFeedTab detail={detail} onJumpToOverview={() => setTab("overview")} />}
+      {tab === "live" && <BusLiveFeedTab detail={detail} onDetail={setDetail} onJumpToOverview={() => setTab("overview")} />}
       {tab === "recordings" && <BusRecordingsTab detail={detail} />}
       {tab === "alerts" && (
         <BusAlertsTab busNumber={detail.bus.busNumber} incidents={detail.incidents} onRefresh={refresh} />

@@ -73,7 +73,7 @@ export const tmBusOverviewTourSteps: TourStep[] = [
   {
     anchor: "tm-bus-cameras",
     title: "Camera health",
-    description: "Each camera shows “Signal”, “No signal” or “Unknown”, and when it was last checked.",
+    description: "Each camera shows “Signal”, “No signal” or “Not checked”. “Check now” asks the recorder again.",
     side: "top",
   },
   {
@@ -90,12 +90,24 @@ export const tmBusOverviewTourSteps: TourStep[] = [
   },
 ];
 
-export const TM_BUS_LIVE_TOUR_ID = "transport-manager-bus-live-v1";
+export const TM_BUS_LIVE_TOUR_ID = "transport-manager-bus-live-v2";
 export const tmBusLiveTourSteps: TourStep[] = [
   {
     anchor: "tm-bus-live-camera",
     title: "Pick a camera",
     description: "Each button is one camera on the recorder, with its signal state.",
+    side: "bottom",
+  },
+  {
+    anchor: "tm-bus-live-check",
+    title: "Check now",
+    description: "“Check now” asks the recorder if it is online and which cameras have a signal.",
+    side: "bottom",
+  },
+  {
+    anchor: "tm-bus-live-player",
+    title: "Choose the player",
+    description: "“Lagaam player” is the same player as the Lagaam website. If it stays black, try “Built-in (HLS)”.",
     side: "bottom",
   },
   {

@@ -68,7 +68,7 @@ export const transportManagerGuide: Guide = {
       steps: [
         "Open Bus monitor and tap the bus.",
         "Stay on the “Overview” tab and find “Cameras (from the recorder)”.",
-        "Each camera shows “Signal”, “No signal” or “Unknown”, and when it was last checked.",
+        "Each camera shows “Signal”, “No signal” or “Not checked”. “Check now” asks the recorder again.",
         "“Not recording” means the camera is not saving video to the recorder.",
         "Tap “Refresh” at the top to check again.",
       ],
@@ -100,6 +100,7 @@ export const transportManagerGuide: Guide = {
         "Pick a camera at the top.",
         "Tap “Take snapshot” for one picture. It is not stored.",
         "Tap “Start live view” for video. The bus must be switched on.",
+        "If the video stays black, switch between “Lagaam player” and “Built-in (HLS)”.",
         "Live video uses the bus's 4G data, so start it only when you need it.",
       ],
       tryHref: "/transport-manager/buses",

@@ -6,7 +6,7 @@ import { Badge, cn } from "@/components/ui";
 export const CHANNEL_STATE_META: Record<ChannelHealthState, { label: string; tone: "green" | "red" | "neutral"; dot: string }> = {
   LIVE: { label: "Signal", tone: "green", dot: "bg-success" },
   NO_SIGNAL: { label: "No signal", tone: "red", dot: "bg-danger" },
-  UNKNOWN: { label: "Unknown", tone: "neutral", dot: "bg-muted-foreground/40" },
+  UNKNOWN: { label: "Not checked", tone: "neutral", dot: "bg-muted-foreground/40" },
 };
 
 export function ChannelHealthBadge({ channel }: { channel: RecorderChannel }) {

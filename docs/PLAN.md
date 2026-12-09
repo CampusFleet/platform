@@ -136,6 +136,14 @@ Steps:
 - ✅ Every TS audit write goes through `writeAudit` with the real actor (system jobs `SYSTEM_ACTOR`).
 - ⬜ payments/approvals notifications still insert `students.id` as `user_id` (the `trg_notifications_owner_fix` trigger maps it) and have no role filter.
 
+## Live video + stability fix (Dec 2026)
+- [x] Live video blocked by our own CSP (no `media-src`, Lagaam :16604 missing from `connect-src`): fixed in next.config.mjs.
+- [x] Lagaam H5 player (same as the Lagaam portal) in an iframe as the default player; hls.js kept as "Built-in (HLS)" with start-up retries.
+- [x] Live link checks the recorder is online first (clear "offline" message); "Check now" refreshes status + camera health.
+- [x] "Unknown" camera state renamed "Not checked" / "Offline".
+- [x] MongoDB connects lazily with a handled rejection (fixes exit 128 on live-url and other routes).
+- [x] Admin data cache trimmed (trips: 14 days + future, listed columns) to stop Upstash request timeouts.
+
 ## Remaining phases (in order)
 
 ### Phase A2: older video (recorder disk)

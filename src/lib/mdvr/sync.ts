@@ -94,7 +94,7 @@ export async function pollMdvr(): Promise<PollResult> {
     }
     if (s.online && healthIsDue(bus.healthAt)) {
       try {
-        out.alarms += await refreshChannelHealth(s.deviceId, bus);
+        out.alarms += (await refreshChannelHealth(s.deviceId, bus)) ?? 0;
       } catch (e) {
         out.errors.push(`health ${bus.busId}: ${(e as Error).message}`);
       }
@@ -132,9 +132,10 @@ const HEALTH_EVERY_MS = 5 * 60_000;
 const healthIsDue = (at: string | null) => !at || Date.now() - new Date(at).getTime() >= HEALTH_EVERY_MS - 15_000;
 
 
-async function refreshChannelHealth(deviceId: string, bus: LinkedRecorder): Promise<number> {
+/** Number of cameras that just lost signal, or null when the recorder sent no camera report. */
+async function refreshChannelHealth(deviceId: string, bus: LinkedRecorder): Promise<number | null> {
   const info = await getDeviceInfo(deviceId);
-  if (!info) return 0;
+  if (!info) return null;
   const health: ChannelHealth[] = info.signal.map((signal, i) => ({ signal, recording: info.recording[i] ?? false }));
   const at = new Date().toISOString();
   await db
@@ -306,15 +307,33 @@ export async function linkDevice(deviceId: string, busId: number, actor: AuditAc
   await writeAudit(actor, { action: "MDVR_LINKED", entity: "Bus", entityId: busId, newValue: { device_id: deviceId, plate } });
 }
 
-export type RecorderChannel = { ok: true; deviceId: string; index: number; name: string } | { ok: false; status: number; error: string };
-/** "CH2" → the bus's recorder and channel index 1, checked against the channels Lagaam reported for it. */
-export async function resolveRecorderChannel(busId: number, channel: string | null): Promise<RecorderChannel> {
-  const m = /^CH(\d{1,2})$/i.exec(channel || "CH1");
-  if (!Number.isInteger(busId) || busId <= 0 || !m) return { ok: false, status: 400, error: "Bad bus or channel." };
-  const { data: cfg } = await db.from("mdvr_device_config").select("device_id_no, channel_names").eq("bus_id", busId).maybeSingle();
-  if (!cfg?.device_id_no) return { ok: false, status: 404, error: "This bus has no linked recorder." };
-  const names: string[] = Array.isArray(cfg.channel_names) ? cfg.channel_names : [];
-  const index = Number(m[1]) - 1;
-  if (index < 0 || (names.length > 0 && index >= names.length)) return { ok: false, status: 400, error: "This recorder has no such channel." };
-  return { ok: true, deviceId: String(cfg.device_id_no), index, name: names[index] || `Channel ${index + 1}` };
+/**
+ * "Check cameras now" from the live view: ask the recorder for status + camera health right away
+ * instead of waiting for the 5-minute poll. Returns whether the recorder is online.
+ */
+export async function checkRecorderNow(busId: number): Promise<{ online: boolean; checked: boolean }> {
+  const { data: cfg } = await db
+    .from("mdvr_device_config")
+    .select("bus_id, device_id_no, channel_names, channel_health, channel_health_at, buses(bus_number)")
+    .eq("bus_id", busId)
+    .maybeSingle();
+  if (!cfg?.device_id_no) throw new Error("This bus has no linked recorder.");
+  const deviceId = String(cfg.device_id_no);
+  const [s] = await getStatuses([deviceId]);
+  const online = Boolean(s?.online);
+  const now = new Date().toISOString();
+  await db
+    .from("mdvr_device_config")
+    .update({ online, ...(online ? { last_heartbeat: now } : {}), updated_at: now })
+    .eq("bus_id", busId);
+  if (!online) return { online, checked: false };
+  const lost = await refreshChannelHealth(deviceId, {
+    busId,
+    busNumber: cfg.buses?.bus_number ?? null,
+    channelNames: Array.isArray(cfg.channel_names) ? cfg.channel_names : [],
+    health: Array.isArray(cfg.channel_health) ? cfg.channel_health : null,
+    healthAt: cfg.channel_health_at ?? null,
+  });
+  return { online, checked: lost !== null };
 }
+export { resolveRecorderChannel, type RecorderChannel } from "./recorder-channel";

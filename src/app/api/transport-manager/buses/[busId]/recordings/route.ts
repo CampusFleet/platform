@@ -4,7 +4,7 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isCmsv6Configured, isCmsv6Error, listRecordings } from "@/lib/mdvr/cmsv6";
-import { resolveRecorderChannel } from "@/lib/mdvr/sync";
+import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";

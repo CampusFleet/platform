@@ -293,6 +293,34 @@ export async function liveHlsUrl(deviceId: string, channelIndex: number, stream:
   return `https://${host}:16604/hls/1_${encodeURIComponent(deviceId)}_${channelIndex}_${stream}.m3u8?jsession=${encodeURIComponent(jsession)}`;
 }
 
+/** Lagaam keeps the H5 player stream open for this long, so a forgotten tab doesn't use the bus's 4G all day. */
+export const LIVE_PLAYER_CLOSE_S = 10 * 60;
+
+/**
+ * Lagaam's own H5 player page for one channel (docs: "Live Video (PC/mobile URL)"), the same player the
+ * Lagaam portal uses. It streams over Lagaam's WebSocket port, so it starts faster than HLS and works on
+ * recorders whose HLS output is slow. `index` is 1-based (index=1 → channel 0).
+ */
+export async function livePlayerUrl(deviceId: string, channelIndex: number, stream: 0 | 1 = 1): Promise<string> {
+  const { base } = config();
+  const jsession = await getSession();
+  const q = new URLSearchParams({
+    lang: "en",
+    devIdno: deviceId,
+    jsession,
+    index: String(channelIndex + 1),
+    stream: String(stream),
+    close: String(LIVE_PLAYER_CLOSE_S),
+  });
+  return `${base}/808gps/open/player/video.html?${q}`;
+}
+
+/** Is the recorder connected to Lagaam right now? Live video only works while it is. */
+export async function isRecorderOnline(deviceId: string): Promise<boolean> {
+  const [s] = await getStatuses([deviceId]);
+  return Boolean(s?.online);
+}
+
 /** Take a picture on the recorder (bus must be on) and download it. Resolution 4 = 1024×768 (largest). */
 export async function captureSnapshot(deviceId: string, channelIndex: number, resolution = 4): Promise<Buffer> {
   const { host } = config();

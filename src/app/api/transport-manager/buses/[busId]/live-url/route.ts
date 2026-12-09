@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
-import { supabaseAdmin } from "@/lib/supabaseClient";
-import { resolveRecorderChannel } from "@/lib/mdvr/sync";
-import { isCmsv6Configured, isCmsv6Error, liveHlsUrl } from "@/lib/mdvr/cmsv6";
+import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
+import { isCmsv6Configured, isCmsv6Error, isRecorderOnline, liveHlsUrl, livePlayerUrl } from "@/lib/mdvr/cmsv6";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
-
 export const dynamic = "force-dynamic";
-
 /**
  * GET /api/transport-manager/buses/:busId/live-url?channel=CH1 (CH<n>, checked against the recorder's Lagaam channels)
- * Managers only. Returns the HTTPS HLS link of that recorder channel (Lagaam port 16604). The link
- * carries the Lagaam session, so it is never cached and every request is audit-logged.
+ * Managers only. Checks the recorder is online, then returns two ways to watch that channel:
+ * - playerUrl: Lagaam's H5 player page (same player as the Lagaam portal), shown in an iframe;
+ * - hlsUrl: the HTTPS HLS stream (port 16604) for the built-in player.
+ * Both carry the Lagaam session, so the reply is never cached and every request is audit-logged.
  */
 export async function GET(req: NextRequest, { params }: { params: { busId: string } }) {
   const session = await getSessionFromRequest(req);
@@ -22,10 +21,17 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   if (!rc.ok) return NextResponse.json({ success: false, error: rc.error }, { status: rc.status });
   const ch = `CH${rc.index + 1}`;
   try {
-    const url = await liveHlsUrl(rc.deviceId, rc.index, 1);
+    if (!(await isRecorderOnline(rc.deviceId))) {
+      return NextResponse.json(
+        { success: false, offline: true, error: "The recorder is offline: the bus is switched off or has no 4G signal." },
+        { status: 409, headers: { "cache-control": "no-store, private" } }
+      );
+    }
+    const [playerUrl, hlsUrl] = await Promise.all([livePlayerUrl(rc.deviceId, rc.index, 1), liveHlsUrl(rc.deviceId, rc.index, 1)]);
     await writeAudit(actorFromSession(session), { action: "MDVR_LIVE_VIEW", entity: "Bus", entityId: String(busId), newValue: { channel: ch, name: rc.name } });
-    return NextResponse.json({ success: true, url, channel: ch }, { headers: { "cache-control": "no-store, private" } });
+    return NextResponse.json({ success: true, playerUrl, hlsUrl, channel: ch }, { headers: { "cache-control": "no-store, private" } });
   } catch (e) {
+    if (!isCmsv6Error(e)) console.error("[live-url]", e);
     return NextResponse.json({ success: false, error: isCmsv6Error(e) ? e.message : "Could not reach Lagaam." }, { status: 502 });
   }
 }

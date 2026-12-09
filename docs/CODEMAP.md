@@ -949,6 +949,8 @@ Rules: `design.md` (WCAG 2.2 AA, 44 px targets, type scale with a 12 px floor, t
   - `Field` (label, hint, error; gives `Input`/`Select`/`Textarea` their id, `aria-describedby`, `aria-invalid`), `Input`, `Select`, `Textarea`.
   - `Card`, `CardHeader` (h2), `PageHeader` (the page's h1 + actions), `Badge` (tones neutral, brand, info|blue, success|green, warning|amber, danger|red), `Stat`, `Alert` (info/success/warning/danger banner), `Skeleton`, `EmptyState`, `SearchableDropdown`.
   - `Segmented`: tabs with arrow/Home/End keys, roving tab index, `label` for the tab list.
+  - `SelectMenu`: single-select dropdown, WAI-ARIA APG select-only combobox (focus stays on the button, `aria-activedescendant`, ↑↓ PageUp/PageDown Home End, Enter/Space/Alt+↑ choose, Tab chooses, Escape closes without closing a Sheet, type-ahead). `common/CustomDropdown` is a thin wrapper kept for old screens.
+  - `useAnchoredPopover(open, anchorRef, panelRef)`: shows a list in the browser top layer (Popover API, `popover="manual"`) next to its trigger, flips above when there is no room below (room ends at `[data-bottom-nav]`, set on `MobileBottomNav`), follows scroll / resize / on-screen keyboard. Used by `SelectMenu` and `SearchableDropdown`, so cards or tables with overflow-hidden no longer clip dropdowns.
   - `Sheet`: dialog / bottom sheet; labelled by title, Escape, focus in + Tab trap + focus return, `role="alertdialog"` option. Stacked sheets: only the top one handles Escape/Tab.
   - `SearchableDropdown` (default export re-exported as `SearchableDropdown`, `DropdownOption`).
 - Layers: header z-40, fullscreen maps z-[45], sheets/dialogs z-50, toasts z-[60]. Brand: violet `brand-50…950` (CSS variables `--brand-*`); ranking in `design.md`.

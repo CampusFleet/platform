@@ -15,6 +15,8 @@ export { Field, Input, Select, Textarea } from "./Field";
 export { Sheet } from "./Sheet";
 export { EmptyState } from "./EmptyState";
 export { Segmented } from "./Segmented";
+export { SelectMenu, type SelectMenuOption, type SelectMenuProps } from "./SelectMenu";
+export { useAnchoredPopover } from "./useAnchoredPopover";
 export { Alert } from "./Alert";
 export { Skeleton } from "./Skeleton";
 export { PageHeader } from "./PageHeader";

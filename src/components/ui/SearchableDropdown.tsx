@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback, useId } from "react";
 import type React from "react";
 import { Search, Check, ChevronDown, X, User } from "lucide-react";
 import { cn } from "./cn";
+import { useAnchoredPopover } from "./useAnchoredPopover";
 
 export interface DropdownOption {
   value: string;
@@ -49,6 +50,8 @@ export default function SearchableDropdown({
   const [searchQuery, setSearchQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const selectedOption = options.find((o) => o.value === value);
 
@@ -63,7 +66,8 @@ export default function SearchableDropdown({
   // Close on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const t = e.target as Node;
+      if (containerRef.current && !containerRef.current.contains(t) && !panelRef.current?.contains(t)) {
         setIsOpen(false);
         setSearchQuery("");
       }
@@ -104,6 +108,8 @@ export default function SearchableDropdown({
       .join("")
       .toUpperCase();
 
+  // Top layer + flip above when there is no room below (same as SelectMenu); panel height = search + list.
+  const { style: panelStyle, placement } = useAnchoredPopover(isOpen, triggerRef, panelRef, { maxHeight: 320 });
   const labelId = useId();
   const listId = useId();
 
@@ -129,6 +135,7 @@ export default function SearchableDropdown({
       <div className="relative">
         {/* Trigger */}
         <button
+          ref={triggerRef}
           type="button"
           disabled={disabled}
           onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -181,7 +188,12 @@ export default function SearchableDropdown({
 
       {/* Popover */}
       {isOpen && (
-        <div className="absolute z-50 top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-2xl shadow-lg overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+        <div
+          ref={panelRef}
+          style={panelStyle}
+          data-placement={placement}
+          className="z-[55] flex flex-col bg-card text-foreground border border-border rounded-2xl shadow-lg overflow-hidden p-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+        >
           <div className="p-2 border-b border-border">
             <div className="relative">
               <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -198,7 +210,7 @@ export default function SearchableDropdown({
             </div>
           </div>
 
-          <div id={listId} role="listbox" aria-labelledby={label ? labelId : undefined} className="max-h-60 overflow-y-auto py-1">
+          <div id={listId} role="listbox" aria-labelledby={label ? labelId : undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
             {filtered.length === 0 ? (
               <div className="py-6 px-3 text-center text-sm text-muted-foreground">
                 {searchQuery ? `No results for "${searchQuery}"` : "No options available"}

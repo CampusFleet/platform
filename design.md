@@ -81,7 +81,7 @@ Rules: no `text-[8px]`–`text-[11px]`; `font-black` (900) only for the boarding
 ## 7. Components (only these; extend them instead of hand-writing)
 `Button` (primary, secondary, ghost, danger; sizes sm 36 px desktop-only, md 44 px, lg 56 px), `IconButton` (label required),
 `Field` + `Input`/`Select`/`Textarea` (label, hint, error wired with ids), `Card`/`CardHeader`, `Badge`, `Stat`,
-`Segmented` (tabs, arrow keys), `Sheet` (dialog / bottom sheet), `ConfirmDialog` (`useConfirm`), `Toast` (`useToast`),
+`Segmented` (tabs, arrow keys), `SelectMenu` (dropdown: APG select-only combobox, top-layer list that flips above the trigger), `Sheet` (dialog / bottom sheet), `ConfirmDialog` (`useConfirm`), `Toast` (`useToast`),
 `Alert` (inline banner), `Skeleton`, `EmptyState`, `PageHeader`.
 
 ## 8. Interaction rules

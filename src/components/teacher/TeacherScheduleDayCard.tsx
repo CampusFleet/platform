@@ -84,6 +84,7 @@ export function TeacherScheduleDayCard({
                 Bus to campus
               </span>
               <CustomDropdown
+                aria-label="Bus to campus"
                 value={data.incoming_shift_id || ""}
                 onChange={(val) => onChange("incoming_shift_id", val || null)}
                 placeholder="Choose a shift"
@@ -102,6 +103,7 @@ export function TeacherScheduleDayCard({
                 Bus home
               </span>
               <CustomDropdown
+                aria-label="Bus home"
                 value={data.outgoing_shift_id || ""}
                 onChange={(val) => onChange("outgoing_shift_id", val || null)}
                 placeholder="Choose a shift"

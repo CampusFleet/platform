@@ -292,6 +292,7 @@ export default function AdminMaintenanceView({
           <div className="flex items-center gap-2 md:ml-auto min-w-0">
             <div className="flex-1 md:w-56 min-w-0">
               <CustomDropdown
+                aria-label="Filter by vehicle"
                 value={selectedBusFilter}
                 onChange={(val) => setSelectedBusFilter(val)}
                 options={[

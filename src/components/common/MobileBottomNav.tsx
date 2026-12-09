@@ -578,6 +578,7 @@ export function MobileBottomNav({
     <>
       <nav
         aria-label="Main"
+        data-bottom-nav
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card/85 backdrop-blur-md border-t border-border pb-[env(safe-area-inset-bottom)] select-none"
       >
         <ul className="max-w-md mx-auto flex items-stretch gap-1 px-1">

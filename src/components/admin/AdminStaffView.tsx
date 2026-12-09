@@ -263,6 +263,7 @@ export default function AdminStaffView({
         </div>
         <div className="w-full sm:w-64 sm:ml-auto" data-tour="admin-role-filter">
           <CustomDropdown
+            aria-label="Filter by role"
             value={roleFilter}
             onChange={val => setRoleFilter(val)}
             options={[
@@ -322,6 +323,7 @@ export default function AdminStaffView({
                           <div className="w-52 ml-auto" data-tour="admin-change-role-wide">
                             <CustomDropdown
                               disabled={updatingUserId === user.id}
+                              aria-label={`Change role for ${user.fullName}`}
                               value={user.role}
                               onChange={val => handleRoleChange(user.id, val as UserRole, user.fullName)}
                               size="sm"
@@ -362,6 +364,7 @@ export default function AdminStaffView({
                       <span className="block text-xs font-medium text-foreground mb-1.5">Change role</span>
                       <CustomDropdown
                         disabled={updatingUserId === user.id}
+                        aria-label={`Change role for ${user.fullName}`}
                         value={user.role}
                         onChange={val => handleRoleChange(user.id, val as UserRole, user.fullName)}
                         options={roleOptions}
@@ -416,6 +419,7 @@ export default function AdminStaffView({
             <div className="space-y-1.5 min-w-0">
               <span className="block text-xs font-medium text-foreground">Role</span>
               <CustomDropdown
+                aria-label="Role"
                 value={newUser.role}
                 onChange={val => setNewUser({ ...newUser, role: val as UserRole })}
                 options={roleOptions}
@@ -424,6 +428,7 @@ export default function AdminStaffView({
             <div className="space-y-1.5 min-w-0">
               <span className="block text-xs font-medium text-foreground">Campus</span>
               <CustomDropdown
+                aria-label="Campus"
                 value={newUser.campus}
                 onChange={val => {
                   const c = campuses.find(camp => camp.name === val || camp.id === val);

@@ -74,7 +74,7 @@ export default function TransitStudioMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [studioMode, setStudioMode] = useState<"ADD_STOP" | "INSPECT" | "VIEW">("VIEW");
   const [isDemandVisible, setIsDemandVisible] = useState(true);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Minimization toggles for HUD elements - all points can minimize to a button and toggle
   const [isHubExpanded, setIsHubExpanded] = useState(false);
@@ -498,7 +498,8 @@ export default function TransitStudioMap({
 
       const reordered = intermediates.map((s, i) => ({ ...s, order: i + 1 }));
       setStudioStops(reordered);
-      setInspectedStop(reordered[0] || null);
+      // No stop is selected on load: the Stop panel opens only when the admin taps a stop.
+      setInspectedStop(null);
 
       if (controllerRef.current) {
         if (targetDepot) {

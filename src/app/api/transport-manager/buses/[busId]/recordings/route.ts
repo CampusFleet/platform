@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { isCmsv6Configured, isCmsv6Error, listRecordings } from "@/lib/mdvr/cmsv6";
+import { isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
+import { dayRecordings } from "@/lib/mdvr/recordings";
 import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
@@ -30,13 +31,15 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   const rc = await resolveRecorderChannel(busId, q.data.channel ?? "CH1");
   if (!rc.ok) return NextResponse.json({ success: false, error: rc.error }, { status: rc.status });
   try {
-    const files = await listRecordings(rc.deviceId, q.data.date, q.data.channel ? rc.index : -1);
+    // Search always asks the bus again; play reuses this list for 10 min.
+    const all = await dayRecordings(rc.deviceId, q.data.date, { fresh: true });
+    const files = q.data.channel ? all.filter((f) => f.channelIndex === rc.index) : all;
     await writeAudit(actorFromSession(session), { action: "MDVR_RECORDINGS_LIST", entity: "Bus", entityId: String(busId), newValue: { date: q.data.date, channel: q.data.channel ?? "ALL" } });
     return NextResponse.json(
       {
         success: true,
         date: q.data.date,
-        recordings: files.map((f) => ({ channel: `CH${f.channelIndex + 1}`, startS: f.startS, endS: f.endS, sizeMb: Math.round(f.sizeBytes / 104857.6) / 10, alarm: f.alarm })),
+        recordings: files.map((f) => ({ channel: `CH${f.channelIndex + 1}`, startS: f.startS, endS: f.endS, sizeMb: Math.round(f.sizeBytes / 104857.6) / 10, alarm: f.alarm, playable: Boolean(f.playbackUrl) })),
       },
       { headers: { "cache-control": "no-store, private" } }
     );

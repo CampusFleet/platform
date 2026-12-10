@@ -6,7 +6,7 @@ vi.mock("@/lib/redis", () => ({
   cacheSet: vi.fn(async (k: string, v: any) => void cache.set(k, v)),
   cacheDel: vi.fn(async (k: string) => void cache.delete(k)),
 }));
-import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, isRecorderOnline, listRecordings, liveHlsUrl, parseChannels, probeHls } from "@/lib/mdvr/cmsv6";
+import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, isRecorderOnline, listRecordings, liveHlsUrl, parseChannels, probeHls, recordingPlaybackUrl, stripSession } from "@/lib/mdvr/cmsv6";
 import { buildRecorderChannels, newlyLostChannels } from "@/lib/mdvr/channels";
 
 process.env.CMSV6_BASE_URL = "https://fleet.lagaam.in";
@@ -76,6 +76,12 @@ describe("CMSV6 client", () => {
     expect(await probeHls("https://x/y.m3u8")).toMatchObject({ status: 404, playlist: false, segments: 1 });
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
     expect((await probeHls("https://x/y.m3u8")).status).toBe(0);
+  });
+  it("builds a recording link with a fresh session and PLAYBEG in milliseconds", async () => {
+    cache.set("cmsv6:jsession", "S9");
+    const stored = stripSession("https://fleet.lagaam.in:16604/3/5?DownType=5&jsession=OLD&DevIDNO=1&PLAYBEG=0&PLAYEND=0");
+    expect(stored).not.toContain("OLD");
+    expect(await recordingPlaybackUrl(stored, 300)).toBe("https://fleet.lagaam.in:16604/3/5?DownType=5&jsession=S9&DevIDNO=1&PLAYBEG=300000&PLAYEND=0");
   });
   it("reports whether the recorder is online", async () => {
     cache.set("cmsv6:jsession", "S5");

@@ -265,6 +265,8 @@ export interface Cmsv6Recording {
   sizeBytes: number;
   alarm: boolean;
   file: string;
+  /** Lagaam's HTTPS FLV playback link without the session (jsession=), or null. */
+  playbackUrl: string | null;
 }
 /**
  * Recorded video of one day on the recorder itself (LOC=1, so the recorder must be online).
@@ -282,9 +284,32 @@ export async function listRecordings(deviceId: string, date: string, channelInde
     const mask = Number(f.chnMask) || 0;
     const chans = mask ? bitsToFlags(mask, 16).flatMap((on, i) => (on ? [i] : [])) : [Number(f.chn) || 0];
     for (const c of chans)
-      out.push({ channelIndex: c, startS: Number(f.beg) || 0, endS: Number(f.end) || 0, sizeBytes: Number(f.len) || 0, alarm: Number(f.type) === 1, file: String(f.file || "") });
+      out.push({
+        channelIndex: c,
+        startS: Number(f.beg) || 0,
+        endS: Number(f.end) || 0,
+        sizeBytes: Number(f.len) || 0,
+        alarm: Number(f.type) === 1,
+        file: String(f.file || ""),
+        // Multi-channel files (chnMask) play one channel with PLAYCHN; single-channel files use 0.
+        playbackUrl: f.PlaybackUrl ? stripSession(String(f.PlaybackUrl)).replace(/([?&])PLAYCHN=\d+/, `$1PLAYCHN=${mask ? c : 0}`) : null,
+      });
   }
   return out.sort((a, b) => a.channelIndex - b.channelIndex || a.startS - b.startS);
+}
+
+/** Remove the Lagaam session from a link (so it can be cached or logged). */
+export const stripSession = (url: string) => url.replace(/([?&])jsession=[^&]*/i, "$1jsession=");
+/**
+ * Recorded video for a manager's browser: Lagaam's HTTPS FLV stream (H.265 1080p + AAC sound), starting
+ * `offsetS` seconds into the file (PLAYBEG is in milliseconds; checked on Bus 4: 300 000 → +5 min).
+ * Contains the session: managers only, never cached.
+ */
+export async function recordingPlaybackUrl(playbackUrl: string, offsetS: number): Promise<string> {
+  const jsession = await getSession();
+  const ms = Math.max(0, Math.round(offsetS * 1000));
+  const u = playbackUrl.replace(/([?&])jsession=[^&]*/i, `$1jsession=${encodeURIComponent(jsession)}`);
+  return /[?&]PLAYBEG=\d+/.test(u) ? u.replace(/([?&])PLAYBEG=\d+/, `$1PLAYBEG=${ms}`) : `${u}&PLAYBEG=${ms}`;
 }
 
 /**

@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import { Film } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, cn } from "@/components/ui";
+import { RecordingPlayer } from "./RecordingPlayer";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_BUS_RECORDINGS_TOUR_ID, tmBusRecordingsTourSteps } from "@/lib/tours/transport-manager";
 
@@ -13,6 +14,7 @@ interface Recording {
   endS: number;
   sizeMb: number;
   alarm: boolean;
+  playable?: boolean;
 }
 
 const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
@@ -27,6 +29,8 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<Recording[] | null>(null);
+  /** The recording being played (and the day it belongs to). */
+  const [playing, setPlaying] = useState<(Recording & { date: string }) | null>(null);
   useAutoTour(TM_BUS_RECORDINGS_TOUR_ID, tmBusRecordingsTourSteps, Boolean(detail.mdvr));
   const names = new Map((detail.mdvr?.channels ?? []).map((c) => [c.id, c.name]));
 
@@ -38,6 +42,7 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.success) throw new Error(d.error || "Could not load recordings.");
       setItems(d.recordings);
+      setPlaying(null);
     } catch (e) {
       setError((e as Error).message);
       setItems(null);
@@ -76,21 +81,55 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
               The disk may have been overwritten, or the bus was off all day.
             </EmptyState>
           )}
+          {playing && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-foreground">
+                {playing.channel} · {names.get(playing.channel) ?? playing.channel} · {hhmm(playing.startS)}–{hhmm(playing.endS)}
+              </p>
+              <RecordingPlayer
+                key={`${playing.date}-${playing.channel}-${playing.startS}`}
+                busId={detail.bus.id}
+                date={playing.date}
+                channel={playing.channel}
+                startS={playing.startS}
+                endS={playing.endS}
+                title={`Bus ${detail.bus.busNumber} ${playing.channel} recording from ${hhmm(playing.startS)}`}
+              />
+            </div>
+          )}
           {Array.from(byChannel.entries()).map(([ch, list]) => (
             <div key={ch} className="space-y-1.5 min-w-0">
               <p className="text-sm font-semibold text-foreground truncate">
                 {ch} · {names.get(ch) ?? ch}
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {list.map((r, i) => (
-                  <Badge key={`${r.startS}-${i}`} tone={r.alarm ? "amber" : "neutral"}>
-                    {hhmm(r.startS)}–{hhmm(r.endS)} · {r.sizeMb} MB{r.alarm ? " · alarm" : ""}
-                  </Badge>
-                ))}
+                {list.map((r, i) => {
+                  const on = playing?.channel === r.channel && playing.startS === r.startS;
+                  return (
+                    <button
+                      key={`${r.startS}-${i}`}
+                      type="button"
+                      disabled={r.playable === false}
+                      aria-pressed={on}
+                      onClick={() => setPlaying({ ...r, date })}
+                      className={cn(
+                        "min-h-11 px-3 rounded-xl border text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                        on ? "bg-primary text-primary-foreground border-primary" : r.alarm ? "bg-warning-soft border-warning/40 text-foreground hover:border-primary" : "bg-card border-border text-foreground hover:border-primary"
+                      )}
+                    >
+                      {hhmm(r.startS)}–{hhmm(r.endS)}
+                      <span className={cn("ml-1.5 text-xs", on ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                        {r.sizeMb} MB{r.alarm ? " · alarm" : ""}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">Times are IST. Playing recorded video in CampusFleet comes next; for now play it in Lagaam.</p>
+          <p className="text-xs text-muted-foreground">
+            Tap a time to play it. Times are IST. Recordings come from the bus over 4G, so they can pause to load; the bus must stay switched on.
+          </p>
         </div>
       )}
     </Card>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isManageRole } from "@/lib/security/actor";
 import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
 import { isCmsv6Configured, isCmsv6Error, isRecorderOnline, liveHlsUrl, probeHls } from "@/lib/mdvr/cmsv6";
@@ -10,6 +11,8 @@ export const dynamic = "force-dynamic";
  * Managers only. Checks the recorder is online, then returns `hlsUrl`: the HTTPS HLS stream (Lagaam port 16604)
  * that CampusFleet's player plays. It carries the Lagaam session, so the reply is never cached and every
  * request is audit-logged (MDVR_LIVE_VIEW).
+ * `all=1` (the Live camera tab opened): `{ hlsUrls: { CH1: …, CH2: … } }` for every camera, not audited (nothing is
+ * shown yet). The page asks each playlist for 30 s so the recorder starts sending and a tapped camera plays at once.
  * `probe=1` (after the player failed): only checks the playlist from the server and returns `{ probe }` with
  * no link, so the page can say why (logged as [hls-probe]).
  */
@@ -27,6 +30,12 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
         { success: false, offline: true, error: "The recorder is offline: the bus is switched off or has no 4G signal." },
         { status: 409, headers: { "cache-control": "no-store, private" } }
       );
+    }
+    if (req.nextUrl.searchParams.get("all") === "1") {
+      const { data: cfg } = await supabaseAdmin.from("mdvr_device_config").select("channel_names").eq("bus_id", busId).maybeSingle();
+      const count = Math.min(Array.isArray(cfg?.channel_names) ? cfg.channel_names.length : 0, 16);
+      const urls = await Promise.all(Array.from({ length: count }, (_, i) => liveHlsUrl(rc.deviceId, i, 1)));
+      return NextResponse.json({ success: true, hlsUrls: Object.fromEntries(urls.map((u, i) => [`CH${i + 1}`, u])) }, { headers: { "cache-control": "no-store, private" } });
     }
     if (req.nextUrl.searchParams.get("probe") === "1") {
       const probe = await probeHls(await liveHlsUrl(rc.deviceId, rc.index, 1));

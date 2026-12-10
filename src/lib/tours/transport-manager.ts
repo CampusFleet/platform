@@ -90,12 +90,12 @@ export const tmBusOverviewTourSteps: TourStep[] = [
   },
 ];
 
-export const TM_BUS_LIVE_TOUR_ID = "transport-manager-bus-live-v3";
+export const TM_BUS_LIVE_TOUR_ID = "transport-manager-bus-live-v4";
 export const tmBusLiveTourSteps: TourStep[] = [
   {
     anchor: "tm-bus-live-camera",
     title: "Pick a camera",
-    description: "Each button is one camera on the recorder, with its signal state.",
+    description: "Tap a camera to watch it. Each button shows its signal state.",
     side: "bottom",
   },
   {
@@ -104,15 +104,9 @@ export const tmBusLiveTourSteps: TourStep[] = [
     description: "“Check now” asks the recorder if it is online and which cameras have a signal.",
     side: "bottom",
   },
-  {
-    anchor: "tm-bus-live-start",
-    title: "Start live view",
-    description: "“Start live view” plays video from the bus. It uses the bus's 4G data, so use it when needed.",
-    side: "top",
-  },
 ];
 
-export const TM_BUS_RECORDINGS_TOUR_ID = "transport-manager-bus-recordings-v1";
+export const TM_BUS_RECORDINGS_TOUR_ID = "transport-manager-bus-recordings-v2";
 export const tmBusRecordingsTourSteps: TourStep[] = [
   {
     anchor: "tm-bus-recordings",
@@ -129,7 +123,7 @@ export const tmBusRecordingsTourSteps: TourStep[] = [
   {
     anchor: "tm-bus-recordings-search",
     title: "Search the recorder",
-    description: "“Search” lists the recorded times for each camera. Play the video in Lagaam.",
+    description: "“Search” lists the recorded times for each camera. Tap a time to play it.",
     side: "bottom",
   },
 ];

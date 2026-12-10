@@ -25,6 +25,7 @@
     "jsqr": "^1.4.0",
     "lucide-react": "^0.441.0",
     "mongodb": "^7.7.0",
+    "mpegts.js": "^1.8.2",
     "next": "^14.2.10",
     "nodemailer": "^10.0.3",
     "qrcode.react": "^4.0.1",

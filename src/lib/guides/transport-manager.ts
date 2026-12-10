@@ -97,8 +97,7 @@ export const transportManagerGuide: Guide = {
       summary: "Look inside a bus when something needs checking.",
       steps: [
         "Open the bus in Bus monitor and go to the “Live camera” tab.",
-        "Pick a camera at the top.",
-        "Tap “Start live view”. The bus must be switched on.",
+        "Tap a camera at the top. Its video starts by itself. The bus must be switched on.",
         "Tap “Take picture” to keep what is on screen, then “Save picture”.",
         "Video uses the bus's 4G data and stops by itself after 10 minutes.",
       ],
@@ -183,12 +182,13 @@ export const transportManagerGuide: Guide = {
     },
     {
       id: "recordings",
-      title: "Find a recording",
-      summary: "See which video the recorder holds for a day.",
+      title: "Watch a recording",
+      summary: "Play video the recorder saved on a day.",
       steps: [
         "Open the bus in Bus monitor and go to the “Recordings” tab.",
         "Pick the “Day” and tap “Search”.",
-        "Each camera lists its recorded times. Play the video in Lagaam.",
+        "Each camera lists its recorded times. Tap a time to play it.",
+        "Use the bar or ±10 s to jump. Recordings have sound: tap the speaker.",
       ],
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",

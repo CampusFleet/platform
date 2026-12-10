@@ -12,6 +12,13 @@ import { TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps } from "@/lib/tours/transport-m
 
 /** Live video stops by itself after this long, so a forgotten screen does not use the bus's 4G all day. */
 const LIVE_STOP_MIN = 10;
+/**
+ * When the tab opens, every camera with a signal is asked for video for this long, so the recorder is
+ * already sending when the manager taps it (the first picture otherwise takes 5–20 s). About 60 KB/s per
+ * camera on the bus SIM, only during these 30 s.
+ */
+const WARM_MS = 30_000;
+const WARM_EVERY_MS = 5_000;
 export function BusLiveFeedTab({
   detail,
   onDetail,
@@ -29,8 +36,7 @@ export function BusLiveFeedTab({
   const offline = detail.mdvr?.online === false;
   // Only a fresh "no signal" report blocks the buttons; "Not checked" still lets the manager try.
   const noSignal = active?.state === "NO_SIGNAL";
-  // The stream link comes from our server (manager only, audit-logged) and only when the manager presses
-  // Start, to save the bus's 4G data.
+  // Tapping a camera starts it: the link comes from our server (manager only, audit-logged).
   const [liveUrl, setLiveUrl] = useState<string | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -41,14 +47,36 @@ export function BusLiveFeedTab({
   const [snapUrl, setSnapUrl] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   useAutoTour(TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps, Boolean(detail.mdvr));
+  const canPlay = Boolean(detail.mdvr) && !offline && !noSignal && Boolean(active);
+  // Warm-up: ask every camera that has a signal for video for 30 s (see WARM_MS).
+  const warmFor = useRef<number | null>(null);
   useEffect(() => {
-    setLiveUrl(null);
-    setLiveError(null);
-    setSnapUrl((old) => {
-      if (old) URL.revokeObjectURL(old);
-      return null;
-    });
-  }, [activeCh]);
+    if (!detail.mdvr || offline || warmFor.current === detail.bus.id) return;
+    warmFor.current = detail.bus.id;
+    const ids = new Set(channels.filter((c) => c.state !== "NO_SIGNAL").map((c) => c.id));
+    let stopped = false;
+    let timer = 0;
+    const until = Date.now() + WARM_MS;
+    void (async () => {
+      try {
+        const d = await (await fetch(`/api/transport-manager/buses/${detail.bus.id}/live-url?all=1`, { cache: "no-store" })).json();
+        const urls = Object.entries((d.hlsUrls ?? {}) as Record<string, string>).filter(([ch]) => ids.has(ch)).map(([, u]) => u);
+        const tick = () => {
+          if (stopped || Date.now() > until || document.hidden) return;
+          for (const u of urls) void fetch(u, { cache: "no-store" }).catch(() => {});
+          timer = window.setTimeout(tick, WARM_EVERY_MS);
+        };
+        tick();
+      } catch {
+        /* warm-up is only a speed-up */
+      }
+    })();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail.bus.id, detail.mdvr?.deviceIdNo, offline]);
   // Stop by itself after LIVE_STOP_MIN minutes.
   useEffect(() => {
     if (!liveUrl) return;
@@ -108,6 +136,17 @@ export function BusLiveFeedTab({
     }
   };
   const stopLive = () => setLiveUrl(null);
+  // One step: choosing a camera (or opening the tab) starts its video.
+  useEffect(() => {
+    setLiveUrl(null);
+    setLiveError(null);
+    setSnapUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return null;
+    });
+    if (canPlay) void startLive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCh, canPlay]);
   const recorderLine = detail.mdvr
     ? `Recorder ${detail.mdvr.deviceIdNo} · ${offline ? offlineText(detail.mdvr.lastHeartbeat) : healthAgeText(detail.mdvr.channelHealthAt)}`
     : "No recorder linked";
@@ -187,7 +226,7 @@ export function BusLiveFeedTab({
                     ? "No recorder linked to this bus"
                     : offline
                       ? "Recorder is offline"
-                      : liveError || `Live view of ${activeCh} is off`}
+                      : liveError || (starting ? `Starting ${activeCh}…` : `Live view of ${activeCh} stopped`)}
               </h3>
               <p className="text-sm text-white/70">
                 {noSignal
@@ -206,7 +245,7 @@ export function BusLiveFeedTab({
                     </Button>
                   ) : (
                     <Button data-tour="tm-bus-live-start" onClick={startLive} loading={starting}>
-                      {!starting && <Radio aria-hidden className="w-4 h-4" />} {liveError ? "Try again" : "Start live view"}
+                      {!starting && <Radio aria-hidden className="w-4 h-4" />} {liveError ? "Try again" : "Watch again"}
                     </Button>
                   )
                 ) : (
@@ -229,7 +268,7 @@ export function BusLiveFeedTab({
           </div>
         )}
         <p className="text-xs text-muted-foreground mt-2">
-          Video uses the bus&apos;s 4G data, so it starts only when you press Start and stops by itself after {LIVE_STOP_MIN} minutes.
+          Tap a camera to watch it. Video uses the bus&apos;s 4G data and stops by itself after {LIVE_STOP_MIN} minutes.
         </p>
         {snapUrl && (
           <div className="mt-4 space-y-2">

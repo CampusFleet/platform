@@ -89,6 +89,7 @@ export async function pollMdvr(): Promise<PollResult> {
         accuracy: s.satellites && s.satellites >= 6 ? 10 : 30,
         timestamp: now,
         source: "mdvr_cmsv6",
+        kind: "recorder",
       }).catch((e) => out.errors.push(`location ${bus.busId}: ${(e as Error).message}`));
       out.positions++;
     }

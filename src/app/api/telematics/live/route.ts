@@ -6,6 +6,7 @@ import { safeEqual } from "@/lib/security/api-access";
 import { authenticateDevice, hasDeviceSignature } from "@/lib/gate/device-auth";
 import { crewsBusToday } from "@/lib/gate/ingest";
 import { recordBusLocation } from "@/lib/telematics/location";
+import type { LocationKind } from "@/lib/telematics/sources";
 import {
   getLiveLocationFromMongo,
   getAllLiveLocationsFromMongo,
@@ -169,7 +170,10 @@ export async function POST(req: NextRequest) {
     }
     // Who may report this bus's position. The middleware lets signed-looking requests through,
     // so the signature is verified here (a fake x-cf-signature used to be enough).
+    // Bus Data Sources: the kind comes from how the report was authenticated, not from the body.
+    let kind: LocationKind = "phone";
     if (hasDeviceSignature(req.headers)) {
+      kind = "gps_device";
       const auth = await authenticateDevice(req.headers, "POST", new URL(req.url).pathname, raw);
       if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
       if (!auth.device.bus_id) return NextResponse.json({ success: false, error: "Device is not paired to a bus." }, { status: 409 });
@@ -178,6 +182,7 @@ export async function POST(req: NextRequest) {
       const deviceKey = process.env.TELEMATICS_DEVICE_KEY || "";
       const presented = req.headers.get("x-device-key") || "";
       const sharedKey = deviceKey.length >= 32 && presented && safeEqual(presented, deviceKey);
+      if (sharedKey) kind = "gps_device";
       if (!sharedKey) {
         const session = await getSessionFromRequest(req);
         if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
@@ -203,8 +208,10 @@ export async function POST(req: NextRequest) {
       delayMinutes: body.delayMinutes,
       timestamp: body.timestamp,
       source: body.source,
+      kind,
     });
-    return NextResponse.json({ success: true, location });
+    // ignored: another device is this bus's data source right now (Transport admin → Bus Data Sources).
+    return NextResponse.json({ success: true, location, ignored: location === null });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

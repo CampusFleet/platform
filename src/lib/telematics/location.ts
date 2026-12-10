@@ -1,5 +1,6 @@
 import { cacheSet } from "@/lib/redis";
 import { saveLiveLocationToMongo } from "@/lib/mongodb";
+import { acceptLocation, type LocationKind } from "./sources";
 
 /**
  * Store one bus position: Redis (120 s, read by students and managers) + MongoDB breadcrumbs.
@@ -20,10 +21,14 @@ export interface BusLocationInput {
   delayMinutes?: number | null;
   timestamp?: string;
   source?: string;
+  /** Which device reported, decided by the caller from how the report was authenticated (Bus Data Sources). */
+  kind?: LocationKind;
 }
 
+/** Stores the position, or returns null when the bus's data source setting says another device wins now. */
 export async function recordBusLocation(input: BusLocationInput) {
-  const { busId, tripId, driverId, driverName, busNumber, accuracy, latitude, longitude, speedKmh, headingDeg, currentStopId, delayMinutes, timestamp, source } = input;
+  const { busId, tripId, driverId, driverName, busNumber, accuracy, latitude, longitude, speedKmh, headingDeg, currentStopId, delayMinutes, timestamp, source, kind } = input;
+  if (kind && !(await acceptLocation(busId, kind))) return null;
     const locationData = {
     busId,
     tripId,

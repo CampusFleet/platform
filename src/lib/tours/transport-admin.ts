@@ -314,3 +314,25 @@ export const taCamerasTourSteps: TourStep[] = [
     description: "Alerts only when the count beats boarded students, crew and this number on 3 pictures in a row.",
   },
 ];
+
+export const TA_DATA_SOURCES_TOUR_ID = "transport-admin-data-sources-v1";
+export const taDataSourcesTourSteps: TourStep[] = [
+  {
+    anchor: "ta-data-sources-card",
+    title: "One card per bus",
+    description: "Shows every device that sends data for this bus.",
+    side: "bottom",
+  },
+  {
+    anchor: "ta-data-sources-location",
+    title: "Where the position comes from",
+    description: "“Automatic” uses the best device reporting now. Pick one device to use only that one.",
+    side: "bottom",
+  },
+  {
+    anchor: "ta-data-sources-link",
+    title: "Link a recorder",
+    description: "Connects the bus's video recorder so its cameras and GPS show here.",
+    side: "top",
+  },
+];

@@ -75,6 +75,12 @@ describe("CMSV6 client", () => {
     expect(new URL(await livePlayerUrl("1", 0, 1, 5)).searchParams.get("close")).toBe("30");
     expect(new URL(await livePlayerUrl("1", 0, 1, 99999)).searchParams.get("close")).toBe("600");
   });
+  it("reads camera health when Lagaam sends devstaus as one object (not an array)", async () => {
+    cache.set("cmsv6:jsession", "S7");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ result: 0, devstaus: { DevIDNO: "118202502855", ChanNum: 2, VideoLost: 2, Record: 1 } }))));
+    const info = await getDeviceInfo("118202502855");
+    expect(info).toMatchObject({ channelCount: 2, signal: [true, false], recording: [true, false] });
+  });
   it("reports whether the recorder is online", async () => {
     cache.set("cmsv6:jsession", "S5");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ result: 0, status: [{ id: "1", ol: 0 }] }))));

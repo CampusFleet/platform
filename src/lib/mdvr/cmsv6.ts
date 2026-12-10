@@ -216,7 +216,10 @@ export async function getDeviceInfo(deviceId: string): Promise<Cmsv6DeviceInfo |
     if (isCmsv6Error(e) && !/password|disabled|expired|permission/i.test(e.message)) return null;
     throw e;
   }
-  const d = ((r.devstaus || r.devstatus || []) as any[]).find((x) => String(x.DevIDNO) === deviceId) ?? (r.devstaus || r.devstatus || [])[0];
+  // The doc shows an array, but Lagaam's server sends a single object for one recorder: accept both.
+  const raw = r.devstaus ?? r.devstatus ?? r.devStatus;
+  const list: any[] = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
+  const d = list.find((x) => String(x?.DevIDNO) === deviceId) ?? list[0];
   if (!d) return null;
   const count = Math.min(Math.max(Number(d.ChanNum) || 0, 0), 16);
   const disk = diskTotals(d.DiskInfo);

@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import { AlertCircle, Loader2 } from "lucide-react";
+import { reportClientError } from "@/lib/client/report-error";
 /**
  * Live camera players shared by the manager live view and the admin camera setup sheet.
  * - LagaamPlayerFrame: Lagaam's own H5 player page (same as the Lagaam portal) in a sandboxed iframe.
@@ -39,7 +40,18 @@ export function LagaamPlayerFrame({ src, title }: { src: string; title: string }
   );
 }
 /** Lagaam's HLS server answers 404 until the recorder starts sending (often 5–20 s on 4G), so keep asking for ~40 s. */
-const HLS_START_RETRY = { maxNumRetry: 12, retryDelayMs: 2000, maxRetryDelayMs: 4000 };
+const HLS_START_RETRY = { maxNumRetry: 10, retryDelayMs: 2000, maxRetryDelayMs: 3000 };
+/** Give up (and say why) when no picture has played after this long. */
+const HLS_GIVE_UP_MS = 45_000;
+/** Link without the Lagaam session, safe for logs: "fleet.lagaam.in:16604/hls/1_118…_0_1.m3u8". */
+const safeUrl = (u?: string) => {
+  try {
+    const x = new URL(u || "");
+    return `${x.protocol}//${x.host}${x.pathname}`;
+  } catch {
+    return "";
+  }
+};
 export function HlsVideoPlayer({ src }: { src: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -80,23 +92,49 @@ export function HlsVideoPlayer({ src }: { src: string }) {
       fragLoadPolicy: { default: { ...policy, maxLoadTimeMs: 30_000 } },
     });
     let mediaRecoveries = 0;
+    // How far the stream got, so a failure says where it stopped (and the report in the server log shows it).
+    const progress = { stage: "requesting playlist", last: "", frags: 0 };
+    let done = false;
+    const fail = (why: string) => {
+      if (done) return;
+      done = true;
+      setStreamError(why);
+      reportClientError(new Error(`HLS live failed: ${progress.stage}; ${progress.last || "no error event"}; frags=${progress.frags}`), "live-hls");
+      hls.destroy();
+    };
+    hls.on(Hls.Events.MANIFEST_LOADED, () => (progress.stage = "playlist loaded"));
+    hls.on(Hls.Events.LEVEL_LOADED, (_e, d) => (progress.stage = `level loaded (${d.details.fragments.length} segments${d.details.live ? ", live" : ""})`));
+    hls.on(Hls.Events.FRAG_LOADED, () => {
+      progress.frags++;
+      progress.stage = "video arriving";
+    });
+    const giveUp = window.setTimeout(
+      () => fail(progress.frags > 0 ? "Video arrives but cannot be played in this browser. Use the Lagaam player." : `No video from the recorder after ${HLS_GIVE_UP_MS / 1000} s (${progress.stage}). Use the Lagaam player.`),
+      HLS_GIVE_UP_MS
+    );
+    video.addEventListener("playing", () => window.clearTimeout(giveUp), { once: true });
     hls.loadSource(src);
     hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       video.play().catch(() => {});
     });
     hls.on(Hls.Events.ERROR, (_event, data) => {
+      const http = data.response?.code;
+      progress.last = `${data.details}${http != null ? ` HTTP ${http}` : ""} ${safeUrl(data.url ?? data.frag?.url ?? data.context?.url)}`.trim();
       if (!data.fatal) return;
       if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
         mediaRecoveries++;
         hls.recoverMediaError();
         return;
       }
-      const code = "response" in data && data.response?.code ? ` (HTTP ${data.response.code})` : "";
-      setStreamError(`The recorder did not start the stream${code}. Try again, or switch to the Lagaam player.`);
-      hls.destroy();
+      window.clearTimeout(giveUp);
+      // http 0 = blocked before an answer (CORS, mixed http content or no connection).
+      const why = http === 0 ? "the browser blocked the stream" : http ? `HTTP ${http}` : data.details;
+      fail(`The recorder's HLS stream did not start (${why}). Use the Lagaam player.`);
     });
     return () => {
+      done = true;
+      window.clearTimeout(giveUp);
       cleanupVideo();
       hls.destroy();
     };

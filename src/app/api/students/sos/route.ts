@@ -6,8 +6,11 @@ import { db } from "@/lib/supabaseClient";
 import { getOwnStudentId } from "@/lib/security/actor";
 import { getRideInternal } from "@/lib/students/ride";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { ringUsers } from "@/lib/push/ring";
 
 export const dynamic = "force-dynamic";
+// The alert rings again for up to a minute after the response (src/lib/push/ring.ts).
+export const maxDuration = 90;
 
 const Body = z.object({
   reason: z.enum(["EMERGENCY_PANIC", "MEDICAL", "HARASSMENT", "LOST", "OTHER"]),
@@ -42,8 +45,9 @@ export async function POST(req: NextRequest) {
   const who = session.fullName || session.email || "A rider";
   const text = `${who}${ride?.busNumber ? ` (Bus ${ride.busNumber})` : ""}: ${LABEL[reason]}${note ? ` — ${note}` : ""}. ${where}`;
 
+  const issueId = `iss_${crypto.randomUUID().replace(/-/g, "")}`;
   const { error } = await db.from("vehicle_issues").insert({
-    id: `iss_${crypto.randomUUID().replace(/-/g, "")}`,
+    id: issueId,
     bus_id: ride?.busId ?? null,
     reported_by: session.userId,
     issue_type: "EMERGENCY",
@@ -62,19 +66,21 @@ export async function POST(req: NextRequest) {
   waitUntil(
     (async () => {
       const { data: managers } = await db.from("users").select("id").in("role", ["admin", "transport_admin", "transport_manager"]);
-      const ids = new Set((managers || []).map((m) => m.id));
+      const managerIds = (managers || []).map((m) => m.id);
+      let conductorId: string | null = null;
       if (ride?.tripId) {
         const { data: trip } = await db.from("trips").select("conductor_id").eq("id", ride.tripId).maybeSingle();
         if (trip?.conductor_id) {
           const { data: st } = await db.from("staff").select("user_id").eq("id", trip.conductor_id).maybeSingle();
-          if (st?.user_id) ids.add(st.user_id);
+          conductorId = st?.user_id ?? null;
         }
       }
-      if (ids.size) {
-        await db.from("notifications").insert(
-          Array.from(ids).map((user_id) => ({ user_id, title: "🚨 Rider SOS", message: text, type: "SOS", is_read: false }))
-        );
-      }
+      // Call-style: in-app row + push that rings until someone opens or dismisses it.
+      const tag = `sos-${issueId}`;
+      const base = { title: "🚨 Rider SOS", message: text, type: "SOS", tag, push: { data: { kind: "SOS" } } };
+      if (conductorId) await ringUsers([conductorId], { ...base, url: "/conductor" });
+      const others = managerIds.filter((id) => id !== conductorId);
+      if (others.length) await ringUsers(others, { ...base, url: "/transport-manager/security" });
       await writeAudit(actorFromSession(session), { action: "RIDER_SOS", entity: "Student", entityId: studentId, reason: text });
     })().catch((e) => console.error("[sos] notify:", e?.message))
   );

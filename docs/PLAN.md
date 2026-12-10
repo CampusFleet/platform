@@ -149,6 +149,7 @@ Steps:
 - [x] One player: Lagaam player removed; CampusFleet player repaired for the recorder's H.265 stream (tested on Bus 4: plays, survives a 20 s network cut, picture capture).
 - [x] Recorded video playback in CampusFleet (mpegts.js, FLV H.265 + sound, jump by new PLAYBEG link, retry when the recorder holds a request).
 - [x] Live camera: one step (tap = play), 30 s warm-up of all cameras on open.
+- [x] Call-style alerts for SOS and roll call: ring 3 times 30 s apart until answered, call-like vibration, full-screen ringing screen in the open app; crew SOS now notifies managers.
 - [x] Seat map per bus (real seats; Bus 4 = 31) in the Add/Edit bus form; seating, conductor map and boarding use it (migration 20261212 to apply).
 - [x] Camera seat check: mark seats per camera, check every 2 min during trips, warning for taken seats without attendance, camera-moved alert, automatic empty-bus references (migration 20261213 to apply). Rows 4+ on Bus 4 CH1 are "too far".
 - [ ] Per-seat trained model (only if the seat check is not good enough in real trips).

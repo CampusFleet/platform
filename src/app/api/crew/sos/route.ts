@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { waitUntil } from "@vercel/functions";
 import { canActOnTrip } from "@/lib/crew/duty";
+import { notifyUsers } from "@/lib/notifications/notify";
+import { ringUsers } from "@/lib/push/ring";
 
 export const dynamic = "force-dynamic";
+// Emergencies ring again for up to a minute after the response (src/lib/push/ring.ts).
+export const maxDuration = 90;
 
 const TYPES = {
   BREAKDOWN: { issue_type: "BREAKDOWN", severity: "HIGH", label: "Bus breakdown" },
@@ -31,10 +36,11 @@ export async function POST(req: NextRequest) {
   const allowed = (await canActOnTrip(session, tripId, "driver")) || (await canActOnTrip(session, tripId, "conductor"));
   if (!allowed) return NextResponse.json({ success: false, error: "This trip is not assigned to you." }, { status: 403 });
 
-  const { data: trip } = await supabaseAdmin.from("trips").select("bus_id").eq("id", tripId).maybeSingle();
+  const { data: trip } = await supabaseAdmin.from("trips").select("bus_id, buses(bus_number)").eq("id", tripId).maybeSingle();
   const kind = TYPES[type];
+  const issueId = `iss_${crypto.randomUUID().replace(/-/g, "")}`;
   const { error } = await supabaseAdmin.from("vehicle_issues").insert({
-    id: `iss_${crypto.randomUUID().replace(/-/g, "")}`,
+    id: issueId,
     bus_id: trip?.bus_id ?? null,
     reported_by: session.userId,
     issue_type: kind.issue_type,
@@ -46,5 +52,21 @@ export async function POST(req: NextRequest) {
     reported_at: new Date().toISOString(),
   });
   if (error) return NextResponse.json({ success: false, error: "Could not send the report." }, { status: 500 });
+  // Tell the transport office (before, the report was only stored). Medical and breakdown ring like a call;
+  // traffic is a normal notification.
+  waitUntil(
+    (async () => {
+      const { data: managers } = await supabaseAdmin.from("users").select("id").in("role", ["admin", "transport_admin", "transport_manager"]);
+      const ids = (managers || []).map((m) => m.id).filter((id) => id !== session.userId);
+      if (!ids.length) return;
+      const busNo = (trip as { buses?: { bus_number?: number } | null } | null)?.buses?.bus_number;
+      const where = latitude != null && longitude != null ? ` https://maps.google.com/?q=${latitude},${longitude}` : "";
+      const who = session.fullName || "Crew";
+      const message = `${who}${busNo != null ? ` (Bus ${busNo})` : ""}: ${kind.label}${note ? ` — ${note}` : ""}.${where}`;
+      const input = { title: type === "TRAFFIC" ? "Bus delayed" : "🚨 Crew SOS", message, url: "/transport-manager/security", type: "SOS" };
+      if (type === "TRAFFIC") await notifyUsers(ids, input);
+      else await ringUsers(ids, { ...input, tag: `sos-${issueId}`, push: { data: { kind: "SOS" } } });
+    })().catch(() => console.warn("[crew/sos] notify failed"))
+  );
   return NextResponse.json({ success: true });
 }

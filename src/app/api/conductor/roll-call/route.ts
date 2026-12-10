@@ -6,6 +6,8 @@ import { actorFromSession, rollCallTripAccess } from "@/lib/boarding/roll-call-a
 import { closeRollCall, getRollCallTally, isRollCallError, remindRollCall, startRollCall } from "@/lib/boarding/roll-call";
 
 export const dynamic = "force-dynamic";
+// Roll call rings again for up to a minute after the response (src/lib/push/ring.ts).
+export const maxDuration = 90;
 
 const TripId = z.string().refine(isSafeId);
 const Body = z.object({ tripId: TripId, action: z.enum(["start", "remind", "close"]) });

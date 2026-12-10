@@ -10,6 +10,8 @@ export interface PushPayload {
   tag?: string;
   /** Keep on screen until the user acts (roll calls, SOS). */
   requireInteraction?: boolean;
+  /** Call-style (SOS and roll call only): long vibration, rings again until answered, ringing screen in the open app. */
+  ring?: boolean;
   actions?: { action: string; title: string }[];
   /** Extra data for the service worker (e.g. { kind: "ROLL_CALL", tripId }). Never personal data. */
   data?: Record<string, string>;

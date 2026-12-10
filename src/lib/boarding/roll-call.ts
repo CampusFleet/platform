@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheGet } from "@/lib/redis";
-import { notifyUsers } from "@/lib/notifications/notify";
+import { ringUsers } from "@/lib/push/ring";
 import { writeAudit } from "@/lib/audit/log";
 import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/recipients";
 import { getCurrentMinutesIST, getTodayIST, timeStringToMinutes } from "@/lib/time-manager";
@@ -162,15 +162,17 @@ async function notifyStudents(studentIds: string[], trip: TripInfo, rollCallId: 
     ? "We still need your answer. Are you in the bus?"
     : "Roll call: are you in the bus? Tap to answer so the bus does not wait for nobody.";
   const url = `/portal?rollcall=${encodeURIComponent(rollCallId)}`;
-  // In-app rows now; Web Push after the response (waitUntil). Tag per trip: a reminder replaces the first call.
-  const { inserted } = await notifyUsers(userIds, {
+  // Call-style: rings again every 30 s (up to 3 rings) until the student answers. Tag per trip: a reminder
+  // replaces the first call.
+  const { inserted } = await ringUsers(
+    userIds,
+    {
     title,
     message: body,
     url,
     type: "ROLL_CALL",
+    tag: `rollcall-${trip.id}`,
     push: {
-      tag: `rollcall-${trip.id}`,
-      requireInteraction: true,
       actions: [
         { action: "in_bus", title: "I'm in the bus" },
         { action: "coming", title: "Coming, 2 min" },
@@ -178,7 +180,14 @@ async function notifyStudents(studentIds: string[], trip: TripInfo, rollCallId: 
       ],
       data: { kind: "ROLL_CALL", rollCallId },
     },
-  });
+    },
+    // Still ringing: students who have not answered at all yet.
+    async (ids) => {
+      const { data } = await db.from("roll_call_answers").select("student_id").eq("roll_call_id", rollCallId).in("student_id", studentIds).eq("answer", "NO_REPLY");
+      const waiting = new Set(await userIdsForStudents(((data as { student_id: string }[]) || []).map((r) => r.student_id)));
+      return ids.filter((id) => waiting.has(id));
+    }
+  );
   return { notified: userIds.length, inserted };
 }
 

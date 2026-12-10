@@ -11,6 +11,8 @@ import { pickRoamingBooking } from "@/lib/boarding/roaming";
 import { actorFromSession as auditActor, writeAudit } from "@/lib/audit/log";
 import { getTodayIST } from "@/lib/time-manager";
 import { studentRecipientUserIds, COMMUTER_ROLES } from "@/lib/notifications/recipients";
+// Roll call rings again for up to a minute after the response (src/lib/push/ring.ts).
+export const maxDuration = 90;
 
 /**
  * Digital Seat-Hold, Campus Roaming & Bus Departure Recall API

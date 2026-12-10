@@ -84,7 +84,7 @@ export async function sendPush(userIds: string[], payload: PushPayload): Promise
   });
   const options: webpush.RequestOptions = {
     TTL: TTL_S,
-    urgency: payload.requireInteraction ? "high" : "normal",
+    urgency: payload.requireInteraction || payload.ring ? "high" : "normal",
     vapidDetails: keys,
   };
 

@@ -1,5 +1,5 @@
 // CampusFleet PWA Service Worker
-const CACHE_NAME = 'campusfleet-v5';
+const CACHE_NAME = 'campusfleet-v6';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -82,6 +82,8 @@ self.addEventListener('fetch', (event) => {
 });
 
 // Web Push (payload contract: src/lib/push/types.ts, sender: src/lib/push/send.ts)
+// Same pattern as src/lib/push/ring-rules.ts RING_VIBRATE.
+const RING_VIBRATE = [700, 300, 700, 300, 700, 1200, 700, 300, 700, 300, 700];
 const sameOriginUrl = (raw) => {
   try {
     const url = new URL(raw || '/', self.location.origin);
@@ -98,22 +100,42 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     if (event.data) data.body = event.data.text();
   }
+  // Call-style alerts (SOS, roll call): long vibration, stay on screen, ring again (src/lib/push/ring.ts).
+  const ring = Boolean(data.ring && data.tag);
   const options = {
     body: data.body,
     icon: '/icon.svg',
     badge: '/icon.svg',
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
-    requireInteraction: Boolean(data.requireInteraction),
+    requireInteraction: ring || Boolean(data.requireInteraction),
     actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : [],
-    vibrate: [100, 50, 100],
-    data: Object.assign({}, data.data || {}, { url: sameOriginUrl(data.url).href }),
+    vibrate: ring ? RING_VIBRATE : [100, 50, 100],
+    data: Object.assign({}, data.data || {}, { url: sameOriginUrl(data.url).href, ring: ring, tag: data.tag || '' }),
   };
-  event.waitUntil(self.registration.showNotification(data.title || 'CampusFleet', options));
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'CampusFleet', options).then(() => {
+      if (!ring) return;
+      // App open on screen: also show the full ringing screen there (components/common/RingingScreen.tsx).
+      return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+        list.forEach((c) => c.postMessage({ type: 'cf-ring', title: data.title, body: data.body, url: sameOriginUrl(data.url).href, tag: data.tag, actions: Array.isArray(data.actions) ? data.actions.slice(0, 3) : [] }));
+      });
+    })
+  );
 });
 
+/** Stop ringing for this user (tap or swipe away = answered / declined). Same-origin: the session cookie goes with it. */
+const ackRing = (n) => {
+  const d = (n && n.data) || {};
+  if (!d.ring || !d.tag) return Promise.resolve();
+  return fetch('/api/push/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tag: d.tag }), credentials: 'same-origin' }).catch(() => undefined);
+};
+self.addEventListener('notificationclose', (event) => {
+  event.waitUntil(ackRing(event.notification));
+});
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  event.waitUntil(ackRing(event.notification));
   const target = sameOriginUrl(event.notification.data && event.notification.data.url);
   if (event.action) target.searchParams.set('pushAction', event.action);
   const href = target.href;

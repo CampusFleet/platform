@@ -205,7 +205,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
         )}
         {data && !data.linked && (
           <Alert tone="info" title="No recorder linked">
-            Link this bus&apos;s Lagaam recorder first (Transport manager → Bus monitor → Lagaam recorders).
+            Link this bus&apos;s recorder first in Bus Data Sources (Link recorder).
           </Alert>
         )}
         {data?.linked && (
@@ -226,7 +226,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                 The bus is switched off or has no 4G signal. Settings still save; live preview and tests need it online.
               </Alert>
             )}
-            {channels.length === 0 && <Alert tone="info">Channel list not loaded from Lagaam yet. Open Bus monitor → Lagaam recorders → Show.</Alert>}
+            {channels.length === 0 && <Alert tone="info">Camera list not loaded yet. Open Bus Data Sources → Link recorder once to load it.</Alert>}
 
             <ul className="space-y-3">
               {channels.map((c) => {

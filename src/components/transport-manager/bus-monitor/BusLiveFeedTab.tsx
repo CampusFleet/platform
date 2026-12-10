@@ -176,7 +176,7 @@ export function BusLiveFeedTab({
         {/* Channel switcher */}
         <div className="flex gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Cameras">
           {detail.mdvr && channels.length === 0 && (
-            <p className="text-sm text-muted-foreground">Camera list not loaded yet. Open Bus monitor → Lagaam recorders → Show to load it.</p>
+            <p className="text-sm text-muted-foreground">Camera list not loaded yet. Ask your transport admin to open Bus Data Sources → Link recorder.</p>
           )}
           {channels.map((ch) => {
             const selected = activeCh === ch.id;
@@ -232,7 +232,7 @@ export function BusLiveFeedTab({
                 {noSignal
                   ? `Pick another camera, or connect a camera to ${activeCh} on the recorder.`
                   : !detail.mdvr
-                    ? "Link the recorder on the bus monitor page (Lagaam recorders → Link)."
+                    ? "The transport admin links recorders in Bus Data Sources."
                     : offline
                       ? "Live video works only while the bus is switched on and online. Press Check now to look again."
                       : "The bus must be switched on."}

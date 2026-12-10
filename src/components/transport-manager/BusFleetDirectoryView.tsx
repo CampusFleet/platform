@@ -18,7 +18,6 @@ import type { BusDirectoryItem } from "@/lib/manager/bus-monitor";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Stat } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_BUSES_TOUR_ID, tmBusesTourSteps } from "@/lib/tours/transport-manager";
-import MdvrRecordersPanel from "./MdvrRecordersPanel";
 import { CHANNEL_STATE_META, ChannelDot } from "./bus-monitor/channel-health";
 
 type DirectoryFilter = "ALL" | "GPS_LIVE" | "MDVR_READY" | "ALERTS";
@@ -119,7 +118,6 @@ export default function BusFleetDirectoryView({
         />
       </div>
 
-      {migrationReady && <MdvrRecordersPanel buses={buses.map((b) => ({ id: b.id, busNumber: b.busNumber }))} onLinked={refresh} />}
 
       <div data-tour="tm-buses-filters" className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <Segmented

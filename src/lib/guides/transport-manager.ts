@@ -1,7 +1,6 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
 import {
-  TM_BUSES_TOUR_ID,
   TM_BUS_LIVE_TOUR_ID,
   TM_BUS_OVERVIEW_TOUR_ID,
   TM_BUS_RECORDINGS_TOUR_ID,
@@ -49,17 +48,12 @@ export const transportManagerGuide: Guide = {
     {
       id: "link-recorder",
       title: "Link a Lagaam recorder to a bus",
-      summary: "Do this once per bus so its GPS, alarms and cameras show up.",
+      summary: "Done once per bus by the transport admin, so its GPS, alarms and cameras show up.",
       steps: [
-        "Open Bus monitor.",
-        "On the “Lagaam recorders” card, tap “Show”.",
-        "Find the recorder by its plate name or device ID.",
-        "Choose the bus in the list. “(suggested)” marks the bus that matches the plate.",
-        "Tap “Link”. The row now says “Linked to” and the bus number.",
+        "Recorders are linked in Transport admin → Bus Data Sources.",
+        "On the bus's card, tap “Link recorder” and pick the recorder. “Name matches this bus” marks the right one.",
+        "Ask your transport admin if a bus shows “No recorder linked”.",
       ],
-      tryHref: "/transport-manager/buses",
-      tryLabel: "Open Bus monitor",
-      tourId: TM_BUSES_TOUR_ID,
     },
     {
       id: "camera-health",
@@ -218,7 +212,7 @@ export const transportManagerGuide: Guide = {
     },
     {
       q: "The recorder is not in the list.",
-      a: "Tap “Refresh” on the Lagaam recorders card. If it says “Lagaam is not connected”, the Lagaam sign-in is not set up yet. Ask your admin.",
+      a: "Recorders are linked by the transport admin in Bus Data Sources. If it says “Lagaam is not set up”, the Lagaam sign-in is missing. Ask your admin.",
     },
     {
       q: "A camera says “No signal”.",

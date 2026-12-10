@@ -3,7 +3,7 @@ import type { TourStep } from "@/components/tour/TourProvider";
 /**
  * Coach-mark tours for the transport manager portal.
  * Every anchor matches a data-tour attribute on a real element. Steps whose element is not on screen
- * (no recorder linked, no incidents, Lagaam panel hidden) are skipped by the tour framework.
+ * (no recorder linked, no incidents) are skipped by the tour framework.
  */
 
 export const TM_HUB_TOUR_ID = "transport-manager-hub-v2";
@@ -28,18 +28,12 @@ export const tmHubTourSteps: TourStep[] = [
   },
 ];
 
-export const TM_BUSES_TOUR_ID = "transport-manager-buses-v1";
+export const TM_BUSES_TOUR_ID = "transport-manager-buses-v2";
 export const tmBusesTourSteps: TourStep[] = [
   {
     anchor: "tm-buses-stats",
     title: "Fleet at a glance",
     description: "How many buses send GPS, have a recorder linked, and have open alerts.",
-    side: "bottom",
-  },
-  {
-    anchor: "tm-buses-recorders-show",
-    title: "Lagaam recorders",
-    description: "Tap “Show” to list the recorders and link each one to its bus. You do this once per bus.",
     side: "bottom",
   },
   {

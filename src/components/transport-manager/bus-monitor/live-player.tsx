@@ -3,47 +3,23 @@ import React, { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { reportClientError } from "@/lib/client/report-error";
+import { isHlsPlaylist, LAGAAM_HEVC_CODEC, stripH264Aud } from "@/lib/mdvr/hls-fix";
 /**
- * Live camera players shared by the manager live view and the admin camera setup sheet.
- * - LagaamPlayerFrame: Lagaam's own H5 player page (same as the Lagaam portal) in a sandboxed iframe.
- * - HlsVideoPlayer: hls.js (or native HLS on Safari) on Lagaam's HTTPS HLS port 16604.
- * Links come from GET /api/transport-manager/buses/:busId/live-url.
+ * CampusFleet's live camera player (manager live view and admin camera setup).
+ * Plays the recorder's HTTPS HLS stream (Lagaam port 16604) with hls.js, with the repairs this
+ * recorder needs (lib/mdvr/hls-fix.ts), and copes with a moving bus:
+ * - waits up to 45 s for the first picture (the recorder starts the stream on request);
+ * - when the bus loses 4G, shows "Reconnecting…" and keeps trying instead of failing;
+ * - after a pause, jumps back to live instead of playing old video.
+ * The link comes from GET /api/transport-manager/buses/:busId/live-url (managers only, audit-logged).
  */
-export type PlayerMode = "lagaam" | "hls";
-export type LiveLinks = { playerUrl: string; hlsUrl: string };
-const PLAYER_KEY = "cf.liveView.player";
-export function readPlayerMode(): PlayerMode {
-  try {
-    return window.localStorage.getItem(PLAYER_KEY) === "hls" ? "hls" : "lagaam";
-  } catch {
-    return "lagaam";
-  }
-}
-export function savePlayerMode(m: PlayerMode) {
-  try {
-    window.localStorage.setItem(PLAYER_KEY, m);
-  } catch {
-    /* private mode: keep the choice for this page only */
-  }
-}
-export function LagaamPlayerFrame({ src, title }: { src: string; title: string }) {
-  return (
-    <iframe
-      src={src}
-      title={title}
-      allow="autoplay; fullscreen"
-      allowFullScreen
-      sandbox="allow-scripts allow-same-origin"
-      referrerPolicy="no-referrer"
-      className="w-full h-full border-0 bg-black"
-    />
-  );
-}
-/** Lagaam's HLS server answers 404 until the recorder starts sending (often 5–20 s on 4G), so keep asking for ~40 s. */
-const HLS_START_RETRY = { maxNumRetry: 10, retryDelayMs: 2000, maxRetryDelayMs: 3000 };
-/** Give up (and say why) when no picture has played after this long. */
-const HLS_GIVE_UP_MS = 45_000;
-/** Link without the Lagaam session, safe for logs: "fleet.lagaam.in:16604/hls/1_118…_0_1.m3u8". */
+/** Lagaam's HLS server answers 404 until the recorder starts sending (often 5–20 s on 4G), so keep asking. */
+const START_RETRY = { maxNumRetry: 10, retryDelayMs: 2000, maxRetryDelayMs: 3000 };
+const GIVE_UP_MS = 45_000;
+/** After the first picture: reconnect every 4 s for up to 2 minutes (tunnels, hills, weak 4G). */
+const RECONNECT_EVERY_MS = 4_000;
+const RECONNECT_FOR_MS = 120_000;
+/** Link without the Lagaam session, safe for logs. */
 const safeUrl = (u?: string) => {
   try {
     const x = new URL(u || "");
@@ -52,136 +28,249 @@ const safeUrl = (u?: string) => {
     return "";
   }
 };
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// hls.js loaders with the repairs. Typed loosely: hls.js loader types are internal.
+const BaseLoader = Hls.DefaultConfig.loader as any;
+/** Video parts: remove the H.264 delimiters that break H.265 decoding. */
+class RecorderFragLoader extends BaseLoader {
+  load(context: any, config: any, callbacks: any) {
+    const onSuccess = callbacks.onSuccess;
+    callbacks.onSuccess = (response: any, stats: any, ctx: any, net: any) => {
+      if (response?.data instanceof ArrayBuffer) stripH264Aud(new Uint8Array(response.data));
+      onSuccess(response, stats, ctx, net);
+    };
+    super.load(context, config, callbacks);
+  }
+}
+/** Playlists: Lagaam's "server is busy" JSON (HTTP 200) becomes a retryable 503 instead of a fatal parse error. */
+class RecorderPlaylistLoader extends BaseLoader {
+  load(context: any, config: any, callbacks: any) {
+    const onSuccess = callbacks.onSuccess;
+    callbacks.onSuccess = (response: any, stats: any, ctx: any, net: any) => {
+      if (!isHlsPlaylist(response?.data)) {
+        callbacks.onError({ code: 503, text: "server busy" }, ctx, net, stats);
+        return;
+      }
+      onSuccess(response, stats, ctx, net);
+    };
+    super.load(context, config, callbacks);
+  }
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 type Probe = { status: number; playlist: boolean; segments: number; segmentScheme: string | null };
-/** Plain reason from the server-side playlist check (live-url?probe=1). */
+/** Plain reason from the server-side check (live-url?probe=1). */
 function probeReason(p: Probe | null): string | null {
   if (!p) return null;
-  if (p.status === 0) return "Lagaam's video server did not answer.";
-  if (p.status === 404) return "Lagaam has not started an HLS stream for this camera (HLS may be switched off on this server).";
-  if (p.status === 401 || p.status === 403) return "Lagaam refused the stream (session or permission).";
-  if (p.status >= 400) return `Lagaam's video server answered HTTP ${p.status}.`;
-  if (!p.playlist) return "Lagaam answered, but not with a video playlist.";
-  if (p.segmentScheme === "http") return "Lagaam sends the video parts over plain http, which the browser blocks on an https page.";
-  if (p.segments === 0) return "Lagaam's playlist has no video yet: the recorder is not sending.";
+  if (p.status === 0) return "The video server did not answer.";
+  if (p.status === 404) return "The recorder has not started sending video for this camera.";
+  if (p.status === 401 || p.status === 403) return "The video server refused the request.";
+  if (p.status >= 400) return `The video server answered with error ${p.status}.`;
+  if (!p.playlist || p.segments === 0) return "The recorder is not sending video yet.";
   return null;
 }
-/**
- * hls.js first (Media Source Extensions). Native HLS only where hls.js cannot run (iPhone): Chrome 147+
- * on Android reports native HLS support ("maybe") but its native player fails on these streams
- * (hls.js issue #7827), which is the "recorder did not send video" error seen on Android.
- */
-export function HlsVideoPlayer({ src, probeUrl, videoRef: outerRef }: { src: string; probeUrl?: string; videoRef?: React.MutableRefObject<HTMLVideoElement | null> }) {
+/** One JPEG of the picture now on screen, or null when nothing is playing. */
+export async function grabFrame(video: HTMLVideoElement | null): Promise<Blob | null> {
+  if (!video || video.readyState < 2 || !video.videoWidth) return null;
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth;
+  c.height = video.videoHeight;
+  c.getContext("2d")?.drawImage(video, 0, 0);
+  return new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
+}
+export function LivePlayer({
+  src,
+  probeUrl,
+  videoRef: outerRef,
+  onPlayingChange,
+}: {
+  src: string;
+  probeUrl?: string;
+  videoRef?: React.MutableRefObject<HTMLVideoElement | null>;
+  /** True while a picture is showing (enables "Take picture"). */
+  onPlayingChange?: (playing: boolean) => void;
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const explain = async (fallback: string) => {
-    if (!probeUrl) return fallback;
-    try {
-      const d = await (await fetch(probeUrl, { cache: "no-store" })).json();
-      return probeReason(d.probe) ? `${probeReason(d.probe)} Use the Lagaam player.` : fallback;
-    } catch {
-      return fallback;
-    }
-  };
-  const [streamError, setStreamError] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [status, setStatus] = useState<"connecting" | "playing" | "reconnecting" | "failed">("connecting");
+  const [error, setError] = useState<string | null>(null);
+  const onPlayingRef = useRef(onPlayingChange);
+  onPlayingRef.current = onPlayingChange;
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    setStreamError(null);
-    setPlaying(false);
-    const onPlaying = () => setPlaying(true);
-    video.addEventListener("playing", onPlaying);
-    const cleanupVideo = () => video.removeEventListener("playing", onPlaying);
     if (outerRef) outerRef.current = video;
-    if (!Hls.isSupported() && video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = src;
-      video.play().catch(() => {});
-      const onError = () => {
-        void explain("The recorder did not send video. Try again, or switch to the Lagaam player.").then(setStreamError);
-      };
-      video.addEventListener("error", onError);
-      return () => {
-        cleanupVideo();
-        video.removeEventListener("error", onError);
-        video.removeAttribute("src");
-        video.load();
-      };
-    }
+    let disposed = false;
+    let current: typeof status = "connecting";
+    const show = (s: typeof status) => {
+      if (disposed) return;
+      current = s;
+      setStatus(s);
+      onPlayingRef.current?.(s === "playing");
+    };
+    setError(null);
+    show("connecting");
+    const explain = async (fallback: string) => {
+      if (!probeUrl) return fallback;
+      try {
+        const d = await (await fetch(probeUrl, { cache: "no-store" })).json();
+        return probeReason(d.probe) ?? fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const failWith = (why: string, log: string) => {
+      if (disposed) return;
+      show("failed");
+      setError("Checking why…");
+      void explain(why).then((m) => !disposed && setError(m));
+      reportClientError(new Error(`Live video failed: ${log}`), "live-hls");
+    };
+    // Short waits are normal on 4G: say "Reconnecting" only after 3 s without a picture.
+    let waitTimer = 0;
+    const onPlaying = () => {
+      window.clearTimeout(waitTimer);
+      show("playing");
+    };
+    const onWaiting = () => {
+      window.clearTimeout(waitTimer);
+      waitTimer = window.setTimeout(() => current === "playing" && show("reconnecting"), 3000);
+    };
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("waiting", onWaiting);
+    const detach = () => {
+      window.clearTimeout(waitTimer);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("waiting", onWaiting);
+    };
     if (!Hls.isSupported()) {
-      setStreamError("This browser cannot play HLS video. Use the Lagaam player.");
-      return cleanupVideo;
+      // Old iPhones (before iOS 17.1) have no Media Source: try the built-in HLS player.
+      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = src;
+        video.play().catch(() => {});
+        const onError = () => failWith("This phone could not play the bus video. Update the phone, or use a computer.", "native HLS error");
+        video.addEventListener("error", onError);
+        return () => {
+          disposed = true;
+          detach();
+          video.removeEventListener("error", onError);
+          video.removeAttribute("src");
+          video.load();
+        };
+      }
+      failWith("This browser cannot play live video. Use Chrome, Edge or Safari.", "no MSE");
+      return detach;
     }
-    const policy = { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: HLS_START_RETRY, errorRetry: HLS_START_RETRY };
+    // The bus cameras send H.265: the device needs a hardware H.265 decoder (most phones and computers since 2017).
+    if (typeof MediaSource !== "undefined" && !MediaSource.isTypeSupported(LAGAAM_HEVC_CODEC)) {
+      failWith("This device cannot play the bus cameras' video format (H.265). Try another phone or a computer.", "no HEVC");
+      return detach;
+    }
+    const policy = { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: START_RETRY, errorRetry: START_RETRY };
     const hls = new Hls({
       enableWorker: true,
-      lowLatencyMode: false, // Lagaam serves plain HLS (no LL-HLS parts)
-      liveSyncDurationCount: 2,
+      lowLatencyMode: false,
+      // Parts are 3 s and arrive over the bus's 4G in real time, so 6 s behind live stalled every few seconds
+      // (measured on Bus 4). 12 s (4 parts) plays smoothly; catch up gently when more than 30 s behind.
+      liveSyncDuration: 12,
+      liveMaxLatencyDuration: 30,
+      maxLiveSyncPlaybackRate: 1.25,
+      maxBufferHole: 1,
       backBufferLength: 30,
+      fLoader: RecorderFragLoader as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+      pLoader: RecorderPlaylistLoader as any, // eslint-disable-line @typescript-eslint/no-explicit-any
       manifestLoadPolicy: { default: policy },
       playlistLoadPolicy: { default: policy },
       fragLoadPolicy: { default: { ...policy, maxLoadTimeMs: 30_000 } },
     });
-    let mediaRecoveries = 0;
-    // How far the stream got, so a failure says where it stopped (and the report in the server log shows it).
     const progress = { stage: "requesting playlist", last: "", frags: 0 };
-    let done = false;
-    const fail = (why: string) => {
-      if (done) return;
-      done = true;
-      setStreamError("Checking why…");
-      void explain(why).then(setStreamError);
-      reportClientError(new Error(`HLS live failed: ${progress.stage}; ${progress.last || "no error event"}; frags=${progress.frags}`), "live-hls");
-      hls.destroy();
-    };
-    hls.on(Hls.Events.MANIFEST_LOADED, () => (progress.stage = "playlist loaded"));
-    hls.on(Hls.Events.LEVEL_LOADED, (_e, d) => (progress.stage = `level loaded (${d.details.fragments.length} segments${d.details.live ? ", live" : ""})`));
+    let hasPlayed = false;
+    let lostAt = 0;
+    let reconnectTimer = 0;
+    let mediaRecoveries = 0;
+    hls.on(Hls.Events.LEVEL_LOADED, (_e, d) => (progress.stage = `playlist (${d.details.fragments.length} parts)`));
     hls.on(Hls.Events.FRAG_LOADED, () => {
       progress.frags++;
       progress.stage = "video arriving";
+      lostAt = 0;
     });
-    const giveUp = window.setTimeout(
-      () => fail(progress.frags > 0 ? "Video arrives but cannot be played in this browser. Use the Lagaam player." : `No video from the recorder after ${HLS_GIVE_UP_MS / 1000} s (${progress.stage}). Use the Lagaam player.`),
-      HLS_GIVE_UP_MS
+    const giveUp = window.setTimeout(() => {
+      if (hasPlayed) return;
+      hls.destroy();
+      failWith(
+        progress.frags > 0 ? "Video arrives but this device cannot show it." : "No video from the recorder after 45 seconds. The bus may have weak 4G. Try again.",
+        `${progress.stage}; ${progress.last}; frags=${progress.frags}`
+      );
+    }, GIVE_UP_MS);
+    video.addEventListener(
+      "playing",
+      () => {
+        hasPlayed = true;
+        window.clearTimeout(giveUp);
+      },
+      { once: true }
     );
-    video.addEventListener("playing", () => window.clearTimeout(giveUp), { once: true });
-    hls.loadSource(src);
-    hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED, () => {
-      video.play().catch(() => {});
-    });
-    hls.on(Hls.Events.ERROR, (_event, data) => {
+    // Back from pause: jump to live instead of showing old video.
+    const onPlay = () => {
+      const live = hls.liveSyncPosition;
+      if (live != null && video.currentTime < live - 10) video.currentTime = live;
+    };
+    video.addEventListener("play", onPlay);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+    hls.on(Hls.Events.ERROR, (_e, data) => {
       const http = data.response?.code;
       progress.last = `${data.details}${http != null ? ` HTTP ${http}` : ""} ${safeUrl(data.url ?? data.frag?.url ?? data.context?.url)}`.trim();
       if (!data.fatal) return;
-      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 3) {
         mediaRecoveries++;
         hls.recoverMediaError();
         return;
       }
-      window.clearTimeout(giveUp);
-      // http 0 = blocked before an answer (CORS, mixed http content or no connection).
-      const why = http === 0 ? "the browser blocked the stream" : http ? `HTTP ${http}` : data.details;
-      fail(`The recorder's HLS stream did not start (${why}). Use the Lagaam player.`);
+      if (!hasPlayed) {
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) return; // the 45 s timer decides
+        window.clearTimeout(giveUp);
+        hls.destroy();
+        failWith("This device could not show the video. Try again.", `${progress.stage}; ${progress.last}`);
+        return;
+      }
+      // Was playing: the bus lost 4G. Keep trying for 2 minutes.
+      if (!lostAt) lostAt = Date.now();
+      if (Date.now() - lostAt > RECONNECT_FOR_MS) {
+        hls.destroy();
+        failWith("Lost the connection to the bus for 2 minutes. Press Try again when it has signal.", `lost: ${progress.last}`);
+        return;
+      }
+      show("reconnecting");
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = window.setTimeout(() => {
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+        else hls.startLoad(-1);
+      }, RECONNECT_EVERY_MS);
     });
+    hls.loadSource(src);
+    hls.attachMedia(video);
     return () => {
-      done = true;
+      disposed = true;
       window.clearTimeout(giveUp);
-      cleanupVideo();
+      window.clearTimeout(reconnectTimer);
+      video.removeEventListener("play", onPlay);
+      detach();
       hls.destroy();
+      onPlayingRef.current?.(false);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-black">
       <video ref={videoRef} crossOrigin="anonymous" controls autoPlay muted playsInline className="w-full h-full object-contain bg-black" />
-      {!playing && !streamError && (
-        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/80 text-sm pointer-events-none">
+      {(status === "connecting" || status === "reconnecting") && (
+        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/90 text-sm pointer-events-none bg-black/30">
           <Loader2 aria-hidden className="w-6 h-6 animate-spin" />
-          <span>Connecting to the bus… this can take up to 20 seconds.</span>
+          <span>{status === "connecting" ? "Connecting to the bus… up to 20 seconds." : "Weak signal on the bus. Reconnecting…"}</span>
         </div>
       )}
-      {streamError && (
+      {status === "failed" && error && (
         <div role="alert" className="absolute inset-x-4 bottom-4 rounded-xl bg-black/80 border border-white/20 px-3 py-2 text-sm text-white flex items-center gap-2">
           <AlertCircle aria-hidden className="w-4 h-4 shrink-0" />
-          <span>{streamError}</span>
+          <span>{error}</span>
         </div>
       )}
     </div>

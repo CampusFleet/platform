@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, RefreshCw, Square, Video } from "lucide-react";
 import type { RecorderChannel } from "@/lib/mdvr/channels";
 import { INTERVAL_CHOICES, functionLabel, type CameraFunctions } from "@/lib/mdvr/camera-functions";
@@ -8,7 +8,7 @@ import { Alert, Badge, Button, Field, Select, Sheet, Skeleton, Switch, useToast 
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_CAMERAS_TOUR_ID, taCamerasTourSteps } from "@/lib/tours/transport-admin";
 import { ChannelHealthBadge } from "@/components/transport-manager/bus-monitor/channel-health";
-import { HlsVideoPlayer, LagaamPlayerFrame, readPlayerMode, savePlayerMode, type LiveLinks, type PlayerMode } from "@/components/transport-manager/bus-monitor/live-player";
+import { grabFrame, LivePlayer } from "@/components/transport-manager/bus-monitor/live-player";
 /** A setup preview only needs to show where the camera points: stop after 2 minutes to save the bus's 4G data. */
 const PREVIEW_S = 120;
 
@@ -30,7 +30,8 @@ interface TestResult {
 /**
  * Transport admin: choose what each recorder camera of a bus does (face attendance, head count, both, off),
  * how often it takes a picture, and check it before saving: "Watch live" shows one camera at a time (2 min) to see
- * where it points, "Test camera" takes one picture and reports faces and people found. Runs automatically only
+ * where it points; "Test camera" (while watching) sends the picture on screen to the face service and reports
+ * faces and people found. Runs automatically only
  * during a bus's trips.
  */
 export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: number | null; busLabel: string; open: boolean; onClose: () => void }) {
@@ -44,14 +45,16 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
   const [tests, setTests] = useState<Record<string, TestResult | string>>({});
   // Live preview: one camera at a time.
   const [liveCh, setLiveCh] = useState<string | null>(null);
-  const [live, setLive] = useState<LiveLinks | null>(null);
+  const [live, setLive] = useState<string | null>(null);
+  const [livePlaying, setLivePlaying] = useState(false);
+  const liveVideo = useRef<HTMLVideoElement | null>(null);
   const [liveLoading, setLiveLoading] = useState<string | null>(null);
   const [liveError, setLiveError] = useState<Record<string, string>>({});
-  const [mode, setMode] = useState<PlayerMode>("lagaam");
   const [checking, setChecking] = useState(false);
   const stopLive = useCallback(() => {
     setLiveCh(null);
     setLive(null);
+    setLivePlaying(false);
   }, []);
 
   const load = useCallback(async () => {
@@ -74,7 +77,6 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
 
   useEffect(() => {
     if (open) {
-      setMode(readPlayerMode());
       void load();
     } else stopLive();
   }, [open, load, stopLive]);
@@ -90,22 +92,17 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
     setLiveError((m) => ({ ...m, [ch]: "" }));
     stopLive();
     try {
-      const r = await fetch(`/api/transport-manager/buses/${busId}/live-url?channel=${ch}&close=${PREVIEW_S}`, { cache: "no-store" });
+      const r = await fetch(`/api/transport-manager/buses/${busId}/live-url?channel=${ch}`, { cache: "no-store" });
       const d = await r.json().catch(() => ({}));
       if (d.offline) setData((x) => (x ? { ...x, online: false } : x));
       if (!r.ok || !d.success) throw new Error(d.error || "Could not start live video.");
       setLiveCh(ch);
-      setLive({ playerUrl: d.playerUrl, hlsUrl: d.hlsUrl });
+      setLive(d.hlsUrl);
     } catch (e) {
       setLiveError((m) => ({ ...m, [ch]: (e as Error).message }));
     } finally {
       setLiveLoading(null);
     }
-  };
-  const switchPlayer = () => {
-    const m: PlayerMode = mode === "lagaam" ? "hls" : "lagaam";
-    setMode(m);
-    savePlayerMode(m);
   };
   const checkNow = async () => {
     if (busId == null) return;
@@ -145,14 +142,23 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
     }
   };
 
+  /** Test the picture on screen in the live preview (no extra 4G data): faces and people found. */
   const test = async (ch: string) => {
     if (busId == null) return;
     setTesting(ch);
     try {
+      const blob = await grabFrame(liveVideo.current);
+      if (!blob) throw new Error("Wait until the live picture shows, then press Test camera.");
+      const image = await new Promise<string>((res, rej) => {
+        const fr = new FileReader();
+        fr.onload = () => res(String(fr.result).split(",")[1] ?? "");
+        fr.onerror = () => rej(new Error("Could not read the picture."));
+        fr.readAsDataURL(blob);
+      });
       const r = await fetch(`/api/transport-admin/buses/${busId}/cameras`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ channel: ch }),
+        body: JSON.stringify({ channel: ch, image }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.success) throw new Error(d.error || "Test failed.");
@@ -270,18 +276,15 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                     {liveCh === c.id && live && (
                       <div className="space-y-2">
                         <div className="rounded-xl overflow-hidden bg-black aspect-video w-full">
-                          {mode === "hls" ? (
-                            <HlsVideoPlayer key={live.hlsUrl} src={live.hlsUrl} probeUrl={`/api/transport-manager/buses/${busId}/live-url?channel=${c.id}&probe=1`} />
-                          ) : (
-                            <LagaamPlayerFrame key={live.playerUrl} src={live.playerUrl} title={`${busLabel} ${c.id} live preview`} />
-                          )}
+                          <LivePlayer
+                            key={live}
+                            src={live}
+                            videoRef={liveVideo}
+                            onPlayingChange={setLivePlaying}
+                            probeUrl={`/api/transport-manager/buses/${busId}/live-url?channel=${c.id}&probe=1`}
+                          />
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          Stops after {PREVIEW_S / 60} minutes.{" "}
-                          <button type="button" onClick={switchPlayer} className="underline underline-offset-2 text-foreground min-h-11 sm:min-h-0">
-                            {mode === "lagaam" ? "Black screen? Use the built-in player" : "Use the Lagaam player"}
-                          </button>
-                        </p>
+                        <p className="text-xs text-muted-foreground">Stops after {PREVIEW_S / 60} minutes.</p>
                       </div>
                     )}
                     <div className="flex flex-wrap gap-2">
@@ -307,7 +310,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                         data-tour="transport-admin-camera-test"
                         onClick={() => test(c.id)}
                         loading={testing === c.id}
-                        disabled={offline || c.state === "NO_SIGNAL"}
+                        disabled={!(liveCh === c.id && livePlaying)}
                       >
                         <Camera aria-hidden className="w-4 h-4" /> Test camera
                       </Button>

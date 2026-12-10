@@ -1,6 +1,6 @@
 /**
  * Lagaam (CMSV6) video origins for the CSP: the manager live view plays HLS from the stream server
- * (HTTPS port 16604, fetched by hls.js and played from a blob:) or embeds Lagaam's own H5 player page.
+ * (HTTPS port 16604, fetched by hls.js and played from a blob:).
  */
 const lagaamHost = (() => {
   try {
@@ -10,7 +10,6 @@ const lagaamHost = (() => {
   }
 })();
 const lagaamHls = `https://${lagaamHost}:16604`;
-const lagaamWeb = `https://${lagaamHost}`;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -104,7 +103,7 @@ const nextConfig = {
               `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com https://maps.googleapis.com https://*.googleapis.com https://*.google.com https://*.gstatic.com https://*.cartocdn.com https://router.project-osrm.org https://routing.openstreetmap.de https://translate.googleapis.com https://*.vercel.app https://*.upstash.io https://www.google.com/recaptcha/ https://cdn.jsdelivr.net ${lagaamHls}`,
               `media-src 'self' blob: ${lagaamHls}`,
               "worker-src 'self' blob:",
-              `frame-src 'self' https://accounts.google.com https://www.google.com/recaptcha/ ${lagaamWeb}`,
+              "frame-src 'self' https://accounts.google.com https://www.google.com/recaptcha/",
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self' https://accounts.google.com",

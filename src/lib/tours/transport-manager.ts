@@ -90,7 +90,7 @@ export const tmBusOverviewTourSteps: TourStep[] = [
   },
 ];
 
-export const TM_BUS_LIVE_TOUR_ID = "transport-manager-bus-live-v2";
+export const TM_BUS_LIVE_TOUR_ID = "transport-manager-bus-live-v3";
 export const tmBusLiveTourSteps: TourStep[] = [
   {
     anchor: "tm-bus-live-camera",
@@ -105,21 +105,9 @@ export const tmBusLiveTourSteps: TourStep[] = [
     side: "bottom",
   },
   {
-    anchor: "tm-bus-live-player",
-    title: "Choose the player",
-    description: "“Lagaam player” is the same player as the Lagaam website. If it stays black, try “Built-in (HLS)”.",
-    side: "bottom",
-  },
-  {
     anchor: "tm-bus-live-start",
     title: "Start live view",
     description: "“Start live view” plays video from the bus. It uses the bus's 4G data, so use it when needed.",
-    side: "top",
-  },
-  {
-    anchor: "tm-bus-live-snapshot",
-    title: "Take a snapshot",
-    description: "“Take snapshot” gets one picture from this camera. It is cheaper than video and not stored.",
     side: "top",
   },
 ];

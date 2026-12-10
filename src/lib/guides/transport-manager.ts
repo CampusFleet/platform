@@ -27,7 +27,7 @@ export const transportManagerGuide: Guide = {
     },
     {
       title: "Bus monitor",
-      body: "Link each bus recorder once, then check its cameras, take a snapshot or start live view.",
+      body: "Link each bus recorder once, then check its cameras and watch them live.",
       href: "/transport-manager/buses",
       icon: "camera",
     },
@@ -93,15 +93,14 @@ export const transportManagerGuide: Guide = {
     },
     {
       id: "live-view",
-      title: "Take a snapshot or start live view",
+      title: "Watch a bus camera live",
       summary: "Look inside a bus when something needs checking.",
       steps: [
         "Open the bus in Bus monitor and go to the “Live camera” tab.",
         "Pick a camera at the top.",
-        "Tap “Take snapshot” for one picture. It is not stored.",
-        "Tap “Start live view” for video. The bus must be switched on.",
-        "If the video stays black, switch between “Lagaam player” and “Built-in (HLS)”.",
-        "Live video uses the bus's 4G data, so start it only when you need it.",
+        "Tap “Start live view”. The bus must be switched on.",
+        "Tap “Take picture” to keep what is on screen, then “Save picture”.",
+        "Video uses the bus's 4G data and stops by itself after 10 minutes.",
       ],
       tryHref: "/transport-manager/buses",
       tryLabel: "Open Bus monitor",
@@ -227,7 +226,7 @@ export const transportManagerGuide: Guide = {
     },
     {
       q: "Live view does not start.",
-      a: "The bus must be switched on and have 4G. Try “Take snapshot” first. If that fails too, the recorder is offline.",
+      a: "The bus must be switched on and have 4G. Tap “Check now”: if it says offline, wait until the bus has signal.",
     },
     {
       q: "The alert banner keeps making a sound.",

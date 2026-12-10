@@ -58,7 +58,7 @@ export const transportAdminGuide: Guide = {
         "For each camera, switch on “Face attendance”, “Head count” or both.",
         "Pick how often it takes a picture and how many crew it sees.",
         "Tap “Watch live” to see where a camera points (2 minutes, one camera at a time).",
-        "Tap “Test camera” to check people counted and face size.",
+        "While watching, tap “Test camera” to check people counted and face size.",
         "Set the head count tolerance and tap “Save”.",
       ],
       tryHref: "/transport-admin/buses",

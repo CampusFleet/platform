@@ -306,7 +306,7 @@ export const taCamerasTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-camera-test",
     title: "Test camera",
-    description: "Takes one picture now and shows people counted and face size. Faces need about 80 px.",
+    description: "While watching live, checks the picture on screen: people counted and face size. Faces need about 80 px.",
   },
   {
     anchor: "transport-admin-camera-tolerance",

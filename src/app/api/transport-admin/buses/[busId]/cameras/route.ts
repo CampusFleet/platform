@@ -5,12 +5,11 @@ import { isManageRole } from "@/lib/security/actor";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { buildRecorderChannels } from "@/lib/mdvr/channels";
 import { CameraSettingsSchema, DEFAULT_HEADCOUNT_TOLERANCE, normalizeCameraFunctions } from "@/lib/mdvr/camera-functions";
-import { captureSnapshot, isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
 import { analyzeImage, FaceServiceError } from "@/lib/face/client";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 30;
 
 const db = supabaseAdmin as any; // columns from migrations 20261201 + 20261207
 const EDITORS = ["admin", "transport_admin"];
@@ -68,29 +67,31 @@ export async function PUT(req: NextRequest, { params }: { params: { busId: strin
   return NextResponse.json({ success: true });
 }
 
-const TestBody = z.object({ channel: z.string().regex(/^CH([1-9]|1[0-6])$/) });
-
+/** Largest test picture accepted (a 720×576 JPEG is about 60–150 KB). */
+const MAX_TEST_IMAGE_BYTES = 2 * 1024 * 1024;
+const TestBody = z.object({
+  channel: z.string().regex(/^CH([1-9]|1[0-6])$/),
+  /** Base64 JPEG of the live preview frame, taken in the browser (the recorder's own snapshot call does not answer). */
+  image: z.string().min(100).max(Math.ceil((MAX_TEST_IMAGE_BYTES * 4) / 3) + 4).regex(/^[A-Za-z0-9+/]+=*$/),
+});
 /**
- * POST { channel }: "Test camera". Takes one snapshot and asks the face service what it sees. Returns the
- * picture (not stored) plus faces found and the largest face size, so admins can judge a camera before using it.
+ * POST { channel, image }: "Test camera". Asks the face service what it sees in the frame from the live
+ * preview. Returns the picture (not stored) plus faces found and the largest face size, so admins can judge a
+ * camera before using it.
  */
 export async function POST(req: NextRequest, { params }: { params: { busId: string } }) {
   const session = await getSessionFromRequest(req);
   if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const busId = Number(params.busId);
   const parsed = TestBody.safeParse(await req.json().catch(() => null));
-  if (!Number.isInteger(busId) || busId <= 0 || !parsed.success) return NextResponse.json({ success: false, error: "Send { channel: \"CH1\" }." }, { status: 400 });
-  if (!isCmsv6Configured()) return NextResponse.json({ success: false, error: "Lagaam is not configured." }, { status: 503 });
+  if (!Number.isInteger(busId) || busId <= 0 || !parsed.success) return NextResponse.json({ success: false, error: "Send { channel, image }." }, { status: 400 });
   const r = await load(busId);
   if (r.error) return NextResponse.json({ success: false, error: r.error }, { status: 500 });
   if (!r.cfg?.device_id_no) return NextResponse.json({ success: false, error: "This bus has no linked recorder." }, { status: 404 });
-  const index = Number(parsed.data.channel.slice(2)) - 1;
-  let jpeg: Buffer;
-  try {
-    jpeg = await captureSnapshot(String(r.cfg.device_id_no), index, 4, 40_000);
-  } catch (e) {
-    return NextResponse.json({ success: false, error: isCmsv6Error(e) ? e.message : "Could not reach Lagaam." }, { status: 502 });
-  }
+  const jpeg = Buffer.from(parsed.data.image, "base64");
+  // JPEG files start with FF D8 FF.
+  if (jpeg.length > MAX_TEST_IMAGE_BYTES || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg[2] !== 0xff)
+    return NextResponse.json({ success: false, error: "The picture must be a JPEG under 2 MB." }, { status: 400 });
   let faces: { detected: number; largestFacePx: number | null; quality: number | null; usable: boolean; reasons: string[]; people: number | null } | null = null;
   let faceError: string | null = null;
   try {

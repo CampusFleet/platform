@@ -6,7 +6,7 @@ vi.mock("@/lib/redis", () => ({
   cacheSet: vi.fn(async (k: string, v: any) => void cache.set(k, v)),
   cacheDel: vi.fn(async (k: string) => void cache.delete(k)),
 }));
-import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, isRecorderOnline, listRecordings, liveHlsUrl, livePlayerUrl, parseChannels, probeHls, captureSnapshot } from "@/lib/mdvr/cmsv6";
+import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, isRecorderOnline, listRecordings, liveHlsUrl, parseChannels, probeHls, captureSnapshot } from "@/lib/mdvr/cmsv6";
 import { buildRecorderChannels, newlyLostChannels } from "@/lib/mdvr/channels";
 
 process.env.CMSV6_BASE_URL = "https://fleet.lagaam.in";
@@ -62,18 +62,6 @@ describe("CMSV6 client", () => {
   it("builds the HTTPS live link on port 16604", async () => {
     cache.set("cmsv6:jsession", "S3");
     expect(await liveHlsUrl("118202502855", 0)).toBe("https://fleet.lagaam.in:16604/hls/1_118202502855_0_1.m3u8?jsession=S3");
-  });
-  it("builds the Lagaam H5 player link with a 1-based channel index and auto-close", async () => {
-    cache.set("cmsv6:jsession", "S4");
-    const u = new URL(await livePlayerUrl("118202502855", 1));
-    expect(u.origin + u.pathname).toBe("https://fleet.lagaam.in/808gps/open/player/video.html");
-    expect(Object.fromEntries(u.searchParams)).toMatchObject({ devIdno: "118202502855", jsession: "S4", index: "2", stream: "1", close: "600" });
-  });
-  it("keeps the player auto-close between 30 s and 10 min", async () => {
-    cache.set("cmsv6:jsession", "S6");
-    expect(new URL(await livePlayerUrl("1", 0, 1, 120)).searchParams.get("close")).toBe("120");
-    expect(new URL(await livePlayerUrl("1", 0, 1, 5)).searchParams.get("close")).toBe("30");
-    expect(new URL(await livePlayerUrl("1", 0, 1, 99999)).searchParams.get("close")).toBe("600");
   });
   it("reads camera health when Lagaam sends devstaus as one object (not an array)", async () => {
     cache.set("cmsv6:jsession", "S7");

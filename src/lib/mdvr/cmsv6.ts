@@ -330,28 +330,6 @@ export async function probeHls(url: string, timeoutMs = 8_000): Promise<HlsProbe
   }
 }
 
-/** Lagaam keeps the H5 player stream open for this long, so a forgotten tab doesn't use the bus's 4G all day. */
-export const LIVE_PLAYER_CLOSE_S = 10 * 60;
-
-/**
- * Lagaam's own H5 player page for one channel (docs: "Live Video (PC/mobile URL)"), the same player the
- * Lagaam portal uses. It streams over Lagaam's WebSocket port, so it starts faster than HLS and works on
- * recorders whose HLS output is slow. `index` is 1-based (index=1 → channel 0).
- */
-export async function livePlayerUrl(deviceId: string, channelIndex: number, stream: 0 | 1 = 1, closeS = LIVE_PLAYER_CLOSE_S): Promise<string> {
-  const { base } = config();
-  const jsession = await getSession();
-  const q = new URLSearchParams({
-    lang: "en",
-    devIdno: deviceId,
-    jsession,
-    index: String(channelIndex + 1),
-    stream: String(stream),
-    close: String(Math.round(Math.min(Math.max(closeS, 30), LIVE_PLAYER_CLOSE_S))),
-  });
-  return `${base}/808gps/open/player/video.html?${q}`;
-}
-
 /** Is the recorder connected to Lagaam right now? Live video only works while it is. */
 export async function isRecorderOnline(deviceId: string): Promise<boolean> {
   const [s] = await getStatuses([deviceId]);

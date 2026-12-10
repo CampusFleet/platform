@@ -1,16 +1,16 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, Camera, Radio, RefreshCw, Settings2, Square, Video } from "lucide-react";
+import { AlertCircle, Camera, Download, Radio, RefreshCw, Settings2, Square, Video } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
-import { HlsVideoPlayer, LagaamPlayerFrame, readPlayerMode, savePlayerMode, type LiveLinks, type PlayerMode } from "./live-player";
+import { grabFrame, LivePlayer } from "./live-player";
 import { CHANNEL_STATE_META, ChannelDot, ChannelHealthBadge, healthAgeText, offlineText } from "./channel-health";
-import { Alert, Button, Card, CardHeader, Segmented, cn } from "@/components/ui";
+import { Button, Card, CardHeader, cn } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps } from "@/lib/tours/transport-manager";
 
 
-/** Matches LIVE_PLAYER_CLOSE_S in lib/mdvr/cmsv6.ts (server-only module). */
+/** Live video stops by itself after this long, so a forgotten screen does not use the bus's 4G all day. */
 const LIVE_STOP_MIN = 10;
 export function BusLiveFeedTab({
   detail,
@@ -29,34 +29,32 @@ export function BusLiveFeedTab({
   const offline = detail.mdvr?.online === false;
   // Only a fresh "no signal" report blocks the buttons; "Not checked" still lets the manager try.
   const noSignal = active?.state === "NO_SIGNAL";
-  // Links come from our server (manager only, audit-logged) and only when the manager presses Start,
-  // to save the bus's 4G data.
-  const [links, setLinks] = useState<LiveLinks | null>(null);
+  // The stream link comes from our server (manager only, audit-logged) and only when the manager presses
+  // Start, to save the bus's 4G data.
+  const [liveUrl, setLiveUrl] = useState<string | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [mode, setMode] = useState<PlayerMode>("lagaam");
+  const [playing, setPlaying] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkNote, setCheckNote] = useState<string | null>(null);
-  // Snapshot: one 1024×768 picture from the recorder (cheaper than live video on 4G).
+  // Picture: the frame on screen now (no extra 4G data), shown below the video.
   const [snapUrl, setSnapUrl] = useState<string | null>(null);
-  const [snapError, setSnapError] = useState<string | null>(null);
-  const [snapping, setSnapping] = useState(false);
-  // Tour only once a recorder is linked: before that the live and snapshot buttons are not shown.
+  const video = useRef<HTMLVideoElement | null>(null);
   useAutoTour(TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps, Boolean(detail.mdvr));
-  useEffect(() => setMode(readPlayerMode()), []);
-  const chooseMode = (m: PlayerMode) => {
-    setMode(m);
-    savePlayerMode(m);
-  };
   useEffect(() => {
-    setLinks(null);
+    setLiveUrl(null);
     setLiveError(null);
-    setSnapError(null);
     setSnapUrl((old) => {
       if (old) URL.revokeObjectURL(old);
       return null;
     });
   }, [activeCh]);
+  // Stop by itself after LIVE_STOP_MIN minutes.
+  useEffect(() => {
+    if (!liveUrl) return;
+    const t = window.setTimeout(() => setLiveUrl(null), LIVE_STOP_MIN * 60_000);
+    return () => window.clearTimeout(t);
+  }, [liveUrl]);
   useEffect(() => () => {
     if (snapUrl) URL.revokeObjectURL(snapUrl);
   }, [snapUrl]);
@@ -66,7 +64,7 @@ export function BusLiveFeedTab({
     try {
       const r = await fetch(`/api/transport-manager/buses/${detail.bus.id}/mdvr-status`, { method: "POST", cache: "no-store" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.success) throw new Error(d.error || "Could not reach Lagaam.");
+      if (!r.ok || !d.success) throw new Error(d.error || "Could not reach the recorder server.");
       if (d.detail) onDetail?.(d.detail);
       setCheckNote(
         !d.online
@@ -81,44 +79,15 @@ export function BusLiveFeedTab({
       setChecking(false);
     }
   };
-  const hlsVideo = useRef<HTMLVideoElement | null>(null);
-  /** A frame of the built-in player, when it is playing: instant and uses no extra 4G. */
-  const frameFromLive = async (): Promise<string | null> => {
-    const v = hlsVideo.current;
-    if (!links || mode !== "hls" || !v || v.readyState < 2 || !v.videoWidth) return null;
-    try {
-      const c = document.createElement("canvas");
-      c.width = v.videoWidth;
-      c.height = v.videoHeight;
-      c.getContext("2d")?.drawImage(v, 0, 0);
-      const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.9));
-      return blob ? URL.createObjectURL(blob) : null;
-    } catch {
-      return null; // canvas blocked (no CORS on the stream): ask the recorder instead
-    }
+  const takePicture = async () => {
+    const blob = await grabFrame(video.current);
+    if (!blob) return;
+    setSnapUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(blob);
+    });
   };
-  const takeSnapshot = async () => {
-    const fromLive = await frameFromLive();
-    if (fromLive) {
-      setSnapError(null);
-      setSnapUrl(fromLive);
-      return;
-    }
-    setSnapping(true);
-    setSnapError(null);
-    try {
-      const r = await fetch(`/api/transport-manager/buses/${detail.bus.id}/snapshot?channel=${activeCh}`, { cache: "no-store" });
-      if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) {
-        const d = await r.json().catch(() => ({}));
-        throw new Error(d.error || "Could not take a snapshot.");
-      }
-      setSnapUrl(URL.createObjectURL(await r.blob()));
-    } catch (e) {
-      setSnapError((e as Error).message);
-    } finally {
-      setSnapping(false);
-    }
-  };
+  const pictureName = () => `bus-${detail.bus.busNumber}-${activeCh}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.jpg`;
   const startLive = async () => {
     setStarting(true);
     setLiveError(null);
@@ -131,14 +100,14 @@ export function BusLiveFeedTab({
         return;
       }
       if (!r.ok || !d.success) throw new Error(d.error || "Could not start live video.");
-      setLinks({ playerUrl: d.playerUrl, hlsUrl: d.hlsUrl });
+      setLiveUrl(d.hlsUrl);
     } catch (e) {
       setLiveError((e as Error).message);
     } finally {
       setStarting(false);
     }
   };
-  const stopLive = () => setLinks(null);
+  const stopLive = () => setLiveUrl(null);
   const recorderLine = detail.mdvr
     ? `Recorder ${detail.mdvr.deviceIdNo} · ${offline ? offlineText(detail.mdvr.lastHeartbeat) : healthAgeText(detail.mdvr.channelHealthAt)}`
     : "No recorder linked";
@@ -168,7 +137,7 @@ export function BusLiveFeedTab({
         {/* Channel switcher */}
         <div className="flex gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Cameras">
           {detail.mdvr && channels.length === 0 && (
-            <p className="text-sm text-muted-foreground">Camera list not loaded from Lagaam yet. Open Bus monitor → Lagaam recorders → Show to refresh it.</p>
+            <p className="text-sm text-muted-foreground">Camera list not loaded yet. Open Bus monitor → Lagaam recorders → Show to load it.</p>
           )}
           {channels.map((ch) => {
             const selected = activeCh === ch.id;
@@ -196,34 +165,16 @@ export function BusLiveFeedTab({
             );
           })}
         </div>
-        {detail.mdvr && (
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div data-tour="tm-bus-live-player" className="min-w-0">
-            <Segmented<PlayerMode>
-              label="Video player"
-              value={mode}
-              onChange={chooseMode}
-              options={[
-                { value: "lagaam", label: "Lagaam player" },
-                { value: "hls", label: "Built-in (HLS)" },
-              ]}
-            />
-            </div>
-            {links && (
-              <Button variant="secondary" size="sm" onClick={stopLive}>
-                <Square aria-hidden className="w-4 h-4" /> Stop
-              </Button>
-            )}
-          </div>
-        )}
         {/* Viewport */}
         <div className="rounded-2xl overflow-hidden border border-border bg-black aspect-video max-h-[55dvh] w-full flex items-center justify-center">
-          {links && !noSignal ? (
-            mode === "hls" ? (
-              <HlsVideoPlayer key={links.hlsUrl} src={links.hlsUrl} videoRef={hlsVideo} probeUrl={`/api/transport-manager/buses/${detail.bus.id}/live-url?channel=${activeCh}&probe=1`} />
-            ) : (
-              <LagaamPlayerFrame key={links.playerUrl} src={links.playerUrl} title={`Bus ${detail.bus.busNumber} ${activeCh} live video`} />
-            )
+          {liveUrl && !noSignal ? (
+            <LivePlayer
+              key={liveUrl}
+              src={liveUrl}
+              videoRef={video}
+              onPlayingChange={setPlaying}
+              probeUrl={`/api/transport-manager/buses/${detail.bus.id}/live-url?channel=${activeCh}&probe=1`}
+            />
           ) : (
             <div className="p-6 text-center max-w-md space-y-3 text-white/80">
               <div aria-hidden className="mx-auto w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-white">
@@ -233,7 +184,7 @@ export function BusLiveFeedTab({
                 {noSignal
                   ? `${activeCh} reports no camera signal`
                   : !detail.mdvr
-                    ? "No Lagaam recorder linked to this bus"
+                    ? "No recorder linked to this bus"
                     : offline
                       ? "Recorder is offline"
                       : liveError || `Live view of ${activeCh} is off`}
@@ -245,7 +196,7 @@ export function BusLiveFeedTab({
                     ? "Link the recorder on the bus monitor page (Lagaam recorders → Link)."
                     : offline
                       ? "Live video works only while the bus is switched on and online. Press Check now to look again."
-                      : "Streams from the recorder over HTTPS. The bus must be switched on."}
+                      : "The bus must be switched on."}
               </p>
               <div className="pt-1">
                 {detail.mdvr && active && !noSignal ? (
@@ -267,30 +218,29 @@ export function BusLiveFeedTab({
             </div>
           )}
         </div>
+        {liveUrl && (
+          <div className="flex flex-wrap gap-2 mt-3">
+            <Button data-tour="tm-bus-live-snapshot" onClick={takePicture} disabled={!playing}>
+              <Camera aria-hidden className="w-4 h-4" /> Take picture
+            </Button>
+            <Button variant="secondary" onClick={stopLive}>
+              <Square aria-hidden className="w-4 h-4" /> Stop
+            </Button>
+          </div>
+        )}
         <p className="text-xs text-muted-foreground mt-2">
-          Live video starts only when you press Start and the Lagaam player stops after {LIVE_STOP_MIN} minutes, to save the bus&apos;s 4G data. If one player
-          stays black, try the other.
+          Video uses the bus&apos;s 4G data, so it starts only when you press Start and stops by itself after {LIVE_STOP_MIN} minutes.
         </p>
+        {snapUrl && (
+          <div className="mt-4 space-y-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={snapUrl} alt={`Bus ${detail.bus.busNumber} ${activeCh} picture`} className="w-full max-h-[55dvh] object-contain rounded-xl bg-black" />
+            <a href={snapUrl} download={pictureName()} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-border bg-card text-sm font-medium hover:bg-subtle">
+              <Download aria-hidden className="w-4 h-4" /> Save picture
+            </a>
+          </div>
+        )}
       </Card>
-      {detail.mdvr && active && !noSignal && (
-        <Card>
-          <CardHeader
-            icon={<Camera className="w-5 h-5" />}
-            title={`Snapshot · ${activeCh}`}
-            subtitle={offline ? "Available when the recorder is online." : "One 1024×768 picture from the recorder. Not stored."}
-            action={
-              <Button data-tour="tm-bus-live-snapshot" variant="secondary" onClick={takeSnapshot} loading={snapping} disabled={offline}>
-                {!snapping && <Camera aria-hidden className="w-4 h-4" />} Take snapshot
-              </Button>
-            }
-          />
-          {snapError && <Alert tone="danger" title="Snapshot failed">{snapError}</Alert>}
-          {snapUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={snapUrl} alt={`Bus ${detail.bus.busNumber} ${activeCh} snapshot`} className="w-full max-h-[55dvh] object-contain rounded-xl bg-black" />
-          )}
-        </Card>
-      )}
     </div>
   );
 }

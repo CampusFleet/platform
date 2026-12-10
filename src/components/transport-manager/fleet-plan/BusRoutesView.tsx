@@ -1,173 +1,380 @@
 "use client";
-
-import React, { useMemo, useState } from "react";
-import { BusFront, MapPinned, Route as RouteIcon, Users } from "lucide-react";
-import { Alert, Badge, Button, EmptyState, Field, Select, Sheet } from "@/components/ui";
-import type { FleetPlan, PlanBus } from "@/lib/manager/fleet-plan";
-import { NotReady, Notice, PageHead, Stat, Toolbar, useFleetPlan } from "./shared";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { BusFront, Search, Send, Undo2, X } from "lucide-react";
+import { Alert, Badge, Button, Card, Checkbox, EmptyState, Field, Input, Sheet, useToast } from "@/components/ui";
+import type { FleetPlan } from "@/lib/manager/fleet-plan";
+import {
+  affectedRoutes,
+  assignmentsOf,
+  averageCapacity,
+  busesNeeded,
+  diffAssignments,
+  isInService,
+  moveBus,
+  type Assignments,
+} from "@/lib/manager/fleet-board";
+import { BusChip, PoolDrop, RouteHead, Slot, routeHealth, slotId, type SlotData } from "./BusRouteBoardParts";
+import { Notice, PageHead, Stat, useFleetPlan } from "./shared";
 
 /**
- * Bus → route. Each bus's home route, used by the nightly plan to create its runs.
- * Routes with riders but no bus are flagged first, so nothing is left without a bus.
+ * Bus → route board. Route cards show one slot per bus needed (riders × 1.1 ÷ average seats) plus one
+ * spare slot; the side panel lists buses not on a route. Drag a bus onto a slot (onto a bus to swap), or
+ * tap a bus and then tap a slot (WCAG 2.2 SC 2.5.7 single-pointer alternative; works on phones).
+ * Moves stay a draft until "Publish": one transaction (rpc set_bus_routes), then riders of the changed
+ * routes are told. Applies from the next daily plan; today's runs stay as they are.
  */
-type Filter = "ALL" | "UNASSIGNED" | "ASSIGNED";
-
 export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
   const { plan, saving, notice, setNotice, save } = useFleetPlan(initial);
+  const toast = useToast();
+  const saved = useMemo(() => assignmentsOf(plan.buses), [plan.buses]);
+  const [draft, setDraft] = useState<Assignments>(saved);
+  const [history, setHistory] = useState<Assignments[]>([]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("ALL");
-  const [editing, setEditing] = useState<PlanBus | null>(null);
-  const [routeId, setRouteId] = useState("");
+  const [poolOpen, setPoolOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [notify, setNotify] = useState(true);
 
-  const routeName = (id: string | null) => plan.routes.find((r) => r.id === id)?.name ?? null;
-  const busesOn = (id: string) => plan.buses.filter((b) => b.routeId === id);
-  const active = plan.buses.filter((b) => b.status !== "MAINTENANCE" && b.status !== "INACTIVE");
-  const uncovered = plan.routes.filter((r) => r.riders > 0 && busesOn(r.id).length === 0);
-  const seatsOn = (id: string) => busesOn(id).reduce((n, b) => n + (b.capacity || 0), 0);
+  // A fresh plan from the server (after publish) replaces the draft.
+  useEffect(() => {
+    setDraft(saved);
+    setHistory([]);
+    setPicked(null);
+  }, [saved]);
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return plan.buses
-      .filter((b) => (filter === "ALL" ? true : filter === "UNASSIGNED" ? !b.routeId : Boolean(b.routeId)))
-      .filter((b) => !q || `bus ${b.number} ${b.registrationNo || ""} ${routeName(b.routeId) || ""}`.toLowerCase().includes(q))
-      .sort((a, b) => Number(Boolean(a.routeId)) - Number(Boolean(b.routeId)) || a.number - b.number);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, query, filter]);
+  const busById = useMemo(() => new Map(plan.buses.map((b) => [b.id, b])), [plan.buses]);
+  const routeIds = useMemo(() => new Set(plan.routes.map((r) => r.id)), [plan.routes]);
+  const avgCap = useMemo(() => averageCapacity(plan.buses), [plan.buses]);
+  const changes = useMemo(() => diffAssignments(saved, draft), [saved, draft]);
+  const changedRoutes = useMemo(() => new Set(affectedRoutes(changes)), [changes]);
+  const ridersTold = plan.routes.filter((r) => changedRoutes.has(r.id)).reduce((n, r) => n + r.riders, 0);
 
-  const open = (b: PlanBus) => {
-    setEditing(b);
-    setRouteId(b.routeId || "");
+  const busesOn = (routeId: string) =>
+    plan.buses.filter((b) => draft[b.id] === routeId).sort((a, b) => a.number - b.number);
+  // Not on a route (or on a route that is no longer active).
+  const pool = plan.buses
+    .filter((b) => !draft[b.id] || !routeIds.has(draft[b.id] as string))
+    .sort((a, b) => a.number - b.number);
+  const poolReady = pool.filter(isInService);
+  const poolOut = pool.filter((b) => !isInService(b));
+  const routeName = (id: string | null) => (id ? plan.routes.find((r) => r.id === id)?.name ?? "Route not active" : "No route");
+  const busLabel = (id: number) => `Bus ${busById.get(id)?.number ?? id}`;
+
+  const shownRoutes = plan.routes.filter((r) => !query.trim() || r.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const short = plan.routes.filter((r) => {
+    const need = busesNeeded(r.riders, avgCap);
+    return need != null && busesOn(r.id).length < need;
+  }).length;
+
+  const apply = (busId: number, to: string | null, swapWith?: number | null) => {
+    const bus = busById.get(busId);
+    if (!bus) return;
+    if (to && !isInService(bus)) {
+      toast(`Bus ${bus.number} is ${bus.status === "MAINTENANCE" ? "in maintenance" : "inactive"}, so it cannot run a route.`, { tone: "error" });
+      return;
+    }
+    const swapBus = swapWith != null ? busById.get(swapWith) : null;
+    if (swapBus && (draft[busId] ?? null) && !isInService(swapBus)) {
+      toast(`Bus ${swapBus.number} is not in service, so it cannot take Bus ${bus.number}'s route.`, { tone: "error" });
+      return;
+    }
+    const next = moveBus(draft, busId, to, swapWith);
+    if (next === draft || diffAssignments(draft, next).length === 0) return;
+    setHistory((h) => [...h.slice(-49), draft]);
+    setDraft(next);
+    setPicked(null);
   };
 
-  return (
-    <div className="max-w-5xl mx-auto py-2 space-y-4">
-      <PageHead title="Bus routes" subtitle="Which route each bus runs. The daily plan creates every run from this.">
-        <Stat label="Buses in service" value={active.length} />
-        <Stat label="On a route" value={plan.buses.filter((b) => b.routeId).length} />
-        <Stat label="Without a route" value={plan.buses.filter((b) => !b.routeId).length} />
-        <Stat label="Routes without a bus" value={uncovered.length} hint={uncovered.length ? "Riders affected" : undefined} />
-      </PageHead>
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+  const tapBus = (busId: number) => {
+    if (picked != null && picked !== busId && (draft[picked] ?? null) === (draft[busId] ?? null)) {
+      // Same place (both in the panel or on the same route): nothing to swap, pick this bus instead.
+      setPicked(busId);
+      return;
+    }
+    if (picked != null && picked !== busId) {
+      // A bus is picked and another bus is tapped: swap them (picked bus takes this bus's place).
+      apply(picked, draft[busId] ?? null, busId);
+      return;
+    }
+    setPicked((p) => (p === busId ? null : busId));
+    setPoolOpen(false);
+  };
 
-      {uncovered.length > 0 && (
-        <Alert tone="warning" title="Routes with riders but no bus">
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {uncovered.map((r) => (
-              <li key={r.id}>
-                <Badge tone="amber">{r.name} · {r.riders} riders</Badge>
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // Press and hold on touch, so a swipe still scrolls the page.
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } })
+  );
+  const busOf = (id: string | number | undefined) => (typeof id === "string" && id.startsWith("bus|") ? Number(id.slice(4)) : null);
+  const onDragStart = (e: DragStartEvent) => {
+    setDragging(busOf(e.active.id));
+    setPicked(null);
+  };
+  const onDragEnd = (e: DragEndEvent) => {
+    setDragging(null);
+    const busId = busOf(e.active.id);
+    const over = e.over?.data.current as SlotData | undefined;
+    if (busId == null || !over) return;
+    apply(busId, over.routeId, over.occupantId);
+  };
+  const where = (overData: unknown) => {
+    const d = overData as SlotData | undefined;
+    if (!d) return "nothing";
+    if (!d.routeId) return "Buses not on a route";
+    return d.occupantId != null ? `${busLabel(d.occupantId)} on ${routeName(d.routeId)} (swap)` : `an empty slot on ${routeName(d.routeId)}`;
+  };
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${busLabel(busOf(active.id) ?? 0)}.`,
+    onDragOver: ({ active, over }) => `${busLabel(busOf(active.id) ?? 0)} is over ${where(over?.data.current)}.`,
+    onDragEnd: ({ active, over }) => (over ? `${busLabel(busOf(active.id) ?? 0)} dropped on ${where(over.data.current)}.` : "Drop cancelled."),
+    onDragCancel: () => "Drop cancelled.",
+  };
+
+  const publish = async () => {
+    const ok = await save(
+      { action: "ROUTES", changes: changes.map((c) => ({ busId: c.busId, from: c.from, to: c.to })), notifyRiders: notify },
+      (r) =>
+        `Saved ${r.changed ?? changes.length} change${(r.changed ?? changes.length) === 1 ? "" : "s"}. ` +
+        (notify ? `${r.ridersTold ?? 0} rider${r.ridersTold === 1 ? "" : "s"} told. ` : "Riders were not told. ") +
+        "Applies from tomorrow's plan."
+    );
+    if (ok) setReviewOpen(false);
+  };
+
+  const pickedBus = picked != null ? busById.get(picked) ?? null : null;
+  const draggingBus = dragging != null ? busById.get(dragging) ?? null : null;
+
+  // The phone sheet repeats the side panel's buses; only the side panel registers them for dragging.
+  const poolList = (draggable: boolean) => (
+    <div className="space-y-4">
+      {pickedBus && draft[pickedBus.id] && (
+        <Button variant="secondary" block onClick={() => apply(pickedBus.id, null)}>
+          Take Bus {pickedBus.number} off {routeName(draft[pickedBus.id])}
+        </Button>
+      )}
+      {poolReady.length === 0 ? (
+        <p className="text-sm text-muted-foreground px-1">Every bus in service is on a route.</p>
+      ) : (
+        <ul className="space-y-2" aria-label="Buses not on a route">
+          {poolReady.map((b) => (
+            <li key={b.id}>
+              <BusChip bus={b} noDrag={!draggable} picked={picked === b.id} moved={(saved[b.id] ?? null) !== (draft[b.id] ?? null)} onTap={() => tapBus(b.id)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {poolOut.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold text-muted-foreground px-1">Not in service ({poolOut.length})</h3>
+          <ul className="space-y-2">
+            {poolOut.map((b) => (
+              <li key={b.id}>
+                <BusChip bus={b} noDrag={!draggable} onTap={() => toast(`Bus ${b.number} is not in service. Change its status in Bus fleet first.`, { tone: "info" })} />
               </li>
             ))}
           </ul>
-        </Alert>
+        </div>
       )}
+    </div>
+  );
 
-      <Toolbar<Filter>
-        query={query}
-        onQuery={setQuery}
-        placeholder="Search bus number, registration or route"
-        filter={filter}
-        onFilter={setFilter}
-        filters={[
-          { value: "ALL", label: "All" },
-          { value: "UNASSIGNED", label: "No route" },
-          { value: "ASSIGNED", label: "On a route" },
-        ]}
-      />
+  return (
+    <DndContext
+      sensors={sensors}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setDragging(null)}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: { draggable: "Tap to pick this bus, then tap a slot to place it. Or drag it onto a slot; drop it on a bus to swap." },
+      }}
+    >
+      <div className="max-w-7xl mx-auto py-2 space-y-4 pb-44 lg:pb-28">
+        <PageHead title="Bus routes" subtitle="Drag a bus onto a route, or tap a bus and then a slot. Publish to save and tell riders.">
+          <Stat label="Buses in service" value={plan.buses.filter(isInService).length} />
+          <Stat label="On a route" value={plan.buses.filter((b) => draft[b.id] && routeIds.has(draft[b.id] as string)).length} />
+          <Stat label="Not on a route" value={poolReady.length} />
+          <Stat label="Routes short of buses" value={short} hint={avgCap == null ? "Bus seats not set" : "Riders × 1.1 ÷ average seats"} />
+        </PageHead>
+        <Notice notice={notice} onClose={() => setNotice(null)} />
+        {!plan.ready && (
+          <Alert tone="warning" title="Database update needed">
+            Saving needs the fleet plan database updates (<code className="font-mono">20261122</code> and <code className="font-mono">20261214</code>).
+          </Alert>
+        )}
 
-      {shown.length === 0 ? (
-        <EmptyState icon={<BusFront className="w-5 h-5" />} title="No buses match">Try another search or filter.</EmptyState>
-      ) : (
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {shown.map((b) => {
-            const route = routeName(b.routeId);
-            const r = plan.routes.find((x) => x.id === b.routeId);
-            const short = r && r.riders > seatsOn(r.id);
-            return (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  onClick={() => open(b)}
-                  className="w-full text-left p-4 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <div className="flex items-start justify-between gap-3 min-w-0">
-                    <div className="min-w-0">
-                      <div className="text-base font-semibold text-foreground">Bus {b.number}</div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {b.registrationNo || "Registration not set"}{b.capacity ? ` · ${b.capacity} seats` : ""}
-                      </div>
-                    </div>
-                    {b.status === "MAINTENANCE" || b.status === "INACTIVE" ? (
-                      <Badge tone="neutral">{b.status === "MAINTENANCE" ? "In maintenance" : "Inactive"}</Badge>
-                    ) : route ? (
-                      <Badge tone={short ? "amber" : "green"} dot>{short ? "Route over capacity" : "On route"}</Badge>
-                    ) : (
-                      <Badge tone="red" dot>No route</Badge>
-                    )}
-                  </div>
-                  <div className="mt-3 flex items-center gap-2 text-sm min-w-0">
-                    <RouteIcon aria-hidden className="w-4 h-4 shrink-0 text-primary" />
-                    <span className="truncate font-semibold text-foreground min-w-0">{route || "Not assigned"}</span>
-                    {r && (
-                      <span className="ml-auto text-xs text-muted-foreground shrink-0 flex items-center gap-1">
-                        <Users aria-hidden className="w-3.5 h-3.5" /> {r.riders}/{seatsOn(r.id)}<span className="sr-only"> riders per seats</span>
-                      </span>
-                    )}
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] items-start">
+          <section aria-label="Routes" className="space-y-3 min-w-0">
+            <Field label="Search routes">
+              <div className="relative">
+                <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Route name" autoComplete="off" className="pl-9" />
+              </div>
+            </Field>
+            {shownRoutes.length === 0 ? (
+              <EmptyState icon={<BusFront className="w-5 h-5" />} title={plan.routes.length ? "No routes match" : "No active routes"}>
+                {plan.routes.length ? "Try another search." : "Create a route in Routes first."}
+              </EmptyState>
+            ) : (
+              <ul className="grid gap-3 md:grid-cols-2">
+                {shownRoutes.map((r) => {
+                  const on = busesOn(r.id);
+                  const need = busesNeeded(r.riders, avgCap);
+                  const needed = need ?? 1;
+                  const empties = Math.max(0, needed - on.length);
+                  const seats = on.reduce((n, b) => n + (b.capacity || 0), 0);
+                  return (
+                    <li key={r.id} className="min-w-0">
+                      <Card className="h-full space-y-3">
+                        <RouteHead route={r} seats={seats} health={routeHealth(r.riders, need, on.length)} changed={changedRoutes.has(r.id)} />
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label={`Buses on ${r.name}`}>
+                          {on.map((b, i) => (
+                            <Slot key={b.id} id={slotId(r.id, i)} data={{ routeId: r.id, occupantId: b.id }}>
+                              <BusChip bus={b} picked={picked === b.id} moved={(saved[b.id] ?? null) !== r.id} onTap={() => tapBus(b.id)} />
+                            </Slot>
+                          ))}
+                          {Array.from({ length: empties }, (_, i) => (
+                            <Slot
+                              key={`need-${i}`}
+                              id={slotId(r.id, on.length + i)}
+                              data={{ routeId: r.id, occupantId: null }}
+                              label="Needed"
+                              pickedNumber={pickedBus && isInService(pickedBus) ? pickedBus.number : null}
+                              onPlace={() => picked != null && apply(picked, r.id)}
+                            />
+                          ))}
+                          <Slot
+                            id={slotId(r.id, on.length + empties)}
+                            data={{ routeId: r.id, occupantId: null }}
+                            label="Add bus"
+                            pickedNumber={pickedBus && isInService(pickedBus) && draft[pickedBus.id] !== r.id ? pickedBus.number : null}
+                            onPlace={() => picked != null && apply(picked, r.id)}
+                          />
+                        </ul>
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
-      <Sheet
-        open={Boolean(editing)}
-        onClose={() => setEditing(null)}
-        title={editing ? `Bus ${editing.number}: route` : ""}
-        footer={
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+          {/* Side panel (large screens): buses not on a route; also a drop target to take a bus off. */}
+          <aside aria-label="Buses not on a route" className="hidden lg:block sticky top-20 min-w-0">
+            <PoolDrop className="bg-card border border-border shadow-sm p-3 max-h-[calc(100dvh-7rem)] overflow-y-auto">
+              <div className="flex items-center justify-between gap-2 mb-3 px-1">
+                <h2 className="text-sm font-semibold text-foreground">Not on a route</h2>
+                <Badge tone={poolReady.length ? "amber" : "green"}>{poolReady.length}</Badge>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3 px-1">Drop a bus here to take it off its route.</p>
+              {poolList(true)}
+            </PoolDrop>
+          </aside>
+        </div>
+      </div>
+
+      {/* Bottom stack: picked bus, mobile panel button, unpublished changes. Above the bottom nav on phones. */}
+      <div className="fixed inset-x-3 lg:left-auto lg:right-6 lg:w-[min(36rem,calc(100vw-3rem))] bottom-[calc(env(safe-area-inset-bottom)+5rem)] lg:bottom-4 z-30 flex flex-col items-stretch gap-2 pointer-events-none">
+        <div aria-live="polite" className="pointer-events-auto">
+          {pickedBus && (
+            <div className="flex items-center gap-2 p-2 pl-4 rounded-2xl bg-primary text-primary-foreground shadow-lg">
+              <span className="text-sm font-medium min-w-0 flex-1">
+                Bus {pickedBus.number} picked. Tap a slot, or a bus to swap.
+              </span>
+              <Button size="sm" variant="secondary" onClick={() => setPicked(null)}>
+                <X aria-hidden className="w-4 h-4" /> Cancel
+              </Button>
+            </div>
+          )}
+        </div>
+        <div className="lg:hidden flex justify-end pointer-events-auto">
+          <Button variant="secondary" className="shadow-lg" onClick={() => setPoolOpen(true)} aria-haspopup="dialog">
+            <BusFront aria-hidden className="w-4 h-4" /> Not on a route ({poolReady.length})
+          </Button>
+        </div>
+        {changes.length > 0 && (
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-card border border-border shadow-lg">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-foreground">
+                {changes.length} unpublished change{changes.length === 1 ? "" : "s"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {changedRoutes.size} route{changedRoutes.size === 1 ? "" : "s"} · about {ridersTold} rider{ridersTold === 1 ? "" : "s"}
+              </p>
+            </div>
             <Button
-              loading={saving}
-              disabled={!plan.ready || (editing?.routeId || "") === routeId}
-              onClick={async () => {
-                if (!editing) return;
-                const ok = await save({ action: "ROUTE", busId: editing.id, routeId: routeId || null }, () =>
-                  routeId ? `Bus ${editing.number} now runs ${routeName(routeId)} from the next plan.` : `Bus ${editing.number} has no route now.`
-                );
-                if (ok) setEditing(null);
+              variant="ghost"
+              disabled={history.length === 0}
+              onClick={() => {
+                setDraft(history[history.length - 1]);
+                setHistory((h) => h.slice(0, -1));
               }}
             >
-              Save
+              <Undo2 aria-hidden className="w-4 h-4" /> Undo
             </Button>
+            <Button variant="secondary" onClick={() => { setDraft(saved); setHistory([]); setPicked(null); }}>
+              Discard
+            </Button>
+            <Button onClick={() => setReviewOpen(true)} disabled={!plan.ready}>
+              <Send aria-hidden className="w-4 h-4" /> Publish
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <Sheet open={poolOpen} onClose={() => setPoolOpen(false)} title={`Not on a route (${poolReady.length})`}>
+        <p className="text-sm text-muted-foreground mb-3">Tap a bus to pick it, then tap a slot on a route.</p>
+        {poolList(false)}
+      </Sheet>
+
+      <Sheet
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        title="Publish bus changes"
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => setReviewOpen(false)}>Back</Button>
+            <Button loading={saving} onClick={publish}>Publish</Button>
           </div>
         }
       >
-        {editing && (
-          <div className="space-y-4">
-            {!plan.ready && <NotReady />}
-            <Field label="Route">
-              <Select value={routeId} onChange={(e) => setRouteId(e.target.value)}>
-                <option value="">No route</option>
-                {plan.routes.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} · {r.stops} stops · {r.riders} riders · {busesOn(r.id).length} bus{busesOn(r.id).length === 1 ? "" : "es"}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <div className="p-3 rounded-xl bg-subtle text-sm text-muted-foreground space-y-1">
-              <p className="flex gap-2"><MapPinned aria-hidden className="w-4 h-4 shrink-0 mt-0.5" />The change applies from the next daily plan (00:05 IST).</p>
-              {editing.today.length > 0 && (
-                <p>
-                  Today this bus has {editing.today.length} run{editing.today.length === 1 ? "" : "s"} with riders booked. They stay as they are; change them on
-                  the dispatch board if needed.
-                </p>
-              )}
-            </div>
-          </div>
-        )}
+        <div className="space-y-4">
+          <ul className="space-y-2">
+            {changes.map((c) => (
+              <li key={c.busId} className="p-3 rounded-xl bg-subtle text-sm min-w-0">
+                <span className="font-semibold text-foreground">{busLabel(c.busId)}</span>
+                <span className="block text-muted-foreground truncate">
+                  {routeName(c.from)} → <span className="text-foreground font-medium">{routeName(c.to)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Checkbox
+            checked={notify}
+            onChange={(e) => setNotify(e.target.checked)}
+            label={`Tell riders of the ${changedRoutes.size} changed route${changedRoutes.size === 1 ? "" : "s"} (about ${ridersTold})`}
+            description="Students and teachers get an in-app and push message with their route's bus numbers from tomorrow."
+          />
+          <p className="text-sm text-muted-foreground">
+            Applies from tomorrow&apos;s plan (00:05 IST). Today&apos;s runs stay as they are; change those on the dispatch board.
+          </p>
+        </div>
       </Sheet>
-    </div>
+
+      <DragOverlay dropAnimation={null}>{draggingBus ? <BusChip bus={draggingBus} overlay /> : null}</DragOverlay>
+    </DndContext>
   );
 }
+

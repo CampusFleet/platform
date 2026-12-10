@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/supabaseClient";
 import { cacheDel } from "@/lib/redis";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
+import { notifyRouteBusChange } from "@/lib/manager/route-change-notify";
 
 /**
  * Transport admin writes for buses, routes and special-shift allocations (server-only).
@@ -61,10 +62,14 @@ export async function createBus(input: z.infer<typeof busInput>, actor: Actor) {
 export async function updateBus(id: number, input: Partial<z.infer<typeof busInput>>, actor: Actor) {
   const row = busRow(input);
   if (Object.keys(row).length === 0) return;
+  const routeChanging = input.currentRouteId !== undefined;
+  const oldRoute = routeChanging ? ((await db.from("buses").select("current_route_id").eq("id", id).maybeSingle()).data?.current_route_id ?? null) : null;
   const { error } = await db.from("buses").update(row as any).eq("id", id);
   if (error) throw new AdminError(error.code === "23505" ? "A bus with that number or registration already exists." : "Could not save the bus.", error.code === "23505" ? 409 : 500);
   await audit(actor, "BUS_UPDATED", "Bus", String(id), input);
   await bust();
+  const newRoute = input.currentRouteId || null;
+  if (routeChanging && oldRoute !== newRoute) await notifyRouteBusChange([oldRoute, newRoute].filter((r): r is string => Boolean(r)));
 }
 
 export async function deleteBus(id: number, actor: Actor) {

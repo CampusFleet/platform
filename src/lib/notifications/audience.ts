@@ -16,6 +16,7 @@ export const NOTIFICATION_TYPE_AUDIENCE: Readonly<Record<string, NotificationAud
   SEAT_RELEASED: "commuter",
   SEAT_MOVED: "commuter",
   SHIFT_CHANGED: "commuter",
+  BUS_ASSIGNMENT: "commuter",
   ROLL_CALL: "commuter",
   BOARDING: "commuter",
   CONFIRMATION: "commuter",

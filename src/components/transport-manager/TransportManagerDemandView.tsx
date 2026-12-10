@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { BarChart3, RefreshCw } from "lucide-react";
-import { Badge, Button, Card, EmptyState, PageHeader, Skeleton, Stat } from "@/components/ui";
+import { BarChart3, BusFront, RefreshCw } from "lucide-react";
+import { Badge, Button, Card, EmptyState, LinkButton, PageHeader, Skeleton, Stat } from "@/components/ui";
 
 const FLEET_STATUS: Record<string, { label: string; tone: "red" | "amber" | "green" | "neutral" }> = {
   UNDER_ALLOCATED: { label: "Needs more buses", tone: "red" },
@@ -58,9 +58,14 @@ export default function TransportManagerDemandView({
         title="Passenger demand"
         description="Buses needed per route, from registered riders, stops and a 10% peak buffer."
         actions={
-          <Button variant="secondary" onClick={fetchRouteAnalytics} loading={isLoadingAnalytics}>
-            {!isLoadingAnalytics && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={fetchRouteAnalytics} loading={isLoadingAnalytics}>
+              {!isLoadingAnalytics && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
+            </Button>
+            <LinkButton href="/transport-manager/bus-routes">
+              <BusFront aria-hidden className="w-4 h-4" /> Assign buses
+            </LinkButton>
+          </div>
         }
       />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

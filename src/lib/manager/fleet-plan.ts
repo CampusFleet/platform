@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { affectedRoutes } from "./fleet-board";
+import { notifyRouteBusChange } from "./route-change-notify";
 
 /**
  * Standing fleet plan (server-only), edited on two manager pages:
- *   /transport-manager/bus-routes  bus → route   (buses.current_route_id, rpc set_bus_route)
+ *   /transport-manager/bus-routes  bus → route   (buses.current_route_id; board publishes with rpc set_bus_routes,
+ *                                  migration 20261214; riders of changed routes are told, route-change-notify.ts)
  *   /transport-manager/crew        staff → bus   (bus_crew_assignments, rpc set_bus_crew)
  * The nightly rollover plans each day from these. One-off changes for a single run stay on the
  * dispatch board (/transport-manager/trips). Migration 20261122_fleet_assignments.sql.
@@ -119,6 +122,15 @@ export async function getFleetPlan(): Promise<FleetPlan> {
 export const fleetPlanAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ROUTE"), busId: z.number().int(), routeId: z.string().max(128).nullable() }),
   z.object({
+    action: z.literal("ROUTES"),
+    changes: z
+      .array(z.object({ busId: z.number().int(), from: z.string().max(128).nullable(), to: z.string().max(128).nullable() }))
+      .min(1)
+      .max(200)
+      .refine((c) => new Set(c.map((x) => x.busId)).size === c.length, "Each bus once."),
+    notifyRiders: z.boolean().default(true),
+  }),
+  z.object({
     action: z.literal("CREW"),
     busId: z.number().int(),
     driverId: z.string().max(128).nullable(),
@@ -129,10 +141,27 @@ export const fleetPlanAction = z.discriminatedUnion("action", [
 export type FleetPlanAction = z.infer<typeof fleetPlanAction>;
 
 export type FleetPlanResult =
-  | { ok: true; runsUpdated?: number; otherRunsChanged?: number; movedFrom?: { bus: number; staff: string }[] }
+  | { ok: true; runsUpdated?: number; otherRunsChanged?: number; movedFrom?: { bus: number; staff: string }[]; changed?: number; ridersTold?: number }
   | { ok: false; error: string; status: number };
 
 export async function runFleetPlanAction(a: FleetPlanAction, actor: { userId: string; role: string }): Promise<FleetPlanResult> {
+  if (a.action === "ROUTES") {
+    const { data, error } = await db.rpc("set_bus_routes", {
+      p_changes: a.changes.map((c) => ({ bus_id: c.busId, from: c.from ?? "", to: c.to ?? "" })),
+      p_actor: actor.userId,
+      p_actor_role: actor.role,
+    });
+    if (error) {
+      if (error.code === "PGRST202") return { ok: false, error: "This board needs the 20261214 database update. Ask the admin to run it.", status: 503 };
+      console.error("[fleet-plan] ROUTES", error.message);
+      return { ok: false, error: "Could not save the changes.", status: 500 };
+    }
+    if (!data?.ok) return { ok: false, error: data?.error || "Could not save the changes.", status: 409 };
+    const told = a.notifyRiders ? (await notifyRouteBusChange(affectedRoutes(a.changes.map((c) => ({ busId: c.busId, from: c.from, to: c.to }))))).told : 0;
+    return { ok: true, changed: data.changed, ridersTold: told };
+  }
+  const oldRoute =
+    a.action === "ROUTE" ? ((await supabaseAdmin.from("buses").select("current_route_id").eq("id", a.busId).maybeSingle()).data?.current_route_id ?? null) : null;
   const { data, error } =
     a.action === "ROUTE"
       ? await db.rpc("set_bus_route", { p_bus_id: a.busId, p_route_id: a.routeId ?? "", p_actor: actor.userId, p_actor_role: actor.role })
@@ -150,5 +179,9 @@ export async function runFleetPlanAction(a: FleetPlanAction, actor: { userId: st
     return { ok: false, error: "Could not save the change.", status: 500 };
   }
   if (!data?.ok) return { ok: false, error: data?.error || "Could not save the change.", status: 409 };
+  if (a.action === "ROUTE" && oldRoute !== (a.routeId || null)) {
+    const told = (await notifyRouteBusChange(affectedRoutes([{ busId: a.busId, from: oldRoute, to: a.routeId || null }]))).told;
+    return { ok: true, ridersTold: told };
+  }
   return { ok: true, runsUpdated: data.runsUpdated, otherRunsChanged: data.otherRunsChanged, movedFrom: data.movedFrom };
 }

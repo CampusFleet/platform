@@ -12,7 +12,7 @@ export async function GET() {
     const { data: students } = await supabaseAdmin.from("students_full").select("id, full_name, primary_route_id, primary_stop_id, zone_code, payment_status");
     const { data: bookings } = await supabaseAdmin.from("bus_reservations").select("id, trip_id, bus_id, student_id, boarding_stop_id, status");
     const { data: trips } = await supabaseAdmin.from("trips").select("id, route_id, bus_id, status");
-    const { data: buses } = await supabaseAdmin.from("buses").select("id, bus_number, capacity, status");
+    const { data: buses } = await supabaseAdmin.from("buses").select("id, bus_number, capacity, status, current_route_id");
 
     const activeBuses = (buses || []).filter(b => b.status === "ACTIVE");
     const avgBusCapacity = activeBuses.length > 0
@@ -59,9 +59,8 @@ export async function GET() {
         ? Math.max(1, Math.ceil(bufferDemand / avgBusCapacity))
         : 1;
 
-      // Currently assigned unique buses to this corridor
-      const routeTrips = (trips || []).filter(t => t.route_id === route.id && t.status !== "COMPLETED");
-      const assignedBusesCount = new Set(routeTrips.map(t => t.bus_id)).size || 1;
+      // Buses whose standing route is this one (buses.current_route_id, set on /transport-manager/bus-routes).
+      const assignedBusesCount = activeBuses.filter(b => b.current_route_id === route.id).length;
 
       let fleetStatus: "OPTIMAL" | "UNDER_ALLOCATED" | "OVER_ALLOCATED" = "OPTIMAL";
       if (assignedBusesCount < recommendedBuses) {

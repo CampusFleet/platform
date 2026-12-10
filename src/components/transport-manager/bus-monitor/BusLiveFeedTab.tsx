@@ -7,6 +7,7 @@ import { grabFrame, LivePlayer } from "./live-player";
 import { CHANNEL_STATE_META, ChannelDot, ChannelHealthBadge, healthAgeText, offlineText } from "./channel-health";
 import { Button, Card, CardHeader, cn } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
+import { SeatCheckCard } from "./SeatCheckCard";
 import { TM_BUS_LIVE_TOUR_ID, tmBusLiveTourSteps } from "@/lib/tours/transport-manager";
 
 
@@ -280,6 +281,7 @@ export function BusLiveFeedTab({
           </div>
         )}
       </Card>
+      {detail.mdvr && <SeatCheckCard busId={detail.bus.id} />}
     </div>
   );
 }

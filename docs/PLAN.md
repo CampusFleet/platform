@@ -150,7 +150,8 @@ Steps:
 - [x] Recorded video playback in CampusFleet (mpegts.js, FLV H.265 + sound, jump by new PLAYBEG link, retry when the recorder holds a request).
 - [x] Live camera: one step (tap = play), 30 s warm-up of all cameras on open.
 - [x] Seat map per bus (real seats; Bus 4 = 31) in the Add/Edit bus form; seating, conductor map and boarding use it (migration 20261212 to apply).
-- [ ] Camera seat check (CH1 seat boxes on an empty frame → occupied seats without attendance → conductor/manager warning).
+- [x] Camera seat check: mark seats per camera, check every 2 min during trips, warning for taken seats without attendance, camera-moved alert, automatic empty-bus references (migration 20261213 to apply). Rows 4+ on Bus 4 CH1 are "too far".
+- [ ] Per-seat trained model (only if the seat check is not good enough in real trips).
 - [x] Bus Data Sources (transport admin): per-bus device map + live position source (migration 20261211 to apply).
 - [x] Head count and bus face scan take their picture from the live stream (`frame.ts` + face-service video parts); capturePicture removed. Player: no media controls (LIVE label + full screen), small buffers, stops downloading while hidden.
 - [x] Admin cameras sheet: "Watch live" preview per camera (2 min, one at a time) next to Test camera; offline state + Check now.

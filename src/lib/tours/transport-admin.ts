@@ -281,7 +281,7 @@ export const taTransitTourSteps: TourStep[] = [
 ];
 
 /** Camera settings sheet of one bus (opened from the camera button on a bus card). */
-export const TA_CAMERAS_TOUR_ID = "transport-admin-cameras-v3";
+export const TA_CAMERAS_TOUR_ID = "transport-admin-cameras-v4";
 export const taCamerasTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-camera-channel",
@@ -302,6 +302,11 @@ export const taCamerasTourSteps: TourStep[] = [
     anchor: "transport-admin-camera-live",
     title: "Watch live",
     description: "Shows this camera live for 2 minutes, to see where it points before you choose its job.",
+  },
+  {
+    anchor: "transport-admin-camera-mark-seats",
+    title: "Mark seats",
+    description: "Once, with the bus empty: draw a box on each seat. The seat check then warns about seats taken without attendance.",
   },
   {
     anchor: "transport-admin-camera-test",

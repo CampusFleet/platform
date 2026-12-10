@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { recordBusLocation } from "@/lib/telematics/location";
 import { newlyLostChannels, type ChannelHealth } from "./channels";
 import { runHeadcount } from "./bus-camera";
+import { runSeatCheck } from "./seat-check";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { redis } from "@/lib/redis";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
@@ -26,11 +27,12 @@ export interface PollResult {
   positions: number;
   alarms: number;
   headcounts: number;
+  seatChecks: number;
   errors: string[];
 }
 
 export async function pollMdvr(): Promise<PollResult> {
-  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, headcounts: 0, errors: [] };
+  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, headcounts: 0, seatChecks: 0, errors: [] };
   if (!out.configured) return out;
 
   const { data: links, error } = await db
@@ -108,6 +110,13 @@ export async function pollMdvr(): Promise<PollResult> {
           })
           .catch((e) => {
             out.errors.push(`headcount ${bus.busId}: ${(e as Error).message}`);
+          }),
+        runSeatCheck({ busId: bus.busId, busNumber: bus.busNumber }, { online: s.online, speedKmh: s.speedKmh })
+          .then((r) => {
+            if (r.ran) out.seatChecks++;
+          })
+          .catch((e) => {
+            out.errors.push(`seatcheck ${bus.busId}: ${(e as Error).message}`);
           })
       );
       try {

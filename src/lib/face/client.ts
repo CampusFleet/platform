@@ -122,6 +122,61 @@ export async function analyzeImage(
   return (await res.json()) as AnalyzeResult;
 }
 
+/** Signed POST to the face service; JSON reply. */
+async function post<T>(path: string, body: Buffer, contentType: string, timeoutMs: number, requestId?: string): Promise<T> {
+  const { url, key } = config();
+  const ts = String(Math.floor(Date.now() / 1000));
+  let res: Response;
+  try {
+    res = await fetch(`${url}${path}`, {
+      method: "POST",
+      headers: { "content-type": contentType, "x-cf-timestamp": ts, "x-cf-signature": signFaceRequest(key, ts, path, body), ...(requestId ? { "x-request-id": requestId } : {}) },
+      body: new Uint8Array(body),
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+  } catch (err: any) {
+    throw new FaceServiceError(`Face service unreachable: ${err?.name || err}`, true);
+  }
+  if (res.status === 400) throw new FaceServiceError(`Face service rejected the request: ${(await res.text()).slice(0, 200)}`, false);
+  if (res.status === 404) throw new FaceServiceError(`Face service is too old (no ${path}).`, false);
+  if (!res.ok) throw new FaceServiceError(`Face service HTTP ${res.status}`, true);
+  return (await res.json()) as T;
+}
+export interface SeatScore {
+  code: string;
+  /** 0-1 occupied (0.7 = warning line); null = hidden behind someone nearer the camera. */
+  score: number | null;
+  change: number;
+  head: boolean;
+  hidden: boolean;
+  /** Too small in the picture to judge (far rows). */
+  far: boolean;
+}
+export interface SeatCheckResult {
+  model_version: string;
+  camera_moved: boolean;
+  alignment: number;
+  people: number;
+  not_on_seat: number;
+  seats: SeatScore[];
+  elapsed_ms: number;
+}
+/** Seat check: picture or recorder part + seat boxes (fractions) + empty-bus reference JPEGs. */
+export async function checkSeats(
+  frame: Buffer,
+  seats: Record<string, [number, number, number, number]>,
+  references: string[],
+  cabin: [number, number, number, number] | null,
+  opts: { requestId?: string; timeoutMs?: number } = {}
+): Promise<SeatCheckResult> {
+  const body = Buffer.from(JSON.stringify({ frame: frame.toString("base64"), seats, cabin, references }));
+  return post<SeatCheckResult>("/v1/seats", body, "application/json", opts.timeoutMs ?? 25_000, opts.requestId);
+}
+/** Sharpest frame of a recorder part as JPEG (base64, longest side ≤ 960) + people in it. */
+export async function framePicture(part: Buffer, opts: { requestId?: string; timeoutMs?: number } = {}) {
+  return post<{ jpeg: string; width: number; height: number; people: number }>("/v1/frame", part, "video/mp2t", opts.timeoutMs ?? 20_000, opts.requestId);
+}
 /** pgvector literal for a numeric array. */
 export function toVectorLiteral(v: number[]): string {
   return `[${v.map((x) => Number(x).toFixed(6)).join(",")}]`;

@@ -59,6 +59,8 @@ export const transportAdminGuide: Guide = {
         "Pick how often it takes a picture and how many crew it sees.",
         "Tap “Watch live” to see where a camera points (2 minutes, one camera at a time).",
         "While watching, tap “Test camera” to check people counted and face size.",
+        "For “Seat check”: with the bus empty, tap “Mark seats” and draw a box on each seat you can see.",
+        "Draw the “Cabin” box too, save, then turn on “Seat check”.",
         "Set the head count tolerance and tap “Save”.",
       ],
       tryHref: "/transport-admin/buses",

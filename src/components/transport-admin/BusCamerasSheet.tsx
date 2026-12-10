@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, RefreshCw, Square, Video } from "lucide-react";
+import { Armchair, Camera, RefreshCw, Square, Video } from "lucide-react";
+import { SeatMarkingSheet } from "./SeatMarkingSheet";
 import type { RecorderChannel } from "@/lib/mdvr/channels";
 import { INTERVAL_CHOICES, functionLabel, type CameraFunctions } from "@/lib/mdvr/camera-functions";
 import { Alert, Badge, Button, Field, Select, Sheet, Skeleton, Switch, useToast } from "@/components/ui";
@@ -51,6 +52,8 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
   const [liveLoading, setLiveLoading] = useState<string | null>(null);
   const [liveError, setLiveError] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState(false);
+  /** Channel whose seats are being marked. */
+  const [marking, setMarking] = useState<string | null>(null);
   const stopLive = useCallback(() => {
     setLiveCh(null);
     setLive(null);
@@ -177,6 +180,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
   const anyHeadcount = Object.values(fns).some((f) => f.headcount);
 
   return (
+    <>
     <Sheet
       open={open}
       onClose={onClose}
@@ -248,9 +252,10 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                     <div data-tour="transport-admin-camera-functions" className="space-y-1">
                     <Switch label="Face attendance" description="Match faces with students booked on the trip." checked={f.face} disabled={!canEdit} onChange={(v) => update(c.id, { face: v })} />
                     <Switch label="Head count" description="Count people and alert if more than boarded students." checked={f.headcount} disabled={!canEdit} onChange={(v) => update(c.id, { headcount: v })} />
+                    <Switch label="Seat check" description="Warn when someone sits in a seat with no attendance marked. Mark the seats first." checked={f.seats} disabled={!canEdit} onChange={(v) => update(c.id, { seats: v })} />
                     </div>
 
-                    {(f.face || f.headcount) && (
+                    {(f.face || f.headcount || f.seats) && (
                       <div className="grid grid-cols-2 gap-2" data-tour="transport-admin-camera-interval">
                         <Field label="Picture every">
                           <Select value={f.intervalS} disabled={!canEdit} onChange={(e) => update(c.id, { intervalS: Number(e.target.value) })}>
@@ -304,6 +309,12 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                           {liveLoading !== c.id && <Video aria-hidden className="w-4 h-4" />} Watch live
                         </Button>
                       )}
+                      <Button variant="secondary" size="sm" data-tour="transport-admin-camera-mark-seats" onClick={() => {
+                          stopLive();
+                          setMarking(c.id);
+                        }} disabled={offline}>
+                        <Armchair aria-hidden className="w-4 h-4" /> Mark seats
+                      </Button>
                       <Button
                         variant="secondary"
                         size="sm"
@@ -360,5 +371,16 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
         )}
       </div>
     </Sheet>
+    <SeatMarkingSheet
+      open={marking != null}
+      busId={busId}
+      busLabel={busLabel}
+      channel={marking ?? "CH1"}
+      onClose={() => {
+        setMarking(null);
+        void load();
+      }}
+    />
+    </>
   );
 }

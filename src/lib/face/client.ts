@@ -87,7 +87,7 @@ export interface AnalyzeResult {
 /** POST /v1/analyze: people count (YOLOX-s) and every face in a cabin picture. Nothing is stored by the service. */
 export async function analyzeImage(
   image: Buffer,
-  opts: { people?: boolean; faces?: boolean; pad?: boolean; maxFaces?: number; requestId?: string; timeoutMs?: number } = {}
+  opts: { people?: boolean; faces?: boolean; pad?: boolean; maxFaces?: number; requestId?: string; timeoutMs?: number; contentType?: "image/jpeg" | "video/mp2t" } = {}
 ): Promise<AnalyzeResult> {
   const { url, key } = config();
   const path = "/v1/analyze";
@@ -103,7 +103,8 @@ export async function analyzeImage(
     res = await fetch(`${url}${path}?${q}`, {
       method: "POST",
       headers: {
-        "content-type": "image/jpeg",
+        // video/mp2t = one recorder video part; the face service uses its sharpest frame.
+        "content-type": opts.contentType ?? "image/jpeg",
         "x-cf-timestamp": ts,
         "x-cf-signature": signFaceRequest(key, ts, path, image),
         ...(opts.requestId ? { "x-request-id": opts.requestId } : {}),

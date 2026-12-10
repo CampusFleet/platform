@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Maximize } from "lucide-react";
 import { reportClientError } from "@/lib/client/report-error";
 import { isHlsPlaylist, LAGAAM_HEVC_CODEC, stripH264Aud } from "@/lib/mdvr/hls-fix";
 /**
@@ -10,7 +10,9 @@ import { isHlsPlaylist, LAGAAM_HEVC_CODEC, stripH264Aud } from "@/lib/mdvr/hls-f
  * recorder needs (lib/mdvr/hls-fix.ts), and copes with a moving bus:
  * - waits up to 45 s for the first picture (the recorder starts the stream on request);
  * - when the bus loses 4G, shows "Reconnecting…" and keeps trying instead of failing;
- * - after a pause, jumps back to live instead of playing old video.
+ * - stops downloading while the screen is hidden (tab in background, phone locked) and comes back at live;
+ * - video only: the cameras send no sound (checked with ffprobe), so there is no audio track, no sound
+ *   button and no seek bar: a live picture with a LIVE label and a full-screen button.
  * The link comes from GET /api/transport-manager/buses/:busId/live-url (managers only, audit-logged).
  */
 /** Lagaam's HLS server answers 404 until the recorder starts sending (often 5–20 s on 4G), so keep asking. */
@@ -174,7 +176,10 @@ export function LivePlayer({
       liveMaxLatencyDuration: 30,
       maxLiveSyncPlaybackRate: 1.25,
       maxBufferHole: 1,
-      backBufferLength: 30,
+      // Small buffers: a live picture needs no long history, and less memory on phones.
+      maxBufferLength: 20,
+      maxMaxBufferLength: 30,
+      backBufferLength: 10,
       fLoader: RecorderFragLoader as any, // eslint-disable-line @typescript-eslint/no-explicit-any
       pLoader: RecorderPlaylistLoader as any, // eslint-disable-line @typescript-eslint/no-explicit-any
       manifestLoadPolicy: { default: policy },
@@ -208,12 +213,19 @@ export function LivePlayer({
       },
       { once: true }
     );
-    // Back from pause: jump to live instead of showing old video.
-    const onPlay = () => {
-      const live = hls.liveSyncPosition;
-      if (live != null && video.currentTime < live - 10) video.currentTime = live;
+    // Screen hidden: stop downloading (saves the bus's 4G); visible again: continue from live.
+    const onVisibility = () => {
+      if (document.hidden) {
+        hls.stopLoad();
+        video.pause();
+      } else {
+        hls.startLoad(-1);
+        const live = hls.liveSyncPosition;
+        if (live != null) video.currentTime = live;
+        video.play().catch(() => {});
+      }
     };
-    video.addEventListener("play", onPlay);
+    document.addEventListener("visibilitychange", onVisibility);
     hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
     hls.on(Hls.Events.ERROR, (_e, data) => {
       const http = data.response?.code;
@@ -251,7 +263,7 @@ export function LivePlayer({
       disposed = true;
       window.clearTimeout(giveUp);
       window.clearTimeout(reconnectTimer);
-      video.removeEventListener("play", onPlay);
+      document.removeEventListener("visibilitychange", onVisibility);
       detach();
       hls.destroy();
       onPlayingRef.current?.(false);
@@ -260,7 +272,27 @@ export function LivePlayer({
   }, [src]);
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-black">
-      <video ref={videoRef} crossOrigin="anonymous" controls autoPlay muted playsInline className="w-full h-full object-contain bg-black" />
+      {/* No controls: a live camera has nothing to seek, pause or unmute. */}
+      <video ref={videoRef} crossOrigin="anonymous" autoPlay muted playsInline disablePictureInPicture disableRemotePlayback className="w-full h-full object-contain bg-black" />
+      {status === "playing" && (
+        <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-2 py-1 text-xs font-semibold text-white">
+          <span aria-hidden className="w-2 h-2 rounded-full bg-danger animate-pulse" /> LIVE
+        </span>
+      )}
+      <button
+        type="button"
+        aria-label="Full screen"
+        title="Full screen"
+        onClick={() => {
+          const box = videoRef.current?.parentElement;
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else if (box?.requestFullscreen) void box.requestFullscreen();
+          else (videoRef.current as HTMLVideoElement & { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen?.();
+        }}
+        className="absolute bottom-3 right-3 w-11 h-11 rounded-xl bg-black/60 text-white inline-flex items-center justify-center hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Maximize aria-hidden className="w-5 h-5" />
+      </button>
       {(status === "connecting" || status === "reconnecting") && (
         <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/90 text-sm pointer-events-none bg-black/30">
           <Loader2 aria-hidden className="w-6 h-6 animate-spin" />

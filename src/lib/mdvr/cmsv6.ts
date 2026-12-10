@@ -336,43 +336,6 @@ export async function isRecorderOnline(deviceId: string): Promise<boolean> {
   return Boolean(s?.online);
 }
 
-/**
- * Take a picture on the recorder (bus must be on) and download it. Resolution 4 = 1024×768 (largest).
- * The recorder takes the picture and uploads it over its 4G link before Lagaam answers, which can take
- * 20–40 s on a weak signal or while live video uses the uplink, so manual snapshots allow 40 s.
- */
-export async function captureSnapshot(deviceId: string, channelIndex: number, resolution = 4, timeoutMs = 20_000): Promise<Buffer> {
-  const { host } = config();
-  let reply: Awaited<ReturnType<typeof call>>;
-  try {
-    reply = await call("capturePicture", { DevIDNO: deviceId, Chn: channelIndex, Type: 1, Resolution: resolution }, timeoutMs);
-  } catch (e) {
-    if (isCmsv6Error(e) && /timed out/.test(e.message))
-      throw cmsv6Error(`The recorder did not send the picture within ${Math.round(timeoutMs / 1000)} s (weak 4G, or the link is busy with live video). Try again, or stop live view first.`);
-    throw e;
-  }
-  const { r, jsession } = reply;
-  if (r.DownUrl) {
-    const res = await fetch(String(r.DownUrl), { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) throw cmsv6Error(`Snapshot download failed (HTTP ${res.status})`);
-    return Buffer.from(await res.arrayBuffer());
-  }
-  if (!r.FPATH || !r.FLENGTH) throw cmsv6Error("Recorder returned no picture (is the bus switched on?)");
-  const q = new URLSearchParams({
-    Type: "3",
-    FLENGTH: String(r.FLENGTH),
-    FOFFSET: String(r.FOFFSET ?? 0),
-    FPATH: String(r.FPATH),
-    MTYPE: "1",
-    SAVENAME: "snap",
-    DevIDNO: deviceId,
-    jsession,
-  });
-  const res = await fetch(`http://${host}:6611/3/5?${q}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw cmsv6Error(`Snapshot download failed (HTTP ${res.status})`);
-  return Buffer.from(await res.arrayBuffer());
-}
-
 /** "Bus4", "BUS 04", "GEU-4" → 4 (suggestion only; a manager confirms the link). */
 export function busNumberFromPlate(plate: string): number | null {
   const m = plate.match(/(\d{1,4})\s*$/) || plate.match(/(\d{1,4})/);

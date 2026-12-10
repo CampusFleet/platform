@@ -4,7 +4,8 @@ import { analyzeImage, FaceServiceError, toVectorLiteral } from "@/lib/face/clie
 import { getMatchThreshold } from "@/lib/gate/processor";
 import { calculateDistanceKm } from "@/lib/utils";
 import { notifyUsers } from "@/lib/notifications/notify";
-import { captureSnapshot, isCmsv6Error } from "./cmsv6";
+import { isCmsv6Error } from "./cmsv6";
+import { captureCameraPart, FrameError } from "./frame";
 import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunctions } from "./camera-functions";
 import { COOLDOWN_S, MOVING_KMH, STREAK, isOver, nextStreak, roundCount } from "./headcount";
 
@@ -93,16 +94,20 @@ export async function runHeadcount(bus: { busId: number; busNumber: number | nul
   const interval = Math.min(...channels.map(([, f]) => f.intervalS));
   if (!(await due(`headcount:due:${bus.busId}`, interval))) return { ran: false, reason: "not due" };
 
-  const perChannel: { ch: string; people: number; crewAllowance: number }[] = [];
-  for (const [ch, f] of channels) {
-    try {
-      const jpeg = await captureSnapshot(rec.row.device_id_no, Number(ch.slice(2)) - 1);
-      const a = await analyzeImage(jpeg, { people: true, faces: false, requestId: `hc-${bus.busId}-${ch}` });
-      perChannel.push({ ch, people: a.people?.count ?? 0, crewAllowance: f.crewAllowance });
-    } catch {
-      // A camera that fails this round is skipped; the others still count.
-    }
-  }
+  // All head-count cameras at once, so the round fits in the one-minute poll.
+  const results = await Promise.all(
+    channels.map(async ([ch, f]) => {
+      try {
+        // Sub-stream is enough to count people (about 180 KB of the bus SIM per picture).
+        const part = await captureCameraPart(rec.row.device_id_no, Number(ch.slice(2)) - 1, "sub", 20_000);
+        const a = await analyzeImage(part, { people: true, faces: false, contentType: "video/mp2t", requestId: `hc-${bus.busId}-${ch}`, timeoutMs: 20_000 });
+        return { ch, people: a.people?.count ?? 0, crewAllowance: f.crewAllowance };
+      } catch {
+        return null; // A camera that fails this round is skipped; the others still count.
+      }
+    })
+  );
+  const perChannel = results.filter((r): r is { ch: string; people: number; crewAllowance: number } => r !== null);
   if (!perChannel.length) return { ran: false, reason: "no picture" };
 
   const people = roundCount(perChannel);
@@ -225,10 +230,11 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   for (const ch of faceChannels.slice(0, 2)) {
     let a;
     try {
-      const jpeg = await captureSnapshot(rec.row.device_id_no, Number(ch.slice(2)) - 1);
-      a = await analyzeImage(jpeg, { people: false, faces: true, pad: true, maxFaces: 20, requestId: `scan-${studentId}-${ch}` });
+      // Main stream (1080p): faces on the sub-stream are too small to match (about 530 KB per picture).
+      const part = await captureCameraPart(rec.row.device_id_no, Number(ch.slice(2)) - 1, "main");
+      a = await analyzeImage(part, { people: false, faces: true, pad: true, maxFaces: 20, contentType: "video/mp2t", requestId: `scan-${studentId}-${ch}`, timeoutMs: 25_000 });
     } catch (e) {
-      if (isCmsv6Error(e)) return fail("CAMERA_ERROR", "Could not get a picture from the bus camera. Try again.");
+      if (isCmsv6Error(e) || e instanceof FrameError) return fail("CAMERA_ERROR", "Could not get a picture from the bus camera. Try again.");
       if (e instanceof FaceServiceError) return fail("SERVICE_ERROR", "Face check is busy. Try again in a moment.");
       throw e;
     }

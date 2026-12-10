@@ -148,7 +148,7 @@ Steps:
 - [x] Built-in player: hls.js on Android (native Chrome HLS fails), server playlist probe explains failures; snapshot 40 s + frame from the playing built-in video.
 - [x] One player: Lagaam player removed; CampusFleet player repaired for the recorder's H.265 stream (tested on Bus 4: plays, survives a 20 s network cut, picture capture).
 - [ ] Recorded video playback in CampusFleet.
-- [ ] Automatic head count / face attendance: Lagaam capturePicture does not answer on this recorder (60 s, then result 103). Needs another picture source (frame from the HLS stream on the face service).
+- [x] Head count and bus face scan take their picture from the live stream (`frame.ts` + face-service video parts); capturePicture removed. Player: no media controls (LIVE label + full screen), small buffers, stops downloading while hidden.
 - [x] Admin cameras sheet: "Watch live" preview per camera (2 min, one at a time) next to Test camera; offline state + Check now.
 - [x] Offline recorder: Check now instead of Start, snapshot disabled, "last online" time; Lagaam error 32 named.
 

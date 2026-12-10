@@ -6,7 +6,7 @@ import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-
 import { scanStudentOnBus } from "@/lib/mdvr/bus-camera";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const Body = z.object({
   latitude: z.number().min(-90).max(90).optional(),

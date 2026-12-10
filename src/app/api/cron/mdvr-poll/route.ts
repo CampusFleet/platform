@@ -3,7 +3,7 @@ import { isAuthorizedCron } from "@/lib/security/cron-auth";
 import { pollMdvr } from "@/lib/mdvr/sync";
 import { runRollCallTick } from "@/lib/boarding/roll-call";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 /**
  * GET /api/cron/mdvr-poll: called every minute by Supabase pg_cron (migration 20261201), CRON_SECRET bearer.
  * Runs the recorder poll and the roll-call tick side by side (the roll call does not need a recorder).

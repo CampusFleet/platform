@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { store } from "@/lib/client-store";
 import { Bus, VehicleStatus, Route, Trip } from "@/lib/types";
-import { parseSeatLayout, calculateBusCapacity } from "@/lib/utils";
+import { seatsFromMap, templateSeatMap, type SeatMap } from "@/lib/seat-map";
 import { BusFront, Plus, Edit2, Trash2, Search, MapPin, QrCode, Printer, Video } from "lucide-react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
@@ -62,11 +62,9 @@ export default function TransportAdminBusesView({
     maintenanceDueDate: "",
   });
 
-  const [leftColsCount, setLeftColsCount] = useState<number>(2);
-  const [rightColsCount, setRightColsCount] = useState<number>(2);
-  const [rowsCount, setRowsCount] = useState<number>(10);
-  const [hasRearBench, setHasRearBench] = useState<boolean>(true);
-
+  /** The bus's real seats (src/lib/seat-map.ts), edited in the form and saved with the bus. */
+  const [seatMap, setSeatMap] = useState<SeatMap>(() => templateSeatMap({ capacity: 41, seatLayout: "2x2", totalRows: 10 }));
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     const unsub = store.subscribe(() => {
       setBuses(store.getBuses());
@@ -76,36 +74,11 @@ export default function TransportAdminBusesView({
     return unsub;
   }, []);
 
-  const updateLayoutAndCapacity = (
-    newRows: number,
-    newLeft: number,
-    newRight: number,
-    newRearBench: boolean
-  ) => {
-    setRowsCount(newRows);
-    setLeftColsCount(newLeft);
-    setRightColsCount(newRight);
-    setHasRearBench(newRearBench);
-
-    if (newLeft > 0 && newRight > 0 && newRows > 0) {
-      const layoutStr = `${newLeft}x${newRight}`;
-      const cap = calculateBusCapacity(newRows, layoutStr, newRearBench);
-      setFormData(prev => ({
-        ...prev,
-        seatLayout: layoutStr,
-        totalRows: newRows,
-        capacity: cap,
-      }));
-    }
-  };
-
   const handleOpenAddModal = () => {
     setEditingBus(null);
-    setLeftColsCount(2);
-    setRightColsCount(2);
-    setRowsCount(10);
-    setHasRearBench(true);
-    const initialCap = calculateBusCapacity(10, "2x2", true);
+    const map = templateSeatMap({ capacity: 41, seatLayout: "2x2", totalRows: 10 });
+    setSeatMap(map);
+    const initialCap = seatsFromMap(map).length;
     setFormData({
       busNumber: -1,
       registrationNo: "",
@@ -128,18 +101,42 @@ export default function TransportAdminBusesView({
       return;
     }
 
+    // Capacity, layout and rows always follow the seat map.
     const payload = {
       ...formData,
       busNumber: Number(formData.busNumber) || 0,
+      capacity: seatsFromMap(seatMap).length,
+      seatLayout: seatMap.layout,
+      totalRows: seatMap.rows,
     };
-
-    if (editingBus) {
-      await store.updateBus(editingBus.id, payload);
+    setSaving(true);
+    try {
+      let busId: number;
+      if (editingBus) {
+        await store.updateBus(editingBus.id, payload);
+        busId = editingBus.id;
+      } else {
+        busId = (await store.createBus(payload)).id;
+      }
+      // Seat map: one transaction on the server (also frees bookings on seats that were removed).
+      const res = await fetch(`/api/transport-admin/buses/${busId}/seat-map`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ seatMap }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) toast(`Bus saved, but not its seat map: ${d.error || "try again"}`, { tone: "error" });
+      else {
+        setBuses((list) => list.map((b) => (b.id === busId ? { ...b, ...payload, seatMap } : b)));
+        toast(`Bus ${payload.busNumber}: ${d.seats} seats saved.${d.freed ? ` ${d.freed} rider${d.freed === 1 ? "" : "s"} on removed seats will get a new seat.` : ""}`);
+      }
       setEditingBus(null);
       setIsAddModalOpen(false);
-    } else {
-      await store.createBus(payload);
-      setIsAddModalOpen(false);
+    } catch (err) {
+      toast((err as Error).message || "Could not save the bus.", { tone: "error" });
+      return;
+    } finally {
+      setSaving(false);
     }
 
     setFormData({
@@ -158,21 +155,15 @@ export default function TransportAdminBusesView({
 
   const handleEditClick = (bus: Bus) => {
     setEditingBus(bus);
-    const { left, right } = parseSeatLayout(bus.seatLayout);
-    const l = left > 0 ? left : 2;
-    const r = right > 0 ? right : 2;
-    const derivedRows = bus.totalRows || (bus.capacity > 0 && l + r > 0 ? Math.max(1, Math.ceil((bus.capacity - 1) / (l + r))) : 10);
-    setLeftColsCount(l);
-    setRightColsCount(r);
-    setRowsCount(derivedRows);
-    setHasRearBench(true);
+    const map = bus.seatMap ?? templateSeatMap(bus);
+    setSeatMap(map);
     setFormData({
       busNumber: bus.busNumber,
       registrationNo: bus.registrationNo,
       model: bus.model,
       capacity: bus.capacity,
       seatLayout: bus.seatLayout,
-      totalRows: bus.totalRows || derivedRows,
+      totalRows: map.rows,
       status: bus.status,
       gpsDeviceId: bus.gpsDeviceId,
       insuranceExpiry: bus.insuranceExpiry,
@@ -377,11 +368,10 @@ export default function TransportAdminBusesView({
         editingBus={editingBus}
         formData={formData}
         setFormData={setFormData}
-        rowsCount={rowsCount}
-        leftColsCount={leftColsCount}
-        rightColsCount={rightColsCount}
-        hasRearBench={hasRearBench}
-        updateLayoutAndCapacity={updateLayoutAndCapacity}
+        seatMap={seatMap}
+        setSeatMap={setSeatMap}
+        teacherSeats={editingBus?.teacherSeatsCount ?? 0}
+        saving={saving}
         onSubmit={handleCreateOrUpdateBus}
         onCancel={() => {
           setIsAddModalOpen(false);

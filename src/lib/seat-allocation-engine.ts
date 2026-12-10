@@ -19,7 +19,8 @@
  */
 
 import { Bus, Student, CommuterSeatPreferences, SeatRowPreference, SeatPositionPreference } from "./types";
-import { generateSeatLayout, parseSeatLayout, getTeacherStartingSeats } from "./utils";
+import { parseSeatLayout, getTeacherStartingSeats } from "./utils";
+import { busSeatList } from "./seat-map";
 
 export interface ParsedSeat {
   seatCode: string;
@@ -267,7 +268,7 @@ export function allocateSeatWithPreferences(params: AllocateSeatParams): SeatAll
   const customRows = bus.totalRows;
 
   // 1. Generate all seat codes
-  const allSeats = generateSeatLayout(capacity, layout, customRows);
+  const allSeats = busSeatList(bus); // real seat map when saved, else the generated grid
   if (allSeats.length === 0) {
     return {
       allocatedSeat: "1A",
@@ -494,7 +495,7 @@ export function allocateAdjacentPairForPartners(
   const layout = bus.seatLayout || "2x2";
   const customRows = bus.totalRows;
 
-  const allSeats = generateSeatLayout(capacity, layout, customRows);
+  const allSeats = busSeatList(bus); // real seat map when saved, else the generated grid
   let maxRow = 1;
   allSeats.forEach((s) => {
     const p = parseSeat(s);

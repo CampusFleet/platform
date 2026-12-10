@@ -3,6 +3,9 @@
 import React from "react";
 import { Bus, VehicleStatus } from "@/lib/types";
 import { Button, Field, Input, Select, Sheet, cn } from "@/components/ui";
+import { seatMapCells, seatsFromMap, type SeatMap } from "@/lib/seat-map";
+import { parseSeatLayout } from "@/lib/utils";
+import { SeatMapGrid } from "./SeatMapGrid";
 
 export interface BusFormData {
   busNumber: number;
@@ -18,24 +21,23 @@ export interface BusFormData {
 }
 
 const PRESETS = [
-  { label: "2x2 standard", l: 2, r: 2 },
-  { label: "3x2 high capacity", l: 3, r: 2 },
-  { label: "2x3 high capacity", l: 2, r: 3 },
-  { label: "1x2 shuttle", l: 1, r: 2 },
-  { label: "3x3 wide body", l: 3, r: 3 },
+  { label: "2+2 standard", l: 2, r: 2 },
+  { label: "3+2 high capacity", l: 3, r: 2 },
+  { label: "2+3 high capacity", l: 2, r: 3 },
+  { label: "1+2 shuttle", l: 1, r: 2 },
+  { label: "3+3 wide body", l: 3, r: 3 },
 ];
 
-/** Add / edit bus sheet. Pure presentation: all state lives in TransportAdminBusesView. */
+/** Add / edit bus sheet with the bus's real seat map. Pure presentation: all state lives in TransportAdminBusesView. */
 export function TransportAdminBusForm({
   open,
   editingBus,
   formData,
   setFormData,
-  rowsCount,
-  leftColsCount,
-  rightColsCount,
-  hasRearBench,
-  updateLayoutAndCapacity,
+  seatMap,
+  setSeatMap,
+  teacherSeats = 0,
+  saving,
   onSubmit,
   onCancel,
 }: {
@@ -43,15 +45,24 @@ export function TransportAdminBusForm({
   editingBus: Bus | null;
   formData: BusFormData;
   setFormData: (d: BusFormData) => void;
-  rowsCount: number;
-  leftColsCount: number;
-  rightColsCount: number;
-  hasRearBench: boolean;
-  updateLayoutAndCapacity: (rows: number, left: number, right: number, rearBench: boolean) => void;
+  seatMap: SeatMap;
+  setSeatMap: (m: SeatMap) => void;
+  /** Bus's teacher seat count (first N seats are kept for teachers). */
+  teacherSeats?: number;
+  saving?: boolean;
   onSubmit: (e: React.FormEvent) => void;
   onCancel: () => void;
 }) {
   const formId = "transport-admin-bus-form";
+  const { left, right } = parseSeatLayout(seatMap.layout);
+  const seatCount = seatsFromMap(seatMap).length;
+  // Changing the template keeps only removed seats that still exist in it.
+  const change = (patch: Partial<SeatMap>) => {
+    const next = { ...seatMap, ...patch };
+    if (next.rows < 2) next.backBench = false;
+    const valid = new Set(seatMapCells({ ...next, removed: [] }).map((c) => c.code));
+    setSeatMap({ ...next, removed: next.removed.filter((x) => valid.has(x)) });
+  };
   return (
     <Sheet
       open={open}
@@ -63,7 +74,7 @@ export function TransportAdminBusForm({
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" form={formId}>
+          <Button type="submit" form={formId} loading={saving} disabled={seatCount === 0}>
             {editingBus ? "Save changes" : "Add bus"}
           </Button>
         </div>
@@ -108,26 +119,22 @@ export function TransportAdminBusForm({
         </div>
 
         <fieldset className="p-3 rounded-xl bg-subtle border border-border space-y-3 min-w-0">
-          <legend className="sr-only">Seat layout</legend>
+          <legend className="sr-only">Seat map</legend>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-foreground">Seat layout</p>
+            <p className="text-sm font-semibold text-foreground">Seat map</p>
             <span className="text-xs font-medium text-muted-foreground tabular-nums">
-              {leftColsCount}x{rightColsCount} · {rowsCount} rows
+              {left}+{right} · {seatMap.rows} rows · {seatCount} seats
             </span>
           </div>
-
           <div className="grid grid-cols-3 gap-2">
             <Field label="Rows">
               <Input
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={35}
-                value={rowsCount}
-                onChange={(e) => {
-                  const val = Math.max(1, parseInt(e.target.value) || 1);
-                  updateLayoutAndCapacity(val, leftColsCount, rightColsCount, hasRearBench);
-                }}
+                max={20}
+                value={seatMap.rows}
+                onChange={(e) => change({ rows: Math.min(20, Math.max(1, parseInt(e.target.value) || 1)) })}
                 className="text-center"
               />
             </Field>
@@ -137,11 +144,8 @@ export function TransportAdminBusForm({
                 inputMode="numeric"
                 min={1}
                 max={4}
-                value={leftColsCount}
-                onChange={(e) => {
-                  const val = Math.max(1, parseInt(e.target.value) || 1);
-                  updateLayoutAndCapacity(rowsCount, val, rightColsCount, hasRearBench);
-                }}
+                value={left}
+                onChange={(e) => change({ layout: `${Math.min(4, Math.max(1, parseInt(e.target.value) || 1))}x${right}` })}
                 className="text-center"
               />
             </Field>
@@ -151,27 +155,23 @@ export function TransportAdminBusForm({
                 inputMode="numeric"
                 min={1}
                 max={4}
-                value={rightColsCount}
-                onChange={(e) => {
-                  const val = Math.max(1, parseInt(e.target.value) || 1);
-                  updateLayoutAndCapacity(rowsCount, leftColsCount, val, hasRearBench);
-                }}
+                value={right}
+                onChange={(e) => change({ layout: `${left}x${Math.min(4, Math.max(1, parseInt(e.target.value) || 1))}` })}
                 className="text-center"
               />
             </Field>
           </div>
-
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-foreground">Presets</p>
             <div className="flex flex-wrap gap-2">
               {PRESETS.map((preset) => {
-                const selected = leftColsCount === preset.l && rightColsCount === preset.r;
+                const selected = left === preset.l && right === preset.r;
                 return (
                   <button
                     key={preset.label}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => updateLayoutAndCapacity(rowsCount, preset.l, preset.r, hasRearBench)}
+                    onClick={() => change({ layout: `${preset.l}x${preset.r}` })}
                     className={cn(
                       "h-11 sm:h-9 px-3 rounded-xl text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected ? "bg-primary text-primary-foreground" : "bg-card border border-border text-foreground hover:bg-subtle"
@@ -183,30 +183,22 @@ export function TransportAdminBusForm({
               })}
             </div>
           </div>
-
           <label className="flex items-start gap-3 min-h-11 py-2 text-sm text-foreground cursor-pointer select-none">
             <input
               type="checkbox"
-              checked={hasRearBench}
-              onChange={(e) => updateLayoutAndCapacity(rowsCount, leftColsCount, rightColsCount, e.target.checked)}
+              checked={seatMap.backBench}
+              disabled={seatMap.rows < 2}
+              onChange={(e) => change({ backBench: e.target.checked })}
               className="mt-0.5 w-5 h-5 rounded accent-primary"
             />
-            <span>Continuous rear bench (adds 1 middle seat across the aisle in the back row)</span>
+            <span>Back bench (one seat “M” across the aisle in the last row)</span>
           </label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
-            <Field label="Total seats" hint={`${rowsCount} rows × ${leftColsCount + rightColsCount} seats${hasRearBench && rowsCount > 1 ? " + 1 rear seat" : ""}. You can override it.`}>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={120}
-                value={formData.capacity}
-                onChange={(e) => setFormData({ ...formData, capacity: parseInt(e.target.value) || 0 })}
-                className="tabular-nums"
-              />
-            </Field>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Tap a seat to remove it where the bus has none (door, driver, wheel arch). Tap again to bring it back.
+            {teacherSeats > 0 && ` The first ${teacherSeats} seats (cap icon) are kept for teachers.`}
+          </p>
+          <SeatMapGrid map={seatMap} onChange={setSeatMap} teacherSeats={teacherSeats} label={`${editingBus ? `Bus ${editingBus.busNumber}` : "New bus"} seats, front row first`} />
+          <p className="text-sm font-semibold text-foreground tabular-nums">Total seats: {seatCount}</p>
         </fieldset>
 
         <Field label="Model / make">

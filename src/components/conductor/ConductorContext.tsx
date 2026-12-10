@@ -141,6 +141,7 @@ export function toBus(t: DutyTrip): Bus {
     insuranceExpiry: "",
     maintenanceDueDate: "",
     teacherSeatsCount: t.bus.teacherSeatsCount,
+    seatMap: t.bus.seatMap,
   };
 }
 export function toStops(t: DutyTrip): Stop[] {

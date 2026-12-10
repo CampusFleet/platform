@@ -158,6 +158,8 @@ export interface Bus {
   maintenanceDueDate: string;
   currentRouteId?: string;
   teacherSeatsCount?: number;
+  /** Real seats (buses.seat_map, src/lib/seat-map.ts); null = generated grid. */
+  seatMap?: import("./seat-map").SeatMap | null;
 }
 
 export interface Shift {

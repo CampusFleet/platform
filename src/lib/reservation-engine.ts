@@ -1,5 +1,6 @@
 import { Booking, BookingStatus, Bus, Trip, Student, BookingStatusHistory } from "./types";
-import { generateSeatLayout, getTeacherStartingSeats } from "./utils";
+import { busSeatList } from "./seat-map";
+import { getTeacherStartingSeats } from "./utils";
 import { isTripCutoffPassed } from "./time-manager";
 import { isStudentSubscriptionActive } from "./subscription-utils";
 import { createBookingId, createAuditLogId } from "./id";
@@ -29,7 +30,7 @@ export function getAvailableSeats(bus: Bus, activeBookings: Booking[]): {
   availableSeats: string[];
   occupiedSeats: string[];
 } {
-  const allSeatNumbers = generateSeatLayout(bus.capacity, bus.seatLayout);
+  const allSeatNumbers = busSeatList(bus);
   const confirmedBookings = activeBookings.filter(b => b.status === "CONFIRMED" || b.status === "BOARDED");
   const occupiedSeats = confirmedBookings.map(b => b.seatNumber).filter(Boolean) as string[];
   const availableSeats = allSeatNumbers.filter(s => !occupiedSeats.includes(s));
@@ -119,7 +120,7 @@ export function createBooking(
   const bookingCode = `BS-${trip.tripCode}-${Math.floor(1000 + Math.random() * 9000)}`;
 
   if (confirmedCount < totalCapacity && availableSeats.length > 0) {
-    const allSeatNumbers = generateSeatLayout(bus.capacity, bus.seatLayout);
+    const allSeatNumbers = busSeatList(bus);
     const nTeachers = typeof (bus as any)?.teacherSeatsCount === "number"
       ? (bus as any).teacherSeatsCount
       : typeof (bus as any)?.teacher_seats_count === "number"

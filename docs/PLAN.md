@@ -149,6 +149,8 @@ Steps:
 - [x] One player: Lagaam player removed; CampusFleet player repaired for the recorder's H.265 stream (tested on Bus 4: plays, survives a 20 s network cut, picture capture).
 - [x] Recorded video playback in CampusFleet (mpegts.js, FLV H.265 + sound, jump by new PLAYBEG link, retry when the recorder holds a request).
 - [x] Live camera: one step (tap = play), 30 s warm-up of all cameras on open.
+- [x] Seat map per bus (real seats; Bus 4 = 31) in the Add/Edit bus form; seating, conductor map and boarding use it (migration 20261212 to apply).
+- [ ] Camera seat check (CH1 seat boxes on an empty frame → occupied seats without attendance → conductor/manager warning).
 - [x] Bus Data Sources (transport admin): per-bus device map + live position source (migration 20261211 to apply).
 - [x] Head count and bus face scan take their picture from the live stream (`frame.ts` + face-service video parts); capturePicture removed. Player: no media controls (LIVE label + full screen), small buffers, stops downloading while hidden.
 - [x] Admin cameras sheet: "Watch live" preview per camera (2 min, one at a time) next to Test camera; offline state + Check now.

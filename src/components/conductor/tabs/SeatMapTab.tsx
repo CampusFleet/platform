@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { busSeatList } from "@/lib/seat-map";
 import { LayoutGrid, GraduationCap, CheckCircle2, User, Users, DoorOpen, CircleUser } from "lucide-react";
 import { Button, Card, EmptyState, PageHeader, cn } from "@/components/ui";
 import { Booking, Student, Bus, Route, Shift } from "@/lib/types";
@@ -53,12 +54,15 @@ export function SeatMapTab({
       ? (bus as any).teacherSeatsCount
       : 2;
 
+  const seatMap = (bus as any)?.seatMap ?? null;
   const allGeneratedSeats = useMemo(() => {
+    // The bus's real seat map (missing seats left out) when saved; else the old generated grid.
+    if (seatMap) return busSeatList({ seatMap });
     if (!capacity || capacity <= 0 || !layout || layout === "NONE" || leftCount <= 0 || rightCount <= 0) {
       return generateSeatLayout(capacity || 40, "TWO_BY_TWO", customRows);
     }
     return generateSeatLayout(capacity, layout, customRows);
-  }, [capacity, layout, customRows, leftCount, rightCount]);
+  }, [seatMap, capacity, layout, customRows, leftCount, rightCount]);
 
   const teacherReservedSet = useMemo(() => {
     return new Set(getTeacherStartingSeats(allGeneratedSeats, effectiveTeacherCount));

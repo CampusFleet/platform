@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/jwt";
+import { parseSeatMap } from "@/lib/seat-map";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getOrFetchWithCache, cacheDel } from "@/lib/redis";
@@ -110,6 +111,8 @@ export function mapBusRow(b: any): Bus {
     insuranceExpiry: b.insurance_expiry || "",
     maintenanceDueDate: b.maintenance_due_date || "",
     currentRouteId: b.current_route_id,
+    teacherSeatsCount: b.teacher_seats_count ?? undefined,
+    seatMap: parseSeatMap(b.seat_map),
   };
 }
 
@@ -205,7 +208,7 @@ export function mapStaffRow(st: any): Staff {
   };
 }
 
-const STAFF_RAW_KEY = "staff:transport_admin_raw_tables_v4";
+export const STAFF_RAW_KEY = "staff:transport_admin_raw_tables_v4";
 /**
  * Trips kept in the cached admin data set: undated ones plus the last TRIP_HISTORY_DAYS days and all future ones.
  * Loading every trip ever made the Redis value too large (Upstash request timeouts on cacheSet).

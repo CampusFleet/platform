@@ -1,5 +1,5 @@
 import { db } from "@/lib/supabaseClient";
-import { generateSeatLayout } from "@/lib/utils";
+import { busSeatList, parseSeatMap } from "@/lib/seat-map";
 import { allocateSeatWithPreferences } from "@/lib/seat-allocation-engine";
 import type { Bus } from "@/lib/types";
 
@@ -8,7 +8,7 @@ import type { Bus } from "@/lib/types";
  *
  * Every reservation on the chart gets a seat (bus_reservations.chosen_seat) chosen with the
  * student's saved preferences (row, window/aisle, seat partner). The first buses.teacher_seats_count
- * seats (front) are for teachers: teachers on the trip (teacher_reservations) are seated there first,
+ * seats of the bus's real seat map (front first; src/lib/seat-map.ts) are for teachers: teachers on the trip (teacher_reservations) are seated there first,
  * and students are put there only when every other seat is taken.
  * The seat is final: students do not pick or change it; the conductor can move a student on the
  * seat map. Students see the number only after check-in.
@@ -40,7 +40,8 @@ export async function assignTripSeats(tripId: string, busId: number | null): Pro
   const unseatedTeachers = teachers.filter((t) => !t.chosen_seat);
   if (unseated.length === 0 && unseatedTeachers.length === 0) return 0;
 
-  const { data: bus } = await db.from("buses").select("id, capacity, seat_layout, total_rows, teacher_seats_count").eq("id", busId).maybeSingle();
+  // "*" so buses.seat_map is read when migration 20261212 is applied (and nothing breaks before).
+  const { data: bus } = await db.from("buses").select("*").eq("id", busId).maybeSingle();
   if (!bus) return 0;
   const busModel = {
     id: bus.id,
@@ -48,8 +49,9 @@ export async function assignTripSeats(tripId: string, busId: number | null): Pro
     seatLayout: bus.seat_layout || "NONE",
     totalRows: bus.total_rows ?? undefined,
     teacherSeatsCount: bus.teacher_seats_count ?? 0,
+    seatMap: parseSeatMap((bus as { seat_map?: unknown }).seat_map),
   } as unknown as Bus;
-  const seats = generateSeatLayout(busModel.capacity, busModel.seatLayout, busModel.totalRows);
+  const seats = busSeatList(busModel);
   if (seats.length === 0) return 0; // no seat layout configured: the conductor seats people by hand
 
   const ids = unseated.map((r) => r.student_id as string);

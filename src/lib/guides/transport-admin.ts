@@ -86,9 +86,10 @@ export const transportAdminGuide: Guide = {
       steps: [
         "Open Bus Fleet and tap “Add bus”.",
         "Fill in “Bus number”, “Registration number” and “GPS device IMEI / ID”.",
-        "Under “Seat layout”, set “Rows”, or tap a preset such as “2x2 standard”.",
-        "Tick the rear bench box if the back row has a middle seat.",
-        "Check “Total seats”, then tap “Add bus”.",
+        "Under “Seat map”, set “Rows”, or tap a preset such as “2+2 standard”.",
+        "Tick “Back bench” if the back row has a middle seat.",
+        "Tap each seat the bus does not have (door, driver) to remove it.",
+        "Check “Total seats”, then tap “Add bus”. Riders on removed seats get a new seat automatically.",
       ],
       tryHref: "/transport-admin/buses",
       tryLabel: "Open Bus Fleet",
@@ -226,7 +227,7 @@ export const transportAdminGuide: Guide = {
     },
     {
       q: "The seat count is wrong after picking a preset.",
-      a: "Type the right number in “Total seats”. You can override the count the layout gives.",
+      a: "Edit the bus and tap the seats it does not have (door, driver) in the seat map. “Total seats” follows the map.",
     },
     {
       q: "The “Create corridor” button stays grey.",

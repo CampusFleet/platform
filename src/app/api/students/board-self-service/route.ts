@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { busSeatList } from "@/lib/seat-map";
 import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-policy";
 import { getSession } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     if (!isNaN(numericBusId)) {
       const { data: foundBuses } = await supabaseAdmin
         .from("buses")
-        .select("id, bus_number, capacity, seat_layout, teacher_seats_count, current_route_id")
+        .select("*")
         .or(`id.eq.${numericBusId},bus_number.eq.${numericBusId}`)
         .limit(1);
       dbBus = foundBuses?.[0];
@@ -236,7 +237,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (chosenSeat && dbBus) {
-      const busSeats = generateSeatLayout(dbBus.capacity, dbBus.seat_layout || "NONE");
+      const busSeats = busSeatList({ capacity: dbBus.capacity, seatLayout: dbBus.seat_layout, totalRows: dbBus.total_rows, seatMap: dbBus.seat_map });
       const nTeachers = typeof dbBus.teacher_seats_count === "number" ? dbBus.teacher_seats_count : 0;
       if (nTeachers > 0) {
         const teacherReservedSeats = getTeacherStartingSeats(busSeats, nTeachers);

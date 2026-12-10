@@ -1,4 +1,5 @@
 import { db as supabaseAdmin } from "@/lib/supabaseClient";
+import { parseSeatMap, type SeatMap } from "@/lib/seat-map";
 import { assignTripSeats } from "@/lib/students/seating";
 import type { SessionPayload } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
@@ -29,7 +30,7 @@ export interface DutyTrip {
   completedAt: string | null;
   currentStopIndex: number;
   manifestLocked: boolean;
-  bus: { id: number; busNumber: number; registrationNo: string; capacity: number; seatLayout: string; totalRows: number | null; teacherSeatsCount: number };
+  bus: { id: number; busNumber: number; registrationNo: string; capacity: number; seatLayout: string; totalRows: number | null; teacherSeatsCount: number; seatMap: SeatMap | null };
   route: { id: string; name: string; direction: string; stops: DutyStop[] } | null;
   shift: { id: string; name: string; direction: string; startTime: string; endTime: string; cutoffMinutes: number } | null;
   driverName: string | null;
@@ -95,7 +96,7 @@ export interface DutyHalt {
 
 const TRIP_SELECT =
   "id, status, started_at, completed_at, current_stop_index, manifest_locked, route_id, driver_id, conductor_id, " +
-  "bus:buses(id, bus_number, registration_no, capacity, seat_layout, total_rows, teacher_seats_count), " +
+  "bus:buses(*), " /* all columns: seat_map is read when migration 20261212 is applied */ +
   "shift:shifts(id, name, direction, start_time, end_time, booking_cutoff_minutes)";
 
 export async function getStaffIdForUser(userId: string): Promise<string | null> {
@@ -164,6 +165,7 @@ async function loadTodayTrips(filter: { column: "driver_id" | "conductor_id"; st
         seatLayout: t.bus.seat_layout || "2x2",
         totalRows: t.bus.total_rows ?? null,
         teacherSeatsCount: Number(t.bus.teacher_seats_count ?? 0),
+        seatMap: parseSeatMap(t.bus.seat_map),
       },
       route: routes.get(t.route_id) || null,
       shift: t.shift

@@ -184,6 +184,7 @@ How it works: the recorder keeps video on its own SD card / disk until it fills 
 - ⬜ Chat → Postgres; push notifications.
 - ⬜ Owner rotates the Supabase DB password.
 - ✅ Bus routes board: drag and drop (or tap) buses into route slots sized by demand, side panel of unassigned buses, draft + publish in one transaction (migration 20261214, apply in SQL Editor), riders of changed routes told (`BUS_ASSIGNMENT`).
+- ✅ Bus replacement on the board: drop a bus (same or more seats) onto a bus; permanent, and the bus takes the replaced bus's runs that have not left yet; booked riders and crew of those runs told, My commute updated.
 - ✅ Corridor map Students switch: "This route" / "All routes" (walk distance to any stop of the campus's active routes).
 - ⬜ Corridor map Students layer still invents a home location, department and semester for students without a home pin; decide whether to hide them instead.
 

@@ -3,7 +3,9 @@
  *
  * The manager moves buses on a draft (drag and drop or tap to pick, then tap a slot) and publishes all
  * moves at once. A draft is a map busId → routeId (null = not on a route). Publishing sends only the
- * buses whose route changed; riders of every route whose set of buses changed are told once.
+ * buses whose route changed. It is permanent and starts with the next run: a bus that takes another bus's
+ * place (`replacementsOf`) also takes that bus's runs that have not started. Riders booked on those runs
+ * are told about their run; the other riders of every changed route are told once about the route.
  */
 export type Assignments = Record<number, string | null>;
 
@@ -79,11 +81,44 @@ export function affectedRoutes(changes: BusChange[]): string[] {
 }
 
 /** Rider message for one route after a change. Bus numbers only (never trip ids or codes). */
-export function riderMessage(routeName: string, busNumbers: number[]): { title: string; message: string } {
+export function riderMessage(routeName: string, busNumbers: number[], fromNextRun = false): { title: string; message: string } {
+  const start = fromNextRun ? "From the next run" : "From tomorrow";
   const sorted = Array.from(new Set(busNumbers)).sort((a, b) => a - b);
   const list = sorted.map((n) => `Bus ${n}`);
   const buses = list.length <= 1 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
   return sorted.length
-    ? { title: `Bus change on ${routeName}`, message: `From tomorrow, ${routeName} runs on ${buses}. Check your bus number before boarding.` }
-    : { title: `Bus change on ${routeName}`, message: `From tomorrow, no bus is assigned to ${routeName} yet. The transport office will tell you when one is.` };
+    ? { title: `Bus change on ${routeName}`, message: `${start}, ${routeName} runs on ${buses}. Check your bus number before boarding.` }
+    : { title: `Bus change on ${routeName}`, message: `${start}, no bus is assigned to ${routeName} yet. The transport office will tell you when one is.` };
+}
+
+export interface Replacement {
+  /** Bus leaving the route. */
+  out: number;
+  /** Bus taking its place (from the next run on, and in the standing plan). */
+  in: number;
+  route: string;
+}
+
+/**
+ * Which bus takes which bus's place, per route: buses that left a route are paired, in bus id order,
+ * with buses that joined it. A drop onto a bus (one out, one in) is the common case; a two-way swap
+ * gives one pair on each route. Extra joiners are additions and extra leavers are removals (no pair).
+ */
+export function replacementsOf(changes: BusChange[]): Replacement[] {
+  const out: Replacement[] = [];
+  for (const route of affectedRoutes(changes)) {
+    const left = changes.filter((c) => c.from === route).map((c) => c.busId).sort((a, b) => a - b);
+    const joined = changes.filter((c) => c.to === route).map((c) => c.busId).sort((a, b) => a - b);
+    for (let i = 0; i < Math.min(left.length, joined.length); i++) out.push({ out: left[i], in: joined[i], route });
+  }
+  return out;
+}
+
+/** Rider / crew message for one run that moved to another bus. Shift and route names, bus numbers only. */
+export function runBusChangeMessage(p: { routeName: string; shiftName: string; when: string; from: number | null; to: number }): { title: string; message: string } {
+  const was = p.from != null ? ` (was Bus ${p.from})` : "";
+  return {
+    title: `Bus changed: ${p.shiftName}`,
+    message: `${p.routeName}, ${p.shiftName} ${p.when} now runs on Bus ${p.to}${was}. Your stop and time stay the same.`,
+  };
 }

@@ -6,7 +6,9 @@ import {
   busesNeeded,
   diffAssignments,
   moveBus,
+  replacementsOf,
   riderMessage,
+  runBusChangeMessage,
 } from "@/lib/manager/fleet-board";
 
 const buses = [
@@ -63,5 +65,23 @@ describe("fleet board", () => {
     expect(riderMessage("Ganna Center", [3, 1, 2]).message).toContain("Bus 1, Bus 2 and Bus 3");
     expect(riderMessage("Ganna Center", []).message).toContain("no bus is assigned");
     expect(JSON.stringify(riderMessage("R", [1]))).not.toMatch(/trip/i);
+  });
+
+  it("pairs a bus dropped on another bus as its replacement, both ways for a swap", () => {
+    const saved = assignmentsOf(buses);
+    expect(replacementsOf(diffAssignments(saved, moveBus(saved, 3, "A", 1)))).toEqual([{ out: 1, in: 3, route: "A" }]);
+    expect(replacementsOf(diffAssignments(saved, moveBus(saved, 1, "B", 2)))).toEqual([
+      { out: 1, in: 2, route: "A" },
+      { out: 2, in: 1, route: "B" },
+    ]);
+    // Only added or only removed: no replacement, so today's runs stay.
+    expect(replacementsOf(diffAssignments(saved, moveBus(saved, 3, "A")))).toEqual([]);
+    expect(replacementsOf(diffAssignments(saved, moveBus(saved, 1, null)))).toEqual([]);
+  });
+
+  it("writes run change messages with shift, route and bus numbers only", () => {
+    const m = runBusChangeMessage({ routeName: "Ganna Center", shiftName: "Morning Pick-Up", when: "today at 7:45 AM", from: 37, to: 43 });
+    expect(m.message).toBe("Ganna Center, Morning Pick-Up today at 7:45 AM now runs on Bus 43 (was Bus 37). Your stop and time stay the same.");
+    expect(riderMessage("R", [4], true).message).toMatch(/^From the next run, R runs on Bus 4/);
   });
 });

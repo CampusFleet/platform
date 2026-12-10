@@ -27,6 +27,7 @@ export const NOTIFICATION_TYPE_AUDIENCE: Readonly<Record<string, NotificationAud
   HEADCOUNT_ALERT: "staff",
   GATE_ALERT: "staff",
   SOS: "staff",
+  BUS_CHANGE_CREW: "staff",
 };
 // Not mapped on purpose (show everywhere): LEAVE_EARLY (students get the decision, teachers or managers the
 // request), ALERT (payment rejected, but the type is generic), and any type added later.

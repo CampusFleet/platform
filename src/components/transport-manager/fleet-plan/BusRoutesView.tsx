@@ -22,6 +22,7 @@ import {
   diffAssignments,
   isInService,
   moveBus,
+  replacementsOf,
   type Assignments,
 } from "@/lib/manager/fleet-board";
 import { BusChip, PoolDrop, RouteHead, Slot, routeHealth, slotId, type SlotData } from "./BusRouteBoardParts";
@@ -32,7 +33,8 @@ import { Notice, PageHead, Stat, useFleetPlan } from "./shared";
  * spare slot; the side panel lists buses not on a route. Drag a bus onto a slot (onto a bus to swap), or
  * tap a bus and then tap a slot (WCAG 2.2 SC 2.5.7 single-pointer alternative; works on phones).
  * Moves stay a draft until "Publish": one transaction (rpc set_bus_routes), then riders of the changed
- * routes are told. Applies from the next daily plan; today's runs stay as they are.
+ * routes are told. Permanent, from the next run: a bus that takes another bus's place (drop onto it) also takes
+ * its runs that have not left yet, and must have the same or more seats.
  */
 export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
   const { plan, saving, notice, setNotice, save } = useFleetPlan(initial);
@@ -59,6 +61,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
   const avgCap = useMemo(() => averageCapacity(plan.buses), [plan.buses]);
   const changes = useMemo(() => diffAssignments(saved, draft), [saved, draft]);
   const changedRoutes = useMemo(() => new Set(affectedRoutes(changes)), [changes]);
+  const replacements = useMemo(() => replacementsOf(changes), [changes]);
   const ridersTold = plan.routes.filter((r) => changedRoutes.has(r.id)).reduce((n, r) => n + r.riders, 0);
 
   const busesOn = (routeId: string) =>
@@ -88,6 +91,11 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
     const swapBus = swapWith != null ? busById.get(swapWith) : null;
     if (swapBus && (draft[busId] ?? null) && !isInService(swapBus)) {
       toast(`Bus ${swapBus.number} is not in service, so it cannot take Bus ${bus.number}'s route.`, { tone: "error" });
+      return;
+    }
+    // Replacing a bus: the new bus must seat at least as many (it takes that bus's booked runs).
+    if (swapBus && to && bus.capacity != null && swapBus.capacity != null && bus.capacity < swapBus.capacity) {
+      toast(`Bus ${bus.number} has ${bus.capacity} seats and Bus ${swapBus.number} has ${swapBus.capacity}. Use a bus with the same or more seats.`, { tone: "error" });
       return;
     }
     const next = moveBus(draft, busId, to, swapWith);
@@ -147,8 +155,8 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
       { action: "ROUTES", changes: changes.map((c) => ({ busId: c.busId, from: c.from, to: c.to })), notifyRiders: notify },
       (r) =>
         `Saved ${r.changed ?? changes.length} change${(r.changed ?? changes.length) === 1 ? "" : "s"}. ` +
-        (notify ? `${r.ridersTold ?? 0} rider${r.ridersTold === 1 ? "" : "s"} told. ` : "Riders were not told. ") +
-        "Applies from tomorrow's plan."
+        (r.runsMoved ? `${r.runsMoved} upcoming run${r.runsMoved === 1 ? "" : "s"} moved to the new bus. ` : "") +
+        (notify ? `${r.ridersTold ?? 0} people told.` : "Nobody was told.")
     );
     if (ok) setReviewOpen(false);
   };
@@ -202,7 +210,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
       }}
     >
       <div className="max-w-7xl mx-auto py-2 space-y-4 pb-44 lg:pb-28">
-        <PageHead title="Bus routes" subtitle="Drag a bus onto a route, or tap a bus and then a slot. Publish to save and tell riders.">
+        <PageHead title="Bus routes" subtitle="Drag a bus onto an empty slot, or onto a bus to replace it (same or more seats). Or tap a bus, then a slot. Publish to save and tell riders.">
           <Stat label="Buses in service" value={plan.buses.filter(isInService).length} />
           <Stat label="On a route" value={plan.buses.filter((b) => draft[b.id] && routeIds.has(draft[b.id] as string)).length} />
           <Stat label="Not on a route" value={poolReady.length} />
@@ -351,6 +359,35 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
         }
       >
         <div className="space-y-4">
+          {replacements.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">Replacements, from the next run</h3>
+              <ul className="space-y-2">
+                {replacements.map((r) => {
+                  const inBus = busById.get(r.in);
+                  const outBus = busById.get(r.out);
+                  const fewer = inBus?.capacity != null && outBus?.capacity != null && inBus.capacity < outBus.capacity;
+                  return (
+                    <li key={`${r.route}-${r.in}`} className="p-3 rounded-xl bg-subtle text-sm min-w-0 space-y-1">
+                      <span className="block font-semibold text-foreground">
+                        {busLabel(r.in)} replaces {busLabel(r.out)}
+                      </span>
+                      <span className="block text-muted-foreground truncate">{routeName(r.route)}</span>
+                      <span className="block text-muted-foreground">
+                        {busLabel(r.in)} takes {busLabel(r.out)}&apos;s runs that have not left yet, today included. Riders keep their booking; seats are given again on the new bus.
+                      </span>
+                      {fewer && (
+                        <span className="block text-warning font-medium">
+                          Fewer seats ({inBus?.capacity} vs {outBus?.capacity}). Saving is refused if more riders are booked.
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          <h3 className="text-sm font-semibold text-foreground">All changes</h3>
           <ul className="space-y-2">
             {changes.map((c) => (
               <li key={c.busId} className="p-3 rounded-xl bg-subtle text-sm min-w-0">
@@ -365,10 +402,10 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
             checked={notify}
             onChange={(e) => setNotify(e.target.checked)}
             label={`Tell riders of the ${changedRoutes.size} changed route${changedRoutes.size === 1 ? "" : "s"} (about ${ridersTold})`}
-            description="Students and teachers get an in-app and push message with their route's bus numbers from tomorrow."
+            description="Riders booked on a moved run, and its driver and conductor, are told about that run. Other students and teachers of the route get the new bus numbers. My commute shows the new bus."
           />
           <p className="text-sm text-muted-foreground">
-            Applies from tomorrow&apos;s plan (00:05 IST). Today&apos;s runs stay as they are; change those on the dispatch board.
+            Permanent. A run already under way keeps its bus. A bus only moved to or from the side panel keeps today&apos;s runs; the change starts tomorrow (00:05 IST).
           </p>
         </div>
       </Sheet>

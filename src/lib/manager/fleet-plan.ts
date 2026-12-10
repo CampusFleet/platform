@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { affectedRoutes } from "./fleet-board";
-import { notifyRouteBusChange } from "./route-change-notify";
+import { affectedRoutes, replacementsOf } from "./fleet-board";
+import { notifyRouteBusChange, notifyRunBusChange, type MovedRun } from "./route-change-notify";
 
 /**
  * Standing fleet plan (server-only), edited on two manager pages:
@@ -141,13 +141,16 @@ export const fleetPlanAction = z.discriminatedUnion("action", [
 export type FleetPlanAction = z.infer<typeof fleetPlanAction>;
 
 export type FleetPlanResult =
-  | { ok: true; runsUpdated?: number; otherRunsChanged?: number; movedFrom?: { bus: number; staff: string }[]; changed?: number; ridersTold?: number }
+  | { ok: true; runsUpdated?: number; otherRunsChanged?: number; movedFrom?: { bus: number; staff: string }[]; changed?: number; ridersTold?: number; runsMoved?: number }
   | { ok: false; error: string; status: number };
 
 export async function runFleetPlanAction(a: FleetPlanAction, actor: { userId: string; role: string }): Promise<FleetPlanResult> {
   if (a.action === "ROUTES") {
+    // A bus that takes another bus's place also takes its next runs (permanent, from the next run on).
+    const replacements = replacementsOf(a.changes);
     const { data, error } = await db.rpc("set_bus_routes", {
       p_changes: a.changes.map((c) => ({ bus_id: c.busId, from: c.from ?? "", to: c.to ?? "" })),
+      p_replacements: replacements,
       p_actor: actor.userId,
       p_actor_role: actor.role,
     });
@@ -157,8 +160,14 @@ export async function runFleetPlanAction(a: FleetPlanAction, actor: { userId: st
       return { ok: false, error: "Could not save the changes.", status: 500 };
     }
     if (!data?.ok) return { ok: false, error: data?.error || "Could not save the changes.", status: 409 };
-    const told = a.notifyRiders ? (await notifyRouteBusChange(affectedRoutes(a.changes.map((c) => ({ busId: c.busId, from: c.from, to: c.to }))))).told : 0;
-    return { ok: true, changed: data.changed, ridersTold: told };
+    const moved = (Array.isArray(data.moved) ? data.moved : []) as MovedRun[];
+    let told = 0;
+    if (a.notifyRiders) {
+      const runs = await notifyRunBusChange(moved);
+      const routes = await notifyRouteBusChange(affectedRoutes(a.changes), runs.userIds, replacements.map((r) => r.route));
+      told = runs.told + routes.told;
+    }
+    return { ok: true, changed: data.changed, ridersTold: told, runsMoved: moved.length };
   }
   const oldRoute =
     a.action === "ROUTE" ? ((await supabaseAdmin.from("buses").select("current_route_id").eq("id", a.busId).maybeSingle()).data?.current_route_id ?? null) : null;

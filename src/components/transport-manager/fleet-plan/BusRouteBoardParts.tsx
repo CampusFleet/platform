@@ -131,20 +131,34 @@ export type RouteHealth = { tone: "red" | "amber" | "green" | "neutral"; text: s
 export function routeHealth(riders: number, needed: number | null, placed: number): RouteHealth {
   if (riders === 0) return placed ? { tone: "neutral", text: "No riders yet" } : { tone: "neutral", text: "No riders" };
   if (needed == null) return { tone: "neutral", text: "Seats not set" };
-  if (placed < needed) return { tone: "red", text: `Short ${needed - placed} bus${needed - placed === 1 ? "" : "es"}` };
-  if (placed > needed) return { tone: "amber", text: `${placed - needed} more than needed` };
+  // Wording says which way: "needs 1 more bus" vs "1 extra bus" (not "1 more than needed", read as "1 more needed").
+  if (placed < needed) return { tone: "red", text: `Needs ${needed - placed} more bus${needed - placed === 1 ? "" : "es"}` };
+  if (placed > needed) return { tone: "amber", text: `${placed - needed} extra bus${placed - needed === 1 ? "" : "es"}` };
   return { tone: "green", text: "Covered" };
 }
 
 /** Route card header: name, riders vs seats, health. */
-export function RouteHead({ route, seats, health, changed }: { route: PlanRoute; seats: number; health: RouteHealth; changed: boolean }) {
+export function RouteHead({
+  route,
+  seats,
+  health,
+  changed,
+  needed,
+}: {
+  route: PlanRoute;
+  seats: number;
+  health: RouteHealth;
+  changed: boolean;
+  /** Buses this route needs (null = bus seats not set). */
+  needed: number | null;
+}) {
   return (
     <div className="flex items-start justify-between gap-2 min-w-0">
       <div className="min-w-0">
         <h2 className="text-base font-semibold text-foreground truncate">{route.name}</h2>
         <p className="text-xs text-muted-foreground flex items-center gap-1 tabular-nums">
           <Users aria-hidden className="w-3.5 h-3.5" />
-          {route.riders} riders · {seats} seats · {route.stops} stops
+          {route.riders} riders · {seats} seats · {needed == null ? "need not known" : `needs ${needed} bus${needed === 1 ? "" : "es"}`}
         </p>
       </div>
       <div className="flex flex-wrap justify-end gap-1 shrink-0">

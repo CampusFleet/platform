@@ -238,7 +238,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
                   return (
                     <li key={r.id} className="min-w-0">
                       <Card className="h-full space-y-3">
-                        <RouteHead route={r} seats={seats} health={routeHealth(r.riders, need, on.length)} changed={changedRoutes.has(r.id)} />
+                        <RouteHead route={r} seats={seats} health={routeHealth(r.riders, need, on.length)} changed={changedRoutes.has(r.id)} needed={need} />
                         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label={`Buses on ${r.name}`}>
                           {on.map((b, i) => (
                             <Slot key={b.id} id={slotId(r.id, i)} data={{ routeId: r.id, occupantId: b.id }}>

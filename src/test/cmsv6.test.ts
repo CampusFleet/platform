@@ -6,7 +6,7 @@ vi.mock("@/lib/redis", () => ({
   cacheSet: vi.fn(async (k: string, v: any) => void cache.set(k, v)),
   cacheDel: vi.fn(async (k: string) => void cache.delete(k)),
 }));
-import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, isRecorderOnline, listRecordings, liveHlsUrl, livePlayerUrl, parseChannels } from "@/lib/mdvr/cmsv6";
+import { bitsToFlags, busNumberFromPlate, getDeviceInfo, getStatuses, isRecorderOnline, listRecordings, liveHlsUrl, livePlayerUrl, parseChannels, probeHls, captureSnapshot } from "@/lib/mdvr/cmsv6";
 import { buildRecorderChannels, newlyLostChannels } from "@/lib/mdvr/channels";
 
 process.env.CMSV6_BASE_URL = "https://fleet.lagaam.in";
@@ -80,6 +80,19 @@ describe("CMSV6 client", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ result: 0, devstaus: { DevIDNO: "118202502855", ChanNum: 2, VideoLost: 2, Record: 1 } }))));
     const info = await getDeviceInfo("118202502855");
     expect(info).toMatchObject({ channelCount: 2, signal: [true, false], recording: [true, false] });
+  });
+  it("probes the HLS playlist and spots http-only video parts", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("#EXTM3U\n#EXTINF:2,\nhttp://fleet.lagaam.in:6604/hls/a.ts\n")));
+    expect(await probeHls("https://x/y.m3u8")).toMatchObject({ status: 200, playlist: true, segments: 1, segmentScheme: "http" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("not found", { status: 404 })));
+    expect(await probeHls("https://x/y.m3u8")).toMatchObject({ status: 404, playlist: false, segments: 1 });
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
+    expect((await probeHls("https://x/y.m3u8")).status).toBe(0);
+  });
+  it("explains a snapshot timeout in plain words", async () => {
+    cache.set("cmsv6:jsession", "S8");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw Object.assign(new Error("t"), { name: "TimeoutError" }); }));
+    await expect(captureSnapshot("1", 0, 4, 40_000)).rejects.toThrow(/did not send the picture within 40 s/);
   });
   it("reports whether the recorder is online", async () => {
     cache.set("cmsv6:jsession", "S5");

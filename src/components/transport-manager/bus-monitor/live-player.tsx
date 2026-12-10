@@ -52,8 +52,35 @@ const safeUrl = (u?: string) => {
     return "";
   }
 };
-export function HlsVideoPlayer({ src }: { src: string }) {
+type Probe = { status: number; playlist: boolean; segments: number; segmentScheme: string | null };
+/** Plain reason from the server-side playlist check (live-url?probe=1). */
+function probeReason(p: Probe | null): string | null {
+  if (!p) return null;
+  if (p.status === 0) return "Lagaam's video server did not answer.";
+  if (p.status === 404) return "Lagaam has not started an HLS stream for this camera (HLS may be switched off on this server).";
+  if (p.status === 401 || p.status === 403) return "Lagaam refused the stream (session or permission).";
+  if (p.status >= 400) return `Lagaam's video server answered HTTP ${p.status}.`;
+  if (!p.playlist) return "Lagaam answered, but not with a video playlist.";
+  if (p.segmentScheme === "http") return "Lagaam sends the video parts over plain http, which the browser blocks on an https page.";
+  if (p.segments === 0) return "Lagaam's playlist has no video yet: the recorder is not sending.";
+  return null;
+}
+/**
+ * hls.js first (Media Source Extensions). Native HLS only where hls.js cannot run (iPhone): Chrome 147+
+ * on Android reports native HLS support ("maybe") but its native player fails on these streams
+ * (hls.js issue #7827), which is the "recorder did not send video" error seen on Android.
+ */
+export function HlsVideoPlayer({ src, probeUrl, videoRef: outerRef }: { src: string; probeUrl?: string; videoRef?: React.MutableRefObject<HTMLVideoElement | null> }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const explain = async (fallback: string) => {
+    if (!probeUrl) return fallback;
+    try {
+      const d = await (await fetch(probeUrl, { cache: "no-store" })).json();
+      return probeReason(d.probe) ? `${probeReason(d.probe)} Use the Lagaam player.` : fallback;
+    } catch {
+      return fallback;
+    }
+  };
   const [streamError, setStreamError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -64,11 +91,13 @@ export function HlsVideoPlayer({ src }: { src: string }) {
     const onPlaying = () => setPlaying(true);
     video.addEventListener("playing", onPlaying);
     const cleanupVideo = () => video.removeEventListener("playing", onPlaying);
-    // Safari / iOS play HLS natively.
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    if (outerRef) outerRef.current = video;
+    if (!Hls.isSupported() && video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = src;
       video.play().catch(() => {});
-      const onError = () => setStreamError("The recorder did not send video. Try again, or switch to the Lagaam player.");
+      const onError = () => {
+        void explain("The recorder did not send video. Try again, or switch to the Lagaam player.").then(setStreamError);
+      };
       video.addEventListener("error", onError);
       return () => {
         cleanupVideo();
@@ -98,7 +127,8 @@ export function HlsVideoPlayer({ src }: { src: string }) {
     const fail = (why: string) => {
       if (done) return;
       done = true;
-      setStreamError(why);
+      setStreamError("Checking why…");
+      void explain(why).then(setStreamError);
       reportClientError(new Error(`HLS live failed: ${progress.stage}; ${progress.last || "no error event"}; frags=${progress.frags}`), "live-hls");
       hls.destroy();
     };
@@ -141,7 +171,7 @@ export function HlsVideoPlayer({ src }: { src: string }) {
   }, [src]);
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-black">
-      <video ref={videoRef} controls autoPlay muted playsInline className="w-full h-full object-contain bg-black" />
+      <video ref={videoRef} crossOrigin="anonymous" controls autoPlay muted playsInline className="w-full h-full object-contain bg-black" />
       {!playing && !streamError && (
         <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/80 text-sm pointer-events-none">
           <Loader2 aria-hidden className="w-6 h-6 animate-spin" />

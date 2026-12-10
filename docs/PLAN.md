@@ -145,6 +145,8 @@ Steps:
 - [x] Admin data cache trimmed (trips: 14 days + future, listed columns) to stop Upstash request timeouts.
 - [x] cacheSet skips values over 900 KB and no longer copies cached data into logs.
 - [x] Dropdowns: `SelectMenu` (APG select-only combobox) + `useAnchoredPopover` (top layer, flips above, clears the bottom nav); fixes the clipped "Change role" list on /admin/users.
+- [x] Built-in player: hls.js on Android (native Chrome HLS fails), server playlist probe explains failures; snapshot 40 s + frame from the playing built-in video.
+- [ ] Recorded video playback in CampusFleet (Lagaam Cmsv6Player startVodM in a sandboxed player page).
 - [x] Admin cameras sheet: "Watch live" preview per camera (2 min, one at a time) next to Test camera; offline state + Check now.
 - [x] Offline recorder: Check now instead of Start, snapshot disabled, "last online" time; Lagaam error 32 named.
 

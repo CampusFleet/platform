@@ -297,6 +297,39 @@ export async function liveHlsUrl(deviceId: string, channelIndex: number, stream:
   return `https://${host}:16604/hls/1_${encodeURIComponent(deviceId)}_${channelIndex}_${stream}.m3u8?jsession=${encodeURIComponent(jsession)}`;
 }
 
+export interface HlsProbe {
+  /** HTTP status of the playlist (0 = no answer). */
+  status: number;
+  /** The reply is an HLS playlist (#EXTM3U). */
+  playlist: boolean;
+  segments: number;
+  /** How the playlist names its video parts: "https", "http" (blocked in an https page) or "relative". */
+  segmentScheme: "https" | "http" | "relative" | null;
+  ms: number;
+}
+/**
+ * Ask Lagaam's HLS server for the playlist from our server (never returns the link or the session).
+ * Explains why the built-in player gets no video: not started yet (404), HLS off, or http-only parts.
+ */
+export async function probeHls(url: string, timeoutMs = 8_000): Promise<HlsProbe> {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    const text = (await res.text()).slice(0, 20_000);
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    const first = lines[0] ?? "";
+    return {
+      status: res.status,
+      playlist: text.startsWith("#EXTM3U"),
+      segments: lines.length,
+      segmentScheme: !first ? null : first.startsWith("https://") ? "https" : first.startsWith("http://") ? "http" : "relative",
+      ms: Date.now() - t0,
+    };
+  } catch {
+    return { status: 0, playlist: false, segments: 0, segmentScheme: null, ms: Date.now() - t0 };
+  }
+}
+
 /** Lagaam keeps the H5 player stream open for this long, so a forgotten tab doesn't use the bus's 4G all day. */
 export const LIVE_PLAYER_CLOSE_S = 10 * 60;
 
@@ -325,10 +358,22 @@ export async function isRecorderOnline(deviceId: string): Promise<boolean> {
   return Boolean(s?.online);
 }
 
-/** Take a picture on the recorder (bus must be on) and download it. Resolution 4 = 1024×768 (largest). */
-export async function captureSnapshot(deviceId: string, channelIndex: number, resolution = 4): Promise<Buffer> {
+/**
+ * Take a picture on the recorder (bus must be on) and download it. Resolution 4 = 1024×768 (largest).
+ * The recorder takes the picture and uploads it over its 4G link before Lagaam answers, which can take
+ * 20–40 s on a weak signal or while live video uses the uplink, so manual snapshots allow 40 s.
+ */
+export async function captureSnapshot(deviceId: string, channelIndex: number, resolution = 4, timeoutMs = 20_000): Promise<Buffer> {
   const { host } = config();
-  const { r, jsession } = await call("capturePicture", { DevIDNO: deviceId, Chn: channelIndex, Type: 1, Resolution: resolution }, 20_000);
+  let reply: Awaited<ReturnType<typeof call>>;
+  try {
+    reply = await call("capturePicture", { DevIDNO: deviceId, Chn: channelIndex, Type: 1, Resolution: resolution }, timeoutMs);
+  } catch (e) {
+    if (isCmsv6Error(e) && /timed out/.test(e.message))
+      throw cmsv6Error(`The recorder did not send the picture within ${Math.round(timeoutMs / 1000)} s (weak 4G, or the link is busy with live video). Try again, or stop live view first.`);
+    throw e;
+  }
+  const { r, jsession } = reply;
   if (r.DownUrl) {
     const res = await fetch(String(r.DownUrl), { cache: "no-store", signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw cmsv6Error(`Snapshot download failed (HTTP ${res.status})`);

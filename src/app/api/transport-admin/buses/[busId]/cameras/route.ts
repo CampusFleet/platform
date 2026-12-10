@@ -10,7 +10,7 @@ import { analyzeImage, FaceServiceError } from "@/lib/face/client";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 45;
+export const maxDuration = 60;
 
 const db = supabaseAdmin as any; // columns from migrations 20261201 + 20261207
 const EDITORS = ["admin", "transport_admin"];
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest, { params }: { params: { busId: stri
   const index = Number(parsed.data.channel.slice(2)) - 1;
   let jpeg: Buffer;
   try {
-    jpeg = await captureSnapshot(String(r.cfg.device_id_no), index);
+    jpeg = await captureSnapshot(String(r.cfg.device_id_no), index, 4, 40_000);
   } catch (e) {
     return NextResponse.json({ success: false, error: isCmsv6Error(e) ? e.message : "Could not reach Lagaam." }, { status: 502 });
   }

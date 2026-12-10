@@ -7,7 +7,7 @@ import { captureSnapshot, isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cms
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 45;
+export const maxDuration = 60;
 
 /**
  * GET /api/transport-manager/buses/:busId/snapshot?channel=CH1 (CH<n>, checked against the recorder's Lagaam channels)
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   if (!rc.ok) return NextResponse.json({ success: false, error: rc.error }, { status: rc.status });
   const ch = `CH${rc.index + 1}`;
   try {
-    const jpeg = await captureSnapshot(rc.deviceId, rc.index);
+    const jpeg = await captureSnapshot(rc.deviceId, rc.index, 4, 40_000);
     await writeAudit(actorFromSession(session), { action: "MDVR_SNAPSHOT", entity: "Bus", entityId: String(busId), newValue: { channel: ch, name: rc.name } });
     return new NextResponse(new Uint8Array(jpeg), { headers: { "content-type": "image/jpeg", "cache-control": "no-store, private" } });
   } catch (e) {

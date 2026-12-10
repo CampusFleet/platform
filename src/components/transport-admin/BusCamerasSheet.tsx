@@ -271,7 +271,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                       <div className="space-y-2">
                         <div className="rounded-xl overflow-hidden bg-black aspect-video w-full">
                           {mode === "hls" ? (
-                            <HlsVideoPlayer key={live.hlsUrl} src={live.hlsUrl} />
+                            <HlsVideoPlayer key={live.hlsUrl} src={live.hlsUrl} probeUrl={`/api/transport-manager/buses/${busId}/live-url?channel=${c.id}&probe=1`} />
                           ) : (
                             <LagaamPlayerFrame key={live.playerUrl} src={live.playerUrl} title={`${busLabel} ${c.id} live preview`} />
                           )}

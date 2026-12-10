@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, Camera, Radio, RefreshCw, Settings2, Square, Video } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
 import { HlsVideoPlayer, LagaamPlayerFrame, readPlayerMode, savePlayerMode, type LiveLinks, type PlayerMode } from "./live-player";
@@ -81,7 +81,29 @@ export function BusLiveFeedTab({
       setChecking(false);
     }
   };
+  const hlsVideo = useRef<HTMLVideoElement | null>(null);
+  /** A frame of the built-in player, when it is playing: instant and uses no extra 4G. */
+  const frameFromLive = async (): Promise<string | null> => {
+    const v = hlsVideo.current;
+    if (!links || mode !== "hls" || !v || v.readyState < 2 || !v.videoWidth) return null;
+    try {
+      const c = document.createElement("canvas");
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      c.getContext("2d")?.drawImage(v, 0, 0);
+      const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.9));
+      return blob ? URL.createObjectURL(blob) : null;
+    } catch {
+      return null; // canvas blocked (no CORS on the stream): ask the recorder instead
+    }
+  };
   const takeSnapshot = async () => {
+    const fromLive = await frameFromLive();
+    if (fromLive) {
+      setSnapError(null);
+      setSnapUrl(fromLive);
+      return;
+    }
     setSnapping(true);
     setSnapError(null);
     try {
@@ -198,7 +220,7 @@ export function BusLiveFeedTab({
         <div className="rounded-2xl overflow-hidden border border-border bg-black aspect-video max-h-[55dvh] w-full flex items-center justify-center">
           {links && !noSignal ? (
             mode === "hls" ? (
-              <HlsVideoPlayer key={links.hlsUrl} src={links.hlsUrl} />
+              <HlsVideoPlayer key={links.hlsUrl} src={links.hlsUrl} videoRef={hlsVideo} probeUrl={`/api/transport-manager/buses/${detail.bus.id}/live-url?channel=${activeCh}&probe=1`} />
             ) : (
               <LagaamPlayerFrame key={links.playerUrl} src={links.playerUrl} title={`Bus ${detail.bus.busNumber} ${activeCh} live video`} />
             )

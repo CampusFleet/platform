@@ -5,7 +5,8 @@ import {
   Check, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2, Minimize2, Navigation, Plus,
   RotateCcw, Route as RouteIcon, Sliders, X,
 } from "lucide-react";
-import { Button, cn, IconButton } from "@/components/ui";
+import { Button, cn, IconButton, Segmented } from "@/components/ui";
+import type { DemandScope } from "@/lib/maps/demand-scope";
 
 type SetBool = React.Dispatch<React.SetStateAction<boolean>>;
 type StudioMode = "ADD_STOP" | "INSPECT" | "VIEW";
@@ -28,6 +29,9 @@ export interface TransitStudioToolbarProps {
   setStudioMode: React.Dispatch<React.SetStateAction<StudioMode>>;
   isDemandVisible: boolean;
   setIsDemandVisible: SetBool;
+  /** Students measured against this route's stops or every route of the campus. */
+  demandScope: DemandScope;
+  setDemandScope: (scope: DemandScope) => void;
   demandMetrics: { walkable: number; moderate: number; underserved: number };
   handleReverseRoute: () => void;
   isFullscreen: boolean;
@@ -55,6 +59,8 @@ export function TransitStudioToolbar({
   setStudioMode,
   isDemandVisible,
   setIsDemandVisible,
+  demandScope,
+  setDemandScope,
   demandMetrics,
   handleReverseRoute,
   isFullscreen,
@@ -118,6 +124,19 @@ export function TransitStudioToolbar({
               {isDemandVisible ? <Eye aria-hidden className="w-4 h-4 text-success" /> : <EyeOff aria-hidden className="w-4 h-4" />}
               Students
             </Button>
+
+            {isDemandVisible && (
+              <Segmented
+                label="Students measured against"
+                className="mx-0 px-0 py-0"
+                value={demandScope}
+                onChange={setDemandScope}
+                options={[
+                  { value: "ROUTE", label: "This route" },
+                  { value: "ALL", label: "All routes" },
+                ]}
+              />
+            )}
 
             <div className="hidden 2xl:flex items-center gap-3 px-3 h-11 rounded-xl bg-subtle text-xs font-medium tabular-nums">
               <span className="flex items-center gap-1 text-success">

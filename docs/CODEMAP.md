@@ -796,6 +796,7 @@ All three use GOOGLE_MAPS_API_KEY, falling back to NEXT_PUBLIC_GOOGLE_MAPS_API_K
 **Lib:**
 - `src/lib/road-distance.ts`: `getRoadDistance`, `getRoute`, `getDistanceMatrix`, `getProviderInfo`. ROUTING_PROVIDER is google, osrm (OSRM_BASE_URL) or haversine.
 - `src/lib/maps/*`: `BaseMapController`, `CommuterCorridorController`, `OnboardingPinController`, `TransitStudioMapController`.
+- `src/lib/maps/demand-scope.ts`: `networkDemandStops`, `DemandScope`. The corridor map's Students layer has a "This route" / "All routes" switch (`TransitStudioToolbar`, `TransitStudioMapController.setDemandScope`). "All routes" adds the stops of every active route of the campus to the walk-distance candidates; the road-corridor distance still uses the open route only (other routes have no snapped road path on the map). Default is "This route".
 - `src/lib/utils.ts`: `calculateDistanceKm`, `calculateExactDistanceMeters`, `calculateProximityToBus`.
 - Components: `src/components/maps/*` (`CampusFleetMap`, `CommuterCorridorMap`, `GoogleTransitMap`, `OnboardingPinMap`, `TransitStudioMap`, `google/*`), `WhereIsMyBusFlowchart`.
 

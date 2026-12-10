@@ -17,6 +17,7 @@ import { BaseMapController, MapCoordinates } from "./BaseMapController";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { DARK_MAP_STYLES } from "@/components/maps/google/mapStyles";
 import { Campus, Stop, Student } from "@/lib/types";
+import type { DemandCandidateStop, DemandScope } from "./demand-scope";
 
 export interface StudioCampusAnchor {
   id: string;
@@ -187,6 +188,9 @@ export class TransitStudioMapController extends BaseMapController {
   private demandPoints: StudentDemandPoint[] = [];
   private demandMarkersMap = new Map<string, any>();
   private isDemandLayerVisible = true;
+  /** "ROUTE": this route's stops only. "ALL": also the stops of every route of the campus. */
+  private demandScope: DemandScope = "ROUTE";
+  private networkDemandStops: DemandCandidateStop[] = [];
 
   // Road Polyline
   private roadPolyline: any = null;
@@ -484,6 +488,16 @@ export class TransitStudioMapController extends BaseMapController {
   }
 
   /**
+   * Switches the Students layer between this route and all routes of the campus.
+   * `networkStops` are the other routes' stops (see networkDemandStops in ./demand-scope).
+   */
+  public setDemandScope(scope: DemandScope, networkStops: DemandCandidateStop[] = []): void {
+    this.demandScope = scope;
+    this.networkDemandStops = networkStops;
+    this.recalculateDemandWalkability();
+  }
+
+  /**
    * Toggles the Student Demand Heatmap / Points layer visibility
    */
   public setDemandLayerVisibility(visible: boolean): void {
@@ -583,7 +597,7 @@ export class TransitStudioMapController extends BaseMapController {
     if (!this.googleMaps || !this.mapInstance) return;
 
     // Collect all candidate stops (campus terminal + intermediate stops + rest zone depot)
-    const candidateStops: { name: string; lat: number; lng: number }[] = [];
+    const candidateStops: DemandCandidateStop[] = [];
     if (this.campusAnchor) {
       candidateStops.push({ name: `${this.campusAnchor.name} Terminal`, lat: this.campusAnchor.latitude, lng: this.campusAnchor.longitude });
     }
@@ -592,6 +606,9 @@ export class TransitStudioMapController extends BaseMapController {
     });
     if (this.restZoneAnchor) {
       candidateStops.push({ name: this.restZoneAnchor.name, lat: this.restZoneAnchor.latitude, lng: this.restZoneAnchor.longitude });
+    }
+    if (this.demandScope === "ALL") {
+      candidateStops.push(...this.networkDemandStops);
     }
 
     let walkableCount = 0;
@@ -613,7 +630,7 @@ export class TransitStudioMapController extends BaseMapController {
           const dist = calculateHaversineDistanceKm(student.latitude, student.longitude, st.lat, st.lng);
           if (dist < minStopDistanceKm) {
             minStopDistanceKm = dist;
-            closestStopName = st.name;
+            closestStopName = st.routeName ? `${st.name} (${st.routeName})` : st.name;
           }
         }
       } else {
@@ -660,6 +677,8 @@ export class TransitStudioMapController extends BaseMapController {
         });
 
         marker.addListener("click", () => {
+          const routeDistMeters = student.routeProximityMeters ?? Infinity;
+          const stopDistMeters = student.stopDistanceMeters ?? Infinity;
           const isDirectlyOnRoute = routeDistMeters <= 500;
           const statusBadge =
             student.walkStatus === "WALKABLE"
@@ -677,7 +696,7 @@ export class TransitStudioMapController extends BaseMapController {
               <div style="font-size: 13px; font-weight: 900; color: #111827;">${student.name}</div>
               <div style="font-size: 11px; color: #6B7280; margin-top: 1px;">${student.department} • ${student.semester}</div>
               <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #E5E7EB; font-size: 11px; color: #374151; display: flex; flex-direction: column; gap: 3px;">
-                <div>Corridor Proximity: <strong style="${isDirectlyOnRoute ? 'color: #059669;' : ''}">${routeDistMeters < 1000 ? `~${routeDistMeters}m (Along Active Corridor)` : `${(routeDistMeters / 1000).toFixed(1)} km`}</strong></div>
+                <div>Corridor Proximity: <strong style="${isDirectlyOnRoute ? 'color: #059669;' : ''}">${!Number.isFinite(routeDistMeters) ? "Not set" : routeDistMeters < 1000 ? `~${routeDistMeters}m (Along Active Corridor)` : `${(routeDistMeters / 1000).toFixed(1)} km`}</strong></div>
                 <div>Nearest Stop: <strong>${student.nearestStopName}</strong> (~${stopDistMeters < 1000 ? `${stopDistMeters}m` : `${(stopDistMeters / 1000).toFixed(1)} km`})</div>
               </div>
               ${isDirectlyOnRoute && stopDistMeters > 500 ? `

@@ -18,6 +18,7 @@ import { TransitStudioDepotManager } from "./TransitStudioDepotManager";
 import { useElementHeight, useIsPhone } from "./transitStudioUi";
 import { useStudioDepots } from "./useStudioDepots";
 import { deriveRestZonesFromDatabase } from "./transitStudioRestZones";
+import { networkDemandStops, type DemandScope } from "@/lib/maps/demand-scope";
 
 export { deriveRestZonesFromDatabase };
 
@@ -74,6 +75,9 @@ export default function TransitStudioMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [studioMode, setStudioMode] = useState<"ADD_STOP" | "INSPECT" | "VIEW">("VIEW");
   const [isDemandVisible, setIsDemandVisible] = useState(true);
+  const [demandScope, setDemandScope] = useState<DemandScope>("ROUTE");
+  // Stops of every route of this campus, used by the Students "All routes" scope.
+  const networkStops = useMemo(() => networkDemandStops(routes, campus.id, stops), [routes, campus.id, stops]);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Minimization toggles for HUD elements - all points can minimize to a button and toggle
@@ -257,6 +261,7 @@ export default function TransitStudioMap({
       controller.setRestZoneAnchor(selectedRestZone);
       controller.setDemandStudents(students);
       controller.setDemandLayerVisibility(isDemandVisible);
+      controller.setDemandScope(demandScope, networkStops);
 
       const targetRouteId = selectedRouteId || activeRouteId || routes[0]?.id;
       if (targetRouteId) {
@@ -309,6 +314,11 @@ export default function TransitStudioMap({
       controllerRef.current.setDemandLayerVisibility(isDemandVisible);
     }
   }, [isDemandVisible]);
+
+  // Sync Students scope (this route / all routes)
+  useEffect(() => {
+    controllerRef.current?.setDemandScope(demandScope, networkStops);
+  }, [demandScope, networkStops]);
 
   // Sync Studio Mode (ADD_STOP / VIEW)
   useEffect(() => {
@@ -641,6 +651,8 @@ export default function TransitStudioMap({
         studioMode={studioMode}
         setStudioMode={setStudioMode}
         isDemandVisible={isDemandVisible}
+        demandScope={demandScope}
+        setDemandScope={setDemandScope}
         setIsDemandVisible={setIsDemandVisible}
         demandMetrics={demandMetrics}
         handleReverseRoute={handleReverseRoute}

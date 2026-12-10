@@ -183,6 +183,8 @@ How it works: the recorder keeps video on its own SD card / disk until it fills 
 - ⬜ Admin merges (users, maintenance, campuses, fees); salary rebuild (no fake "PAID"); classes screen; teacher re-homing.
 - ⬜ Chat → Postgres; push notifications.
 - ⬜ Owner rotates the Supabase DB password.
+- ✅ Corridor map Students switch: "This route" / "All routes" (walk distance to any stop of the campus's active routes).
+- ⬜ Corridor map Students layer still invents a home location, department and semester for students without a home pin; decide whether to hide them instead.
 
 ### Phase R: frontend redesign (design.md v2)
 Audit before starting (Dec 2026, 219 .tsx files, ~50k lines; only 45 use the UI kit):

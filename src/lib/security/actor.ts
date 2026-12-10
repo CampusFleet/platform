@@ -13,6 +13,11 @@ export function isManageRole(role: string): boolean {
   return (MANAGE_ROLES as readonly string[]).includes(role);
 }
 
+/** Who may change which route a bus runs (Bus routes board, /transport-admin/bus-routes). */
+export const ROUTE_BOARD_ROLES = ["admin", "transport_admin"] as const;
+export function isRouteBoardRole(role: string): boolean {
+  return (ROUTE_BOARD_ROLES as readonly string[]).includes(role);
+}
 export function isStaffRole(role: string): boolean {
   return (STAFF_ROLES as readonly string[]).includes(role);
 }

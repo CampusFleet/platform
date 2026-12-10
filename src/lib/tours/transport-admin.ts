@@ -341,3 +341,41 @@ export const taDataSourcesTourSteps: TourStep[] = [
     side: "top",
   },
 ];
+
+/** Bus routes board (/transport-admin/bus-routes, BusRoutesView). The unassigned-bus panel is a side panel on large screens and a button on phones. */
+export const TA_BUS_ROUTES_TOUR_ID = "transport-admin-bus-routes-v1";
+export function taBusRoutesTourSteps(): TourStep[] {
+  const wide = isWide(1024);
+  return [
+  {
+    anchor: "ta-bus-routes-stats",
+    title: "Buses and routes at a glance",
+    description: "Buses in service, how many are on a route, and routes that still need a bus.",
+    side: "bottom",
+  },
+  {
+    anchor: "ta-bus-routes-route",
+    title: "One slot per bus needed",
+    description: "Slots come from the route's riders. A red “Bus needed” slot is still empty; drop a bus there.",
+    side: "bottom",
+  },
+  {
+    anchor: "ta-bus-routes-bus",
+    title: "Replace a bus",
+    description: "Drop another bus on this one, or tap both. It needs the same or more seats and takes the next runs.",
+    side: "top",
+  },
+  {
+    anchor: wide ? "ta-bus-routes-pool-wide" : "ta-bus-routes-pool",
+    title: "Buses not on a route",
+    description: "Drag a bus from here onto a route. Drop a bus here to take it off its route.",
+    side: wide ? "left" : "top",
+  },
+  {
+    anchor: "ta-bus-routes-search",
+    title: "Find a route",
+    description: "Search by route name. Your moves stay a draft with “Undo” until you tap “Publish”.",
+    side: "bottom",
+  },
+];
+}

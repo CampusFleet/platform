@@ -23,7 +23,10 @@ export function BusChip({
   onTap,
   overlay,
   noDrag,
+  tour,
 }: {
+  /** data-tour anchor for the coach-mark tour. */
+  tour?: string;
   bus: PlanBus;
   /** Tap only (e.g. the phone sheet, which repeats buses already registered for dragging). */
   noDrag?: boolean;
@@ -45,6 +48,7 @@ export function BusChip({
       {...(off ? {} : drag.listeners)}
       onClick={onTap}
       aria-pressed={picked}
+      data-tour={tour}
       aria-label={`Bus ${bus.number}${bus.capacity ? `, ${bus.capacity} seats` : ""}${out ? ", not in service" : ""}${picked ? ", picked" : ""}`}
       className={cn(
         "group w-full min-h-11 flex items-center gap-2 px-2.5 py-2 rounded-xl border bg-card text-left text-sm shadow-sm transition-[box-shadow,opacity,border-color] min-w-0 touch-manipulation select-none",

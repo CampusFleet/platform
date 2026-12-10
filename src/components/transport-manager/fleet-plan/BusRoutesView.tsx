@@ -27,6 +27,8 @@ import {
 } from "@/lib/manager/fleet-board";
 import { BusChip, PoolDrop, RouteHead, Slot, routeHealth, slotId, type SlotData } from "./BusRouteBoardParts";
 import { Notice, PageHead, Stat, useFleetPlan } from "./shared";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { TA_BUS_ROUTES_TOUR_ID, taBusRoutesTourSteps } from "@/lib/tours/transport-admin";
 
 /**
  * Bus → route board. Route cards show one slot per bus needed (riders × 1.1 ÷ average seats) plus one
@@ -39,6 +41,7 @@ import { Notice, PageHead, Stat, useFleetPlan } from "./shared";
 export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
   const { plan, saving, notice, setNotice, save } = useFleetPlan(initial);
   const toast = useToast();
+  useAutoTour(TA_BUS_ROUTES_TOUR_ID, taBusRoutesTourSteps(), plan.routes.length > 0);
   const saved = useMemo(() => assignmentsOf(plan.buses), [plan.buses]);
   const [draft, setDraft] = useState<Assignments>(saved);
   const [history, setHistory] = useState<Assignments[]>([]);
@@ -76,6 +79,8 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
   const busLabel = (id: number) => `Bus ${busById.get(id)?.number ?? id}`;
 
   const shownRoutes = plan.routes.filter((r) => !query.trim() || r.name.toLowerCase().includes(query.trim().toLowerCase()));
+  // The tour's "Replace a bus" step points at the first bus on a route.
+  const firstRouteBusId = shownRoutes.map((r) => busesOn(r.id)[0]?.id).find((id) => id != null) ?? null;
   const short = plan.routes.filter((r) => {
     const need = busesNeeded(r.riders, avgCap);
     return need != null && busesOn(r.id).length < need;
@@ -210,7 +215,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
       }}
     >
       <div className="max-w-7xl mx-auto py-2 space-y-4 pb-44 lg:pb-28">
-        <PageHead title="Bus routes" subtitle="Drag a bus onto an empty slot, or onto a bus to replace it (same or more seats). Or tap a bus, then a slot. Publish to save and tell riders.">
+        <PageHead tour="ta-bus-routes-stats" title="Bus routes" subtitle="Drag a bus onto an empty slot, or onto a bus to replace it (same or more seats). Or tap a bus, then a slot. Publish to save and tell riders.">
           <Stat label="Buses in service" value={plan.buses.filter(isInService).length} />
           <Stat label="On a route" value={plan.buses.filter((b) => draft[b.id] && routeIds.has(draft[b.id] as string)).length} />
           <Stat label="Not on a route" value={poolReady.length} />
@@ -228,7 +233,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
             <Field label="Search routes">
               <div className="relative">
                 <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Route name" autoComplete="off" className="pl-9" />
+                <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Route name" autoComplete="off" className="pl-9" data-tour="ta-bus-routes-search" />
               </div>
             </Field>
             {shownRoutes.length === 0 ? (
@@ -237,20 +242,23 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
               </EmptyState>
             ) : (
               <ul className="grid gap-3 md:grid-cols-2">
-                {shownRoutes.map((r) => {
+                {shownRoutes.map((r, ri) => {
                   const on = busesOn(r.id);
                   const need = busesNeeded(r.riders, avgCap);
                   const needed = need ?? 1;
                   const empties = Math.max(0, needed - on.length);
                   const seats = on.reduce((n, b) => n + (b.capacity || 0), 0);
-                  return (
-                    <li key={r.id} className="min-w-0">
-                      <Card className="h-full space-y-3">
+                  const body = (
+                      <>
                         <RouteHead route={r} seats={seats} health={routeHealth(r.riders, need, on.length)} changed={changedRoutes.has(r.id)} needed={need} />
                         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label={`Buses on ${r.name}`}>
                           {on.map((b, i) => (
                             <Slot key={b.id} id={slotId(r.id, i)} data={{ routeId: r.id, occupantId: b.id }}>
-                              <BusChip bus={b} picked={picked === b.id} moved={(saved[b.id] ?? null) !== r.id} onTap={() => tapBus(b.id)} />
+                              {b.id === firstRouteBusId ? (
+                                <BusChip tour="ta-bus-routes-bus" bus={b} picked={picked === b.id} moved={(saved[b.id] ?? null) !== r.id} onTap={() => tapBus(b.id)} />
+                              ) : (
+                                <BusChip bus={b} picked={picked === b.id} moved={(saved[b.id] ?? null) !== r.id} onTap={() => tapBus(b.id)} />
+                              )}
                             </Slot>
                           ))}
                           {Array.from({ length: empties }, (_, i) => (
@@ -271,7 +279,16 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
                             onPlace={() => picked != null && apply(picked, r.id)}
                           />
                         </ul>
-                      </Card>
+                      </>
+                  );
+                  // The tour's "One slot per bus needed" step points at the first route card.
+                  return (
+                    <li key={r.id} className="min-w-0">
+                      {ri === 0 ? (
+                        <Card data-tour="ta-bus-routes-route" className="h-full space-y-3">{body}</Card>
+                      ) : (
+                        <Card className="h-full space-y-3">{body}</Card>
+                      )}
                     </li>
                   );
                 })}
@@ -280,7 +297,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
           </section>
 
           {/* Side panel (large screens): buses not on a route; also a drop target to take a bus off. */}
-          <aside aria-label="Buses not on a route" className="hidden lg:block sticky top-20 min-w-0">
+          <aside aria-label="Buses not on a route" data-tour="ta-bus-routes-pool-wide" className="hidden lg:block sticky top-20 min-w-0">
             <PoolDrop className="bg-card border border-border shadow-sm p-3 max-h-[calc(100dvh-7rem)] overflow-y-auto">
               <div className="flex items-center justify-between gap-2 mb-3 px-1">
                 <h2 className="text-sm font-semibold text-foreground">Not on a route</h2>
@@ -308,7 +325,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
           )}
         </div>
         <div className="lg:hidden flex justify-end pointer-events-auto">
-          <Button variant="secondary" className="shadow-lg" onClick={() => setPoolOpen(true)} aria-haspopup="dialog">
+          <Button variant="secondary" className="shadow-lg" data-tour="ta-bus-routes-pool" onClick={() => setPoolOpen(true)} aria-haspopup="dialog">
             <BusFront aria-hidden className="w-4 h-4" /> Not on a route ({poolReady.length})
           </Button>
         </div>

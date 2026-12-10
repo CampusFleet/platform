@@ -134,9 +134,9 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
         </div>
       )}
       <p className="text-sm text-muted-foreground">
-        Changes here apply to this run only. For a bus&apos;s regular driver, conductor or route, use{" "}
-        <Link href="/transport-manager/crew" className="text-primary font-medium underline-offset-2 hover:underline">Bus crew</Link> and{" "}
-        <Link href="/transport-manager/bus-routes" className="text-primary font-medium underline-offset-2 hover:underline">Bus routes</Link>.
+        Changes here apply to this run only. For a bus&apos;s regular driver and conductor, use{" "}
+        <Link href="/transport-manager/crew" className="text-primary font-medium underline-offset-2 hover:underline">Bus crew</Link>. A bus&apos;s
+        regular route is set by the transport admin on Bus routes.
       </p>
       {visible.map(({ shift, runs }) => (
         <Card key={shift.id}>

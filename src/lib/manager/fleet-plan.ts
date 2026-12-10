@@ -5,7 +5,7 @@ import { notifyRouteBusChange, notifyRunBusChange, type MovedRun } from "./route
 
 /**
  * Standing fleet plan (server-only), edited on two manager pages:
- *   /transport-manager/bus-routes  bus → route   (buses.current_route_id; board publishes with rpc set_bus_routes,
+ *   /transport-admin/bus-routes    bus → route (admin, transport admin)   (buses.current_route_id; board publishes with rpc set_bus_routes,
  *                                  migration 20261214; riders of changed routes are told, route-change-notify.ts)
  *   /transport-manager/crew        staff → bus   (bus_crew_assignments, rpc set_bus_crew)
  * The nightly rollover plans each day from these. One-off changes for a single run stay on the

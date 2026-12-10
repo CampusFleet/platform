@@ -70,17 +70,15 @@ export default function TransportManagerLayout({ children }: { children: React.R
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-manager/trips", label: "Today's trips", shortLabel: "Trips", icon: Navigation },
-        { href: "/transport-manager/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Navigation },
         { href: "/transport-manager/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
       ],
     },
     drivers: {
-      title: "Crew and routes",
-      subtitle: "Who drives which bus on which route",
+      title: "Bus crew",
+      subtitle: "Who drives and checks each bus",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-manager/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
-        { href: "/transport-manager/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Navigation },
         { href: "/transport-manager/teachers", label: "Teachers on the bus", shortLabel: "Teachers", icon: Users },
       ],
     },
@@ -147,7 +145,7 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.trips.items;
     currentTitle = subPortals.trips.title;
     currentSubtitle = subPortals.trips.subtitle;
-  } else if (pathname.startsWith("/transport-manager/drivers") || pathname.startsWith("/transport-manager/crew") || pathname.startsWith("/transport-manager/bus-routes") || pathname.startsWith("/transport-manager/teachers")) {
+  } else if (pathname.startsWith("/transport-manager/drivers") || pathname.startsWith("/transport-manager/crew") || pathname.startsWith("/transport-manager/teachers")) {
     currentNavLinks = subPortals.drivers.items;
     currentTitle = subPortals.drivers.title;
     currentSubtitle = subPortals.drivers.subtitle;

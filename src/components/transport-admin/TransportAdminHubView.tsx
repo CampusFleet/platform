@@ -21,6 +21,7 @@ import {
   Layers,
   Sliders,
   Cable,
+  ArrowLeftRight,
 } from "lucide-react";
 import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
 import { useAttendancePolicy } from "@/lib/attendance";
@@ -96,6 +97,12 @@ export default function TransportAdminHubView() {
         description: "See and choose which device feeds each bus: live position, cameras, GPS unit, RFID reader and door cameras.",
         icon: Cable,
         href: "/transport-admin/data-sources",
+      },
+      {
+        title: "Bus Routes Board",
+        description: "Drag buses onto routes by rider demand, replace a bus that is not working, and tell riders when you publish.",
+        icon: ArrowLeftRight,
+        href: "/transport-admin/bus-routes",
       },
       {
         title: "Routes & Stops",

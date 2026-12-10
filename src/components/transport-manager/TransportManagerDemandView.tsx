@@ -16,6 +16,8 @@ interface TransportManagerDemandViewProps {
   initialBuses?: Bus[];
   initialStudents?: Student[];
   initialTrips?: Trip[];
+  /** Admin / transport admin: show "Assign buses" (the Bus routes board is on the transport admin desk). */
+  canAssignBuses?: boolean;
 }
 
 export default function TransportManagerDemandView({
@@ -23,6 +25,7 @@ export default function TransportManagerDemandView({
   initialBuses = [],
   initialStudents = [],
   initialTrips = [],
+  canAssignBuses = false,
 }: TransportManagerDemandViewProps) {
   const [routeAnalytics, setRouteAnalytics] = useState<any[]>([]);
   const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(true);
@@ -62,9 +65,11 @@ export default function TransportManagerDemandView({
             <Button variant="secondary" onClick={fetchRouteAnalytics} loading={isLoadingAnalytics}>
               {!isLoadingAnalytics && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
             </Button>
-            <LinkButton href="/transport-manager/bus-routes">
-              <BusFront aria-hidden className="w-4 h-4" /> Assign buses
-            </LinkButton>
+            {canAssignBuses && (
+              <LinkButton href="/transport-admin/bus-routes">
+                <BusFront aria-hidden className="w-4 h-4" /> Assign buses
+              </LinkButton>
+            )}
           </div>
         }
       />

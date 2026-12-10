@@ -3,6 +3,7 @@ import { HELP_HREF } from "./help-href";
 import { boardingWays, joinWays } from "@/lib/attendance";
 import {
   TA_BUSES_TOUR_ID,
+  TA_BUS_ROUTES_TOUR_ID,
   TA_CAMERAS_TOUR_ID,
   TA_CREATE_CORRIDOR_TOUR_ID,
   TA_FEES_TOUR_ID,
@@ -15,7 +16,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 5,
+  version: 6,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, approve bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,
@@ -37,6 +38,12 @@ export const transportAdminGuide: Guide = {
       body: "Build a route by choosing its start, its end and the stops in between.",
       href: "/transport-admin/routes",
       icon: "route",
+    },
+    {
+      title: "Bus routes board",
+      body: "Drag buses onto routes by rider demand, or replace a bus that is not working. Publish tells riders.",
+      href: "/transport-admin/bus-routes",
+      icon: "bus",
     },
     {
       title: "Boarding checks",
@@ -115,12 +122,35 @@ export const transportAdminGuide: Guide = {
     },
     {
       id: "allocate-bus",
-      title: "Put a bus on a route",
-      summary: "Allocate a bus so it serves a route.",
-      steps: ["Open Bus Fleet.", "On the bus card, tap “Allocate”.", "Choose the “Route” and tap “Allocate”."],
-      tryHref: "/transport-admin/buses",
-      tryLabel: "Open Bus Fleet",
-      tourId: TA_BUSES_TOUR_ID,
+      title: "Put buses on routes",
+      summary: "Each route shows one slot per bus its riders need. Fill the slots from the buses not on a route.",
+      steps: [
+        "Open Bus Routes Board from the hub.",
+        "Red “Bus needed” slots are routes short of buses.",
+        "Drag a bus from “Not on a route” onto a slot. On a phone, press and hold the bus, then drag.",
+        "Or tap a bus, then tap “Place Bus … here” on a slot.",
+        "To take a bus off, drop it on the “Not on a route” panel.",
+        "Tap “Publish”, check the list and tap “Publish” again. It starts with tomorrow's plan.",
+      ],
+      tryHref: "/transport-admin/bus-routes",
+      tryLabel: "Open Bus routes",
+      tourId: TA_BUS_ROUTES_TOUR_ID,
+    },
+    {
+      id: "replace-bus",
+      title: "Replace a bus that is not working",
+      summary: "Another bus takes its place for good, starting with its next run.",
+      steps: [
+        "Open Bus Routes Board and find the route of the bus.",
+        "Drag the new bus onto the old one, or tap the new bus and then the old one.",
+        "The new bus needs the same or more seats.",
+        "The old bus goes to the new bus's old place: “Not on a route” or its route.",
+        "Tap “Publish”. The list shows “Bus … replaces Bus …”. Tap “Publish” again.",
+        "Riders and crew of the moved runs are told, and My commute shows the new bus.",
+      ],
+      tryHref: "/transport-admin/bus-routes",
+      tryLabel: "Open Bus routes",
+      tourId: TA_BUS_ROUTES_TOUR_ID,
     },
     {
       id: "create-shift",
@@ -211,6 +241,18 @@ export const transportAdminGuide: Guide = {
     },
   ],
   faqs: [
+    {
+      q: "I moved buses on Bus routes by mistake.",
+      a: "Nothing is saved until “Publish”. Tap “Undo” for the last move or “Discard” for all of them.",
+    },
+    {
+      q: "Publish says a bus is already on a run at that time.",
+      a: "The new bus has its own run then. Pick a bus from “Not on a route”, or change that run on the dispatch board.",
+    },
+    {
+      q: "A run had already left when I replaced the bus.",
+      a: "A run under way keeps its bus. The new bus takes the next runs that have not left.",
+    },
     {
       q: "Does the roll call need a bus camera or recorder?",
       a: "No. It starts from the shift time for every scheduled run. Cameras only add the head-count check.",

@@ -82,6 +82,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-admin/buses", label: "Bus Fleet", shortLabel: "Buses", icon: BusFront },
         { href: "/transport-admin/data-sources", label: "Bus Data Sources", shortLabel: "Sources", icon: Cable },
+        { href: "/transport-admin/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Route },
       ]
     },
     routes: {
@@ -90,6 +91,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-admin/routes", label: "GIS Corridors & Stops", shortLabel: "Corridors", icon: Route },
         { href: "/transport-admin/routes/locations", label: "Campuses", shortLabel: "Campuses", icon: Building2 },
+        { href: "/transport-admin/bus-routes", label: "Bus routes", shortLabel: "Assign", icon: BusFront },
       ]
     },
     trips: {
@@ -155,7 +157,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/transport-admin/rfid") || pathname.startsWith("/transport-admin/esp32") || pathname.startsWith("/transport-admin/data-sources")) {
     currentNavLinks = subPortals.rfid.items;
     currentTitle = subPortals.rfid.title;
-  } else if (pathname.startsWith("/transport-admin/buses")) {
+  } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes")) {
     currentNavLinks = subPortals.buses.items;
     currentTitle = subPortals.buses.title;
   } else if (pathname.startsWith("/transport-admin/routes")) {

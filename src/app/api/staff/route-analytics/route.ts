@@ -59,7 +59,7 @@ export async function GET() {
         ? Math.max(1, Math.ceil(bufferDemand / avgBusCapacity))
         : 1;
 
-      // Buses whose standing route is this one (buses.current_route_id, set on /transport-manager/bus-routes).
+      // Buses whose standing route is this one (buses.current_route_id, set on /transport-admin/bus-routes).
       const assignedBusesCount = activeBuses.filter(b => b.current_route_id === route.id).length;
 
       let fleetStatus: "OPTIMAL" | "UNDER_ALLOCATED" | "OVER_ALLOCATED" = "OPTIMAL";

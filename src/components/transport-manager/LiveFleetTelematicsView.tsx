@@ -142,6 +142,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
             zoom={12}
             showUserLocation={false}
             showCampusLandmark
+            fitFleet
             onBusClick={(m) => {
               const run = runs.find((r) => r.bus?.id === m.busId && r.status === "IN_PROGRESS") || runs.find((r) => r.bus?.id === m.busId);
               if (run) void openRun(run.tripId);

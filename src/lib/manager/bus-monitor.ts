@@ -182,6 +182,13 @@ export interface BusMonitorDetail {
     assigned: number;
     absent: number;
   }[];
+  /** Route drawn on the bus map: the run under way, else today's first run, else the bus's standing route. */
+  mapRoute: {
+    id: string;
+    name: string | null;
+    currentStopIndex: number | null;
+    stops: { id: string; name: string; latitude: number; longitude: number; order: number }[];
+  } | null;
   roster: BusRosterEntry[];
   incidents: BusSecurityIncident[];
   recentCaptures: BusCaptureEntry[];
@@ -457,11 +464,26 @@ export async function getBusMonitorDetail(busId: number): Promise<BusMonitorDeta
     ])
   ) as string[];
 
-  const [staffRowsRes, routeStopsRes, studentsRes] = await Promise.all([
+  const mapRouteId: string | null = activeTrip?.route_id ?? bus.current_route_id ?? null;
+  const [staffRowsRes, routeStopsRes, studentsRes, mapStopsRes] = await Promise.all([
     staffIds.length ? db.from("staff").select("id, full_name, phone").in("id", staffIds) : Promise.resolve({ data: [] as any[] }),
     routeIds.length ? db.from("route_stops").select("route_id").in("route_id", routeIds) : Promise.resolve({ data: [] as any[] }),
     studentIds.length ? db.from("students_full").select("id, full_name, student_id_code").in("id", studentIds) : Promise.resolve({ data: [] as any[] }),
+    mapRouteId
+      ? db.from("route_stops").select("stop_order, stop:stops(id, name, latitude, longitude)").eq("route_id", mapRouteId).order("stop_order")
+      : Promise.resolve({ data: [] as any[] }),
   ]);
+  const mapStops = ((mapStopsRes.data || []) as any[])
+    .map((rs) => ({
+      id: String(rs.stop?.id ?? ""),
+      name: rs.stop?.name || "Stop",
+      latitude: Number(rs.stop?.latitude),
+      longitude: Number(rs.stop?.longitude),
+      order: Number(rs.stop_order) || 0,
+    }))
+    .filter((s) => s.id && Number.isFinite(s.latitude) && Number.isFinite(s.longitude) && !(s.latitude === 0 && s.longitude === 0));
+  const mapRouteName =
+    activeTrip?.route_id === mapRouteId ? activeTrip?.route?.name ?? null : mapRouteId === bus.current_route_id ? routeRes.data?.name ?? null : null;
 
   const staffById = new Map((staffRowsRes.data || []).map((s) => [s.id, s]));
   const studentById = new Map((studentsRes.data || []).map((s) => [s.id, s]));
@@ -509,6 +531,14 @@ export async function getBusMonitorDetail(busId: number): Promise<BusMonitorDeta
       conductorPhone: conductor?.phone ?? null,
     },
     gps,
+    mapRoute: mapRouteId
+      ? {
+          id: mapRouteId,
+          name: mapRouteName,
+          currentStopIndex: activeTrip?.status === "IN_PROGRESS" && activeTrip.route_id === mapRouteId ? activeTrip.current_stop_index ?? null : null,
+          stops: mapStops,
+        }
+      : null,
     mdvr: !mdvrRes.error && mdvrRes.data ? mapMdvrRow(mdvrRes.data) : null,
     gateDevices: (gateDevsRes.data || []).map((d) => ({
       id: d.id,

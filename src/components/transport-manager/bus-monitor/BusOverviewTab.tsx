@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   Camera,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
 import { ChannelHealthBadge, healthAgeText } from "./channel-health";
-import type { FleetBusMarkerData } from "@/lib/types";
+import type { LiveBusLocation, Stop } from "@/lib/types";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Skeleton } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -103,24 +103,29 @@ export function BusOverviewTab({
   };
 
   const isRunning = todayTrips.some((t) => t.status === "IN_PROGRESS");
-  const markers: FleetBusMarkerData[] = gps
-    ? [
-        {
-          busId: bus.id,
-          busNumber: bus.busNumber,
-          shortLabel: `Bus ${bus.busNumber}`,
-          registrationNo: bus.registrationNo,
-          routeName: bus.routeName || undefined,
-          tripStatus: todayTrips.find((t) => t.status === "IN_PROGRESS")?.status || "SCHEDULED",
-          latitude: gps.latitude,
-          longitude: gps.longitude,
-          speedKmh: gps.speedKmh,
-          headingDeg: gps.headingDeg,
-          state: isRunning ? "IN_TRANSIT" : "STANDBY_STARTING_POINT",
-          statusText: isRunning ? `Moving · ${Math.round(gps.speedKmh)} km/h` : "Standby",
-        },
-      ]
-    : [];
+  // The bus is the focus; its route (run under way, else today's run, else its standing route) is drawn.
+  const routeStops = useMemo(
+    () =>
+      [...(detail.mapRoute?.stops || [])]
+        .sort((a, b) => a.order - b.order)
+        .map((s) => ({ id: s.id, name: s.name, code: "", latitude: s.latitude, longitude: s.longitude, landmark: "", zoneCode: "" }) as Stop),
+    [detail.mapRoute]
+  );
+  const busLocation: LiveBusLocation | undefined = gps
+    ? {
+        busId: bus.id,
+        tripId: "",
+        latitude: gps.latitude,
+        longitude: gps.longitude,
+        speedKmh: gps.speedKmh,
+        headingDeg: gps.headingDeg,
+        lastPingAt: gps.timestamp || "",
+        estimatedArrivalNextStopMins: 0,
+        delayMinutes: 0,
+        busNumber: bus.busNumber,
+        ageSeconds: gps.ageSeconds,
+      }
+    : undefined;
 
   return (
     <div className="space-y-4">
@@ -255,18 +260,34 @@ export function BusOverviewTab({
             }
           />
           <div className="h-[34dvh] min-h-[220px] rounded-xl overflow-hidden border border-border flex-1">
-            {gps ? (
-              <MapBoundary where="bus-monitor">
-                <CampusFleetMap
-                  fleetBuses={markers}
-                  routeCoordinates={[]}
-                  stops={[]}
-                  height="100%"
-                  zoom={14}
-                  showUserLocation={false}
-                  showCampusLandmark
-                />
-              </MapBoundary>
+            {gps || routeStops.length >= 2 ? (
+              <div className="relative h-full">
+                <MapBoundary where="bus-monitor">
+                  <CampusFleetMap
+                    busLocation={busLocation}
+                    busName={`Bus ${bus.busNumber}`}
+                    tripStatus={isRunning ? "IN_PROGRESS" : "SCHEDULED"}
+                    focusBusOnLoad
+                    stops={routeStops}
+                    routeCoordinates={[]}
+                    activeStopIndex={detail.mapRoute?.currentStopIndex ?? 0}
+                    height="100%"
+                    zoom={15}
+                    showUserLocation={false}
+                    showCampusLandmark
+                  />
+                </MapBoundary>
+                {!gps && (
+                  <p role="status" className="absolute left-2 top-2 z-10 px-3 py-1.5 rounded-xl bg-card/95 border border-border text-xs font-medium text-muted-foreground shadow-sm">
+                    GPS offline. Showing the route only.
+                  </p>
+                )}
+                {detail.mapRoute?.name && (
+                  <p className="absolute left-2 bottom-2 z-10 max-w-[calc(100%-1rem)] truncate px-3 py-1.5 rounded-xl bg-card/95 border border-border text-xs font-medium text-foreground shadow-sm">
+                    {detail.mapRoute.name}
+                  </p>
+                )}
+              </div>
             ) : (
               <div className="h-full flex items-center justify-center p-4">
                 <EmptyState icon={<Radio className="w-5 h-5" />} title="GPS offline">

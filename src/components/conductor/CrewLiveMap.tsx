@@ -70,6 +70,7 @@ export function CrewLiveMap({ duty, onClose }: { duty: CrewDuty; onClose: () => 
             height="100%"
             className="absolute inset-0"
             hideInlineControls
+            focusBusOnLoad
           />
         </MapBoundary>
         <div className="absolute right-3 bottom-3 flex flex-col gap-2 z-[500]">

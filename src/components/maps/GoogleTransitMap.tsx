@@ -28,6 +28,8 @@ export default function GoogleTransitMap({
   tripStatus,
   fleetBuses,
   focusedBusId,
+  focusBusOnLoad = false,
+  fitFleet = false,
   onBusClick,
   stops = [],
   campuses = [],
@@ -76,6 +78,8 @@ export default function GoogleTransitMap({
   const userCircleRef = useRef<google.maps.Circle | null>(null);
 
   const initialFitDoneRef = useRef(false);
+  const busFocusDoneRef = useRef(false);
+  const fleetFitKeyRef = useRef("");
   const lastWaypointsKeyRef = useRef<string>("");
   const lastStopsKeyRef = useRef<string>("");
   const lastWalkKeyRef = useRef<string>("");
@@ -632,8 +636,15 @@ export default function GoogleTransitMap({
       }
 
       updateTraveledAndUpcoming(posObj);
+      // Single-bus map: the bus is the focus (route still drawn). Blocks the route's own first fit.
+      if (focusBusOnLoad && !busFocusDoneRef.current) {
+        map.setCenter(latLng);
+        map.setZoom(Math.max(zoom || 14, 15));
+        busFocusDoneRef.current = true;
+        initialFitDoneRef.current = true;
+      }
     }
-  }, [mapLoaded, busLocation, busName, tripStatus, focusedBusId, fleetBuses, isPinDrop, updateTraveledAndUpcoming]);
+  }, [mapLoaded, busLocation, busName, tripStatus, focusedBusId, fleetBuses, isPinDrop, updateTraveledAndUpcoming, focusBusOnLoad, zoom]);
 
   // ── 8b. Whole fleet (manager live map): one marker per bus, colour by state, click → onBusClick ──
   const fleetMarkersRef = useRef<Map<number, google.maps.Marker>>(new Map());
@@ -675,7 +686,27 @@ export default function GoogleTransitMap({
         fleetMarkersRef.current.delete(id);
       }
     });
-  }, [mapLoaded, fleetBuses, focusedBusId]);
+    // Fleet map: show every bus. Re-fit only when buses appear or disappear, so a pan or zoom is kept.
+    if (fitFleet && seen.size > 0) {
+      const key = Array.from(seen).sort((a, b) => a - b).join(",");
+      if (key !== fleetFitKeyRef.current) {
+        fleetFitKeyRef.current = key;
+        const pts = (fleetBuses || []).filter((b) => seen.has(b.busId));
+        if (pts.length === 1) {
+          map.setCenter({ lat: pts[0].latitude, lng: pts[0].longitude });
+          map.setZoom(15);
+        } else {
+          const bounds = new google.maps.LatLngBounds();
+          pts.forEach((b) => bounds.extend({ lat: b.latitude, lng: b.longitude }));
+          map.fitBounds(bounds, { top: 60, right: 40, bottom: 60, left: 40 });
+          google.maps.event.addListenerOnce(map, "idle", () => {
+            if ((map.getZoom() || 0) > 16) map.setZoom(16);
+          });
+        }
+        initialFitDoneRef.current = true;
+      }
+    }
+  }, [mapLoaded, fleetBuses, focusedBusId, fitFleet]);
   useEffect(() => () => fleetMarkersRef.current.forEach((m) => m.setMap(null)), []);
 
   // ── 9. Draft Home Location Pin (Student & Admin Pin-Drop Mode) ──

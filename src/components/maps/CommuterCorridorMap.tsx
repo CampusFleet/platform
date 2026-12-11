@@ -50,6 +50,8 @@ export interface CommuterCorridorMapProps {
   zoom?: number;
   tileTheme?: "GOOGLE_STREETS" | "GOOGLE_HYBRID" | "CARTO_DARK";
   hideInlineControls?: boolean;
+  /** Crew / manager map of one bus: centre on the bus when its position arrives (else show the whole route). */
+  focusBusOnLoad?: boolean;
   onStopClick?: (stop: Stop) => void;
 }
 
@@ -85,6 +87,7 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
   zoom = 15,
   tileTheme = "GOOGLE_STREETS",
   hideInlineControls = false,
+  focusBusOnLoad = false,
   onStopClick,
 }: CommuterCorridorMapProps, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -190,10 +193,22 @@ const CommuterCorridorMap = forwardRef<CommuterCorridorMapHandle, CommuterCorrid
   }, [assignedRoute?.id, allStops.length, mapReady]);
 
   // Sync Live Bus Location
+  const busFocusRef = useRef<"none" | "route" | "bus">("none");
   useEffect(() => {
     if (!controllerRef.current || !mapReady) return;
     controllerRef.current.setLiveBusLocation(busLocation, busName);
-  }, [busLocation?.latitude, busLocation?.longitude, busLocation?.speedKmh, busLocation?.speed, busLocation?.headingDeg, busName, mapReady]);
+    if (!focusBusOnLoad || busFocusRef.current === "bus") return;
+    const hasBus = Number.isFinite(Number(busLocation?.latitude)) && Number.isFinite(Number(busLocation?.longitude)) && Boolean(busLocation);
+    if (hasBus) {
+      controllerRef.current.recenterOnBus();
+      busFocusRef.current = "bus";
+    } else if (busFocusRef.current === "none") {
+      // No GPS yet: show the whole route instead of the default centre.
+      const c = controllerRef.current;
+      setTimeout(() => c.fitCorridorBounds(), 300);
+      busFocusRef.current = "route";
+    }
+  }, [busLocation?.latitude, busLocation?.longitude, busLocation?.speedKmh, busLocation?.speed, busLocation?.headingDeg, busName, mapReady, focusBusOnLoad]);
 
   // ── 1. Live Geolocation Movement & Heading Watcher ──
   useEffect(() => {

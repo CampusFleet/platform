@@ -31,6 +31,10 @@ export interface GoogleTransitMapProps {
   tripStatus?: string;
   fleetBuses?: FleetBusMarkerData[];
   focusedBusId?: number;
+  /** Centre on the bus (busLocation) when its first position arrives, instead of fitting the route. */
+  focusBusOnLoad?: boolean;
+  /** Fit the view to all fleetBuses (again whenever the set of buses changes), instead of the campus. */
+  fitFleet?: boolean;
   onBusClick?: (bus: FleetBusMarkerData) => void;
   stops?: Stop[];
   campuses?: Campus[];

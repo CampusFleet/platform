@@ -9,12 +9,14 @@ import { DARK_MAP_STYLES } from "./google/mapStyles";
 import {
   createStopMarkerSvgUri,
   createBusMarkerSvgUri,
+  busMarkerIcon,
   createHomePinMarkerSvgUri,
   createSourceUserMarkerSvgUri,
   createPickupStopMarkerSvgUri,
   createCampusDestinationMarkerSvgUri,
 } from "./google/markerIcons";
 import { MapOverlays } from "./google/MapOverlays";
+import { freshnessLabel, gpsFreshness, type GpsFreshness } from "@/lib/telematics/freshness";
 
 export type { RouteMetrics, GoogleTransitMapProps };
 
@@ -84,6 +86,7 @@ export default function GoogleTransitMap({
   const lastStopsKeyRef = useRef<string>("");
   const lastWalkKeyRef = useRef<string>("");
   const lastBusHeadingRef = useRef<number>(0);
+  const lastBusStatusRef = useRef<GpsFreshness>("live");
 
   const [mapLoaded, setMapLoaded] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
@@ -594,47 +597,38 @@ export default function GoogleTransitMap({
 
     let activeBusPos: [number, number] | null = null;
     let heading = 0;
+    let status: GpsFreshness = "live";
     if (busLocation && typeof busLocation.latitude === "number") {
       activeBusPos = [busLocation.latitude, busLocation.longitude];
       heading = busLocation.headingDeg || 0;
+      if (busLocation.ageSeconds != null) status = gpsFreshness(busLocation.ageSeconds);
     } else if (focusedBusId && fleetBuses) {
       const fb = fleetBuses.find((b) => b.busId === focusedBusId);
       if (fb) {
         activeBusPos = [fb.latitude, fb.longitude];
         heading = (fb as any).headingDeg || 0;
+        if (fb.gpsAgeSeconds != null) status = gpsFreshness(fb.gpsAgeSeconds);
       }
     }
 
     if (activeBusPos) {
       const posObj = { lat: activeBusPos[0], lng: activeBusPos[1] };
       const latLng = new google.maps.LatLng(posObj.lat, posObj.lng);
-      const busSvgUri = createBusMarkerSvgUri(busName || "Bus", heading);
-
+      const busSvgUri = createBusMarkerSvgUri(busName || "Bus", heading, status);
+      const title = `${busName || "Bus"} · ${busLocation?.ageSeconds != null ? freshnessLabel(busLocation.ageSeconds) : "GPS live"}`;
       if (!busMarkerRef.current) {
-        busMarkerRef.current = new google.maps.Marker({
-          position: latLng,
-          map,
-          icon: {
-            url: busSvgUri,
-            scaledSize: new google.maps.Size(48, 48),
-            anchor: new google.maps.Point(24, 24),
-          },
-          title: `${busName || "Campus Bus"} (Live GPS)`,
-          zIndex: 500,
-        });
+        busMarkerRef.current = new google.maps.Marker({ position: latLng, map, icon: busMarkerIcon(busSvgUri, 48), title, zIndex: 500 });
         lastBusHeadingRef.current = heading;
+        lastBusStatusRef.current = status;
       } else {
         busMarkerRef.current.setPosition(latLng);
-        if (Math.abs((lastBusHeadingRef.current || 0) - heading) >= 5) {
+        busMarkerRef.current.setTitle(title);
+        if (Math.abs((lastBusHeadingRef.current || 0) - heading) >= 5 || lastBusStatusRef.current !== status) {
           lastBusHeadingRef.current = heading;
-          busMarkerRef.current.setIcon({
-            url: busSvgUri,
-            scaledSize: new google.maps.Size(48, 48),
-            anchor: new google.maps.Point(24, 24),
-          });
+          lastBusStatusRef.current = status;
+          busMarkerRef.current.setIcon(busMarkerIcon(busSvgUri, 48));
         }
       }
-
       updateTraveledAndUpcoming(posObj);
       // Single-bus map: the bus is the focus (route still drawn). Blocks the route's own first fit.
       if (focusBusOnLoad && !busFocusDoneRef.current) {
@@ -658,16 +652,15 @@ export default function GoogleTransitMap({
       if (!Number.isFinite(b.latitude) || !Number.isFinite(b.longitude)) continue;
       seen.add(b.busId);
       const focused = focusedBusId === b.busId;
-      const size = focused ? 54 : 42;
-      const icon = {
-        url: createBusMarkerSvgUri(String(b.busNumber ?? b.shortLabel ?? ""), b.headingDeg || 0),
-        scaledSize: new google.maps.Size(size, size),
-        anchor: new google.maps.Point(size / 2, size / 2),
-      };
-      const title = `Bus ${b.busNumber}${b.routeName ? ` · ${b.routeName}` : ""} · ${b.statusText || b.state}${b.speedKmh > 2 ? ` · ${Math.round(b.speedKmh)} km/h` : ""}`;
+      const size = focused ? 54 : 44;
+      const fresh: GpsFreshness = b.gpsAgeSeconds != null ? gpsFreshness(b.gpsAgeSeconds) : "live";
+      const icon = busMarkerIcon(createBusMarkerSvgUri(String(b.busNumber ?? b.shortLabel ?? ""), b.headingDeg || 0, fresh), size);
+      const gpsText = b.gpsAgeSeconds != null && fresh !== "live" ? ` · ${freshnessLabel(b.gpsAgeSeconds)}` : "";
+      const title = `Bus ${b.busNumber}${b.routeName ? ` · ${b.routeName}` : ""} · ${b.statusText || b.state}${fresh === "live" && b.speedKmh > 2 ? ` · ${Math.round(b.speedKmh)} km/h` : ""}${gpsText}`;
+      const z = focused ? 900 : fresh === "live" ? 600 : 550;
       let m = fleetMarkersRef.current.get(b.busId);
       if (!m) {
-        m = new google.maps.Marker({ map, position: { lat: b.latitude, lng: b.longitude }, icon, title, zIndex: focused ? 900 : 600 });
+        m = new google.maps.Marker({ map, position: { lat: b.latitude, lng: b.longitude }, icon, title, zIndex: z });
         m.addListener("click", () => {
           const cur = (fleetBuses || []).find((x) => x.busId === b.busId) || b;
           onBusClickRef.current?.(cur);
@@ -677,7 +670,7 @@ export default function GoogleTransitMap({
         m.setPosition({ lat: b.latitude, lng: b.longitude });
         m.setIcon(icon);
         m.setTitle(title);
-        m.setZIndex(focused ? 900 : 600);
+        m.setZIndex(z);
       }
     }
     fleetMarkersRef.current.forEach((m, id) => {

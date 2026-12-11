@@ -16,6 +16,7 @@ import {
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
 import { ChannelHealthBadge, healthAgeText } from "./channel-health";
 import type { LiveBusLocation, Stop } from "@/lib/types";
+import { freshnessLabel, gpsFreshness } from "@/lib/telematics/freshness";
 import { MapBoundary } from "@/components/maps/MapBoundary";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Skeleton } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -255,7 +256,9 @@ export function BusOverviewTab({
             title="Live bus position"
             subtitle={
               gps
-                ? `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)} · ${Math.round(gps.speedKmh)} km/h (${gps.ageSeconds} s ago)`
+                ? gpsFreshness(gps.ageSeconds) === "live"
+                  ? `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)} · ${Math.round(gps.speedKmh)} km/h (${gps.ageSeconds} s ago)`
+                  : `${freshnessLabel(gps.ageSeconds)}. The map shows where it was.`
                 : "No live GPS position yet"
             }
           />

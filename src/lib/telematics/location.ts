@@ -1,6 +1,7 @@
 import { cacheSet } from "@/lib/redis";
 import { saveLiveLocationToMongo } from "@/lib/mongodb";
 import { acceptLocation, type LocationKind } from "./sources";
+import { LAST_LOCATION_TTL_S, lastLocationKey } from "./last-location";
 
 /**
  * Store one bus position: Redis (120 s, read by students and managers) + MongoDB breadcrumbs.
@@ -55,6 +56,8 @@ export async function recordBusLocation(input: BusLocationInput) {
     cacheSet(`telematics:bus:${strBusId.toLowerCase()}`, locationData, 120),
     cacheSet(`telematics:bus:bus-${strBusId}`, locationData, 120),
     cacheSet(`telematics:bus:Bus ${strBusId}`, locationData, 120),
+    // Last known position, kept 7 days so maps can show an offline bus where it was last seen.
+    cacheSet(lastLocationKey(strBusId), locationData, LAST_LOCATION_TTL_S),
   ];
 
   if (cleanNum) {

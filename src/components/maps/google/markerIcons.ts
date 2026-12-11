@@ -121,26 +121,69 @@ export function createCampusDestinationMarkerSvgUri(): string {
   return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg.trim());
 }
 
-export function createBusMarkerSvgUri(busLabel: string, headingDeg: number = 0): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+/** Bus marker colours by GPS freshness (src/lib/telematics/freshness.ts). Colour is never alone: the number pill
+ *  and a status mark (green dot, amber clock, red slash) say the same thing. */
+const BUS_TONES = {
+  live: { fill: "#1A73E8", dot: "#10B981" },
+  weak: { fill: "#D97706", dot: "#FFFFFF" },
+  offline: { fill: "#DC2626", dot: "#FFFFFF" },
+} as const;
+export type BusMarkerStatus = keyof typeof BUS_TONES;
+
+/** Width/height ratio of the bus marker (56 × 64); the anchor is the circle centre. */
+export const BUS_MARKER_RATIO = 64 / 56;
+export const BUS_MARKER_ANCHOR_Y = 24 / 64;
+
+function escapeXml(t: string): string {
+  return t.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c] as string);
+}
+
+/**
+ * Bus marker: round badge with a bus, heading arrow (live only) and the bus number in a pill underneath.
+ * `busLabel` may be "Bus 37" or "37"; the pill shows the number (or the label, max 6 characters).
+ */
+export function createBusMarkerSvgUri(busLabel: string, headingDeg: number = 0, status: BusMarkerStatus = "live"): string {
+  const tone = BUS_TONES[status];
+  const num = (String(busLabel).match(/\d+[A-Za-z]?/)?.[0] || String(busLabel).replace(/^bus\s*/i, "")).slice(0, 6) || "Bus";
+  const pillW = Math.max(22, 10 + num.length * 8);
+  const pillX = 28 - pillW / 2;
+  const mark =
+    status === "live"
+      ? `<circle cx="40" cy="12" r="4.5" fill="${tone.dot}" stroke="#FFFFFF" stroke-width="1.5"/>`
+      : status === "weak"
+      ? `<circle cx="40" cy="12" r="6" fill="#FFFFFF" stroke="${tone.fill}" stroke-width="1.5"/><path d="M40 9v3.2l2 1.3" stroke="${tone.fill}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
+      : `<circle cx="40" cy="12" r="6" fill="#FFFFFF" stroke="${tone.fill}" stroke-width="1.5"/><path d="M36.5 15.5l7-7" stroke="${tone.fill}" stroke-width="2" stroke-linecap="round"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="64" viewBox="0 0 56 64">
     <defs>
       <filter id="bs" x="-25%" y="-25%" width="150%" height="150%">
         <feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity="0.4"/>
       </filter>
     </defs>
-    <circle cx="24" cy="24" r="21" fill="#1A73E8" fill-opacity="0.18"/>
-    <circle cx="24" cy="24" r="16" fill="#1A73E8" stroke="#FFFFFF" stroke-width="2.5" filter="url(#bs)"/>
-    ${headingDeg ? `
-      <g transform="rotate(${headingDeg} 24 24)">
-        <polygon points="24,9 28,14 20,14" fill="#FFFFFF"/>
+    <circle cx="28" cy="24" r="21" fill="${tone.fill}" fill-opacity="${status === "live" ? 0.18 : 0.12}"/>
+    <circle cx="28" cy="24" r="16" fill="${tone.fill}" stroke="#FFFFFF" stroke-width="2.5" filter="url(#bs)"/>
+    ${status === "live" && headingDeg ? `
+      <g transform="rotate(${headingDeg} 28 24)">
+        <polygon points="28,9 32,14 24,14" fill="#FFFFFF"/>
       </g>
     ` : ""}
-    <g transform="translate(16.5, 16.5) scale(0.62)">
+    <g transform="translate(20.5, 16.5) scale(0.62)">
       <path d="M4 16c0 .88.39 1.67 1 2.22V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h8v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z" fill="#FFFFFF"/>
     </g>
-    <circle cx="36" cy="12" r="4.5" fill="#10B981" stroke="#FFFFFF" stroke-width="1.5"/>
+    ${mark}
+    <rect x="${pillX}" y="44" width="${pillW}" height="17" rx="8.5" fill="#FFFFFF" stroke="${tone.fill}" stroke-width="2"/>
+    <text x="28" y="56.5" text-anchor="middle" font-family="Inter, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="800" fill="${status === "live" ? "#111827" : tone.fill}">${escapeXml(num)}</text>
   </svg>`;
   return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg.trim());
+}
+
+/** Google Maps icon object for the bus marker at a given width (keeps the 56 × 64 shape and circle anchor). */
+export function busMarkerIcon(url: string, width: number) {
+  const h = Math.round(width * BUS_MARKER_RATIO);
+  return {
+    url,
+    scaledSize: new google.maps.Size(width, h),
+    anchor: new google.maps.Point(width / 2, Math.round(h * BUS_MARKER_ANCHOR_Y)),
+  };
 }
 
 export function createHomePinMarkerSvgUri(): string {

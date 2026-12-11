@@ -11,6 +11,7 @@ import type { BusSecurityIncident } from "@/lib/types";
  */
 
 import { buildRecorderChannels, type RecorderChannel } from "@/lib/mdvr/channels";
+import { readBusFix } from "@/lib/telematics/last-location";
 export type { ChannelHealthState, RecorderChannel } from "@/lib/mdvr/channels";
 
 export interface MdvrConfigInfo {
@@ -234,18 +235,7 @@ function mapMdvrRow(r: any): MdvrConfigInfo {
 }
 
 async function readBusGps(busId: number) {
-  const loc = await cacheGet<any>(`telematics:bus:${busId}`).catch(() => null);
-  if (!loc || !Number.isFinite(Number(loc.latitude)) || !Number.isFinite(Number(loc.longitude))) return null;
-  const tsRaw = loc.timestamp || loc.lastPingAt || null;
-  const ts = tsRaw ? new Date(tsRaw).getTime() : 0;
-  return {
-    latitude: Number(loc.latitude),
-    longitude: Number(loc.longitude),
-    speedKmh: Number(loc.speedKmh ?? loc.speed) || 0,
-    headingDeg: Number(loc.headingDeg ?? loc.heading) || 0,
-    ageSeconds: ts ? Math.max(0, Math.round((Date.now() - ts) / 1000)) : 9999,
-    timestamp: tsRaw ? String(tsRaw) : null,
-  };
+  return readBusFix(busId);
 }
 
 export async function getBusDirectory(): Promise<{ migrationReady: boolean; buses: BusDirectoryItem[] }> {

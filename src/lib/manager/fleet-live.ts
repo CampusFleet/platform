@@ -1,5 +1,6 @@
 import { db } from "@/lib/supabaseClient";
 import { cacheGet } from "@/lib/redis";
+import { readBusFix } from "@/lib/telematics/last-location";
 
 /**
  * Transport manager live fleet (server-only): every run today with bus, route, shift, crew,
@@ -69,16 +70,9 @@ export async function getFleetLive(date: string = todayIst()): Promise<FleetRun[
   const gpsBy = new Map<number, FleetRun["gps"]>();
   await Promise.all(
     busIds.map(async (id) => {
-      const loc = await cacheGet<any>(`telematics:bus:${id}`).catch(() => null);
-      if (!loc || !Number.isFinite(Number(loc.latitude))) return;
-      const ts = new Date(loc.timestamp || loc.lastPingAt || 0).getTime();
-      gpsBy.set(id as number, {
-        latitude: Number(loc.latitude),
-        longitude: Number(loc.longitude),
-        speedKmh: Number(loc.speedKmh) || 0,
-        headingDeg: Number(loc.headingDeg) || 0,
-        ageSeconds: ts ? Math.max(0, Math.round((Date.now() - ts) / 1000)) : 9999,
-      });
+      const fix = await readBusFix(id as number);
+      if (!fix) return;
+      gpsBy.set(id as number, { latitude: fix.latitude, longitude: fix.longitude, speedKmh: fix.speedKmh, headingDeg: fix.headingDeg, ageSeconds: fix.ageSeconds });
     })
   );
 

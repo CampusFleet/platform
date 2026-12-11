@@ -403,6 +403,8 @@ export interface FleetBusMarkerData {
   headingDeg: number;
   state: "CAMPUS_PARKED" | "STANDBY_STARTING_POINT" | "IN_TRANSIT" | "NONE" | string;
   statusText: string;
+  /** Seconds since the last GPS fix; the marker turns amber (weak) or red (offline), see telematics/freshness.ts. */
+  gpsAgeSeconds?: number;
   driverName?: string;
   conductorName?: string;
   departureTime?: string;

@@ -7,7 +7,8 @@
 import { BaseMapController, MapCoordinates } from "./BaseMapController";
 import type { Stop, Route } from "@/lib/types";
 import { DARK_MAP_STYLES } from "@/components/maps/google/mapStyles";
-import { createBusMarkerSvgUri, createHomePinMarkerSvgUri, createPickupStopMarkerSvgUri } from "@/components/maps/google/markerIcons";
+import { BUS_MARKER_ANCHOR_Y, BUS_MARKER_RATIO, createBusMarkerSvgUri, createHomePinMarkerSvgUri, createPickupStopMarkerSvgUri } from "@/components/maps/google/markerIcons";
+import { gpsFreshness } from "@/lib/telematics/freshness";
 import {
   createCorridor,
   createMap,
@@ -162,7 +163,14 @@ export class CommuterCorridorController extends BaseMapController {
     const speed = Math.round(busLoc.speedKmh ?? busLoc.speed ?? 0);
     const heading = Math.round(busLoc.headingDeg ?? busLoc.heading ?? 0);
     const label = busName.replace(/^Bus\s*/i, "") || busName;
-    const icon = svgIcon(g, createBusMarkerSvgUri(label, heading), 46);
+    // Age known (manager / crew maps): colour by freshness; otherwise the bus is shown as live.
+    const status = busLoc.ageSeconds != null ? gpsFreshness(Number(busLoc.ageSeconds)) : "live";
+    const iconH = Math.round(46 * BUS_MARKER_RATIO);
+    const icon: google.maps.Icon = {
+      url: createBusMarkerSvgUri(label, heading, status),
+      scaledSize: new g.maps.Size(46, iconH),
+      anchor: new g.maps.Point(23, Math.round(iconH * BUS_MARKER_ANCHOR_Y)),
+    };
     const html = `<div style="font:12px -apple-system,Segoe UI,Roboto,sans-serif;min-width:180px"><b style="font-size:13px">${busName.replace(/[<>&]/g, "")}</b><div style="color:#475569;margin-top:2px">${speed > 2 ? `Moving · ${speed} km/h` : "Stopped"}</div><a href="https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#0284c7;font-weight:700;font-size:11px">Open in Google Maps ↗</a></div>`;
     if (!this.busMarker) {
       this.busMarker = new g.maps.Marker({ map: this.mapInstance, position: pos, icon, title: busName, zIndex: 1600 });

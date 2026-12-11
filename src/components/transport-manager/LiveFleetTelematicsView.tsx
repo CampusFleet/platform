@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { BusFront, RefreshCw, Video } from "lucide-react";
 import type { FleetBusMarkerData } from "@/lib/types";
+import { freshnessLabel, gpsFreshness } from "@/lib/telematics/freshness";
 import type { FleetRun } from "@/lib/manager/fleet-live";
 import type { CrewDuty } from "@/lib/crew/duty";
 import { MapBoundary } from "@/components/maps/MapBoundary";
@@ -89,7 +90,8 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
   const markers: FleetBusMarkerData[] = useMemo(
     () =>
       runs
-        .filter((r) => r.bus && r.gps && r.gps.ageSeconds <= 300)
+        // Every bus with a known position: live, or its last position (amber = weak, red = offline).
+        .filter((r) => r.bus && r.gps)
         // one marker per bus: its running run, else any
         .sort((a, b) => (a.status === "IN_PROGRESS" ? -1 : 0) - (b.status === "IN_PROGRESS" ? -1 : 0))
         .filter((r, i, arr) => arr.findIndex((x) => x.bus!.id === r.bus!.id) === i)
@@ -105,6 +107,8 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
           speedKmh: r.gps!.speedKmh,
           headingDeg: r.gps!.headingDeg,
           state: r.status === "IN_PROGRESS" ? "IN_TRANSIT" : "STANDBY_STARTING_POINT",
+          statusText: statusLabel(r.status),
+          gpsAgeSeconds: r.gps!.ageSeconds,
         })) as FleetBusMarkerData[],
     [runs]
   );
@@ -121,11 +125,14 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
   }
 
   const busCount = new Set(runs.map((r) => r.bus?.id).filter(Boolean)).size;
+  const liveCount = markers.filter((m) => gpsFreshness(m.gpsAgeSeconds) === "live").length;
+  const weakCount = markers.filter((m) => gpsFreshness(m.gpsAgeSeconds) === "weak").length;
+  const offlineCount = busCount - liveCount - weakCount;
   return (
     <div className="space-y-4 max-w-6xl mx-auto">
       <PageHeader
         title="Live fleet"
-        description={`${markers.length} of ${busCount} buses sending GPS`}
+        description={`${liveCount} of ${busCount} buses sending GPS now`}
         actions={
           <Button variant="secondary" onClick={refresh} loading={loading}>
             {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
@@ -150,6 +157,11 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
           />
         </MapBoundary>
       </div>
+      <ul aria-label="Map key" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground -mt-2">
+        <li className="flex items-center gap-1.5"><span aria-hidden className="w-2.5 h-2.5 rounded-full bg-[#1A73E8]" /> GPS live ({liveCount})</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden className="w-2.5 h-2.5 rounded-full bg-[#D97706]" /> Weak GPS, 2–10 min ({weakCount})</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" /> Offline, last place seen ({offlineCount})</li>
+      </ul>
       <div data-tour="tm-fleet-filter">
       <Segmented
         label="Filter runs"
@@ -182,7 +194,7 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {shown.map((r) => {
-            const gpsLive = Boolean(r.gps && r.gps.ageSeconds <= 180);
+            const fresh = r.gps ? gpsFreshness(r.gps.ageSeconds) : "offline";
             return (
               <li key={r.tripId} className="rounded-2xl bg-card border border-border shadow-sm hover:border-primary/50 min-w-0 flex flex-col">
                 <button
@@ -207,7 +219,9 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
                     {r.riders.absent > 0 && <Badge tone="amber">{r.riders.absent} absent</Badge>}
                     {r.status === "IN_PROGRESS" && r.stopCount > 0 && <Badge tone="blue">Stop {Math.min(r.currentStopIndex + 1, r.stopCount)}/{r.stopCount}</Badge>}
                     {r.delayMinutes > 0 && <Badge tone="amber">{r.delayMinutes} min late</Badge>}
-                    <Badge tone={gpsLive ? "green" : "neutral"}>{gpsLive ? "GPS live" : "No GPS"}</Badge>
+                    <Badge tone={fresh === "live" ? "green" : fresh === "weak" ? "amber" : "red"} dot={fresh === "live"}>
+                      {r.gps ? freshnessLabel(r.gps.ageSeconds) : "No GPS yet"}
+                    </Badge>
                   </div>
                   {opening === r.tripId && <p className="text-xs text-primary">Opening…</p>}
                 </button>

@@ -227,8 +227,8 @@ Standard: WCAG 2.2 AA, 44 px touch targets (Apple HIG 44 pt / Material 48 dp), N
 ### Phase O: owner, transport engineer, developer roles and campus separation (Dec 2026)
 Decisions: engineer works on assigned campuses; the admin assigns engineers, transport admins and managers to the admin's own campuses; the owner assigns campuses to admins. Buses, shifts and transit settings belong to one campus (moving a bus is an owner action). Developer sees full errors with the request (secrets removed), 30 days, push alerts. Students on campus-to-campus special shifts need the owner's approval.
 - ✅ O1 Roles foundation (`roles.ts`, update-role and invite checks, `/engineer` and `/developer` shells, migration 20261215).
-- ⬜ O2 `user_campuses` + `getCampusScope` / `assertCampusAccess`, rpc `set_user_campuses` (owner → admins any campus; admin → engineer / transport admin / manager, own campuses only).
-- ⬜ O3 Owner portal (campuses, administrators). O3b Admin "Team" page.
+- ✅ O2 `user_campuses` + `getCampusScope` / `assertCampusAccess`, rpc `set_user_campuses` (owner → admins any campus; admin → engineer / transport admin / manager, own campuses only).
+- ✅ O3 / O3b Team and campuses page (`/admin/team`): owner → administrators, admin → own campuses to engineers / transport staff. The owner works from `/admin` (campuses page already there).
 - ⬜ O4 `campus_id` on buses, shifts, transit settings; rpc `move_bus_to_campus`.
 - ⬜ O5 Campus scope on all staff data (admin data set, fleet plan, live fleet, bus monitor, demand, students, fees, dispatch, merges) + a test that staff routes use the scope.
 - ⬜ O6 Owner approval for campus-to-campus special shifts.

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Cable, Camera, Cpu, Radio, Settings2 } from "lucide-react";
 import { HubDashboardView, type HubModule } from "@/components/common/HubDashboardView";
+import { EngineerHubTour } from "@/components/engineer/EngineerHubTour";
 
 export const metadata: Metadata = { title: "Transport engineer | CampusFleet" };
 
@@ -14,5 +15,10 @@ const modules: HubModule[] = [
 
 /** Transport engineer hub: technical setup for the campuses the administrator gave. */
 export default function EngineerHome() {
-  return <HubDashboardView title="Transport engineer" subtitle="Technical setup for your campuses." modules={modules} />;
+  return (
+    <>
+      <HubDashboardView title="Transport engineer" subtitle="Technical setup for your campuses." modules={modules} tour="engineer-hub-modules" />
+      <EngineerHubTour />
+    </>
+  );
 }

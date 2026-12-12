@@ -5,6 +5,8 @@ import { Building2, BusFront, Search, Users } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, useToast } from "@/components/ui";
 import { ROLE_LABELS, type AppRole } from "@/lib/security/roles";
 import type { TeamData, TeamPerson } from "@/lib/admin/team";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { ADMIN_TEAM_TOUR_ID, adminTeamTourSteps } from "@/lib/tours/admin";
 
 /**
  * Team and campuses (/admin/team). The owner gives campuses to administrators (and anyone below);
@@ -20,6 +22,7 @@ export function TeamView({ initial, isOwner }: { initial: TeamData; isOwner: boo
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [movingBus, setMovingBus] = useState<number | null>(null);
+  useAutoTour(ADMIN_TEAM_TOUR_ID, adminTeamTourSteps, !editing);
 
   const moveBus = async (busId: number, busNumber: number, campusId: string) => {
     setMovingBus(busId);
@@ -95,7 +98,7 @@ export function TeamView({ initial, isOwner }: { initial: TeamData; isOwner: boo
           The owner has not given you a campus yet, so you have none to give.
         </Alert>
       )}
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+      <div data-tour="admin-team-filters" className="flex flex-col sm:flex-row gap-3 sm:items-end">
         <Field label="Search" className="flex-1">
           <div className="relative">
             <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
@@ -125,7 +128,7 @@ export function TeamView({ initial, isOwner }: { initial: TeamData; isOwner: boo
           </EmptyState>
         </Card>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul data-tour="admin-team-person" className="grid gap-2 sm:grid-cols-2">
           {shown.map((p) => (
             <li key={p.id} className="min-w-0">
               <button
@@ -158,7 +161,7 @@ export function TeamView({ initial, isOwner }: { initial: TeamData; isOwner: boo
       )}
 
       {isOwner && team.buses && (
-        <Card className="space-y-3">
+        <Card data-tour="admin-team-buses" className="space-y-3">
           <CardHeader
             icon={<BusFront className="w-5 h-5" />}
             title="Buses by campus"

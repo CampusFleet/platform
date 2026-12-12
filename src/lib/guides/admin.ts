@@ -1,6 +1,7 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
 import { ADMIN_MAINTENANCE_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
+import { ADMIN_APPROVALS_TOUR_ID, ADMIN_TEAM_TOUR_ID } from "@/lib/tours/admin";
 
 /** "How it works" for the admin portal. Steps match the real screens under src/app/admin. */
 export const adminGuide: Guide = {
@@ -72,6 +73,7 @@ export const adminGuide: Guide = {
       ],
       tryHref: "/admin/team",
       tryLabel: "Open Team and campuses",
+      tourId: ADMIN_TEAM_TOUR_ID,
     },
     {
       id: "owner-approvals",
@@ -80,6 +82,7 @@ export const adminGuide: Guide = {
       steps: ["Open Approvals. You also get a notification for each request.", "Tap “Approve”, or “Reject” with a reason.", "The person who asked is told."],
       tryHref: "/admin/approvals",
       tryLabel: "Open Approvals",
+      tourId: ADMIN_APPROVALS_TOUR_ID,
     },
     {
       id: "move-bus-campus",
@@ -88,6 +91,7 @@ export const adminGuide: Guide = {
       steps: ["Open Team and campuses.", "In “Buses by campus”, pick the new campus for the bus.", "A bus with runs today or later cannot move until those runs are on another bus."],
       tryHref: "/admin/team",
       tryLabel: "Open Team and campuses",
+      tourId: ADMIN_TEAM_TOUR_ID,
     },
     {
       id: "log-maintenance",

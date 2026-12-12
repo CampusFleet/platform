@@ -3,6 +3,8 @@ import React, { useState } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Alert, Button, Card, EmptyState, Field, PageHeader, Sheet, Textarea, useToast } from "@/components/ui";
 import type { PendingApproval } from "@/lib/admin/approvals";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { ADMIN_APPROVALS_TOUR_ID, adminApprovalsTourSteps } from "@/lib/tours/admin";
 
 /** Owner approvals (/admin/approvals): students added to special shifts that travel between campuses. */
 export function ApprovalsView({ initial }: { initial: { ready: boolean; items: PendingApproval[] } }) {
@@ -11,6 +13,7 @@ export function ApprovalsView({ initial }: { initial: { ready: boolean; items: P
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<PendingApproval | null>(null);
   const [reason, setReason] = useState("");
+  useAutoTour(ADMIN_APPROVALS_TOUR_ID, adminApprovalsTourSteps, data.items.length > 0 && !rejecting);
 
   const decide = async (item: PendingApproval, approve: boolean, why?: string) => {
     setBusy(item.id);
@@ -48,7 +51,7 @@ export function ApprovalsView({ initial }: { initial: { ready: boolean; items: P
           </EmptyState>
         </Card>
       ) : (
-        <ul className="space-y-2">
+        <ul data-tour="admin-approval-card" className="space-y-2">
           {data.items.map((a) => (
             <li key={a.id}>
               <Card className="space-y-3">

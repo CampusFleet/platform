@@ -73,3 +73,37 @@ export function adminMaintenanceTourSteps(): TourStep[] {
       : { anchor: "admin-maintenance-actions", title: "Move it along", description: actionsText, side: "top" },
   ];
 }
+
+/** Team and campuses (/admin/team, TeamView). */
+export const ADMIN_TEAM_TOUR_ID = "admin-team-v1";
+export const adminTeamTourSteps: TourStep[] = [
+  {
+    anchor: "admin-team-filters",
+    title: "Find a person",
+    description: "Search by name or email, or show one role.",
+    side: "bottom",
+  },
+  {
+    anchor: "admin-team-person",
+    title: "Give campuses",
+    description: "Tap a person to tick their campuses. They see and change only those campuses.",
+    side: "bottom",
+  },
+  {
+    anchor: "admin-team-buses",
+    title: "Buses by campus",
+    description: "Owner only: each bus belongs to one campus. Pick another campus to move a bus.",
+    side: "top",
+  },
+];
+
+/** Owner approvals (/admin/approvals, ApprovalsView). */
+export const ADMIN_APPROVALS_TOUR_ID = "admin-approvals-v1";
+export const adminApprovalsTourSteps: TourStep[] = [
+  {
+    anchor: "admin-approval-card",
+    title: "Students waiting for you",
+    description: "Each shows the student, the special shift and who asked. “Reject” asks for a reason.",
+    side: "bottom",
+  },
+];

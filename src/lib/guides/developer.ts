@@ -1,5 +1,6 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
+import { DEV_INBOX_TOUR_ID } from "@/lib/tours/developer";
 
 /** "How it works" for the developer portal (src/app/developer). */
 export const developerGuide: Guide = {
@@ -24,6 +25,7 @@ export const developerGuide: Guide = {
       ],
       tryHref: "/developer",
       tryLabel: "Open Errors",
+      tourId: DEV_INBOX_TOUR_ID,
     },
     {
       id: "close-error",

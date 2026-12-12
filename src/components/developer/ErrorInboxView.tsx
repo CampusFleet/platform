@@ -4,6 +4,8 @@ import { Bug, Copy, RefreshCw, Search } from "lucide-react";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, Skeleton, useToast } from "@/components/ui";
 import { ROLE_LABELS, type AppRole } from "@/lib/security/roles";
 import type { ErrorEvent, ErrorGroup } from "@/lib/errors/inbox";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { DEV_INBOX_TOUR_ID, devInboxTourSteps } from "@/lib/tours/developer";
 
 /**
  * Developer error inbox (/developer). Errors from every role, grouped by kind. Tap one to see the last
@@ -32,6 +34,7 @@ export function ErrorInboxView({
   const [openFp, setOpenFp] = useState<string | null>(openFingerprint);
   const [detail, setDetail] = useState<{ group: ErrorGroup; events: ErrorEvent[]; usersHit: number } | null>(null);
   const [eventIdx, setEventIdx] = useState(0);
+  useAutoTour(DEV_INBOX_TOUR_ID, devInboxTourSteps, !openFp);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,7 +98,7 @@ export function ErrorInboxView({
         title="Errors"
         description="Every error any role hits, with the request that caused it. Secrets are removed before saving; errors are kept 30 days."
         actions={
-          <Button variant="secondary" onClick={load} loading={loading}>
+          <Button data-tour="dev-inbox-refresh" variant="secondary" onClick={load} loading={loading}>
             {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
           </Button>
         }
@@ -105,7 +108,7 @@ export function ErrorInboxView({
           The inbox needs <code className="font-mono">20261219_error_inbox.sql</code>. Until then errors are only in the Vercel logs.
         </Alert>
       )}
-      <div className="flex flex-col lg:flex-row gap-3 lg:items-end">
+      <div data-tour="dev-inbox-filters" className="flex flex-col lg:flex-row gap-3 lg:items-end">
         <Field label="Search messages" className="flex-1">
           <div className="relative">
             <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
@@ -142,7 +145,7 @@ export function ErrorInboxView({
           </EmptyState>
         </Card>
       ) : (
-        <ul className="space-y-2">
+        <ul data-tour="dev-inbox-first" className="space-y-2">
           {data.groups.map((g) => (
             <li key={g.fingerprint}>
               <button

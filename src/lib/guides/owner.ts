@@ -36,6 +36,7 @@ export const ownerGuide: Guide = {
         "Open Accounts and find the person.",
         "In “Change role”, pick Administrator, Developer or Owner.",
         "Read the message and tap “Change role”.",
+        "To take a top role away, pick Student. An administrator then gives them another role.",
       ],
       tryHref: "/owner/accounts",
       tryLabel: "Open Accounts",

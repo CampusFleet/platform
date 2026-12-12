@@ -31,16 +31,19 @@ describe("who may give which role", () => {
     const owner = { userId: "o", role: "owner" };
     expect(canChangeRole(owner, { userId: "o", currentRole: "owner" }, "admin").ok).toBe(false); // not their own
   });
-  it("the owner gives the top roles and moves those people down; administrators give the rest", () => {
+  it("the owner gives only the top roles (or Student to take one away); administrators give the rest", () => {
     const owner = { userId: "o", role: "owner" };
     expect(canChangeRole(owner, { userId: "u2", currentRole: "student" }, "admin").ok).toBe(true);
-    expect(canChangeRole(owner, { userId: "u2", currentRole: "admin" }, "student").ok).toBe(true);
-    expect(canChangeRole(owner, { userId: "u2", currentRole: "developer" }, "transport_engineer").ok).toBe(true);
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "admin" }, "student").ok).toBe(true); // take the role away
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "admin" }, "teacher").ok).toBe(false);
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "developer" }, "transport_engineer").ok).toBe(false);
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "admin" }, "developer").ok).toBe(true);
     expect(canChangeRole(owner, { userId: "u2", currentRole: "student" }, "transport_admin").ok).toBe(false);
     expect(canChangeRole(owner, { userId: "u2", currentRole: "driver" }, "conductor").ok).toBe(false);
     expect(grantableRoles("owner")).toEqual(["owner", "admin", "developer"]);
     expect(roleChoices("owner", "student")).toEqual(["owner", "admin", "developer", "student"]);
-    expect(roleChoices("owner", "admin")).toHaveLength(10);
+    expect(roleChoices("owner", "admin")).toEqual(["owner", "admin", "developer", "student"]);
+    expect(roleChoices("owner", "driver")).toEqual(["owner", "admin", "developer", "driver"]);
     expect(roleChoices("admin", "student")).toEqual(grantableRoles("admin"));
   });
   it("no role passes another role's checks", () => {

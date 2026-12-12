@@ -76,13 +76,13 @@ export function grantableRoles(actorRole: string | null | undefined): AppRole[] 
 
 /**
  * Choices in the "Change role" menu for one person (same rule as canChangeRole). The owner sees the top roles
- * for anyone, and every role for an owner / administrator / developer (to move them down).
+ * (and the person's current role); for an owner / administrator / developer also Student, to take the role away.
  */
 export function roleChoices(actorRole: string | null | undefined, currentRole: string | null | undefined): AppRole[] {
   const current = isAppRole(currentRole) ? currentRole : "student";
   if (actorRole === "owner") {
-    if (canGrantRole("owner", current)) return [...ALL_ROLES];
-    return [...GRANTS.owner, current].filter((r, i, a) => a.indexOf(r) === i);
+    const extra: AppRole[] = canGrantRole("owner", current) ? ["student"] : [current];
+    return [...GRANTS.owner, ...extra].filter((r, i, a) => a.indexOf(r) === i);
   }
   return grantableRoles(actorRole);
 }
@@ -100,8 +100,10 @@ export function canChangeRole(
   if (!isAppRole(targetRole)) return { ok: false, reason: "You cannot give this role." };
   const current = target.currentRole || "student";
   if (actor.role === "owner") {
-    // The owner makes anyone an owner, administrator or developer, and moves those people to any other role.
-    if (canGrantRole("owner", targetRole) || canGrantRole("owner", current)) return { ok: true };
+    // The owner gives only the top roles (owner, administrator, developer). To take a top role away the owner
+    // sets the person back to Student; an administrator of their campus then gives them any other role.
+    if (canGrantRole("owner", targetRole)) return { ok: true };
+    if (targetRole === "student" && canGrantRole("owner", current)) return { ok: true };
     return { ok: false, reason: "Administrators give this role. Ask an administrator of their campus." };
   }
   if (!canGrantRole(actor.role, targetRole)) return { ok: false, reason: "You cannot give this role." };

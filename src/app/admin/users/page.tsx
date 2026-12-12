@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import AdminStaffView from "@/components/admin/AdminStaffView";
 import type { UserAccount } from "@/lib/types";
 import { createUserId } from "@/lib/id";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,7 +23,7 @@ export default async function UserAndRBACManagementPage() {
     redirect("/login?redirect=/admin/users");
   }
 
-  if (session.role !== "admin" && session.role !== "transport_manager") {
+  if (!isAdminRole(session.role) && session.role !== "transport_manager") {
     redirect("/portal");
   }
 

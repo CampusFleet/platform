@@ -224,6 +224,18 @@ Standard: WCAG 2.2 AA, 44 px touch targets (Apple HIG 44 pt / Material 48 dp), N
 - ⬜ Apply migration `20261206_user_guides.sql` (until then the welcome is remembered per browser only).
 - ⬜ Found while writing guides (not fixed): `/api/admin/update-role` lets transport admins/managers grant Administrator and change their own role; transport admins get 403 changing repair status on `/admin/maintenance`; add-bus failures are silent; security "Alert driver" always says sent; student SOS has no button; new OTP students may have no `students` row, so the chosen stop may not save; login campus filter shows stops without `campusId` for every campus; teacher welcome may show for admins opening teacher pages.
 
+### Phase O: owner, transport engineer, developer roles and campus separation (Dec 2026)
+Decisions: engineer works on assigned campuses; the admin assigns engineers, transport admins and managers to the admin's own campuses; the owner assigns campuses to admins. Buses, shifts and transit settings belong to one campus (moving a bus is an owner action). Developer sees full errors with the request (secrets removed), 30 days, push alerts. Students on campus-to-campus special shifts need the owner's approval.
+- ✅ O1 Roles foundation (`roles.ts`, update-role and invite checks, `/engineer` and `/developer` shells, migration 20261215).
+- ⬜ O2 `user_campuses` + `getCampusScope` / `assertCampusAccess`, rpc `set_user_campuses` (owner → admins any campus; admin → engineer / transport admin / manager, own campuses only).
+- ⬜ O3 Owner portal (campuses, administrators). O3b Admin "Team" page.
+- ⬜ O4 `campus_id` on buses, shifts, transit settings; rpc `move_bus_to_campus`.
+- ⬜ O5 Campus scope on all staff data (admin data set, fleet plan, live fleet, bus monitor, demand, students, fees, dispatch, merges) + a test that staff routes use the scope.
+- ⬜ O6 Owner approval for campus-to-campus special shifts.
+- ⬜ O7–O10 Error inbox (server wrapper, client capture, developer portal, alerts + 30-day cleanup). Replaces Phase E below.
+- ⬜ O11 Engineer portal (transit settings, RFID, ESP32, data sources, cameras, recorders; admins read-only).
+- ⬜ O12 Guides and tours for the new portals.
+
 ### Phase E: error inbox (every error any user hits, stored for review)
 Today: `error.tsx` / `global-error.tsx` / `MapBoundary` post to `/api/client-errors`, which only writes to Vercel logs (kept a short time, not searchable by issue). Next.js is 14.2, which has no `onRequestError` hook (that arrived in 15), so server errors need a small wrapper.
 Design (follows how Sentry-style tools work, kept in our own Postgres):

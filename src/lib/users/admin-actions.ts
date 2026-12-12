@@ -2,15 +2,14 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { createUserId } from "@/lib/id";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
+import { ALL_ROLES, canGrantRole, ROLE_LABELS } from "@/lib/security/roles";
 
 /**
  * Account actions for admin screens (server-only). Each one writes to the database and the audit log;
  * screens only update after the server says it worked.
  */
 
-export const INVITABLE_ROLES = ["student", "teacher", "driver", "conductor", "transport_manager", "transport_admin", "admin"] as const;
-/** Roles only an admin may give: nobody can create an account above their own level. */
-const ADMIN_ONLY_ROLES = new Set(["admin", "transport_admin"]);
+export const INVITABLE_ROLES = ALL_ROLES;
 
 export const InviteUserSchema = z.object({
   fullName: z.string().trim().min(2, "Enter the full name.").max(120),
@@ -37,8 +36,9 @@ export async function inviteUser(
   actor: AuditActor,
   input: InviteUserInput
 ): Promise<ActionResult<{ id: string; email: string; role: string; fullName: string }>> {
-  if (ADMIN_ONLY_ROLES.has(input.role) && actor.role !== "admin") {
-    return { ok: false, status: 403, error: "Only an admin can create admin or transport admin accounts." };
+  // Nobody can create an account above what they may grant (src/lib/security/roles.ts).
+  if (!canGrantRole(actor.role, input.role)) {
+    return { ok: false, status: 403, error: `You cannot create ${ROLE_LABELS[input.role]} accounts.` };
   }
   const { data: existing, error: lookupErr } = await supabaseAdmin.from("users").select("id, role").eq("email", input.email).maybeSingle();
   if (lookupErr) return { ok: false, status: 500, error: "Could not check existing accounts." };

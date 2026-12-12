@@ -10,6 +10,8 @@ import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Sheet, Stat,
 import { CustomDropdown } from "@/components/common/CustomDropdown";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { ADMIN_USERS_TOUR_ID, adminUsersTourSteps } from "@/lib/tours/admin";
+import { isAdminRole } from "@/lib/security/roles";
+import { canChangeRole, grantableRoles, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
 
 export interface AdminStaffProps {
   initialUsers?: UserAccount[];
@@ -31,7 +33,7 @@ export default function AdminStaffView({
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [campuses, setCampuses] = useState<Campus[]>(() => store.getCampuses());
-  const isAdmin = currentUser?.role === "admin" || currentUser?.role === "transport_manager" || currentUser?.role === "transport_admin";
+  const isAdmin = isAdminRole(currentUser?.role) || currentUser?.role === "transport_manager" || currentUser?.role === "transport_admin";
 
   const [newUser, setNewUser] = useState({
     fullName: "",
@@ -59,7 +61,7 @@ export default function AdminStaffView({
     return unsub;
   }, [initialUsers]);
 
-  const adminCount = users.filter(u => u.role === "admin").length;
+  const adminCount = users.filter(u => isAdminRole(u.role)).length;
   const transportManagerCount = users.filter(u => u.role === "transport_manager").length;
   const transportAdminCount = users.filter(u => u.role === "transport_admin").length;
   const teacherCount = users.filter(u => u.role === "teacher").length;
@@ -201,15 +203,12 @@ export default function AdminStaffView({
     toast(`Invited ${createdUser.fullName} (${ROLE_LABEL[createdUser.role] ?? createdUser.role}).`, { tone: "success" });
   };
 
-  const roleOptions = [
-    { value: "student", label: ROLE_LABEL.student },
-    { value: "teacher", label: ROLE_LABEL.teacher },
-    { value: "transport_admin", label: ROLE_LABEL.transport_admin },
-    { value: "transport_manager", label: ROLE_LABEL.transport_manager },
-    { value: "conductor", label: ROLE_LABEL.conductor },
-    { value: "driver", label: ROLE_LABEL.driver },
-    ...(isAdmin ? [{ value: "admin", label: ROLE_LABEL.admin }] : []),
-  ];
+  // Only roles this person may give (src/lib/security/roles.ts); the server checks the same rule.
+  const roleOptions = grantableRoles(currentUser?.role).map((r) => ({ value: r, label: ROLE_NAMES[r] }));
+  const canEditRole = (u: { id: string; role: string }) =>
+    canChangeRole({ userId: currentUser?.id || "", role: currentUser?.role || "" }, { userId: u.id, currentRole: u.role }, u.role).ok;
+  const optionsFor = (u: { id: string; role: string }) =>
+    canEditRole(u) ? roleOptions : [{ value: u.role, label: ROLE_NAMES[u.role as AppRole] ?? u.role }];
 
   const counts = [
     { role: "admin", count: adminCount },
@@ -322,12 +321,12 @@ export default function AdminStaffView({
                         <td className="py-3 px-4">
                           <div className="w-52 ml-auto" data-tour="admin-change-role-wide">
                             <CustomDropdown
-                              disabled={updatingUserId === user.id}
+                              disabled={updatingUserId === user.id || !canEditRole(user)}
                               aria-label={`Change role for ${user.fullName}`}
                               value={user.role}
                               onChange={val => handleRoleChange(user.id, val as UserRole, user.fullName)}
                               size="sm"
-                              options={roleOptions}
+                              options={optionsFor(user)}
                             />
                           </div>
                         </td>
@@ -363,11 +362,11 @@ export default function AdminStaffView({
                     <div data-tour="admin-change-role">
                       <span className="block text-xs font-medium text-foreground mb-1.5">Change role</span>
                       <CustomDropdown
-                        disabled={updatingUserId === user.id}
+                        disabled={updatingUserId === user.id || !canEditRole(user)}
                         aria-label={`Change role for ${user.fullName}`}
                         value={user.role}
                         onChange={val => handleRoleChange(user.id, val as UserRole, user.fullName)}
-                        options={roleOptions}
+                        options={optionsFor(user)}
                       />
                     </div>
                   </li>
@@ -448,6 +447,9 @@ export default function AdminStaffView({
 }
 
 const ROLE_LABEL: Record<string, string> = {
+  owner: "Owner",
+  transport_engineer: "Transport engineer",
+  developer: "Developer",
   admin: "Administrator",
   transport_manager: "Transport manager",
   transport_admin: "Transport admin",

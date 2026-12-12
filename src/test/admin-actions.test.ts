@@ -51,7 +51,14 @@ describe("inviteUser", () => {
   });
   it("rejects bad input before the database", () => {
     expect(InviteUserSchema.safeParse({ fullName: "R", email: "x", role: "student" }).success).toBe(false);
-    expect(InviteUserSchema.safeParse({ fullName: "Ravi", email: "r@x.in", role: "owner" }).success).toBe(false);
+    expect(InviteUserSchema.safeParse({ fullName: "Ravi", email: "r@x.in", role: "made_up" }).success).toBe(false);
+  });
+  it("only the owner can create owner, administrator or developer accounts", async () => {
+    for (const role of ["owner", "admin", "developer"]) {
+      expect(await inviteUser({ userId: "a", role: "admin" }, input(role))).toMatchObject({ ok: false, status: 403 });
+    }
+    expect(db.inserted).toHaveLength(0);
+    expect((await inviteUser({ userId: "o", role: "owner" }, input("admin"))).ok).toBe(true);
   });
 });
 

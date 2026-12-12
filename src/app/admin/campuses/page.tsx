@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { StaffCampusesView } from "@/components/transport-admin/StaffCampusesView";
 import type { Campus, TransitZone, Stop } from "@/lib/types";
 import { Metadata } from "next";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -20,7 +21,7 @@ export default async function AdminCampusesPage() {
   }
 
   // Master Admin, Transport Manager, and Transport Admin can access
-  if (session.role !== "admin" && session.role !== "transport_manager" && session.role !== "transport_admin") {
+  if (!isAdminRole(session.role) && session.role !== "transport_manager" && session.role !== "transport_admin") {
     redirect("/portal");
   }
 

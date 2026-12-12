@@ -65,6 +65,7 @@ export function inboxAudienceForPortal(portalRole: string | null | undefined): I
     case "driver":
     case "transport_manager":
     case "transport_admin":
+    case "transport_engineer":
       return "staff";
     default:
       return "all";

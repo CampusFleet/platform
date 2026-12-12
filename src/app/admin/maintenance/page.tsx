@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import AdminMaintenanceView from "@/components/admin/AdminMaintenanceView";
 import type { MaintenanceRequest, Bus } from "@/lib/types";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function MaintenanceDeskPage() {
     redirect("/login?redirect=/admin/maintenance");
   }
 
-  if (session.role !== "admin" && session.role !== "transport_manager" && session.role !== "transport_admin") {
+  if (!isAdminRole(session.role) && session.role !== "transport_manager" && session.role !== "transport_admin") {
     redirect("/portal");
   }
 

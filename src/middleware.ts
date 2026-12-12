@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyToken, COOKIE_NAME } from "@/lib/jwt";
 import { resolveApiAccess, safeEqual, STAFF } from "@/lib/security/api-access";
+import { homeForRoleName, roleSatisfies } from "@/lib/security/roles";
 
 /**
  * Next.js Middleware — Route Protection via JWT validation.
@@ -23,6 +24,9 @@ const PROTECTED_PREFIXES = [
   "/conductor",
   "/teacher",
   "/chat",
+  "/owner",
+  "/engineer",
+  "/developer",
 ];
 
 // Allowed origins for CSRF checks — configured from environment
@@ -31,22 +35,7 @@ const ALLOWED_ORIGINS: string[] = [
 ].filter(Boolean);
 
 function getTargetRouteForRole(role?: string): string {
-  switch (role) {
-    case "admin":
-      return "/admin";
-    case "transport_admin":
-      return "/transport-admin";
-    case "transport_manager":
-      return "/transport-manager";
-    case "driver":
-      return "/driver";
-    case "conductor":
-      return "/conductor";
-    case "teacher":
-      return "/teacher";
-    default:
-      return "/portal";
-  }
+  return homeForRoleName(role);
 }
 
 /**
@@ -154,7 +143,7 @@ export async function middleware(req: NextRequest) {
       const isSignedDevice = Boolean(req.headers.get("x-cf-device") && req.headers.get("x-cf-signature"));
       const isDevice = isSignedDevice || (deviceKey.length >= 32 && safeEqual(presented, deviceKey));
       const isRead = req.method === "GET" || req.method === "HEAD";
-      const sessionAllowed = session && (isRead || (STAFF as readonly string[]).includes(session.role));
+      const sessionAllowed = session && (isRead || roleSatisfies(session.role, STAFF));
       if (!isDevice && !sessionAllowed) {
         return NextResponse.json(
           { success: false, error: session ? "Forbidden." : "Authentication required." },
@@ -165,7 +154,7 @@ export async function middleware(req: NextRequest) {
       if (!session) {
         return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
       }
-      if (access.roles && !access.roles.includes(session.role)) {
+      if (access.roles && !roleSatisfies(session.role, access.roles)) {
         return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
       }
     }
@@ -231,7 +220,10 @@ export async function middleware(req: NextRequest) {
   // - Transport Head can access Transport Head
   const allowedPortalsForRole: Record<string, string[]> = {
     student: ["/portal"],
+    owner: ["/owner", "/admin", "/transport-admin", "/transport-manager", "/portal", "/conductor", "/driver", "/teacher", "/engineer", "/developer"],
     admin: ["/admin", "/transport-admin", "/transport-manager", "/portal", "/conductor", "/driver", "/teacher"],
+    transport_engineer: ["/engineer"],
+    developer: ["/developer"],
     transport_admin: ["/transport-admin", "/transport-manager", "/portal"],
     transport_manager: ["/transport-manager"],
     driver: ["/driver"],
@@ -242,15 +234,7 @@ export async function middleware(req: NextRequest) {
   const myAllowedPortals = allowedPortalsForRole[session.role] || ["/portal"];
 
   // Check if they're on a portal that is NOT in their allowed list
-  const allPortals = [
-    "/portal",
-    "/admin",
-    "/transport-admin",
-    "/transport-manager",
-    "/driver",
-    "/conductor",
-    "/teacher"
-  ];
+  const allPortals = ["/portal", "/admin", "/transport-admin", "/transport-manager", "/driver", "/conductor", "/teacher", "/owner", "/engineer", "/developer"];
   const isOnWrongPortal = allPortals
     .filter(p => !myAllowedPortals.includes(p))
     .some(p => pathname === p || pathname.startsWith(p + "/"));

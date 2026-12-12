@@ -184,6 +184,13 @@ Handler helpers in `src/lib/security/actor.ts`:
 
 ## 2. Users / accounts (including delete-account)
 
+### Roles and who may give them (Dec 2026, migration `20261215_roles.sql`)
+- `src/lib/security/roles.ts` (edge/client/server-safe, tests `src/test/roles.test.ts`): `ALL_ROLES` (owner, admin, transport_admin, transport_manager, transport_engineer, developer, teacher, driver, conductor, student), `ROLE_LABELS`, `isAdminRole` (admin or owner), `roleSatisfies(role, allowed)` (owner passes any check that allows "admin"; used by middleware, `isManageRole`, `isStaffRole`, `isRouteBoardRole`), `canGrantRole`, `grantableRoles`, `canChangeRole` (never own account; both the current and the new role must be grantable), `homeForRoleName`.
+- Grants: owner → every role; admin → transport_engineer, transport_admin, transport_manager, teacher, driver, conductor, student; transport_admin → transport_manager, teacher, driver, conductor, student; transport_manager → driver, conductor; others → none.
+- `POST /api/admin/update-role` (MANAGE in middleware, `canChangeRole` in the handler, zod, audit `USER_ROLE_CHANGED`; closed the hole where an admin-portal user could change their own role or any role). `inviteUser` uses `canGrantRole`. `StaffUsersView` / `AdminStaffView` only offer grantable roles and lock rows the viewer may not change.
+- Portals: owner uses `/admin` for now (and may open every portal); `/engineer` (transport_engineer, `RolePortalShell`) and `/developer` (developer) are shells filled by later steps of the roles plan (docs/PLAN.md "Phase O"). Direct `role === "admin"` checks were replaced by `isAdminRole`.
+- First owner: run the commented `UPDATE` in the migration once with your email.
+
 **Purpose:** admin user management, role changes, notification preferences and self-deletion.
 
 **Pages:**

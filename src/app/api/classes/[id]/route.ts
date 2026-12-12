@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -104,7 +105,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     }
 
     const classId = params.id;
-    const isElevated = session.role === "admin" || session.role === "transport_manager" || session.role === "transport_admin";
+    const isElevated = isAdminRole(session.role) || session.role === "transport_manager" || session.role === "transport_admin";
     const isTeacher = session.role === "teacher" || session.role === "faculty";
 
     if (!isElevated) {

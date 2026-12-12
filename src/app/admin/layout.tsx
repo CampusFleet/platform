@@ -19,6 +19,7 @@ import {
   History,
 } from "lucide-react";
 import Link from "next/link";
+import { isAdminRole } from "@/lib/security/roles";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -33,7 +34,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, []);
 
   // Access Barrier: Only Master Admin can access the Admin Portal
-  const isAdmin = currentUser?.role === "admin";
+  const isAdmin = isAdminRole(currentUser?.role);
   if (currentUser && !isAdmin) {
     const role = currentUser.role;
     const isTransportAdmin = role === "transport_admin";

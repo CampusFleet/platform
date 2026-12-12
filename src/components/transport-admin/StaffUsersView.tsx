@@ -9,6 +9,8 @@ import { BookOpen, Briefcase, BusFront, GraduationCap, Plus, Search, Shield, Shi
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Sheet, Stat, useToast } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_USERS_TOUR_ID, taUsersTourSteps } from "@/lib/tours/transport-admin";
+import { isAdminRole } from "@/lib/security/roles";
+import { canChangeRole, grantableRoles, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
 
 export interface StaffStaffProps {
   initialUsers?: UserAccount[];
@@ -16,6 +18,9 @@ export interface StaffStaffProps {
 }
 
 const ROLE_LABELS: Record<string, string> = {
+  owner: "Owner",
+  transport_engineer: "Transport engineer",
+  developer: "Developer",
   admin: "Administrator",
   transport_manager: "Transport manager",
   transport_admin: "Transport admin",
@@ -59,7 +64,7 @@ export default function StaffUsersView({
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [campuses] = useState<Campus[]>(() => store.getCampuses());
-  const isAdmin = currentUser?.role === "admin" || currentUser?.role === "transport_manager" || currentUser?.role === "transport_admin";
+  const isAdmin = isAdminRole(currentUser?.role) || currentUser?.role === "transport_manager" || currentUser?.role === "transport_admin";
 
   const [newUser, setNewUser] = useState({
     fullName: "",
@@ -87,7 +92,7 @@ export default function StaffUsersView({
     return unsub;
   }, [initialUsers]);
 
-  const adminCount = users.filter(u => u.role === "admin").length;
+  const adminCount = users.filter(u => isAdminRole(u.role)).length;
   const transportManagerCount = users.filter(u => u.role === "transport_manager").length;
   const transportAdminCount = users.filter(u => u.role === "transport_admin").length;
   const teacherCount = users.filter(u => u.role === "teacher").length;
@@ -222,15 +227,12 @@ export default function StaffUsersView({
     toast(`Invited ${createdUser.fullName} (${ROLE_LABELS[createdUser.role] ?? createdUser.role}).`, { tone: "success" });
   };
 
-  const roleOptions = [
-    { value: "student", label: "Student" },
-    { value: "teacher", label: "Teacher" },
-    { value: "transport_admin", label: "Transport admin" },
-    { value: "transport_manager", label: "Transport manager" },
-    { value: "conductor", label: "Conductor" },
-    { value: "driver", label: "Driver" },
-    ...(isAdmin ? [{ value: "admin", label: "Administrator" }] : []),
-  ];
+  // Only roles this person may give (src/lib/security/roles.ts); the server checks the same rule.
+  const roleOptions = grantableRoles(currentUser?.role).map((r) => ({ value: r, label: ROLE_NAMES[r] }));
+  const canEditRole = (u: { id: string; role: string }) =>
+    canChangeRole({ userId: currentUser?.id || "", role: currentUser?.role || "" }, { userId: u.id, currentRole: u.role }, u.role).ok;
+  const optionsFor = (u: { id: string; role: string }) =>
+    canEditRole(u) ? roleOptions : [{ value: u.role, label: ROLE_NAMES[u.role as AppRole] ?? u.role }];
 
   const initialsOf = (name: string) =>
     name
@@ -322,11 +324,11 @@ export default function StaffUsersView({
                     <Field label={`Change role for ${user.fullName}`}>
                       <Select
                         data-tour="transport-admin-change-role"
-                        disabled={updatingUserId === user.id}
+                        disabled={updatingUserId === user.id || !canEditRole(user)}
                         value={user.role}
                         onChange={e => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
                       >
-                        {roleOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        {optionsFor(user).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </Select>
                     </Field>
                   </li>
@@ -368,12 +370,12 @@ export default function StaffUsersView({
                           <Select
                             aria-label={`Change role for ${user.fullName}`}
                             data-tour="transport-admin-change-role-wide"
-                            disabled={updatingUserId === user.id}
+                            disabled={updatingUserId === user.id || !canEditRole(user)}
                             value={user.role}
                             onChange={e => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
                             className="w-48 ml-auto"
                           >
-                            {roleOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            {optionsFor(user).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </Select>
                         </td>
                       </tr>

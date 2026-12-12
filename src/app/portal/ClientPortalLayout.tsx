@@ -16,6 +16,7 @@ import { Button, Card, Skeleton } from "@/components/ui";
 import BusDepartureAlertModal from "@/components/portal/BusDepartureAlertModal";
 import RollCallSheet from "@/components/portal/RollCallSheet";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
+import { isAdminRole } from "@/lib/security/roles";
 
 export default function ClientPortalLayout({
   children,
@@ -60,10 +61,10 @@ export default function ClientPortalLayout({
   }, []);
 
   // Strict Access Guard: Student portal can only be seen by enrolled students or admins
-  const isAuthorizedStudent = !currentUser || currentUser.role === "student" || currentUser.role === "admin";
+  const isAuthorizedStudent = !currentUser || currentUser.role === "student" || isAdminRole(currentUser.role);
 
   useEffect(() => {
-    if (currentUser && currentUser.role && currentUser.role !== "student" && currentUser.role !== "admin") {
+    if (currentUser && currentUser.role && currentUser.role !== "student" && !isAdminRole(currentUser.role)) {
       const destination = authService.getTargetRouteForRole(currentUser.role);
       router.replace(destination);
     }
@@ -82,7 +83,7 @@ export default function ClientPortalLayout({
   const isStudent = currentUser?.role === "student";
   // Single source of truth: the server layout (getStudentAccess). The client never second-guesses it,
   // which is what used to make /portal and /portal/onboarding redirect into each other.
-  const isSubscriptionActive = initialIsSubscribed || currentUser?.role === "admin";
+  const isSubscriptionActive = initialIsSubscribed || isAdminRole(currentUser?.role);
 
   const hasCompleteProfile = Boolean(activeStudent?.phone && activeStudent.phone.trim() !== "");
 

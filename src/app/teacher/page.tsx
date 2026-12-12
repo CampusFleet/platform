@@ -6,6 +6,7 @@ import TeacherHubDashboard, {
   TeacherClassOverview,
 } from "@/components/teacher/TeacherHubDashboard";
 import { Metadata } from "next";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function TeacherRootPage() {
   const isTeacherOrAdmin =
     session.role === "teacher" ||
     session.role === "faculty" ||
-    session.role === "admin" ||
+    isAdminRole(session.role) ||
     session.role === "transport_manager";
 
   if (!isTeacherOrAdmin) {
@@ -55,7 +56,7 @@ export default async function TeacherRootPage() {
   }
 
   const isElevated =
-    session.role === "admin" || session.role === "transport_manager";
+    isAdminRole(session.role) || session.role === "transport_manager";
 
   if (allocatedClasses.length === 0 && isElevated) {
     const { data: allCls } = await supabaseAdmin

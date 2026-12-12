@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "student" | "driver" | "conductor" | "transport_manager" | "teacher" | "transport_admin";
+export type UserRole = "owner" | "admin" | "student" | "driver" | "conductor" | "transport_manager" | "teacher" | "transport_admin" | "transport_engineer" | "developer";
 
 export type BookingStatus = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "BOARDED" | "ALIGHTED" | "ABSENT" | "NO_SHOW";
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
     const isAllowed = session && (
-      session.role === "admin" ||
+      isAdminRole(session.role) ||
       session.role === "transport_admin" ||
       session.role === "transport_manager"
     );

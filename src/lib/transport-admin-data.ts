@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getOrFetchWithCache, cacheDel } from "@/lib/redis";
 import type { Route, Bus, Stop, Student, Trip, Booking, Staff, UserAccount, Campus, ClassItem, Shift, TripDirection, RestZone } from "@/lib/types";
 import { photoRef } from "@/lib/students/photo-ref";
+import { isAdminRole } from "@/lib/security/roles";
 
 // ── Row → type mappers (shared with src/lib/client-state-data.ts) ───────────
 
@@ -446,7 +447,7 @@ export async function getStaffServerData(redirectPath: string = "/transport-admi
     redirect(`/login?redirect=${encodeURIComponent(redirectPath)}`);
   }
 
-  if (session.role !== "transport_admin" && session.role !== "admin" && session.role !== "transport_manager") {
+  if (session.role !== "transport_admin" && !isAdminRole(session.role) && session.role !== "transport_manager") {
     redirect(session.role === "driver" ? "/driver" : session.role === "conductor" ? "/conductor" : "/portal");
   }
 
@@ -466,7 +467,7 @@ export async function getHardwareDeskServerData(redirectPath: string = "/transpo
     redirect(`/login?redirect=${encodeURIComponent(redirectPath)}`);
   }
 
-  if (session.role !== "transport_admin" && session.role !== "admin" && session.role !== "transport_manager") {
+  if (session.role !== "transport_admin" && !isAdminRole(session.role) && session.role !== "transport_manager") {
     redirect(session.role === "driver" ? "/driver" : session.role === "conductor" ? "/conductor" : "/portal");
   }
 

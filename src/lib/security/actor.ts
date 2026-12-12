@@ -1,5 +1,7 @@
 import type { SessionPayload } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { isAdminRole, roleSatisfies } from "./roles";
+export { isAdminRole, roleSatisfies };
 
 /**
  * Who is calling an API route, resolved from the session only.
@@ -9,17 +11,18 @@ export const MANAGE_ROLES = ["admin", "transport_admin", "transport_manager"] as
 export const CREW_ROLES = ["conductor", "driver"] as const;
 export const STAFF_ROLES = [...MANAGE_ROLES, ...CREW_ROLES] as const;
 
+/** Admin, transport admin, transport manager, and the owner (who passes every admin check). */
 export function isManageRole(role: string): boolean {
-  return (MANAGE_ROLES as readonly string[]).includes(role);
+  return roleSatisfies(role, MANAGE_ROLES);
 }
 
 /** Who may change which route a bus runs (Bus routes board, /transport-admin/bus-routes). */
 export const ROUTE_BOARD_ROLES = ["admin", "transport_admin"] as const;
 export function isRouteBoardRole(role: string): boolean {
-  return (ROUTE_BOARD_ROLES as readonly string[]).includes(role);
+  return roleSatisfies(role, ROUTE_BOARD_ROLES);
 }
 export function isStaffRole(role: string): boolean {
-  return (STAFF_ROLES as readonly string[]).includes(role);
+  return roleSatisfies(role, STAFF_ROLES);
 }
 
 /** The students.id that belongs to the signed-in user, or null if there is no student row. */

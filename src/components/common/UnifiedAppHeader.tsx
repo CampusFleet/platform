@@ -30,6 +30,9 @@ import {
   Building2,
   Navigation,
   FileCheck2,
+  Crown,
+  Wrench,
+  Bug,
 } from "lucide-react";
 
 export interface NavLinkItem {
@@ -140,6 +143,36 @@ const ROLE_PORTALS: RolePortalOption[] = [
     color: "text-pink-500",
     gradient: "bg-pink-600",
     description: "High-speed optical QR boarding scanner & passenger radar",
+  },
+  {
+    role: "owner",
+    label: "Owner",
+    shortLabel: "Owner",
+    path: "/admin",
+    icon: Crown,
+    color: "text-brand-500",
+    gradient: "bg-brand-600",
+    description: "Campuses, administrators and approvals across all campuses",
+  },
+  {
+    role: "transport_engineer",
+    label: "Transport Engineer",
+    shortLabel: "Engineer",
+    path: "/engineer",
+    icon: Wrench,
+    color: "text-brand-500",
+    gradient: "bg-brand-600",
+    description: "Cameras, RFID, ESP32, data sources and transit settings",
+  },
+  {
+    role: "developer",
+    label: "Developer",
+    shortLabel: "Developer",
+    path: "/developer",
+    icon: Bug,
+    color: "text-brand-500",
+    gradient: "bg-brand-600",
+    description: "Error inbox for every role, with the request that caused it",
   },
 ];
 

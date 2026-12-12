@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
-    if (!session || (session.role !== "admin" && session.role !== "transport_manager" && session.role !== "transport_admin")) {
+    if (!session || (!isAdminRole(session.role) && session.role !== "transport_manager" && session.role !== "transport_admin")) {
       return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 403 });
     }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { isAdminRole } from "@/lib/security/roles";
 
 // PATCH /api/maintenance/requests/[id] - Update a maintenance request
 export async function PATCH(
@@ -44,7 +45,7 @@ export async function PATCH(
     if (body.defectImageUrls !== undefined) updatePayload.defect_image_urls = body.defectImageUrls;
 
     // Admin-only fields
-    const isAdmin = session.role === "admin" || session.role === "transport_manager";
+    const isAdmin = isAdminRole(session.role) || session.role === "transport_manager";
     if (isAdmin) {
       if (body.status !== undefined) {
         updatePayload.status = body.status;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const teacherId = searchParams.get("teacherId") || session?.userId || (session as any)?.id;
     const classIdParam = searchParams.get("classId");
-    const isElevated = session?.role === "admin" || session?.role === "transport_manager";
+    const isElevated = isAdminRole(session?.role) || session?.role === "transport_manager";
 
     // 1. Determine authorized class IDs
     let authorizedClassIds: string[] = [];

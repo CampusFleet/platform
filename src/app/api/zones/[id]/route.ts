@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getSession();
-    if (!session || (session.role !== "admin" && session.role !== "transport_manager" && session.role !== "transport_admin")) {
+    if (!session || (!isAdminRole(session.role) && session.role !== "transport_manager" && session.role !== "transport_admin")) {
       return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 403 });
     }
 
@@ -92,7 +93,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getSession();
-    if (!session || (session.role !== "admin" && session.role !== "transport_manager")) {
+    if (!session || (!isAdminRole(session.role) && session.role !== "transport_manager")) {
       return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 403 });
     }
 

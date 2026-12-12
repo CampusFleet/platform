@@ -4,6 +4,7 @@ import { getSession } from "@/lib/jwt";
 import { cacheDel } from "@/lib/redis";
 import { executeDailyRollover } from "@/lib/daily-rollover";
 import { actorFromSession } from "@/lib/audit/log";
+import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     const isTeacherOrAdmin =
       session.role === "teacher" ||
       session.role === "faculty" ||
-      session.role === "admin" ||
+      isAdminRole(session.role) ||
       session.role === "transport_manager";
 
     if (!isTeacherOrAdmin) {
@@ -74,7 +75,7 @@ export async function GET(req: NextRequest) {
 
     // Elevated admin fallback: if no direct allocations, can view all active classes
     const isElevated =
-      session.role === "admin" || session.role === "transport_manager";
+      isAdminRole(session.role) || session.role === "transport_manager";
     if (allocatedClasses.length === 0 && isElevated) {
       const { data: allCls } = await supabaseAdmin
         .from("v_classes_expanded")
@@ -191,7 +192,7 @@ export async function POST(req: NextRequest) {
     const isTeacherOrAdmin =
       session.role === "teacher" ||
       session.role === "faculty" ||
-      session.role === "admin" ||
+      isAdminRole(session.role) ||
       session.role === "transport_manager";
 
     if (!isTeacherOrAdmin) {
@@ -220,7 +221,7 @@ export async function POST(req: NextRequest) {
 
     // Verify teacher authorization for each class
     const isElevated =
-      session.role === "admin" || session.role === "transport_manager";
+      isAdminRole(session.role) || session.role === "transport_manager";
 
     if (!isElevated) {
       const { data: authorizedAllocations } = await supabaseAdmin

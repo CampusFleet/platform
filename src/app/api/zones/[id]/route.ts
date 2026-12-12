@@ -2,8 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
 import { isAdminRole } from "@/lib/security/roles";
+import { isSafeId } from "@/lib/security/safe-id";
+import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * The zone's campus must be one of the caller's (administrators and transport staff work on their own
+ * campuses only). `id` is interpolated into a PostgREST .or() filter, so it must pass isSafeId.
+ */
+async function guardZone(session: { userId: string; role: string }, id: string, newCampusId?: unknown): Promise<NextResponse | null> {
+  if (!isSafeId(id)) return NextResponse.json({ success: false, error: "Invalid zone." }, { status: 400 });
+  const { data: zone } = await supabaseAdmin.from("transit_zones").select("campus_id").or(`id.eq.${id},code.eq.${id}`).limit(1).maybeSingle();
+  if (!zone) return NextResponse.json({ success: false, error: "Zone not found." }, { status: 404 });
+  try {
+    await assertCampusAccess(session, zone.campus_id);
+    if (typeof newCampusId === "string" && newCampusId !== zone.campus_id) await assertCampusAccess(session, newCampusId);
+  } catch (e) {
+    if (e instanceof CampusAccessError) return NextResponse.json({ success: false, error: e.message }, { status: 403 });
+    throw e;
+  }
+  return null;
+}
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -14,6 +34,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
     const { id } = params;
     const body = await req.json();
+    const denied = await guardZone(session, id, body.campusId);
+    if (denied) return denied;
 
     const dbUpdates: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
@@ -98,6 +120,8 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     }
 
     const { id } = params;
+    const denied = await guardZone(session, id);
+    if (denied) return denied;
 
     const { error } = await supabaseAdmin
       .from("transit_zones")

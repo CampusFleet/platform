@@ -1,3 +1,4 @@
+import { homeForRoleName } from "@/lib/security/roles";
 import { NextRequest, NextResponse } from "next/server";
 import { signToken, createSessionCookie, COOKIE_NAME } from "@/lib/jwt";
 import { findOrCreateUser } from "@/lib/account-service";
@@ -130,16 +131,7 @@ export async function GET(req: NextRequest) {
     });
 
     // 5. Determine redirect based on role
-    let redirectPath = "/portal";
-    switch (user.role) {
-      case "admin": redirectPath = "/admin"; break;
-      case "driver": redirectPath = "/driver"; break;
-      case "conductor": redirectPath = "/conductor"; break;
-      case "transport_admin": redirectPath = "/transport-admin"; break;
-      case "transport_manager": redirectPath = "/transport-manager"; break;
-      case "teacher": redirectPath = "/teacher"; break;
-      default: redirectPath = "/portal";
-    }
+    const redirectPath = homeForRoleName(user.role);
 
     // ── Set cookie via redirect response ──────────────────────────────
     // IMPORTANT: The middleware.ts MUST have an early return for /api/auth/*

@@ -7,7 +7,7 @@ import { processPending } from "@/lib/gate/processor";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-const ALLOWED = ["driver", "conductor", "admin", "transport_admin", "transport_manager"];
+const ALLOWED = ["driver", "conductor", "transport_admin", "transport_manager"];
 
 /**
  * GET /api/gate/captures/:id — decision for one capture (crew phone shows the result).

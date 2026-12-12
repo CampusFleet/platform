@@ -7,12 +7,12 @@ import { getCampusScope } from "./campus-scope";
  * Technical setup (transit settings, RFID cards, ESP32 readers, door cameras, Bus Data Sources, bus camera
  * functions, seat marking, recorder setup) belongs to transport engineers (server-only).
  *
- * - Read: admins, transport admins, managers, engineers (and the owner).
- * - Change: transport engineers and the owner. Admins / transport admins (and managers where the screen
- *   allowed them before) keep changing it only while none of their campuses has a transport engineer,
- *   so nothing gets stuck before an engineer is appointed.
+ * - Read: transport admins, managers, engineers (one role, one portal: not administrators or the owner).
+ * - Change: transport engineers. Transport admins (and managers where the screen allowed them before) keep
+ *   changing it only while none of their campuses has a transport engineer, so nothing gets stuck before an
+ *   engineer is appointed.
  */
-export const ENGINEERING_READ_ROLES = ["admin", "transport_admin", "transport_manager", "transport_engineer"] as const;
+export const ENGINEERING_READ_ROLES = ["transport_admin", "transport_manager", "transport_engineer"] as const;
 export const canReadEngineering = (role: string | null | undefined) => roleSatisfies(role, ENGINEERING_READ_ROLES);
 
 const db = supabaseAdmin as any;
@@ -40,14 +40,14 @@ async function campusHasEngineer(session: { userId: string; role: string }): Pro
 
 /**
  * null when the person may change technical setup, else the reason to show.
- * `fallbackRoles`: who may change it while no engineer is appointed (default admin + transport admin).
+ * `fallbackRoles`: who may change it while no engineer is appointed (default transport admin).
  */
 export async function engineeringWriteDenied(
   session: { userId: string; role: string } | null,
-  fallbackRoles: readonly string[] = ["admin", "transport_admin"]
+  fallbackRoles: readonly string[] = ["transport_admin"]
 ): Promise<string | null> {
   if (!session) return "Authentication required.";
-  if (session.role === "transport_engineer" || session.role === "owner") return null;
+  if (session.role === "transport_engineer") return null;
   if (!roleSatisfies(session.role, fallbackRoles)) return "Only transport engineers can change this.";
   if (await campusHasEngineer(session)) return "Your campus has a transport engineer. Ask them to change this.";
   return null;

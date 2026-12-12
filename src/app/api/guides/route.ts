@@ -6,7 +6,7 @@ import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
-const ROLES = ["student", "teacher", "driver", "conductor", "transport_manager", "transport_admin", "admin"] as const;
+const ROLES = ["student", "teacher", "driver", "conductor", "transport_manager", "transport_admin", "admin", "owner", "transport_engineer", "developer"] as const;
 const db = supabaseAdmin as any; // users.guides_seen added by migration 20261206_user_guides.sql
 
 const TOUR_ID = /^[a-z0-9-]{3,60}$/;

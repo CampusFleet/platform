@@ -9,11 +9,11 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { ADMIN_TEAM_TOUR_ID, adminTeamTourSteps } from "@/lib/tours/admin";
 
 /**
- * Team and campuses (/admin/team). The owner gives campuses to administrators (and anyone below);
+ * Team and campuses (/owner/team and /admin/team). The owner gives campuses to administrators;
  * an administrator gives their own campuses to transport engineers, transport admins and managers.
- * Roles themselves are changed on the Users page.
+ * Roles themselves are changed on the Accounts page (`accountsHref`).
  */
-export function TeamView({ initial, isOwner }: { initial: TeamData; isOwner: boolean }) {
+export function TeamView({ initial, isOwner, accountsHref = "/admin/users" }: { initial: TeamData; isOwner: boolean; accountsHref?: string }) {
   const toast = useToast();
   const [team, setTeam] = useState(initial);
   const [query, setQuery] = useState("");
@@ -85,9 +85,17 @@ export function TeamView({ initial, isOwner }: { initial: TeamData; isOwner: boo
         description={
           isOwner
             ? "Give each administrator their campuses. They then give those campuses to their engineers and transport staff."
-            : "Give your campuses to transport engineers, transport admins and transport managers. Change roles on the Users page."
+            : "Give your campuses to transport engineers, transport admins and transport managers. Change roles on the Accounts page."
         }
       />
+      {team.gaps.length > 0 && (
+        <Alert tone="warning" title={isOwner ? "Campuses without an administrator" : "Campuses without a transport admin"}>
+          {team.gaps.map((g) => g.name).join(", ")}{" "}
+          {isOwner
+            ? "has nobody to manage accounts and campus details. Give the campus to an administrator below."
+            : "has nobody to set up buses, routes and shifts. Give the campus to a transport admin below."}
+        </Alert>
+      )}
       {!team.ready && (
         <Alert tone="warning" title="Database update needed">
           Campus assignments need <code className="font-mono">20261216_user_campuses.sql</code>. Until it is applied, everyone sees every campus.
@@ -122,7 +130,7 @@ export function TeamView({ initial, isOwner }: { initial: TeamData; isOwner: boo
               "Try another search or role."
             ) : (
               <>
-                Give someone a role first on the <Link href="/admin/users" className="text-primary font-medium hover:underline">Users</Link> page.
+                Give someone a role first on the <Link href={accountsHref} className="text-primary font-medium hover:underline">Accounts</Link> page.
               </>
             )}
           </EmptyState>

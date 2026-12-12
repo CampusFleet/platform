@@ -17,7 +17,7 @@ import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/rec
  * Business Rule: If a student has a class scheduled at the boarding time,
  * boarding MUST be rejected immediately with explicit lecture details.
  */
-const SCANNER_ROLES = ["conductor", "driver", "transport_admin", "transport_manager", "admin"];
+const SCANNER_ROLES = ["conductor", "driver", "transport_admin", "transport_manager"];
 const CREW_SCANNER_ROLES = ["conductor", "driver"];
 
 const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);

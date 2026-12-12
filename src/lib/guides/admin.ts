@@ -1,14 +1,14 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
 import { ADMIN_MAINTENANCE_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
-import { ADMIN_APPROVALS_TOUR_ID, ADMIN_TEAM_TOUR_ID } from "@/lib/tours/admin";
+import { ADMIN_TEAM_TOUR_ID } from "@/lib/tours/admin";
 
 /** "How it works" for the admin portal. Steps match the real screens under src/app/admin. */
 export const adminGuide: Guide = {
   role: "admin",
-  version: 3,
+  version: 4,
   title: "Welcome to admin",
-  intro: "Manage accounts and roles, keep the repair register, set fare zones and pay staff.",
+  intro: "Manage accounts and your team, edit your campuses and fee zones, keep the repair register and pay staff.",
   helpHref: HELP_HREF.admin,
   welcome: [
     {
@@ -68,27 +68,9 @@ export const adminGuide: Guide = {
         "Give the person a role first in Accounts and roles.",
         "Open Team and campuses and tap the person.",
         "Tick their campuses and tap “Save”.",
-        "Admins give their own campuses to engineers, transport admins and managers.",
-        "The owner gives campuses to administrators.",
+        "You give your own campuses to engineers, transport admins and managers.",
+        "A warning lists your campuses that have no transport admin.",
       ],
-      tryHref: "/admin/team",
-      tryLabel: "Open Team and campuses",
-      tourId: ADMIN_TEAM_TOUR_ID,
-    },
-    {
-      id: "owner-approvals",
-      title: "Approve students between campuses (owner)",
-      summary: "A student added to a special shift that travels between campuses rides only after the owner approves.",
-      steps: ["Open Approvals. You also get a notification for each request.", "Tap “Approve”, or “Reject” with a reason.", "The person who asked is told."],
-      tryHref: "/admin/approvals",
-      tryLabel: "Open Approvals",
-      tourId: ADMIN_APPROVALS_TOUR_ID,
-    },
-    {
-      id: "move-bus-campus",
-      title: "Move a bus to another campus (owner)",
-      summary: "Each bus belongs to one campus.",
-      steps: ["Open Team and campuses.", "In “Buses by campus”, pick the new campus for the bus.", "A bus with runs today or later cannot move until those runs are on another bus."],
       tryHref: "/admin/team",
       tryLabel: "Open Team and campuses",
       tourId: ADMIN_TEAM_TOUR_ID,
@@ -149,27 +131,20 @@ export const adminGuide: Guide = {
       ],
       tryHref: "/admin/salary",
       tryLabel: "Open Staff payroll",
-    },
-    {
-      id: "other-desks",
-      title: "Open the transport desks",
-      summary: "Admins can also use the transport admin desk and the manager console.",
-      steps: [
-        "From the Admin hub, tap “Transport Admin Desk” for fees, passes and buses.",
-        "Tap “Transport Manager Console” for crew, cameras and today's trips.",
-      ],
-      tryHref: "/admin",
-      tryLabel: "Open the Admin hub",
-    },
+    }
   ],
   faqs: [
+    {
+      q: "Why can't I open the transport admin or manager portal?",
+      a: "Each role uses only its own portal. Give the work to a transport admin or manager of the campus on Team and campuses.",
+    },
     {
       q: "I changed a role but the person still sees the old portal.",
       a: "The new role applies the next time their page loads. Ask them to reload or sign in again.",
     },
     {
       q: "Can I change my own role?",
-      a: "Yes, and it takes effect for you at once. If you remove your own admin role you lose this portal, so ask another admin first.",
+      a: "No. Nobody changes their own role. Ask the owner.",
     },
     {
       q: "The vehicle number is not in the list.",

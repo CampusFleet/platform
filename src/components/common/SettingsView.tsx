@@ -58,7 +58,10 @@ export function SettingsView() {
       pathname.startsWith("/admin") ||
       pathname.startsWith("/transport-admin") ||
       pathname.startsWith("/transport-manager") ||
-      pathname.startsWith("/conductor")
+      pathname.startsWith("/conductor") ||
+      pathname.startsWith("/owner") ||
+      pathname.startsWith("/engineer") ||
+      pathname.startsWith("/developer")
     );
   }, [pathname]);
 

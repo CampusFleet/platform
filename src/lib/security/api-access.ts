@@ -10,11 +10,15 @@
  * Edge-runtime safe (no Node APIs).
  */
 
+// One role, one portal: each rule lists the roles whose portal calls these routes (tools/portal-api-map.mjs
+// prints the map). No role passes another role's rule.
+export const OWNER = ["owner"] as const;
 export const ADMIN = ["admin"] as const;
-export const MANAGE = ["admin", "transport_admin", "transport_manager"] as const;
+/** Transport admin and transport manager (their portals share the fleet screens). */
+export const MANAGE = ["transport_admin", "transport_manager"] as const;
 export const CREW = ["conductor", "driver"] as const;
 export const STAFF = [...MANAGE, ...CREW] as const;
-export const TEACHING = ["teacher", "admin"] as const;
+export const TEACHING = ["teacher"] as const;
 /** Technical setup (src/lib/security/engineering.ts decides who may change it). */
 export const ENGINEERING = [...MANAGE, "transport_engineer"] as const;
 
@@ -50,21 +54,33 @@ interface RoleRule {
 }
 
 const ROLE_RULES: RoleRule[] = [
-  { prefix: "/api/admin", roles: ADMIN },
-  { prefix: "/api/owner", roles: ["owner"] },
-  { prefix: "/api/developer", roles: ["developer", "owner"] },
-  // Who may give which role is checked in the handler (canChangeRole).
-  { prefix: "/api/admin/update-role", roles: MANAGE },
+  // Owner portal (/owner) and admin portal (/admin).
+  { prefix: "/api/owner", roles: OWNER },
+  { prefix: "/api/admin", roles: [...ADMIN, ...OWNER] },
+  // Accounts lists and role changes are also used by the transport admin; who may give which role is
+  // checked in the handler (canChangeRole).
+  { prefix: "/api/admin/users", roles: [...OWNER, ...ADMIN, "transport_admin"] },
+  { prefix: "/api/admin/update-role", roles: [...OWNER, ...ADMIN, "transport_admin"] },
+  { prefix: "/api/transport-admin/users", roles: [...OWNER, ...ADMIN, "transport_admin"] },
+  { prefix: "/api/audit-logs", roles: [...OWNER, ...ADMIN, "transport_manager"] },
+  { prefix: "/api/developer", roles: ["developer"] },
+  // Payroll is on the admin and transport admin portals.
+  { prefix: "/api/staff/salary/admin", roles: [...ADMIN, "transport_admin"] },
+  { prefix: "/api/staff/salary/profile", roles: [...STAFF, ...ADMIN] }, // own payout details
+  { prefix: "/api/staff", roles: MANAGE },
+  // Repairs: admin portal (register) and transport admin portal.
+  { prefix: "/api/maintenance", roles: [...STAFF, ...ADMIN] },
+  // Campus details: the owner creates / deletes, admins edit their campuses (checked in the handler).
+  { prefix: "/api/campus", write: [...OWNER, ...ADMIN] },
+  // Fee zones: admin portal (Campuses and zones) and transport admin portal (Billing).
+  { prefix: "/api/zones", write: [...ADMIN, ...MANAGE] },
+  // Transport portals.
   { prefix: "/api/gate/devices", roles: ENGINEERING },
   { prefix: "/api/gate/process", roles: MANAGE },
   { prefix: "/api/ops/stream", roles: [...STAFF] },
   { prefix: "/api/biometrics/evidence", roles: MANAGE },
   { prefix: "/api/biometrics/metrics", roles: MANAGE },
-  { prefix: "/api/biometrics/calibration", roles: ["admin", "transport_admin"] },
-  { prefix: "/api/staff/salary/admin", roles: ["admin", "transport_admin"] },
-  { prefix: "/api/staff/salary/profile", roles: STAFF },
-  { prefix: "/api/staff", roles: MANAGE },
-  { prefix: "/api/audit-logs", roles: MANAGE },
+  { prefix: "/api/biometrics/calibration", roles: ["transport_admin"] },
   { prefix: "/api/merges", roles: MANAGE },
   { prefix: "/api/transport-manager", roles: MANAGE },
   // Recorder setup and the camera preview (live-url, mdvr-status) are engineering too; other bus monitor
@@ -88,13 +104,10 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/students/roll-call", roles: ["student"] }, // own row only (session → students.id)
   { prefix: "/api/crew", roles: STAFF },
   { prefix: "/api/biometrics/verify-gate", roles: STAFF },
-  { prefix: "/api/maintenance", roles: STAFF },
-  { prefix: "/api/teacher", roles: [...TEACHING, "transport_admin", "transport_manager"] },
+  { prefix: "/api/teacher", roles: [...TEACHING, ...MANAGE] },
   { prefix: "/api/fleet/settings", write: ENGINEERING },
   { prefix: "/api/shifts", write: MANAGE },
   { prefix: "/api/stops", write: MANAGE },
-  { prefix: "/api/zones", write: MANAGE },
-  { prefix: "/api/campus", write: MANAGE },
   { prefix: "/api/rest-zones", write: MANAGE },
   { prefix: "/api/classes", write: [...MANAGE, "teacher"] },
 ];

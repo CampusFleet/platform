@@ -236,6 +236,13 @@ Decisions: engineer works on assigned campuses; the admin assigns engineers, tra
 - ✅ O11 Engineer portal (transit settings, RFID, ESP32 + door cameras, data sources, cameras + seat marking, recorder setup). Admins keep editing only while their campuses have no engineer. Transit settings per campus: done (engineers edit only their campuses; boarding checks follow the campus).
 - ✅ O12 Guides for the engineer and developer portals and the new admin / owner tasks. ✅ Coach-mark tours: Team and campuses, Approvals, error inbox, engineer hub.
 
+### One role, one portal (Dec 2026, owner decision)
+Each role opens only its own portal and the APIs that portal calls; no role passes another's checks. Owner answers: owner gets its own portal; owner gives Owner / Administrator / Developer, administrators the rest; only the owner adds or deletes campuses, administrators edit their campuses' details and fee zones; the transport admin gets its own Live fleet; a campus without a transport admin (or administrator) shows a warning.
+- ✅ P1 Rule in `roles.ts` (`PORTAL_OF_ROLE`, `canOpenPath`, strict `roleSatisfies`, new grants, `roleChoices`), middleware page guard, `ROLE_RULES` per portal (`tools/portal-api-map.mjs`), handlers' own role lists (admin and owner removed from transport / crew / engineering checks), test `portal-access.test.ts`.
+- ✅ P2 `/owner` portal (hub, campuses, administrators + buses, accounts, approvals, audit, settings, help + owner guide); `/admin` without owner cards or transport links; header apps menu and settings link per portal.
+- ✅ P3 Campus edits: owner adds / deletes / primary; admins edit own campuses; fee zones checked against the admin's campuses (and zone ids pass `isSafeId`).
+- ✅ P4 Transport admin Live fleet; manager portal without transport admin links; crew pages for crew only.
+- ✅ P5 Team page gaps warning (no administrator / no transport admin).
 ### Fares: per-trip price + prepaid wallet (Dec 2026)
 Owner answers: wallet + pay a single trip; road distance along the route; hold at booking, charge on boarding; student picks pass or per trip when both are on; a no-show pays; wallet refunds go back to the original payment after admin approval. Details in `docs/CODEMAP.md` §5 "Per-trip fares".
 - 🔄 F1 Migration `20261220_fares_wallet.sql` (tables, triggers, rpcs) + fare formula + stop distances on route save. **Owner action:** apply it in the Supabase SQL Editor (`zdjooiztjzmbiwaknfir`).

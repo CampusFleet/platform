@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
-const MANAGE_ROLES = ["admin", "transport_admin", "transport_manager"];
+const MANAGE_ROLES = ["transport_admin", "transport_manager"];
 
 // GET /api/dispatch - Get progressive dispatch rules and evaluated bus queue
 export async function GET() {

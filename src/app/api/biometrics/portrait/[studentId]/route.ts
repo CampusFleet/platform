@@ -7,7 +7,7 @@ import { portraitKeyFromUrl } from "@/lib/students/portrait";
 
 export const dynamic = "force-dynamic";
 
-const STAFF = ["admin", "transport_admin", "transport_manager", "driver", "conductor", "teacher"];
+const STAFF = ["transport_admin", "transport_manager", "driver", "conductor", "teacher"];
 const HEADERS = { "cache-control": "private, max-age=300", "x-content-type-options": "nosniff" };
 
 /**

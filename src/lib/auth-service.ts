@@ -1,3 +1,4 @@
+import { homeForRoleName } from "@/lib/security/roles";
 import { UserRole } from "./types";
 import { clearClientUserData } from "./clear-user-data";
 import { startGoogleSignIn } from "./client/auth-navigation";
@@ -110,22 +111,7 @@ class AuthService {
   }
 
   public getTargetRouteForRole(role: UserRole): string {
-    switch (role) {
-      case "admin":
-        return "/admin";
-      case "transport_admin":
-        return "/transport-admin";
-      case "transport_manager":
-        return "/transport-manager";
-      case "driver":
-        return "/driver";
-      case "conductor":
-        return "/conductor";
-      case "teacher":
-        return "/teacher";
-      default:
-        return "/portal";
-    }
+    return homeForRoleName(role);
   }
 
   // ─── Auth Methods (Custom JWT — No Supabase Auth) ─────────────────

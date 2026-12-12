@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canChangeRole, canGrantRole, grantableRoles, homeForRoleName, roleSatisfies } from "@/lib/security/roles";
+import { canChangeRole, canGrantRole, grantableRoles, homeForRoleName, isAdminRole, roleChoices, roleSatisfies } from "@/lib/security/roles";
 import { isManageRole } from "@/lib/security/actor";
 
 describe("who may give which role", () => {
@@ -28,15 +28,31 @@ describe("who may give which role", () => {
     expect(canChangeRole(admin, { userId: "u2", currentRole: "admin" }, "student").ok).toBe(false); // can't demote an admin
     expect(canChangeRole(admin, { userId: "u2", currentRole: "student" }, "transport_engineer").ok).toBe(true);
     expect(canChangeRole({ userId: "m", role: "transport_manager" }, { userId: "u3", currentRole: "student" }, "admin").ok).toBe(false);
-    expect(canChangeRole({ userId: "o", role: "owner" }, { userId: "u2", currentRole: "admin" }, "student").ok).toBe(true);
+    const owner = { userId: "o", role: "owner" };
+    expect(canChangeRole(owner, { userId: "o", currentRole: "owner" }, "admin").ok).toBe(false); // not their own
   });
-
-  it("the owner passes admin checks; engineers and developers are not managers", () => {
-    expect(roleSatisfies("owner", ["admin"])).toBe(true);
-    expect(roleSatisfies("owner", ["transport_manager"])).toBe(false);
-    expect(isManageRole("owner")).toBe(true);
+  it("the owner gives the top roles and moves those people down; administrators give the rest", () => {
+    const owner = { userId: "o", role: "owner" };
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "student" }, "admin").ok).toBe(true);
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "admin" }, "student").ok).toBe(true);
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "developer" }, "transport_engineer").ok).toBe(true);
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "student" }, "transport_admin").ok).toBe(false);
+    expect(canChangeRole(owner, { userId: "u2", currentRole: "driver" }, "conductor").ok).toBe(false);
+    expect(grantableRoles("owner")).toEqual(["owner", "admin", "developer"]);
+    expect(roleChoices("owner", "student")).toEqual(["owner", "admin", "developer", "student"]);
+    expect(roleChoices("owner", "admin")).toHaveLength(10);
+    expect(roleChoices("admin", "student")).toEqual(grantableRoles("admin"));
+  });
+  it("no role passes another role's checks", () => {
+    expect(roleSatisfies("owner", ["admin"])).toBe(false);
+    expect(roleSatisfies("admin", ["admin"])).toBe(true);
+    expect(isAdminRole("owner")).toBe(false);
+    expect(isManageRole("owner")).toBe(false);
+    expect(isManageRole("admin")).toBe(false);
+    expect(isManageRole("transport_admin")).toBe(true);
     expect(isManageRole("transport_engineer")).toBe(false);
     expect(isManageRole("developer")).toBe(false);
+    expect(homeForRoleName("owner")).toBe("/owner");
     expect(homeForRoleName("transport_engineer")).toBe("/engineer");
     expect(homeForRoleName("developer")).toBe("/developer");
   });

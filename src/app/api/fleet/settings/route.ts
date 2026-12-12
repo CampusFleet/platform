@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
     // 1. Resolve and validate updater user ID against public.users
     let validUserId: string | null = null;
     const session = await getSessionFromRequest(req);
-    const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+    const denied = await engineeringWriteDenied(session, ["transport_admin", "transport_manager"]);
     if (denied || !session) return NextResponse.json({ success: false, error: denied, message: denied }, { status: 403 });
     const targets = await settingsTargets(session);
     const refused = target
@@ -298,7 +298,7 @@ async function campusRow(campusId: string): Promise<any | null> {
 /** DELETE ?campusId=<id>: that campus uses the shared default again. */
 export async function DELETE(req: NextRequest) {
   const session = await getSessionFromRequest(req);
-  const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+  const denied = await engineeringWriteDenied(session, ["transport_admin", "transport_manager"]);
   if (denied || !session) return NextResponse.json({ success: false, error: denied }, { status: 403 });
   const campusId = req.nextUrl.searchParams.get("campusId");
   if (!campusId || !isSafeId(campusId)) return NextResponse.json({ success: false, error: "Pick a campus." }, { status: 400 });

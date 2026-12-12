@@ -11,15 +11,13 @@ import {
   Users,
   AlertTriangle,
   ArrowRight,
-  ShieldCheck,
   Home,
-  Compass,
   Building2,
   Banknote,
   History,
 } from "lucide-react";
 import Link from "next/link";
-import { isAdminRole } from "@/lib/security/roles";
+import { homeForRoleName, isAdminRole, ROLE_LABELS, type AppRole } from "@/lib/security/roles";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -36,62 +34,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // Access Barrier: Only Master Admin can access the Admin Portal
   const isAdmin = isAdminRole(currentUser?.role);
   if (currentUser && !isAdmin) {
+    // The middleware already sends other roles to their own portal; this covers a stale browser session.
     const role = currentUser.role;
-    const isTransportAdmin = role === "transport_admin";
-    const isTransportManager = role === "transport_manager";
-    const isDriver = role === "driver";
-    const isConductor = role === "conductor";
-
-    const targetPortal = isTransportAdmin
-      ? "/transport-admin"
-      : isTransportManager
-      ? "/transport-manager"
-      : isDriver
-      ? "/driver"
-      : isConductor
-      ? "/conductor"
-      : "/portal";
-
-    const targetLabel = isTransportAdmin
-      ? "Go to Transport Admin Desk"
-      : isTransportManager
-      ? "Go to Transport Manager Console"
-      : isDriver
-      ? "Go to Driver Cockpit"
-      : isConductor
-      ? "Go to Conductor Console"
-      : "Go to Student Portal";
-
     return (
       <main id="main" className="min-h-dvh bg-background text-foreground flex items-center justify-center p-4 sm:p-6">
         <div className="max-w-md w-full bg-card rounded-2xl p-6 sm:p-8 border border-border shadow-sm text-center space-y-4">
           <div aria-hidden className="w-16 h-16 rounded-2xl bg-danger-soft text-danger flex items-center justify-center mx-auto">
             <AlertTriangle className="w-8 h-8" />
           </div>
-          <h1 className="text-xl font-bold">Admins only</h1>
-          <p className="text-sm text-muted-foreground">
-            {isTransportAdmin
-              ? "Transport admins work in the Transport Admin Desk."
-              : isTransportManager
-              ? "Transport managers work in the Transport Manager Console."
-              : isDriver
-              ? "Drivers work in the Driver Cockpit."
-              : isConductor
-              ? "Conductors work in the Conductor Console."
-              : "You need an admin account to open this page."}
-          </p>
+          <h1 className="text-xl font-bold">Administrators only</h1>
+          <p className="text-sm text-muted-foreground">Each role works in its own portal.</p>
           <Link
-            href={targetPortal}
+            href={homeForRoleName(role)}
             className="inline-flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <span>{targetLabel}</span>
+            <span>Go to your portal ({ROLE_LABELS[role as AppRole] ?? "Student"})</span>
             <ArrowRight aria-hidden className="w-4 h-4" />
           </Link>
         </div>
       </main>
     );
   }
-
   // Define the sub-portals for Admin
   const subPortals = {
     maintenance: {
@@ -99,8 +62,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       items: [
         { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/admin/maintenance", label: "Workshop", shortLabel: "Workshop", icon: Wrench },
-        { href: "/transport-admin", label: "Transport Admin", shortLabel: "Admin Desk", icon: ShieldCheck },
-        { href: "/transport-manager", label: "Transport Manager", shortLabel: "Fleet Ops", icon: Compass },
       ]
     },
     users: {
@@ -111,7 +72,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin/team", label: "Team and campuses", shortLabel: "Team", icon: Users },
         { href: "/admin/campuses", label: "Campuses & Zones", shortLabel: "Campuses", icon: Building2 },
         { href: "/admin/audit", label: "Audit log", shortLabel: "Audit", icon: History },
-        { href: "/transport-admin", label: "Transport Admin", shortLabel: "Admin Desk", icon: ShieldCheck },
       ]
     },
     campuses: {
@@ -129,7 +89,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/admin/audit", label: "Audit log", shortLabel: "Audit", icon: History },
         { href: "/admin/users", label: "User Accounts", shortLabel: "Users", icon: Users },
-        { href: "/transport-admin", label: "Transport Admin", shortLabel: "Admin Desk", icon: ShieldCheck },
       ]
     },
     salary: {
@@ -138,7 +97,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/admin/salary", label: "Staff Payroll", shortLabel: "Payroll", icon: Banknote },
         { href: "/admin/users", label: "Accounts & Roles", shortLabel: "Accounts", icon: Users },
-        { href: "/transport-admin", label: "Transport Admin Desk", shortLabel: "Admin Desk", icon: ShieldCheck },
       ]
     }
   };

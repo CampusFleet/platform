@@ -4,12 +4,15 @@ import { ADMIN_ASSIGNABLE_ROLES } from "@/lib/security/campus-rules";
 import { campusesByUser, getCampusScope, setUserCampuses } from "@/lib/security/campus-scope";
 
 /**
- * Team page (/admin/team): who works on which campus (server-only).
- * Owner: administrators, transport admins, managers and engineers; every campus.
- * Admin: transport engineers, transport admins and managers; only the admin's own campuses can be given.
+ * Team pages: who works on which campus (server-only).
+ * Owner (/owner/team): administrators; every campus.
+ * Admin (/admin/team): transport engineers, transport admins and managers; only the admin's own campuses.
  * Rules are enforced again in rpc set_user_campuses.
+ * One role, one portal: a campus without the role that runs it is shown as a gap (nobody else covers it).
  */
-export const TEAM_ROLES_FOR_OWNER = ["admin", ...ADMIN_ASSIGNABLE_ROLES] as const;
+export const TEAM_ROLES_FOR_OWNER = ["admin"] as const;
+/** The role each viewer must make sure every campus has. */
+const GAP_ROLE = { owner: "admin", admin: "transport_admin" } as const;
 
 export interface TeamPerson {
   id: string;
@@ -31,6 +34,8 @@ export interface TeamData {
   /** Campuses the viewer may give (owner: all). */
   campuses: { id: string; name: string }[];
   people: TeamPerson[];
+  /** Campuses (of the viewer) with nobody in the role that runs them: owner → no administrator, admin → no transport admin. */
+  gaps: { campusId: string; name: string; role: string }[];
 }
 
 export async function getTeam(session: { userId: string; role: string }): Promise<TeamData> {
@@ -44,20 +49,23 @@ export async function getTeam(session: { userId: string; role: string }): Promis
   const people = peopleRes.data || [];
   const buses = session.role === "owner" ? await ownerBuses() : null;
   const byUser = await campusesByUser(people.map((p) => p.id));
-  return {
-    ready: !probe.error,
-    buses,
-    campuses: (campusRes.data || [])
-      .filter((c) => scope.all || scope.campusIds.includes(c.id))
-      .map((c) => ({ id: c.id, name: c.name || "Campus" })),
-    people: people.map((p) => ({
-      id: p.id,
-      name: p.full_name || p.email || "Name not set",
-      email: p.email,
-      role: p.role || "student",
-      campusIds: byUser.get(p.id) || [],
-    })),
-  };
+  const campuses = (campusRes.data || [])
+    .filter((c) => scope.all || scope.campusIds.includes(c.id))
+    .map((c) => ({ id: c.id, name: c.name || "Campus" }));
+  const list = people.map((p) => ({
+    id: p.id,
+    name: p.full_name || p.email || "Name not set",
+    email: p.email,
+    role: p.role || "student",
+    campusIds: byUser.get(p.id) || [],
+  }));
+  const gapRole = session.role === "owner" ? GAP_ROLE.owner : GAP_ROLE.admin;
+  const gaps = !probe.error
+    ? campuses
+        .filter((c) => !list.some((p) => p.role === gapRole && p.campusIds.includes(c.id)))
+        .map((c) => ({ campusId: c.id, name: c.name, role: gapRole }))
+    : [];
+  return { ready: !probe.error, buses, campuses, people: list, gaps };
 }
 
 export const teamCampusInput = z.object({

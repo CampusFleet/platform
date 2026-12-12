@@ -40,7 +40,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ busId: 
 export async function PUT(req: NextRequest, context: { params: Promise<{ busId: string }> }) {
   const session = await getSessionFromRequest(req);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+  const denied = await engineeringWriteDenied(session, ["transport_admin", "transport_manager"]);
   if (denied) return NextResponse.json({ error: denied }, { status: 403 });
 
   const { busId: rawBusId } = await context.params;

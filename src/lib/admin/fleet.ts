@@ -197,7 +197,7 @@ async function notifyOwnersOfRequest(shiftId: string, studentId: string) {
     title: "Approval needed: student between campuses",
     message: `${student?.full_name || "A student"} was added to ${shift?.name || "a special shift"} that travels between campuses. Approve or reject it.`,
     type: "SPECIAL_SHIFT_APPROVAL",
-    url: "/admin/approvals",
+    url: "/owner/approvals",
   });
 }
 export async function removeSpecial(shiftId: string, studentId: string, actor: Actor) {

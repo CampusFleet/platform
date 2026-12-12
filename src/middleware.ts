@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyToken, COOKIE_NAME } from "@/lib/jwt";
 import { resolveApiAccess, safeEqual, STAFF } from "@/lib/security/api-access";
-import { homeForRoleName, roleSatisfies } from "@/lib/security/roles";
+import { canOpenPath, homeForRoleName, roleSatisfies } from "@/lib/security/roles";
 
 /**
  * Next.js Middleware — Route Protection via JWT validation.
@@ -102,6 +102,12 @@ export async function middleware(req: NextRequest) {
     const redirectUrl = req.nextUrl.clone();
     redirectUrl.pathname = newPath;
     return NextResponse.redirect(redirectUrl, { status: 301 });
+  }
+  // Owner approvals moved to the owner portal (older notifications link here).
+  if (pathname === "/admin/approvals") {
+    const redirectUrl = req.nextUrl.clone();
+    redirectUrl.pathname = "/owner/approvals";
+    return NextResponse.redirect(redirectUrl, { status: 308 });
   }
 
   // ── Auth callback routes must COMPLETELY bypass middleware ──────────
@@ -221,39 +227,11 @@ export async function middleware(req: NextRequest) {
   requestHeaders.set("x-cf-method", req.method);
   requestHeaders.set("x-cf-query", req.nextUrl.search.slice(0, 1000));
 
-  // ── Cross-portal guard ─────────────────────────────────────────────
-  // If the user is on the wrong portal for their role, redirect to the correct one.
-  // This catches stale JWT sessions after an admin role change.
-  const correctPortal = getTargetRouteForRole(session.role);
-
-  // Portals each role is allowed to access
-  // Hierarchy:
-  // - Admin can access Admin, Transport Admin (staff), and Transport Head
-  // - Transport Admin (staff) can access Transport Admin and Transport Head
-  // - Transport Head can access Transport Head
-  const allowedPortalsForRole: Record<string, string[]> = {
-    student: ["/portal"],
-    owner: ["/owner", "/admin", "/transport-admin", "/transport-manager", "/portal", "/conductor", "/driver", "/teacher", "/engineer", "/developer"],
-    admin: ["/admin", "/transport-admin", "/transport-manager", "/portal", "/conductor", "/driver", "/teacher"],
-    transport_engineer: ["/engineer"],
-    developer: ["/developer"],
-    transport_admin: ["/transport-admin", "/transport-manager", "/portal"],
-    transport_manager: ["/transport-manager"],
-    driver: ["/driver"],
-    conductor: ["/conductor"],
-    teacher: ["/teacher"],
-  };
-
-  const myAllowedPortals = allowedPortalsForRole[session.role] || ["/portal"];
-
-  // Check if they're on a portal that is NOT in their allowed list
-  const allPortals = ["/portal", "/admin", "/transport-admin", "/transport-manager", "/driver", "/conductor", "/teacher", "/owner", "/engineer", "/developer"];
-  const isOnWrongPortal = allPortals
-    .filter(p => !myAllowedPortals.includes(p))
-    .some(p => pathname === p || pathname.startsWith(p + "/"));
-
-  if (isOnWrongPortal) {
-    return NextResponse.redirect(new URL(correctPortal, req.url));
+  // ── One role, one portal ───────────────────────────────────────────
+  // Each role opens only its own portal (src/lib/security/roles.ts PORTAL_OF_ROLE); any other portal
+  // redirects to the role's home. Also catches stale sessions after a role change.
+  if (!canOpenPath(session.role, pathname)) {
+    return NextResponse.redirect(new URL(getTargetRouteForRole(session.role), req.url));
   }
 
   return withNoStore(

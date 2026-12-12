@@ -174,9 +174,9 @@ export default function TransportManagerLayout({ children }: { children: React.R
         portalSubtitle={currentSubtitle}
         navLinks={currentNavLinks}
         mobilePrimaryAction={{
-          label: "Transport admin",
-          href: "/transport-admin",
-          subtitle: "Switch to transport admin (if allowed)",
+          label: "Live fleet",
+          href: "/transport-manager/live",
+          subtitle: "Where every bus is now",
           icon: Home,
         }}
       />

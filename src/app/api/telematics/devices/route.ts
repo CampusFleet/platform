@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Not authenticated" }, { status: 401 });
     }
 
-    const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+    const denied = await engineeringWriteDenied(session, ["transport_admin", "transport_manager"]);
     if (denied) {
       return NextResponse.json({ success: false, error: denied }, { status: 403 });
     }

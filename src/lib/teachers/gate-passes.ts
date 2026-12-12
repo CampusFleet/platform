@@ -8,7 +8,7 @@ import { formatClock } from "@/lib/students/leave-early";
  * which re-checks who may decide and books the bus in one transaction.
  */
 
-export const REVIEW_ALL_ROLES = ["admin", "transport_admin", "transport_manager"] as const;
+export const REVIEW_ALL_ROLES = ["transport_admin", "transport_manager"] as const;
 const canReviewAll = (role: string) => (REVIEW_ALL_ROLES as readonly string[]).includes(role);
 
 export interface GatePassItem {

@@ -1,12 +1,15 @@
 /**
- * Account roles and who may give which role (edge-, client- and server-safe; tests in src/test/roles.test.ts).
+ * Account roles, their portal, and who may give which role (edge-, client- and server-safe; tests in
+ * src/test/roles.test.ts and src/test/portal-access.test.ts).
  *
- * - owner: top role. Creates campuses and gives them to administrators. Passes every check an admin passes.
- * - admin: works on the campuses the owner assigned. Assigns transport engineers, transport admins and
- *   transport managers to those campuses.
- * - transport_engineer: hardware and technical setup (cameras, RFID, ESP32, data sources, transit settings)
- *   on assigned campuses. Not a manager role: it does not see fees, students or dispatch.
- * - developer: the error inbox for every role. Not a manager role.
+ * One role, one portal (owner decision, Dec 2026): every role uses only its own portal and the APIs that
+ * portal calls. No role passes another role's checks (the owner no longer passes admin checks).
+ * - owner: /owner. Creates campuses, gives them to administrators, makes owners / administrators / developers,
+ *   approves campus-to-campus special shifts.
+ * - admin: /admin. Accounts below administrator, campuses to engineers and transport staff, campus details and
+ *   fee zones, payroll, repairs, audit log.
+ * - transport_engineer: /engineer. Hardware and technical setup on assigned campuses.
+ * - developer: /developer. The error inbox.
  * Nobody changes their own role.
  */
 export const ALL_ROLES = [
@@ -38,22 +41,17 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 
 export const isAppRole = (r: unknown): r is AppRole => typeof r === "string" && (ALL_ROLES as readonly string[]).includes(r);
 
-/** True for the owner and administrators (owner passes every admin check). */
-export const isAdminRole = (role: string | null | undefined): boolean => role === "admin" || role === "owner";
+/** True for administrators only (the owner has its own portal and checks). */
+export const isAdminRole = (role: string | null | undefined): boolean => role === "admin";
 
-/**
- * Does `role` pass a check that allows `allowed`? Same as `allowed.includes(role)`, except the owner
- * passes any check that allows "admin".
- */
+/** Is `role` one of `allowed`? (No role passes another role's checks.) */
 export function roleSatisfies(role: string | null | undefined, allowed: readonly string[]): boolean {
-  if (!role) return false;
-  if (allowed.includes(role)) return true;
-  return role === "owner" && allowed.includes("admin");
+  return Boolean(role) && allowed.includes(role as string);
 }
 
-/** Roles each role may give to other people. */
+/** Roles each role may give to other people. The owner makes the top roles; administrators the rest. */
 const GRANTS: Record<AppRole, readonly AppRole[]> = {
-  owner: ALL_ROLES,
+  owner: ["owner", "admin", "developer"],
   admin: ["transport_engineer", "transport_admin", "transport_manager", "teacher", "driver", "conductor", "student"],
   transport_admin: ["transport_manager", "teacher", "driver", "conductor", "student"],
   transport_manager: ["driver", "conductor"],
@@ -77,6 +75,19 @@ export function grantableRoles(actorRole: string | null | undefined): AppRole[] 
 }
 
 /**
+ * Choices in the "Change role" menu for one person (same rule as canChangeRole). The owner sees the top roles
+ * for anyone, and every role for an owner / administrator / developer (to move them down).
+ */
+export function roleChoices(actorRole: string | null | undefined, currentRole: string | null | undefined): AppRole[] {
+  const current = isAppRole(currentRole) ? currentRole : "student";
+  if (actorRole === "owner") {
+    if (canGrantRole("owner", current)) return [...ALL_ROLES];
+    return [...GRANTS.owner, current].filter((r, i, a) => a.indexOf(r) === i);
+  }
+  return grantableRoles(actorRole);
+}
+
+/**
  * May the actor change a person's role from `currentRole` to `targetRole`? Both must be roles the actor can
  * give (so an admin can neither promote to nor demote from Administrator), and never their own account.
  */
@@ -86,16 +97,50 @@ export function canChangeRole(
   targetRole: string
 ): { ok: true } | { ok: false; reason: string } {
   if (actor.userId === target.userId) return { ok: false, reason: "You cannot change your own role. Ask someone above you." };
-  if (!canGrantRole(actor.role, targetRole)) return { ok: false, reason: "You cannot give this role." };
+  if (!isAppRole(targetRole)) return { ok: false, reason: "You cannot give this role." };
   const current = target.currentRole || "student";
+  if (actor.role === "owner") {
+    // The owner makes anyone an owner, administrator or developer, and moves those people to any other role.
+    if (canGrantRole("owner", targetRole) || canGrantRole("owner", current)) return { ok: true };
+    return { ok: false, reason: "Administrators give this role. Ask an administrator of their campus." };
+  }
+  if (!canGrantRole(actor.role, targetRole)) return { ok: false, reason: "You cannot give this role." };
   if (!canGrantRole(actor.role, current)) return { ok: false, reason: "You cannot change the role of this person." };
   return { ok: true };
+}
+
+/** The one portal of each role (URL prefix). Unknown roles use the student portal. */
+export const PORTAL_OF_ROLE: Record<AppRole, string> = {
+  owner: "/owner",
+  admin: "/admin",
+  transport_admin: "/transport-admin",
+  transport_manager: "/transport-manager",
+  transport_engineer: "/engineer",
+  developer: "/developer",
+  teacher: "/teacher",
+  driver: "/driver",
+  conductor: "/conductor",
+  student: "/portal",
+};
+export const ALL_PORTALS: readonly string[] = Object.values(PORTAL_OF_ROLE);
+
+/** The portal a path belongs to ("/admin/users" → "/admin"), or null for shared pages (login, settings …). */
+export function portalOfPath(pathname: string): string | null {
+  return ALL_PORTALS.find((p) => pathname === p || pathname.startsWith(p + "/")) ?? null;
+}
+
+/** May `role` open `pathname`? Only its own portal (shared pages are open to everyone signed in). */
+export function canOpenPath(role: string | null | undefined, pathname: string): boolean {
+  const portal = portalOfPath(pathname);
+  if (!portal) return true;
+  return portal === (isAppRole(role) ? PORTAL_OF_ROLE[role] : "/portal");
 }
 
 /** Home page of each role's portal. */
 export function homeForRoleName(role: string | null | undefined): string {
   switch (role) {
     case "owner":
+      return "/owner";
     case "admin":
       return "/admin";
     case "transport_admin":

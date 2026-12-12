@@ -13,6 +13,8 @@ interface StaffCampusesViewProps {
   initialZones?: TransitZone[];
   initialStops?: Stop[];
   user?: any;
+  /** owner (/owner/campuses): add, delete and make primary, no fee zones. admin (/admin/campuses): edit their campuses and fee zones. */
+  mode?: "owner" | "admin";
 }
 
 export function StaffCampusesView({
@@ -20,7 +22,9 @@ export function StaffCampusesView({
   initialZones,
   initialStops,
   user,
+  mode = "admin",
 }: StaffCampusesViewProps) {
+  const isOwnerMode = mode === "owner";
   // Store Subscriptions
   const [campuses, setCampuses] = useState<Campus[]>(() => initialCampuses || store.getCampuses());
   const [transitZones, setTransitZones] = useState<TransitZone[]>(() => initialZones || store.getTransitZones(undefined, true));
@@ -381,19 +385,24 @@ export function StaffCampusesView({
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
       <PageHeader
-        title="Campuses and fare zones"
-        description="Set up campuses and depot bays, price fare zones and group stops per campus."
+        title={isOwnerMode ? "Campuses" : "Campuses and fare zones"}
+        description={
+          isOwnerMode
+            ? "Add and remove campuses and choose the primary one. Administrators edit their campuses' details and fee zones."
+            : "Edit your campuses' details and depot bays, price fare zones and group stops. The owner adds new campuses."
+        }
         actions={
-          <>
-            <Button variant="secondary" onClick={handleOpenCreateCampus}>
+          isOwnerMode ? (
+            <Button onClick={handleOpenCreateCampus}>
               <Plus aria-hidden className="w-4 h-4" />
               Add campus
             </Button>
+          ) : (
             <Button onClick={handleOpenCreateZone}>
               <Plus aria-hidden className="w-4 h-4" />
               New zone{activeCampus?.code ? ` for ${activeCampus.code}` : ""}
             </Button>
-          </>
+          )
         }
       />
 
@@ -408,15 +417,17 @@ export function StaffCampusesView({
         />
       </div>
 
-      <Segmented
-        label="Section"
-        value={activeSection}
-        onChange={setActiveSection}
-        options={[
-          { value: "CAMPUSES", label: `Campuses (${campuses.length})` },
-          { value: "ZONES", label: `Zones and stops (${activeCampusZones.length})` },
-        ]}
-      />
+      {!isOwnerMode && (
+        <Segmented
+          label="Section"
+          value={activeSection}
+          onChange={setActiveSection}
+          options={[
+            { value: "CAMPUSES", label: `Campuses (${campuses.length})` },
+            { value: "ZONES", label: `Zones and stops (${activeCampusZones.length})` },
+          ]}
+        />
+      )}
 
       {activeSection === "CAMPUSES" && (
         <>
@@ -426,13 +437,15 @@ export function StaffCampusesView({
                 icon={<Building2 className="w-6 h-6" />}
                 title="No campuses yet"
                 action={
-                  <Button onClick={handleOpenCreateCampus}>
-                    <Plus aria-hidden className="w-4 h-4" />
-                    Add campus
-                  </Button>
+                  isOwnerMode ? (
+                    <Button onClick={handleOpenCreateCampus}>
+                      <Plus aria-hidden className="w-4 h-4" />
+                      Add campus
+                    </Button>
+                  ) : undefined
                 }
               >
-                Add your first campus to create fare zones and stops.
+                {isOwnerMode ? "Add your first campus." : "The owner has not given you a campus yet."}
               </EmptyState>
             </Card>
           )}
@@ -458,7 +471,7 @@ export function StaffCampusesView({
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <IconButton label={`Edit ${campus.name}`} icon={<Pencil className="w-4 h-4" />} onClick={() => handleOpenEditCampus(campus)} />
-                          {!campus.isPrimary && campuses.length > 1 && (
+                          {isOwnerMode && !campus.isPrimary && campuses.length > 1 && (
                             <IconButton
                               label={`Delete ${campus.name}`}
                               icon={<Trash2 className="w-4 h-4" />}
@@ -474,11 +487,11 @@ export function StaffCampusesView({
                           <Badge tone="blue">
                             <ShieldCheck aria-hidden className="w-3.5 h-3.5" /> Primary campus
                           </Badge>
-                        ) : (
+                        ) : isOwnerMode ? (
                           <Button size="sm" variant="secondary" className="h-11 sm:h-9" onClick={() => handleSetPrimaryCampus(campus.id)}>
                             Make primary
                           </Button>
-                        )}
+                        ) : null}
                       </div>
 
                       <div className="p-3 rounded-xl bg-subtle text-sm space-y-0.5">
@@ -536,7 +549,7 @@ export function StaffCampusesView({
         </>
       )}
 
-      {activeSection === "ZONES" && (
+      {!isOwnerMode && activeSection === "ZONES" && (
         <div className="space-y-4">
           <Card className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

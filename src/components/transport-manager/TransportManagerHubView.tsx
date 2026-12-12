@@ -7,7 +7,6 @@ import {
   Navigation,
   BarChart3,
   GitMerge,
-  Building2,
   Radio,
   ShieldAlert,
   ScanFace,
@@ -90,17 +89,6 @@ export default function TransportManagerHubView() {
       icon: Users,
       href: "/transport-manager/teachers",
     });
-    // RFID cards only when RFID is primary or hybrid
-    if (rules.isRfidIssuancePrimary) {
-      list.push({
-        title: "RFID cards",
-        description: "Pair cards to students, replace lost cards and see recent taps.",
-        icon: Radio,
-        href: "/transport-admin/rfid",
-        badge: "RFID",
-        badgeTone: "neutral",
-      });
-    }
     list.push(
       {
         title: "Today's trips",
@@ -125,12 +113,6 @@ export default function TransportManagerHubView() {
         description: "Every change, with the name and role of the person who made it.",
         icon: History,
         href: "/transport-manager/audit",
-      },
-      {
-        title: "Transport admin",
-        description: "Student fees, pass approvals and accounts.",
-        icon: Building2,
-        href: "/transport-admin",
       }
     );
     return list;
@@ -143,15 +125,15 @@ export default function TransportManagerHubView() {
         title="Transport manager"
         description="Fleet, routes, seat demand and bus merging."
         actions={
-          <Link
+          <div
             data-tour="tm-hub-boarding-mode"
-            href="/transport-admin/transit"
-            className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card hover:bg-subtle text-sm font-medium text-foreground min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title="Boarding checks are set by the transport engineer (or the transport admin)"
+            className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card text-sm font-medium text-foreground min-w-0"
           >
             {attendanceIcon}
             <span className="text-muted-foreground">Boarding mode:</span>
             <span className="font-semibold truncate">{rules.modeLabel}</span>
-          </Link>
+          </div>
         }
       />
       <ul data-tour="tm-hub-modules" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">

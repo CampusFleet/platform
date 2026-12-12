@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 async function guard(req: NextRequest) {
   const s = await getSessionFromRequest(req);
   if (!s || !canReadEngineering(s.role)) return null;
-  if (req.method !== "GET" && (await engineeringWriteDenied(s, ["admin", "transport_admin", "transport_manager"]))) return null;
+  if (req.method !== "GET" && (await engineeringWriteDenied(s, ["transport_admin", "transport_manager"]))) return null;
   return s;
 }
 

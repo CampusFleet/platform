@@ -9,9 +9,8 @@ export function settingsTargetRule(p: {
 }): { campusIds: string[]; canEditDefault: boolean } {
   if (!p.mayWrite) return { campusIds: [], canEditDefault: false };
   const mine = p.scopeAll ? p.allCampusIds : p.allCampusIds.filter((c) => p.scopeIds.includes(c));
-  if (p.role === "owner") return { campusIds: p.allCampusIds, canEditDefault: true };
-  if (p.role === "transport_engineer") return { campusIds: mine, canEditDefault: false };
-  // Admin roles while no engineer is appointed: the shared default only if they work on every campus.
+  // One role, one portal: transit settings belong to engineers (and transport admins while no engineer is
+  // appointed). Either edits the shared default only when they work on every campus.
   const coversAll = p.scopeAll || p.allCampusIds.every((c) => p.scopeIds.includes(c));
   return { campusIds: mine, canEditDefault: coversAll };
 }

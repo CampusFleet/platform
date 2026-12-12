@@ -6,7 +6,7 @@ import type { PendingApproval } from "@/lib/admin/approvals";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { ADMIN_APPROVALS_TOUR_ID, adminApprovalsTourSteps } from "@/lib/tours/admin";
 
-/** Owner approvals (/admin/approvals): students added to special shifts that travel between campuses. */
+/** Owner approvals (/owner/approvals): students added to special shifts that travel between campuses. */
 export function ApprovalsView({ initial }: { initial: { ready: boolean; items: PendingApproval[] } }) {
   const toast = useToast();
   const [data, setData] = useState(initial);

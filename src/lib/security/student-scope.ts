@@ -3,7 +3,7 @@ import type { SessionPayload } from "@/lib/jwt";
 import { isSafeId } from "@/lib/security/safe-id";
 
 /** Roles allowed to act on any student's record. */
-export const STUDENT_ADMIN_ROLES = ["admin", "transport_admin", "transport_manager"];
+export const STUDENT_ADMIN_ROLES = ["transport_admin", "transport_manager"];
 
 export type StudentScope =
   | { ok: true; studentId: string; userId: string | null; isAdmin: boolean }

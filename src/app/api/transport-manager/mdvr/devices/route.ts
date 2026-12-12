@@ -28,7 +28,7 @@ const Link = z.object({ deviceId: z.string().min(3).max(40).regex(/^[A-Za-z0-9_-
 
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
-  const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+  const denied = await engineeringWriteDenied(session, ["transport_admin", "transport_manager"]);
   if (!session || denied) return NextResponse.json({ success: false, error: denied || "Forbidden." }, { status: 403 });
   const parsed = Link.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: "Send deviceId and busId." }, { status: 400 });

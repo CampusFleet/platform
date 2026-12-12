@@ -12,5 +12,5 @@ export default async function TeamPage() {
   const session = await getSession();
   if (!session) redirect("/login?redirect=/admin/team");
   if (!isAdminRole(session.role)) redirect("/");
-  return <TeamView initial={await getTeam(session)} isOwner={session.role === "owner"} />;
+  return <TeamView initial={await getTeam(session)} isOwner={false} />;
 }

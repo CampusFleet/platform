@@ -97,7 +97,7 @@ export const adminTeamTourSteps: TourStep[] = [
   },
 ];
 
-/** Owner approvals (/admin/approvals, ApprovalsView). */
+/** Owner approvals (/owner/approvals, ApprovalsView). */
 export const ADMIN_APPROVALS_TOUR_ID = "admin-approvals-v1";
 export const adminApprovalsTourSteps: TourStep[] = [
   {

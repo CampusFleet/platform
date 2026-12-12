@@ -3,20 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import {
-  Banknote,
-  BookOpen,
   BusFront,
-  Building2,
   CreditCard,
-  FileCheck2,
   LayoutDashboard,
   MessageSquare,
-  Navigation,
   QrCode,
   Radio,
 } from "lucide-react";
 import { cn } from "@/components/ui";
 import { focusRing, menuIcon, menuPanel, menuRow } from "./menu-styles";
+import { homeForRoleName, isAppRole, ROLE_LABELS, type AppRole } from "@/lib/security/roles";
 
 /** Student destinations shown as tiles in the apps menu. Same routes as before the redesign. */
 const SERVICE_TILES = [
@@ -30,32 +26,20 @@ const SERVICE_TILES = [
 export function AppsMenu({
   id,
   userAccountRole,
-  isActualAdmin,
   onNavigate,
 }: {
   id: string;
   userAccountRole: string;
-  isActualAdmin: boolean;
+  /** Kept for callers; the menu no longer differs for administrators. */
+  isActualAdmin?: boolean;
   onNavigate: () => void;
 }) {
-  const isStaff =
-    isActualAdmin ||
-    userAccountRole === "transport_admin" ||
-    userAccountRole === "transport_manager" ||
-    userAccountRole === "teacher" ||
-    userAccountRole === "driver" ||
-    userAccountRole === "conductor";
-
-  const consoles: { href: string; label: string; icon: React.ComponentType<{ className?: string }>; show: boolean }[] = [
-    { href: "/admin", label: "Master Admin Console", icon: LayoutDashboard, show: isActualAdmin },
-    { href: "/admin/salary", label: "Staff Payroll & Salaries", icon: Banknote, show: isActualAdmin || userAccountRole === "transport_admin" },
-    { href: "/transport-admin", label: "Transport Admin Desk", icon: Building2, show: isActualAdmin || userAccountRole === "transport_admin" },
-    { href: "/transport-manager", label: "Transport Manager Hub", icon: Navigation, show: isActualAdmin || userAccountRole === "transport_manager" },
-    { href: "/teacher", label: "Teacher Attendance Desk", icon: BookOpen, show: userAccountRole === "teacher" },
-    { href: "/driver", label: "Driver Telematics HUD", icon: BusFront, show: userAccountRole === "driver" || isActualAdmin },
-    { href: "/conductor", label: "Conductor Manifest Console", icon: FileCheck2, show: userAccountRole === "conductor" || isActualAdmin },
-  ];
-
+  // One role, one portal: students get their service tiles; everyone else their own portal and Messages.
+  const isStudent = !isAppRole(userAccountRole) || userAccountRole === "student";
+  const tiles = isStudent ? SERVICE_TILES : SERVICE_TILES.filter((t) => t.href === "/chat");
+  const consoles = isStudent
+    ? []
+    : [{ href: homeForRoleName(userAccountRole), label: `${ROLE_LABELS[userAccountRole as AppRole]} portal`, icon: LayoutDashboard }];
   return (
     <div id={id} className={cn(menuPanel, "w-80 max-w-[calc(100vw-1.5rem)] p-3 space-y-3 max-h-[calc(100dvh-5rem)] overflow-y-auto")}>
       <div className="px-1">
@@ -64,7 +48,7 @@ export function AppsMenu({
       </div>
 
       <ul className="grid grid-cols-2 gap-2">
-        {SERVICE_TILES.map(({ href, label, hint, icon: Icon }) => (
+        {tiles.map(({ href, label, hint, icon: Icon }) => (
           <li key={href} className="min-w-0">
             <Link
               href={href}
@@ -84,13 +68,11 @@ export function AppsMenu({
         ))}
       </ul>
 
-      {isStaff && (
+      {consoles.length > 0 && (
         <div className="pt-3 border-t border-border">
-          <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">Staff consoles</p>
+          <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">Your portal</p>
           <ul className="space-y-1">
-            {consoles
-              .filter((c) => c.show)
-              .map(({ href, label, icon: Icon }) => (
+            {consoles.map(({ href, label, icon: Icon }) => (
                 <li key={href}>
                   <Link href={href} onClick={onNavigate} className={menuRow}>
                     <Icon aria-hidden className={menuIcon} />

@@ -81,6 +81,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       items: [
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-admin/buses", label: "Bus Fleet", shortLabel: "Buses", icon: BusFront },
+        { href: "/transport-admin/live", label: "Live fleet", shortLabel: "Live", icon: MapPin },
         { href: "/transport-admin/data-sources", label: "Bus Data Sources", shortLabel: "Sources", icon: Cable },
         { href: "/transport-admin/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Route },
       ]
@@ -200,10 +201,10 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         portalSubtitle="CampusFleet Admin Console"
         navLinks={currentNavLinks}
         mobilePrimaryAction={{
-          label: "Transport Manager Operations",
-          href: "/transport-manager",
-          subtitle: "Switch to Transport Manager (if authorized)",
-          icon: Compass,
+          label: "Live fleet",
+          href: "/transport-admin/live",
+          subtitle: "Where every bus is now",
+          icon: MapPin,
         }}
       />
 

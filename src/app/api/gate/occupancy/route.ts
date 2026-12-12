@@ -5,7 +5,7 @@ import { crewsBusToday } from "@/lib/gate/ingest";
 
 export const dynamic = "force-dynamic";
 
-const STAFF = ["admin", "transport_admin", "transport_manager", "driver", "conductor"];
+const STAFF = ["transport_admin", "transport_manager", "driver", "conductor"];
 
 /**
  * GET /api/gate/occupancy?busId= — live automated passenger count (APC) from today's door/cabin decisions

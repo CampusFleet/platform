@@ -159,11 +159,14 @@ async function loadOwnStaff(session: SessionPayload): Promise<Staff | null> {
 }
 
 /**
- * Builds the client state for the signed-in user. `fresh` (MANAGE only, sent by the browser right
+ * Builds the client state for the signed-in user. `fresh` (staff data roles only, sent by the browser right
  * after an admin write) drops the cached admin and master copies first so the write shows up at once.
  */
+/** Roles whose portal screens use the full (campus-filtered) staff data: transport staff, admins, the owner. */
+const FULL_STATE_ROLES = ["owner", "admin"];
+
 export async function getClientState(session: SessionPayload, options: { fresh?: boolean } = {}): Promise<ClientState> {
-  if (isManageRole(session.role)) {
+  if (isManageRole(session.role) || FULL_STATE_ROLES.includes(session.role)) {
     if (options.fresh) await Promise.all([cacheDel(ADMIN_EXTRA_KEY), cacheDel(CLIENT_STATE_MASTER_KEY)]);
     const [staffData, extras] = await Promise.all([loadStaffData({ fresh: options.fresh, session }), loadAdminExtras()]);
     return {

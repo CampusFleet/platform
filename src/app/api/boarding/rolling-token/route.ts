@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   // Only on-bus crew / transport operations may display the rolling door QR.
   // A student who could mint tokens could "board" remotely.
-  if (!["conductor", "driver", "transport_admin", "transport_manager", "admin"].includes(session.role)) {
+  if (!["conductor", "driver", "transport_admin", "transport_manager"].includes(session.role)) {
     return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   }
 

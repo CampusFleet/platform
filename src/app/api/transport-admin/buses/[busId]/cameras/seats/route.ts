@@ -10,7 +10,7 @@ import { SeatCalibrationSchema } from "@/lib/mdvr/seat-check-rules";
 import { busOutsideScope } from "@/lib/security/campus-scope";
 import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 export const dynamic = "force-dynamic";
-const EDITORS = ["admin", "transport_admin"];
+const EDITORS = ["transport_admin"];
 const Channel = z.string().regex(/^CH([1-9]|1[0-6])$/);
 const db = supabaseAdmin as any;
 const busIdOf = (raw: string) => {

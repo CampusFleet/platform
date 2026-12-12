@@ -8,7 +8,7 @@ import { getBusSeatMap, saveBusSeatMap } from "@/lib/admin/seat-map";
 import { busOutsideScope } from "@/lib/security/campus-scope";
 import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 export const dynamic = "force-dynamic";
-const EDITORS = ["admin", "transport_admin"];
+const EDITORS = ["transport_admin"];
 const busIdOf = (raw: string) => {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : null;

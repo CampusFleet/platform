@@ -11,7 +11,7 @@ import { CustomDropdown } from "@/components/common/CustomDropdown";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { ADMIN_USERS_TOUR_ID, adminUsersTourSteps } from "@/lib/tours/admin";
 import { isAdminRole } from "@/lib/security/roles";
-import { canChangeRole, grantableRoles, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
+import { canChangeRole, grantableRoles, roleChoices, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
 
 export interface AdminStaffProps {
   initialUsers?: UserAccount[];
@@ -209,10 +209,15 @@ export default function AdminStaffView({
 
   // Only roles this person may give (src/lib/security/roles.ts); the server checks the same rule.
   const roleOptions = grantableRoles(currentUser?.role).map((r) => ({ value: r, label: ROLE_NAMES[r] }));
+  // Editable when at least one other role may be given to this person (same rule as the server).
   const canEditRole = (u: { id: string; role: string }) =>
-    canChangeRole({ userId: currentUser?.id || "", role: currentUser?.role || "" }, { userId: u.id, currentRole: u.role }, u.role).ok;
+    roleChoices(currentUser?.role, u.role).some(
+      (r) => r !== u.role && canChangeRole({ userId: currentUser?.id || "", role: currentUser?.role || "" }, { userId: u.id, currentRole: u.role }, r).ok
+    );
   const optionsFor = (u: { id: string; role: string }) =>
-    canEditRole(u) ? roleOptions : [{ value: u.role, label: ROLE_NAMES[u.role as AppRole] ?? u.role }];
+    canEditRole(u)
+      ? roleChoices(currentUser?.role, u.role).map((r) => ({ value: r, label: ROLE_NAMES[r] }))
+      : [{ value: u.role, label: ROLE_NAMES[u.role as AppRole] ?? u.role }];
 
   const counts = [
     { role: "owner", count: ownerCount },

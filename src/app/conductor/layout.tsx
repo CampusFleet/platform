@@ -1,3 +1,4 @@
+import { homeForRoleName } from "@/lib/security/roles";
 import React from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/jwt";
@@ -9,7 +10,7 @@ import { AttendancePolicyProvider } from "@/lib/attendance/policy";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED = ["conductor", "admin", "transport_admin", "transport_manager"];
+const ALLOWED = ["conductor"]; // one role, one portal
 
 /**
  * Conductor portal. Data = the trip assigned to this conductor today (getCrewDuty), not a bus
@@ -18,7 +19,7 @@ const ALLOWED = ["conductor", "admin", "transport_admin", "transport_manager"];
 export default async function ConductorLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect("/login?redirect=/conductor");
-  if (!ALLOWED.includes(session.role)) redirect(session.role === "driver" ? "/driver" : "/portal");
+  if (!ALLOWED.includes(session.role)) redirect(homeForRoleName(session.role));
 
   const duty = await getCrewDuty(session).catch(() => null);
   // Boarding methods of today's bus campus (else the crew member's own campus).

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
 import { isAdminRole } from "@/lib/security/roles";
+import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,12 @@ export async function POST(req: NextRequest) {
         { success: false, error: "Missing required fields: code, name, campusId, semesterFee" },
         { status: 400 }
       );
+    }
+    try {
+      await assertCampusAccess(session, String(campusId)); // own campuses only
+    } catch (e) {
+      if (e instanceof CampusAccessError) return NextResponse.json({ success: false, error: e.message }, { status: 403 });
+      throw e;
     }
 
     const cleanCode = code.trim().toUpperCase();

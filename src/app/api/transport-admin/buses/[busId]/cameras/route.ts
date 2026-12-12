@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 const db = supabaseAdmin as any; // columns from migrations 20261201 + 20261207
-const EDITORS = ["admin", "transport_admin"];
+const EDITORS = ["transport_admin"];
 
 async function load(busId: number) {
   const { data, error } = await db.from("mdvr_device_config").select("*").eq("bus_id", busId).maybeSingle();

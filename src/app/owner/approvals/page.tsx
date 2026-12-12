@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** Owner: students on special shifts between campuses, waiting for approval. */
 export default async function ApprovalsPage() {
   const session = await getSession();
-  if (!session) redirect("/login?redirect=/admin/approvals");
-  if (session.role !== "owner") redirect("/admin");
+  if (!session) redirect("/login?redirect=/owner/approvals");
+  if (session.role !== "owner") redirect("/");
   return <ApprovalsView initial={await listPendingApprovals()} />;
 }

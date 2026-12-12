@@ -54,10 +54,10 @@ export default function TransportAdminHubView() {
         href: "/transport-admin/salary",
       },
       {
-        title: "Transport Manager Operations",
-        description: "Switch to Transport Manager to manage driver allocations, live trips, demand, and bus combines.",
+        title: "Live fleet",
+        description: "Where every bus of your campuses is now, with its run and riders.",
         icon: Compass,
-        href: "/transport-manager",
+        href: "/transport-admin/live",
       },
       {
         title: "Smart Transit & Attendance",

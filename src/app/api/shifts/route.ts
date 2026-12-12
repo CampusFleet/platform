@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-const ALLOWED_SHIFT_ADMIN_ROLES = ["admin", "transport_admin", "transport_manager"];
+const ALLOWED_SHIFT_ADMIN_ROLES = ["transport_admin", "transport_manager"];
 
 function sanitizeTimeString(timeStr?: string): string | undefined {
   if (!timeStr) return undefined;

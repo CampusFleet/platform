@@ -5,7 +5,7 @@ import { latestOpsSeq, readOpsEvents } from "@/lib/gate/ops-events";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const STAFF = ["admin", "transport_admin", "transport_manager", "driver", "conductor"];
+const STAFF = ["transport_admin", "transport_manager", "driver", "conductor"];
 const STREAM_SECONDS = 50; // Vercel functions are time-boxed; EventSource reconnects automatically.
 
 /**

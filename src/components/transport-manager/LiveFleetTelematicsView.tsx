@@ -37,7 +37,8 @@ function statusLabel(s: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: FleetRun[] }) {
+/** `busPath`: the bus monitor of the portal showing this screen, or null when that portal has none (one role, one portal). */
+export default function LiveFleetTelematicsView({ initialRuns, busPath = "/transport-manager/buses" }: { initialRuns: FleetRun[]; busPath?: string | null }) {
   const [runs, setRuns] = useState(initialRuns);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [loading, setLoading] = useState(false);
@@ -225,11 +226,11 @@ export default function LiveFleetTelematicsView({ initialRuns }: { initialRuns: 
                   </div>
                   {opening === r.tripId && <p className="text-xs text-primary">Opening…</p>}
                 </button>
-                {r.bus && (
+                {r.bus && busPath && (
                   <div className="px-4 pb-3 mt-auto flex justify-end">
                     <Link
                       data-tour="tm-fleet-bus-monitor"
-                      href={`/transport-manager/buses/${r.bus.id}`}
+                      href={`${busPath}/${r.bus.id}`}
                       className="inline-flex items-center gap-1.5 h-11 px-2 rounded-xl text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Video aria-hidden className="w-4 h-4" /> Bus monitor and video

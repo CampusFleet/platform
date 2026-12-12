@@ -8,7 +8,7 @@ import { forgetLocationSourceSetting, LOCATION_SOURCE_SETTINGS } from "@/lib/tel
 import { busOutsideScope, getCampusFleet } from "@/lib/security/campus-scope";
 import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 export const dynamic = "force-dynamic";
-const EDITORS = ["admin", "transport_admin"];
+const EDITORS = ["transport_admin"];
 /** GET: Bus Data Sources (managers can look). */
 export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);

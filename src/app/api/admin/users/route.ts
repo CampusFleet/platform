@@ -1,23 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
-import { isAdminRole } from "@/lib/security/roles";
 import { currentRoleOf, listDirectoryUsers } from "@/lib/admin/user-directory";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/admin/users
- * Returns all registered users for the admin/RBAC panel.
- * Requires admin or transport_manager role.
+ * People for Accounts and roles, limited to the caller's campuses (owner, admin, transport admin).
  */
 export async function GET(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
-    const isAllowed = session && (
-      isAdminRole(session.role) ||
-      session.role === "transport_admin" ||
-      session.role === "transport_manager"
-    );
+    // Portals with an Accounts page: owner, admin, transport admin.
+    const isAllowed = session && ["owner", "admin", "transport_admin"].includes(session.role);
     if (!isAllowed) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }

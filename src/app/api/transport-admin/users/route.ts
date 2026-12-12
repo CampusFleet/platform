@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** POST /api/transport-admin/users: pre-register an account by email (admin, transport admin). */
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
-  if (!session || !["admin", "transport_admin"].includes(session.role)) {
+  if (!session || !["owner", "admin", "transport_admin"].includes(session.role)) {
     return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   }
   const parsed = InviteUserSchema.safeParse(await req.json().catch(() => null));

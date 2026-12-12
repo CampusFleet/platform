@@ -14,6 +14,7 @@ import { InstallAppModal } from "./InstallAppModal";
 import { IconButton, cn } from "@/components/ui";
 import { AppsMenu } from "./header/AppsMenu";
 import { helpHrefFor } from "@/lib/guides/help-href";
+import { homeForRoleName } from "@/lib/security/roles";
 import { ProfileMenu } from "./header/ProfileMenu";
 import { NavDrawer } from "./header/NavDrawer";
 import { Avatar } from "./header/Avatar";
@@ -359,25 +360,8 @@ export function UnifiedAppHeader({
   const currentPortalConfig =
     ROLE_PORTALS.find((p) => p.role === portalViewRole) || ROLE_PORTALS[0];
 
-  const getSettingsHref = () => {
-    switch (portalViewRole) {
-      case "teacher":
-        return "/teacher/settings";
-      case "conductor":
-        return "/conductor/settings";
-      case "driver":
-        return "/driver/settings";
-      case "transport_admin":
-        return "/transport-admin/settings";
-      case "transport_manager":
-        return "/transport-manager/settings";
-      case "admin":
-        return "/admin/settings";
-      case "student":
-      default:
-        return "/portal/settings";
-    }
-  };
+  // Every portal has its own /settings page (one role, one portal).
+  const getSettingsHref = () => `${homeForRoleName(portalViewRole)}/settings`;
 
   const effectivePhotoUrl = userPhotoUrl || activeStudent?.photoUrl || currentUser?.avatarUrl;
 

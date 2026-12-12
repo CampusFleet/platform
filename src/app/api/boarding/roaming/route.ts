@@ -23,7 +23,7 @@ export const maxDuration = 90;
  * TRIGGER_DEPARTURE_ALERT also starts (or reminds) the roll call. Audit rows: writeAudit with the session actor.
  */
 
-const CREW_ACTION_ROLES = ["conductor", "driver", "transport_admin", "transport_manager", "admin"];
+const CREW_ACTION_ROLES = ["conductor", "driver", "transport_admin", "transport_manager"];
 const RIDER_ACTIONS = ["CONFIRM_ONBOARD", "RUNNING_TO_BUS"];
 const optId = (v: unknown) => (v == null || v === "" ? undefined : isSafeId(v) ? v : null);
 

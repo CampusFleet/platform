@@ -79,18 +79,18 @@ describe("GET /api/audit-logs access", () => {
     expect((await GET(get())).status).toBe(401);
   });
 
-  it("refuses non-manage roles before touching the database", async () => {
+  it("refuses roles without an audit page before touching the database", async () => {
     const { GET } = await import("@/app/api/audit-logs/route");
-    for (const role of ["student", "teacher", "conductor", "driver"]) {
+    for (const role of ["student", "teacher", "conductor", "driver", "transport_admin", "developer"]) {
       session.current = { userId: "u9", role };
       expect((await GET(get())).status).toBe(403);
     }
     expect(state.calls).toHaveLength(0);
   });
 
-  it("lets admin, transport admin and transport manager read", async () => {
+  it("lets the portals with an audit page read: owner, admin, transport manager", async () => {
     const { GET } = await import("@/app/api/audit-logs/route");
-    for (const role of ["admin", "transport_admin", "transport_manager"]) {
+    for (const role of ["owner", "admin", "transport_manager"]) {
       session.current = { userId: "u1", role };
       expect((await GET(get())).status).toBe(200);
     }

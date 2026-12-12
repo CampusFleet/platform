@@ -2,8 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Who may change campuses (one role, one portal): the owner adds, deletes and picks the primary campus;
+ * an administrator edits the details of their own campuses. The middleware allows only these two roles.
+ */
+async function campusWriter(req: NextRequest, need: "owner" | "edit") {
+  const session = await getSessionFromRequest(req);
+  if (!session) return { error: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
+  const ok = session.role === "owner" || (need === "edit" && session.role === "admin");
+  if (!ok) return { error: NextResponse.json({ error: need === "owner" ? "Only the owner can add or remove campuses." : "Not allowed." }, { status: 403 }) };
+  return { session };
+}
 
 /**
  * Helper to map DB row to Campus type
@@ -75,6 +88,8 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    const w = await campusWriter(req, "owner");
+    if (w.error) return w.error;
     const body = await req.json();
     const {
       id,
@@ -163,6 +178,8 @@ export async function POST(req: NextRequest) {
  */
 export async function PATCH(req: NextRequest) {
   try {
+    const w = await campusWriter(req, "edit");
+    if (w.error) return w.error;
     const body = await req.json();
     const {
       id,
@@ -184,6 +201,16 @@ export async function PATCH(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ error: "Campus ID is required." }, { status: 400 });
     }
+    // An administrator edits only their own campuses and cannot change which campus is primary.
+    const isOwner = w.session!.role === "owner";
+    if (!isOwner) {
+      try {
+        await assertCampusAccess(w.session!, String(id));
+      } catch (e) {
+        if (e instanceof CampusAccessError) return NextResponse.json({ error: e.message }, { status: 403 });
+        throw e;
+      }
+    }
 
     const updates: Record<string, any> = {
       updated_at: new Date().toISOString(),
@@ -203,7 +230,10 @@ export async function PATCH(req: NextRequest) {
     if (isActive !== undefined) updates.is_active = Boolean(isActive);
 
     // If marked as primary, reset other campuses
-    if (isPrimary === true) {
+    if (!isOwner) {
+      // the primary campus stays as the owner set it
+
+    } else if (isPrimary === true) {
       updates.is_primary = true;
       await supabaseAdmin.from("campuses").update({ is_primary: false }).neq("id", id);
     } else if (isPrimary === false) {
@@ -260,6 +290,8 @@ export async function PATCH(req: NextRequest) {
  */
 export async function DELETE(req: NextRequest) {
   try {
+    const w = await campusWriter(req, "owner");
+    if (w.error) return w.error;
     const { searchParams } = new URL(req.url);
     let id = searchParams.get("id");
 

@@ -5,7 +5,7 @@ import { readEvidence } from "@/lib/gate/evidence";
 
 export const dynamic = "force-dynamic";
 
-const MANAGE = ["admin", "transport_admin", "transport_manager"];
+const MANAGE = ["transport_admin", "transport_manager"];
 
 /**
  * GET /api/biometrics/evidence/:incidentId — streams the incident's face crop to transport security staff.

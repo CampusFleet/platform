@@ -188,7 +188,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (minFillPercent !== undefined) updates.min_fill_percent = Number(minFillPercent);
-    if (maxRideTimeMins !== undefined) updates.max_ride_time_mins = Number(maxRideTimeMins);
+    if (maxRideTimeMins !== undefined) {
+      const mins = Math.round(Number(maxRideTimeMins));
+      if (!Number.isFinite(mins) || mins < 30 || mins > 1440) {
+        return NextResponse.json({ success: false, error: "Max ride time must be between 30 minutes and 24 hours." }, { status: 400 });
+      }
+      updates.max_ride_time_mins = mins;
+    }
     if (capacityBufferPercent !== undefined) updates.capacity_buffer_percent = Number(capacityBufferPercent);
     if (switchAutoApproveBelowPct !== undefined) updates.switch_auto_approve_below_pct = Number(switchAutoApproveBelowPct);
     if (rollCallMinutesBefore !== undefined) updates.roll_call_minutes_before = clampRollCallMinutes(rollCallMinutesBefore);

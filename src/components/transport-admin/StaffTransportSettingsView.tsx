@@ -386,12 +386,12 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
             id="max-ride"
             label="Max ride time per route"
             min={30}
-            max={120}
-            step={5}
+            max={1440}
+            step={15}
             value={settings.maxRideTimeMins}
             unit="min"
             onChange={(v) => updateSetting("maxRideTimeMins", v)}
-            hint={`The route generator won't create routes longer than this (${Math.round((settings.maxRideTimeMins / 60) * 10) / 10} hours).`}
+            hint={`The route generator won't create routes longer than this (${formatHoursMins(settings.maxRideTimeMins)}). Up to 24 hours.`}
           />
         </SettingsCard>
 
@@ -568,4 +568,13 @@ function DecisionPreview({
       <p className="text-xs text-muted-foreground">{description}</p>
     </div>
   );
+}
+
+/** 90 → "1 h 30 min", 120 → "2 hours", 45 → "45 min". */
+function formatHoursMins(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h === 0) return `${m} min`;
+  if (m === 0) return `${h} ${h === 1 ? "hour" : "hours"}`;
+  return `${h} h ${m} min`;
 }

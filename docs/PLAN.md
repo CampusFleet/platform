@@ -233,7 +233,7 @@ Decisions: engineer works on assigned campuses; the admin assigns engineers, tra
 - ✅ O5 Campus scope on all staff data (admin data set, fleet plan, live fleet, bus monitor, demand, students, fees, dispatch, merges) + a test that staff routes use the scope.
 - ✅ O6 Owner approval for campus-to-campus special shifts.
 - ✅ O7–O10 Error inbox (console.error capture via instrumentation + middleware request headers instead of a per-route wrapper; browser capture; developer portal; alerts; 30-day cleanup). Request bodies are not captured yet. Replaces Phase E below.
-- ⬜ O11 Engineer portal (transit settings, RFID, ESP32, data sources, cameras, recorders; admins read-only).
+- ✅ O11 Engineer portal (transit settings, RFID, ESP32 + door cameras, data sources, cameras + seat marking, recorder setup). Admins keep editing only while their campuses have no engineer. Per-campus transit settings rows are read but not yet edited per campus (the screen edits the default row).
 - ⬜ O12 Guides and tours for the new portals.
 
 ### Phase E: error inbox (every error any user hits, stored for review)

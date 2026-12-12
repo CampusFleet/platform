@@ -8,6 +8,7 @@ import { CameraSettingsSchema, DEFAULT_HEADCOUNT_TOLERANCE, normalizeCameraFunct
 import { analyzeImage, FaceServiceError } from "@/lib/face/client";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { busOutsideScope } from "@/lib/security/campus-scope";
+import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -24,7 +25,7 @@ async function load(busId: number) {
 /** GET: the bus's recorder cameras (names, health) and what each is used for. */
 export async function GET(req: NextRequest, { params }: { params: { busId: string } }) {
   const session = await getSessionFromRequest(req);
-  if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
+  if (!session || !canReadEngineering(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const busId = Number(params.busId);
   if (!Number.isInteger(busId) || busId <= 0) return NextResponse.json({ success: false, error: "Bad bus." }, { status: 400 });
   const outOfScope = await busOutsideScope(session, busId);
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
       channels,
       functions: normalizeCameraFunctions(r.cfg.camera_functions, channels.length),
       headcountTolerance: Number.isInteger(r.cfg.headcount_tolerance) ? r.cfg.headcount_tolerance : DEFAULT_HEADCOUNT_TOLERANCE,
-      canEdit: EDITORS.includes(session.role),
+      canEdit: await canEditEngineering(session),
     },
     { headers: { "cache-control": "no-store" } }
   );
@@ -51,7 +52,8 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
 /** PUT { functions, headcountTolerance } (admin, transport admin). */
 export async function PUT(req: NextRequest, { params }: { params: { busId: string } }) {
   const session = await getSessionFromRequest(req);
-  if (!session || !EDITORS.includes(session.role)) return NextResponse.json({ success: false, error: "Only transport admins can change camera functions." }, { status: 403 });
+const denied = await engineeringWriteDenied(session);
+  if (!session || denied) return NextResponse.json({ success: false, error: denied || "Forbidden." }, { status: 403 });
   const busId = Number(params.busId);
   const parsed = CameraSettingsSchema.safeParse(await req.json().catch(() => null));
   if (!Number.isInteger(busId) || busId <= 0 || !parsed.success) return NextResponse.json({ success: false, error: parsed.success ? "Bad bus." : parsed.error.issues[0]?.message || "Invalid settings." }, { status: 400 });
@@ -86,7 +88,7 @@ const TestBody = z.object({
  */
 export async function POST(req: NextRequest, { params }: { params: { busId: string } }) {
   const session = await getSessionFromRequest(req);
-  if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
+  if (!session || !canReadEngineering(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const busId = Number(params.busId);
   const parsed = TestBody.safeParse(await req.json().catch(() => null));
   if (!Number.isInteger(busId) || busId <= 0 || !parsed.success) return NextResponse.json({ success: false, error: "Send { channel, image }." }, { status: 400 });

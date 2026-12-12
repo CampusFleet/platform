@@ -15,6 +15,8 @@ export const MANAGE = ["admin", "transport_admin", "transport_manager"] as const
 export const CREW = ["conductor", "driver"] as const;
 export const STAFF = [...MANAGE, ...CREW] as const;
 export const TEACHING = ["teacher", "admin"] as const;
+/** Technical setup (src/lib/security/engineering.ts decides who may change it). */
+export const ENGINEERING = [...MANAGE, "transport_engineer"] as const;
 
 type Roles = readonly string[];
 
@@ -53,7 +55,7 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/developer", roles: ["developer", "owner"] },
   // Who may give which role is checked in the handler (canChangeRole).
   { prefix: "/api/admin/update-role", roles: MANAGE },
-  { prefix: "/api/gate/devices", roles: MANAGE },
+  { prefix: "/api/gate/devices", roles: ENGINEERING },
   { prefix: "/api/gate/process", roles: MANAGE },
   { prefix: "/api/ops/stream", roles: [...STAFF] },
   { prefix: "/api/biometrics/evidence", roles: MANAGE },
@@ -65,11 +67,19 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/audit-logs", roles: MANAGE },
   { prefix: "/api/merges", roles: MANAGE },
   { prefix: "/api/transport-manager", roles: MANAGE },
+  // Recorder setup and the camera preview (live-url, mdvr-status) are engineering too; other bus monitor
+  // routes still check isManageRole in their handlers.
+  { prefix: "/api/transport-manager/buses", roles: ENGINEERING },
+  { prefix: "/api/transport-manager/mdvr", roles: ENGINEERING },
   { prefix: "/api/transport-admin", roles: MANAGE },
+  { prefix: "/api/transport-admin/data-sources", roles: ENGINEERING },
+  // Bus setup (cameras, seat marking, seat map, device ids): handlers decide who may change what.
+  { prefix: "/api/transport-admin/buses", roles: ENGINEERING },
+  { prefix: "/api/transport-admin/engineering", roles: ENGINEERING },
   { prefix: "/api/payments/approvals", write: MANAGE }, // GET is scoped to own rows in the handler
-  { prefix: "/api/telematics/devices", roles: MANAGE },
-  { prefix: "/api/telematics/rfid/map", roles: MANAGE },
-  { prefix: "/api/telematics/rfid/latest-tap", roles: STAFF },
+  { prefix: "/api/telematics/devices", roles: ENGINEERING },
+  { prefix: "/api/telematics/rfid/map", roles: ENGINEERING },
+  { prefix: "/api/telematics/rfid/latest-tap", roles: [...STAFF, "transport_engineer"] },
   { prefix: "/api/dispatch/halt-requests", write: [...STAFF, "student", "teacher"] },
   { prefix: "/api/dispatch", roles: STAFF },
   { prefix: "/api/boarding/scan", roles: STAFF },
@@ -80,7 +90,7 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/biometrics/verify-gate", roles: STAFF },
   { prefix: "/api/maintenance", roles: STAFF },
   { prefix: "/api/teacher", roles: [...TEACHING, "transport_admin", "transport_manager"] },
-  { prefix: "/api/fleet/settings", write: MANAGE },
+  { prefix: "/api/fleet/settings", write: ENGINEERING },
   { prefix: "/api/shifts", write: MANAGE },
   { prefix: "/api/stops", write: MANAGE },
   { prefix: "/api/zones", write: MANAGE },

@@ -4,6 +4,8 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 
+// Who may change transit settings is tested on its own; here everyone may.
+vi.mock("@/lib/security/engineering", () => ({ engineeringWriteDenied: async () => null }));
 vi.mock("@/lib/supabaseClient", () => {
   return {
     supabaseAdmin: {

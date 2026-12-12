@@ -10,7 +10,19 @@ export default async function EngineerLayout({ children }: { children: React.Rea
   if (!session) redirect("/login?redirect=/engineer");
   if (session.role !== "transport_engineer" && session.role !== "owner") redirect("/");
   return (
-    <RolePortalShell role="transport_engineer" title="Transport engineer" subtitle="Hardware and technical setup">
+    <RolePortalShell
+      role="transport_engineer"
+      title="Transport engineer"
+      subtitle="Hardware and technical setup"
+      navLinks={[
+        { href: "/engineer", label: "Hub" },
+        { href: "/engineer/cameras", label: "Bus cameras" },
+        { href: "/engineer/data-sources", label: "Data sources" },
+        { href: "/engineer/esp32", label: "ESP32 and doors" },
+        { href: "/engineer/rfid", label: "RFID cards" },
+        { href: "/engineer/transit", label: "Transit settings" },
+      ]}
+    >
       {children}
     </RolePortalShell>
   );

@@ -6,7 +6,7 @@ import { getOrFetchWithCache, cacheDel } from "@/lib/redis";
 import type { Route, Bus, Stop, Student, Trip, Booking, Staff, UserAccount, Campus, ClassItem, Shift, TripDirection, RestZone } from "@/lib/types";
 import { photoRef } from "@/lib/students/photo-ref";
 import { isAdminRole } from "@/lib/security/roles";
-import { campusesByUser, getCampusScope } from "@/lib/security/campus-scope";
+import { campusesByUser, getCampusFleet, getCampusScope, studentIdsInScope } from "@/lib/security/campus-scope";
 import { filterStaffRaw, type StaffRaw } from "@/lib/security/campus-filter";
 
 // ── Row → type mappers (shared with src/lib/client-state-data.ts) ───────────
@@ -473,7 +473,7 @@ export async function getHardwareDeskServerData(redirectPath: string = "/transpo
     redirect(`/login?redirect=${encodeURIComponent(redirectPath)}`);
   }
 
-  if (session.role !== "transport_admin" && !isAdminRole(session.role) && session.role !== "transport_manager") {
+  if (session.role !== "transport_admin" && !isAdminRole(session.role) && session.role !== "transport_manager" && session.role !== "transport_engineer") {
     redirect(session.role === "driver" ? "/driver" : session.role === "conductor" ? "/conductor" : "/portal");
   }
 
@@ -568,6 +568,14 @@ export async function getHardwareDeskServerData(redirectPath: string = "/transpo
       return { buses, routes, stops, students };
     },
   });
-
-  return { session, ...deskData };
+  // Only the caller's campuses (one cached copy for everyone).
+  const [fleet, studentIds] = await Promise.all([getCampusFleet(session), studentIdsInScope(session)]);
+  if (fleet.all) return { session, ...deskData };
+  return {
+    session,
+    buses: deskData.buses.filter((b) => fleet.busOk(b.id)),
+    routes: deskData.routes.filter((r) => fleet.routeOk(r.id)),
+    stops: deskData.stops,
+    students: deskData.students.filter((st) => !studentIds || studentIds.has(st.id)),
+  };
 }

@@ -3,13 +3,14 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { deriveDeviceKey, isValidMac, normalizeMac } from "@/lib/gate/device-auth";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 
 export const dynamic = "force-dynamic";
-const MANAGE = ["admin", "transport_admin", "transport_manager"];
-
+/** Reading: engineering roles. Pairing and revoking: engineers (admins while no engineer is appointed). */
 async function guard(req: NextRequest) {
   const s = await getSessionFromRequest(req);
-  if (!s || !MANAGE.includes(s.role)) return null;
+  if (!s || !canReadEngineering(s.role)) return null;
+  if (req.method !== "GET" && (await engineeringWriteDenied(s, ["admin", "transport_admin", "transport_manager"]))) return null;
   return s;
 }
 

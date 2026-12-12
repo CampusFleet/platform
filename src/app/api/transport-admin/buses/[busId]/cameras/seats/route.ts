@@ -8,6 +8,7 @@ import { busSeatList, parseSeatMap } from "@/lib/seat-map";
 import { getSeatCalibration, saveSeatCalibration } from "@/lib/mdvr/seat-check";
 import { SeatCalibrationSchema } from "@/lib/mdvr/seat-check-rules";
 import { busOutsideScope } from "@/lib/security/campus-scope";
+import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 export const dynamic = "force-dynamic";
 const EDITORS = ["admin", "transport_admin"];
 const Channel = z.string().regex(/^CH([1-9]|1[0-6])$/);
@@ -22,7 +23,7 @@ const busIdOf = (raw: string) => {
  */
 export async function GET(req: NextRequest, { params }: { params: { busId: string } }) {
   const session = await getSessionFromRequest(req);
-  if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
+  if (!session || !canReadEngineering(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const busId = busIdOf(params.busId);
   const ch = Channel.safeParse(req.nextUrl.searchParams.get("channel"));
   if (!busId || !ch.success) return NextResponse.json({ success: false, error: "Send a bus and channel=CHn." }, { status: 400 });
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
     picture = data?.jpeg_b64 ?? null;
   }
   return NextResponse.json(
-    { success: true, seatNames, calibration: cal, picture, canEdit: EDITORS.includes(session.role) },
+    { success: true, seatNames, calibration: cal, picture, canEdit: await canEditEngineering(session) },
     { headers: { "cache-control": "no-store, private" } }
   );
 }
@@ -50,7 +51,8 @@ const Body = SeatCalibrationSchema.extend({
 /** PUT { channel, seats, cabin, width, height, picture } (admin, transport admin). */
 export async function PUT(req: NextRequest, { params }: { params: { busId: string } }) {
   const session = await getSessionFromRequest(req);
-  if (!session || !EDITORS.includes(session.role)) return NextResponse.json({ success: false, error: "Only transport admins can mark seats." }, { status: 403 });
+const denied = await engineeringWriteDenied(session);
+  if (!session || denied) return NextResponse.json({ success: false, error: denied || "Forbidden." }, { status: 403 });
   const busId = busIdOf(params.busId);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!busId || !parsed.success) return NextResponse.json({ success: false, error: parsed.success ? "Bad bus." : parsed.error.issues[0]?.message || "Invalid seats." }, { status: 400 });

@@ -11,6 +11,7 @@ import { isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
 import { checkRecorderNow } from "@/lib/mdvr/sync";
 import { scopedBusDetail } from "@/lib/security/campus-views";
 import { busOutsideScope } from "@/lib/security/campus-scope";
+import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ function parseBusId(raw: string): number | null {
 export async function GET(req: NextRequest, context: { params: Promise<{ busId: string }> }) {
   const session = await getSessionFromRequest(req);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isManageRole(session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canReadEngineering(session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { busId: rawBusId } = await context.params;
   const busId = parseBusId(rawBusId);
@@ -39,7 +40,8 @@ export async function GET(req: NextRequest, context: { params: Promise<{ busId: 
 export async function PUT(req: NextRequest, context: { params: Promise<{ busId: string }> }) {
   const session = await getSessionFromRequest(req);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isManageRole(session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+  if (denied) return NextResponse.json({ error: denied }, { status: 403 });
 
   const { busId: rawBusId } = await context.params;
   const busId = parseBusId(rawBusId);
@@ -75,7 +77,7 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ busId: 
 export async function POST(req: NextRequest, context: { params: Promise<{ busId: string }> }) {
   const session = await getSessionFromRequest(req);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isManageRole(session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canReadEngineering(session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { busId: rawBusId } = await context.params;
   const busId = parseBusId(rawBusId);
   if (!busId) return NextResponse.json({ error: "Invalid busId" }, { status: 400 });

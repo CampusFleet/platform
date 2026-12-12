@@ -5,6 +5,7 @@ import { invalidateAttendancePolicy } from "@/lib/attendance/server-policy";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { clampRollCallMinutes, ROLL_CALL_MINUTES_DEFAULT } from "@/lib/boarding/roll-call-rules";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { engineeringWriteDenied } from "@/lib/security/engineering";
 
 // The rotating QR pass is a permanent staff-scanned backup, not a switchable method:
 // dynamicQr is always stored and returned as false.
@@ -91,6 +92,8 @@ export async function POST(req: NextRequest) {
     // 1. Resolve and validate updater user ID against public.users
     let validUserId: string | null = null;
     const session = await getSessionFromRequest(req);
+    const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+    if (denied) return NextResponse.json({ success: false, error: denied, message: denied }, { status: 403 });
     // Actor comes from the session only (never from the request body).
     const candidateUserId = session?.userId || null;
 

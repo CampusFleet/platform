@@ -4,6 +4,7 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { isManageRole } from "@/lib/security/actor";
+import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 
 export const dynamic = "force-dynamic";
 
@@ -99,9 +100,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Not authenticated" }, { status: 401 });
     }
 
-    const isAuthorized = isManageRole(session.role || "");
-    if (!isAuthorized) {
-      return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 403 });
+    const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+    if (denied) {
+      return NextResponse.json({ success: false, error: denied }, { status: 403 });
     }
 
     const body = await req.json();

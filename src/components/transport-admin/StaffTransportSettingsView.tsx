@@ -28,7 +28,8 @@ const DEFAULT_SETTINGS: TransportSettings = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-export default function StaffTransportSettingsView() {
+/** `readOnlyReason`: shown when the viewer may not change technical setup (src/lib/security/engineering.ts). */
+export default function StaffTransportSettingsView({ readOnlyReason = null }: { readOnlyReason?: string | null } = {}) {
   const [settings, setSettings] = useState<TransportSettings>(DEFAULT_SETTINGS);
   const [originalSettings, setOriginalSettings] = useState<TransportSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
@@ -193,16 +194,21 @@ export default function StaffTransportSettingsView() {
         description="Boarding checks, walking distance, ride time and bus switch rules."
         actions={
           <>
-            <Button variant="secondary" onClick={resetToDefaults}>
+            <Button variant="secondary" onClick={resetToDefaults} disabled={Boolean(readOnlyReason)}>
               Reset to defaults
             </Button>
-            <Button onClick={handleSave} loading={saving} disabled={!hasChanges} data-tour="transport-admin-save-settings">
+            <Button onClick={handleSave} loading={saving} disabled={!hasChanges || Boolean(readOnlyReason)} data-tour="transport-admin-save-settings">
               {!saving && <Save aria-hidden className="w-4 h-4" />}
               {saving ? "Saving…" : "Save settings"}
             </Button>
           </>
         }
       />
+      {readOnlyReason && (
+        <Alert tone="info" title="View only">
+          {readOnlyReason}
+        </Alert>
+      )}
 
       {hasChanges && (
         <Alert tone="info" title="Unsaved changes">

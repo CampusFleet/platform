@@ -343,6 +343,21 @@ Handler helpers in `src/lib/security/actor.ts`:
 
 **Note:** `/api/payments/upload-receipt` (public Blob) was deleted; pass photos are stored privately via `lib/students/portrait.ts`.
 
+### Per-trip fares and the wallet (Dec 2026, migration `20261220_fares_wallet.sql`; plan in `docs/PLAN.md` → "Fares")
+- **Fare** = max(minimum, base + km × per-km), rounded up to `round_to_paise` (default ₹5). km = road distance from the student's own stop (`COALESCE(auto_assigned_stop_id, primary_stop_id)`) to campus along the ride's route (`route_stops.distance_to_campus_m`). Money is in paise everywhere.
+- **Who pays per trip:** `student_pays_per_trip(id)`: `students.billing_mode = 'PER_TRIP'`, the campus's `fare_settings.per_trip_enabled`, and no valid semester pass (same rule as `isSubscriptionRowActive`). No `fare_settings` row = semester pass only.
+- **Tables:** `fare_settings` (per campus), `wallets` (balance + held), `wallet_ledger` (append-only, one row per change), `wallet_topups` (one per Razorpay payment; refunded amount), `fare_holds` (one per reservation: HELD / CHARGED / RELEASED / UNPAID + `owed`), `wallet_refund_requests`. Columns: `route_stops.distance_to_campus_m`, `students.billing_mode`, `students.auto_book_rides`. New `assigned_by` value `PAID_RIDE`.
+- **Charging is done by triggers on `bus_reservations`** (covers every boarding path):
+  - BEFORE INSERT `fare_check`: planned automatic bookings (`AI_AUTO` / `SHIFT_PREF` with status ASSIGNED / SEAT_SELECTED) are skipped for per-trip students; a `PAID_RIDE` without a known fare is refused.
+  - AFTER INSERT `fare_hold` → `_fare_open`: holds the fare; charges at once if inserted already boarded. Without enough money a `PAID_RIDE` raises `INSUFFICIENT_BALANCE`; any other row (crew, camera, self-service boarding, early run) is kept and the fare becomes UNPAID.
+  - AFTER UPDATE OF status `fare_settle`: charge on BOARDED / ALIGHTED / ABSENT (no-show pays), or on CANCELLED with `cancel_reason = 'STUDENT_CANCELLED'` after the shift's booking cutoff; release on any other cancel / SWITCHED; a cancelled booking that comes back (re-booked, re-homed) is held again unless it was already charged.
+  - AFTER DELETE: releases.
+- **Dues:** UNPAID + owed fares (`wallet_dues`). `credit_wallet` pays them first (`_settle_dues`); bookings and refunds count them against the free balance.
+- **RPCs (service_role only):** `credit_wallet(student, payment_id, amount, purpose)` (idempotent per payment), `book_paid_ride(student, trip)` (checks cutoff, stop on route, capacity, balance; returns `{ok, code, error, farePaise}`), `request_wallet_refund`, `reject_wallet_refund`, `complete_wallet_refund(actor, role, id, parts, error)`, `auto_book_paid_rides(now)`.
+- **Lib:** `src/lib/fares/fare.ts` (pure: `computeFare` = SQL `fare_for`, `formatRupees`, `rupeesToPaise`, `stopDistancesToCampus`), `src/lib/fares/stop-distances.ts` `computeRouteStopDistances(routeId)` (road data only; called by `saveRoute`, whose response now includes `distances`).
+- `/api/bookings/cancel` sets `cancel_reason` `STUDENT_CANCELLED` (student) or `OFFICE_CANCELLED` (staff).
+- Tests: `src/test/fares.test.ts`. The SQL was checked on a local Postgres with stub tables (book, hold, board, no-show, late cancel, re-home, delete, dues, refunds, auto-book).
+
 ## 6. Bookings / reservations, seat allocation and daily rollover
 
 **Purpose:** seat reservations per trip, waitlist, seat preferences and partners, switch and cancel, and the daily trip rollover.

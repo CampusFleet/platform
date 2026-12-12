@@ -4,6 +4,7 @@ import { cacheDel } from "@/lib/redis";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { notifyRouteBusChange } from "@/lib/manager/route-change-notify";
 import { notifyUsers } from "@/lib/notifications/notify";
+import { computeRouteStopDistances, type StopDistanceResult } from "@/lib/fares/stop-distances";
 
 /**
  * Transport admin writes for buses, routes and special-shift allocations (server-only).
@@ -142,7 +143,10 @@ export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor)
   const data = raw as { ok?: boolean; error?: string; id?: string } | null;
   if (!data?.ok) throw new AdminError(data?.error || "Could not save the route.");
   await bust();
-  return { id: data.id as string };
+  // Road distance of each stop to campus, for per-trip fares. A failure here does not undo the save.
+  let distances: StopDistanceResult | null = null;
+  if (stops) distances = await computeRouteStopDistances(data.id as string).catch(() => ({ ok: false as const, error: "Could not work out the stop distances." }));
+  return { id: data.id as string, distances };
 }
 
 export async function deleteRoute(id: string, actor: Actor) {

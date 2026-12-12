@@ -75,6 +75,9 @@ export async function POST(req: NextRequest) {
       .update({
         status: "CANCELLED",
         cancelled_at: now,
+        // Per-trip fares (migration 20261220): a student's own cancel after the booking cutoff is charged;
+        // an office cancel always releases the held fare.
+        cancel_reason: isStaffOrAdmin ? "OFFICE_CANCELLED" : "STUDENT_CANCELLED",
       })
       .eq("id", bookingId);
 

@@ -236,6 +236,16 @@ Decisions: engineer works on assigned campuses; the admin assigns engineers, tra
 - ✅ O11 Engineer portal (transit settings, RFID, ESP32 + door cameras, data sources, cameras + seat marking, recorder setup). Admins keep editing only while their campuses have no engineer. Transit settings per campus: done (engineers edit only their campuses; boarding checks follow the campus).
 - ✅ O12 Guides for the engineer and developer portals and the new admin / owner tasks. ✅ Coach-mark tours: Team and campuses, Approvals, error inbox, engineer hub.
 
+### Fares: per-trip price + prepaid wallet (Dec 2026)
+Owner answers: wallet + pay a single trip; road distance along the route; hold at booking, charge on boarding; student picks pass or per trip when both are on; a no-show pays; wallet refunds go back to the original payment after admin approval. Details in `docs/CODEMAP.md` §5 "Per-trip fares".
+- 🔄 F1 Migration `20261220_fares_wallet.sql` (tables, triggers, rpcs) + fare formula + stop distances on route save. **Owner action:** apply it in the Supabase SQL Editor (`zdjooiztjzmbiwaknfir`).
+- ⬜ F2 Fares and plans on Transport Admin → Billing (rates per campus, pass / per trip switches, fare preview per stop, recalculate distances).
+- ⬜ F3 Wallet: balance + history, Razorpay top-up (`notes.purpose`), `verify-link` / webhook credit the wallet.
+- ⬜ F4 Student chooses pass or per trip; portal access for per-trip students.
+- ⬜ F5 Book a paid ride (wallet, or pay this trip), cancel with the cutoff rule, notifications.
+- ⬜ F6 "Book my timetable rides" (`auto_book_paid_rides` from the boarding chart cron).
+- ⬜ F7 Refund requests + admin queue (Razorpay refunds, newest top-up first).
+- ⬜ F8 Reports / CSV, guides and tour.
 ### Phase E: error inbox (every error any user hits, stored for review)
 Today: `error.tsx` / `global-error.tsx` / `MapBoundary` post to `/api/client-errors`, which only writes to Vercel logs (kept a short time, not searchable by issue). Next.js is 14.2, which has no `onRequestError` hook (that arrived in 15), so server errors need a small wrapper.
 Design (follows how Sentry-style tools work, kept in our own Postgres):

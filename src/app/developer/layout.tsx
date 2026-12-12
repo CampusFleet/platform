@@ -10,7 +10,15 @@ export default async function DeveloperLayout({ children }: { children: React.Re
   if (!session) redirect("/login?redirect=/developer");
   if (session.role !== "developer" && session.role !== "owner") redirect("/");
   return (
-    <RolePortalShell role="developer" title="Developer" subtitle="Errors from every role">
+    <RolePortalShell
+      role="developer"
+      title="Developer"
+      subtitle="Errors from every role"
+      navLinks={[
+        { href: "/developer", label: "Errors" },
+        { href: "/developer/help", label: "How it works" },
+      ]}
+    >
       {children}
     </RolePortalShell>
   );

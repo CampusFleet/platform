@@ -9,5 +9,8 @@ export const HELP_HREF: Record<GuideRole, string> = {
   transport_manager: "/transport-manager/help",
   transport_admin: "/transport-admin/help",
   admin: "/admin/help",
+  transport_engineer: "/engineer/help",
+  developer: "/developer/help",
 };
-export const helpHrefFor = (role: string | null | undefined) => HELP_HREF[(role as GuideRole) ?? "student"] ?? HELP_HREF.student;
+export const helpHrefFor = (role: string | null | undefined) =>
+  role === "owner" ? HELP_HREF.admin : HELP_HREF[(role as GuideRole) ?? "student"] ?? HELP_HREF.student;

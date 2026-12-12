@@ -6,6 +6,8 @@ import { conductorGuide } from "./conductor";
 import { transportManagerGuide } from "./transport-manager";
 import { transportAdminGuide } from "./transport-admin";
 import { adminGuide } from "./admin";
+import { engineerGuide } from "./engineer";
+import { developerGuide } from "./developer";
 
 /** Guides by role. Guides hold functions (`when`, `dynamicSteps`), so server pages pass the role, never the guide object. */
 export const GUIDES: Record<GuideRole, Guide> = {
@@ -16,4 +18,6 @@ export const GUIDES: Record<GuideRole, Guide> = {
   transport_manager: transportManagerGuide,
   transport_admin: transportAdminGuide,
   admin: adminGuide,
+  transport_engineer: engineerGuide,
+  developer: developerGuide,
 };

@@ -5,7 +5,7 @@ import type { ValidationLocksConfig } from "@/lib/types";
  * rendering in src/components/guide. Rules: plain words, real screens only (tryHref must be an existing route),
  * never mention trip ids/codes to students or teachers, and hide steps for features that are switched off (`when`).
  */
-export type GuideRole = "student" | "teacher" | "driver" | "conductor" | "transport_manager" | "transport_admin" | "admin";
+export type GuideRole = "student" | "teacher" | "driver" | "conductor" | "transport_manager" | "transport_admin" | "admin" | "transport_engineer" | "developer";
 
 /** Live settings a guide may depend on (boarding methods etc.). */
 export interface GuideContext {

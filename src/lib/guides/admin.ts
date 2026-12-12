@@ -5,7 +5,7 @@ import { ADMIN_MAINTENANCE_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admi
 /** "How it works" for the admin portal. Steps match the real screens under src/app/admin. */
 export const adminGuide: Guide = {
   role: "admin",
-  version: 2,
+  version: 3,
   title: "Welcome to admin",
   intro: "Manage accounts and roles, keep the repair register, set fare zones and pay staff.",
   helpHref: HELP_HREF.admin,
@@ -58,6 +58,36 @@ export const adminGuide: Guide = {
       tryHref: "/admin/users",
       tryLabel: "Open Accounts and roles",
       tourId: ADMIN_USERS_TOUR_ID,
+    },
+    {
+      id: "team-campuses",
+      title: "Give campuses to your team",
+      summary: "Each person sees and changes only the campuses you give them.",
+      steps: [
+        "Give the person a role first in Accounts and roles.",
+        "Open Team and campuses and tap the person.",
+        "Tick their campuses and tap “Save”.",
+        "Admins give their own campuses to engineers, transport admins and managers.",
+        "The owner gives campuses to administrators.",
+      ],
+      tryHref: "/admin/team",
+      tryLabel: "Open Team and campuses",
+    },
+    {
+      id: "owner-approvals",
+      title: "Approve students between campuses (owner)",
+      summary: "A student added to a special shift that travels between campuses rides only after the owner approves.",
+      steps: ["Open Approvals. You also get a notification for each request.", "Tap “Approve”, or “Reject” with a reason.", "The person who asked is told."],
+      tryHref: "/admin/approvals",
+      tryLabel: "Open Approvals",
+    },
+    {
+      id: "move-bus-campus",
+      title: "Move a bus to another campus (owner)",
+      summary: "Each bus belongs to one campus.",
+      steps: ["Open Team and campuses.", "In “Buses by campus”, pick the new campus for the bus.", "A bus with runs today or later cannot move until those runs are on another bus."],
+      tryHref: "/admin/team",
+      tryLabel: "Open Team and campuses",
     },
     {
       id: "log-maintenance",

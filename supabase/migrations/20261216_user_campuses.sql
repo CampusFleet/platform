@@ -4,8 +4,8 @@
 --   admin  → may assign only campuses the admin holds, and only to transport_engineer, transport_admin,
 --            transport_manager. Campuses of the target that the admin does not hold are left as they are.
 --   others → may not assign.
--- Existing staff (admin, transport_admin, transport_manager) are given the primary campus so nothing
--- changes until someone edits it. Re-run safe. Needs 20261215_roles.sql first.
+-- Existing staff (admin, transport_admin, transport_manager) are given every campus so nothing changes
+-- until someone edits it. Re-run safe. Needs 20261215_roles.sql first.
 
 CREATE TABLE IF NOT EXISTS public.user_campuses (
   user_id TEXT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
@@ -17,11 +17,13 @@ CREATE TABLE IF NOT EXISTS public.user_campuses (
 CREATE INDEX IF NOT EXISTS user_campuses_campus_idx ON public.user_campuses (campus_id);
 ALTER TABLE public.user_campuses ENABLE ROW LEVEL SECURITY;
 
+-- Seed: existing admins, transport admins and managers keep seeing every campus (as before) until the
+-- owner / an admin narrows it on Team and campuses. Only runs while the table is empty.
 INSERT INTO public.user_campuses (user_id, campus_id, assigned_by)
-SELECT u.id, COALESCE(u.campus_id, (SELECT id FROM public.campuses ORDER BY is_primary DESC NULLS LAST, name LIMIT 1)), 'seed'
-  FROM public.users u
+SELECT u.id, c.id, 'seed'
+  FROM public.users u CROSS JOIN public.campuses c
  WHERE u.role IN ('admin', 'transport_admin', 'transport_manager')
-   AND COALESCE(u.campus_id, (SELECT id FROM public.campuses ORDER BY is_primary DESC NULLS LAST, name LIMIT 1)) IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM public.user_campuses)
 ON CONFLICT DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.set_user_campuses(p_actor TEXT, p_target TEXT, p_campus_ids TEXT[])

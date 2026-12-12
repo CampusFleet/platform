@@ -300,7 +300,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
 
     const originCampus = campuses.find(c => c.id === routeBuilderData.originCampusId || c.id === routeBuilderData.startStopId);
     const destCampus = campuses.find(c => c.id === routeBuilderData.destinationCampusId || c.id === routeBuilderData.endStopId);
-    const primaryCampus = campuses.find(c => c.isPrimary) || campuses[0];
+    const primaryCampus = campuses[0];
     const resolvedCampusId = (routeBuilderData.direction === "HOME_TO_CAMPUS" ? destCampus?.id : (routeBuilderData.direction === "CAMPUS_TO_HOME" ? originCampus?.id : (destCampus?.id || originCampus?.id))) || primaryCampus?.id;
 
     try {

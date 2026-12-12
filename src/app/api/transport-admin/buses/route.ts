@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest) {
   if (!Number.isInteger(id)) return NextResponse.json({ success: false, error: "Invalid bus." }, { status: 400 });
   const p = busInput.partial().safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid bus." }, { status: 400 });
-  delete p.data.campusId; // moving a bus between campuses is the owner's job (POST /api/owner/bus-campus)
+  delete p.data.campusId; // a bus stays on the campus it was added to (each campus's transport admin adds its own buses)
   if (engineerOnly) {
     const keys = Object.keys(p.data).filter((k) => (p.data as Record<string, unknown>)[k] !== undefined);
     if (keys.some((k) => k !== "gpsDeviceId")) return NextResponse.json({ success: false, error: "Transport engineers can only change the bus's device." }, { status: 403 });

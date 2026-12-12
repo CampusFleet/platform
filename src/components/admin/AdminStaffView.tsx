@@ -40,8 +40,8 @@ export default function AdminStaffView({
     email: "",
     phone: "",
     role: "student" as UserRole,
-    campus: store.getPrimaryCampus()?.name || "",
-    campusId: store.getPrimaryCampus()?.id || "",
+    campus: store.getDefaultCampus()?.name || "",
+    campusId: store.getDefaultCampus()?.id || "",
     provider: "Institutional SSO",
   });
 
@@ -200,8 +200,8 @@ export default function AdminStaffView({
       email: "",
       phone: "",
       role: "student",
-      campus: store.getPrimaryCampus()?.name || "",
-      campusId: store.getPrimaryCampus()?.id || "",
+      campus: store.getDefaultCampus()?.name || "",
+      campusId: store.getDefaultCampus()?.id || "",
       provider: "Institutional SSO",
     });
     toast(`Invited ${createdUser.fullName} (${ROLE_LABEL[createdUser.role] ?? createdUser.role}).`, { tone: "success" });
@@ -292,13 +292,13 @@ export default function AdminStaffView({
           </EmptyState>
         ) : (
           <>
-            {/* Desktop table */}
-            <div className="hidden md:block overflow-x-auto">
+            {/* Wide screens: columns size to their content; name + email stack, long text truncates with a tooltip. */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-subtle text-xs font-medium text-muted-foreground">
-                    <th scope="col" className="py-3 px-4">Name</th>
-                    <th scope="col" className="py-3 px-4">Email</th>
+                    <th scope="col" className="py-3 px-4">Person</th>
+                    <th scope="col" className="py-3 px-4">Campus</th>
                     <th scope="col" className="py-3 px-4">Sign-in</th>
                     <th scope="col" className="py-3 px-4">Role</th>
                     <th scope="col" className="py-3 px-4 text-right">Change role</th>
@@ -314,24 +314,26 @@ export default function AdminStaffView({
                             <span aria-hidden className="w-9 h-9 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950 text-primary flex items-center justify-center text-xs font-bold">
                               {initialsOf(user.fullName)}
                             </span>
-                            <div className="min-w-0">
-                              <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="truncate">{user.fullName}</span>
+                            <div className="min-w-0 max-w-[22rem]">
+                              <div className="font-semibold text-foreground flex items-center gap-1.5 min-w-0">
+                                <span className="truncate" title={user.fullName}>{user.fullName}</span>
                                 {isCurrentUser && <Badge tone="blue">You</Badge>}
                               </div>
-                              <div className="text-xs text-muted-foreground truncate">{user.campus || "Campus not set"}</div>
+                              <div className="text-xs text-muted-foreground truncate" title={user.email || undefined}>{user.email || "Email not set"}</div>
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 font-mono text-xs text-muted-foreground break-all">{user.email || "Not set"}</td>
                         <td className="py-3 px-4">
+                          <div className="max-w-[14rem] truncate text-muted-foreground" title={user.campus || undefined}>{user.campus || "Not set"}</div>
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
                           <Badge>{user.provider || "Not set"}</Badge>
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-4 whitespace-nowrap">
                           <RoleBadge role={user.role} />
                         </td>
                         <td className="py-3 px-4">
-                          <div className="w-52 ml-auto" data-tour="admin-change-role-wide">
+                          <div className="w-44 ml-auto" data-tour="admin-change-role-wide">
                             <CustomDropdown
                               disabled={updatingUserId === user.id || !canEditRole(user)}
                               aria-label={`Change role for ${user.fullName}`}
@@ -350,7 +352,7 @@ export default function AdminStaffView({
             </div>
 
             {/* Phone cards */}
-            <ul className="md:hidden divide-y divide-border">
+            <ul className="lg:hidden divide-y divide-border">
               {filteredUsers.map(user => {
                 const isCurrentUser = currentUser?.id === user.id;
                 return (
@@ -447,7 +449,7 @@ export default function AdminStaffView({
                 }}
                 options={campuses.map(c => ({
                   value: c.name,
-                  label: `${c.name}${c.isPrimary ? " (main)" : ""}`,
+                  label: c.name,
                 }))}
               />
             </div>

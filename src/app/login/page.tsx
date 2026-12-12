@@ -39,7 +39,7 @@ export default function LoginPage() {
   const [stops, setStops] = useState<Stop[]>(() => store.getStops());
   const [campuses, setCampuses] = useState<Campus[]>(() => store.getCampuses());
   const [onboardingName, setOnboardingName] = useState("");
-  const [onboardingCampusId, setOnboardingCampusId] = useState<string>(() => store.getPrimaryCampus()?.id || "");
+  const [onboardingCampusId, setOnboardingCampusId] = useState<string>(() => (store.getCampuses().length === 1 ? store.getCampuses()[0].id : ""));
   const [homeLocation, setHomeLocation] = useState("");
   const [selectedStopId, setSelectedStopId] = useState("");
   const [detectedDistanceText, setDetectedDistanceText] = useState<string | null>(null);
@@ -65,15 +65,15 @@ export default function LoginPage() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
-  // Keep stops and campuses in sync with the store. The campus defaults to the main campus;
-  // the boarding stop is never pre-selected.
+  // Keep stops and campuses in sync with the store. The campus is pre-selected only when there is
+  // just one; the boarding stop is never pre-selected.
   React.useEffect(() => {
     const sync = () => {
       const latestCampuses = store.getCampuses();
       setStops(store.getStops());
       setCampuses(latestCampuses);
       if (latestCampuses.length > 0) {
-        setOnboardingCampusId(prev => prev || store.getPrimaryCampus()?.id || latestCampuses[0].id);
+        if (latestCampuses.length === 1) setOnboardingCampusId(prev => prev || latestCampuses[0].id);
       }
     };
     sync();
@@ -439,7 +439,6 @@ export default function LoginPage() {
                     {campuses.map(c => (
                       <option key={c.id} value={c.id}>
                         {c.name}
-                        {c.isPrimary ? " (main campus)" : ""}
                       </option>
                     ))}
                   </Select>

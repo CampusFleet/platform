@@ -59,7 +59,6 @@ export function CorridorsCampusList({
                       <span className="min-w-0">
                         <span className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono text-xs text-muted-foreground">{c.code || "—"}</span>
-                          {c.isPrimary && <Badge tone="blue">Primary</Badge>}
                         </span>
                         <span className="block text-base font-semibold text-foreground truncate">{c.name}</span>
                       </span>

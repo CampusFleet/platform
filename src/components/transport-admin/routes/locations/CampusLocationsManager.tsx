@@ -48,20 +48,19 @@ export default function CampusLocationsManager() {
   const handleOpenCreateCampusLocation = () => {
     setEditingCampus(null);
     setCampusLocationInputMode("MAP_PIN");
-    const primaryCampus = campuses.find(c => c.isPrimary);
+    const firstCampus = campuses[0];
     setCampusLocationFormData({
       name: "",
       code: "",
       address: "",
       landmark: "",
-      latitude: primaryCampus?.latitude || 29.375015,
-      longitude: primaryCampus?.longitude || 79.529479,
+      latitude: firstCampus?.latitude || 29.375015,
+      longitude: firstCampus?.longitude || 79.529479,
       geofenceRadiusMeters: 100,
       fleetCapacity: 50,
       parkingBays: 20,
       contactPhone: "",
       contactEmail: "",
-      isPrimary: campuses.length === 0,
       isActive: true,
     });
     setIsCampusModalOpen(true);
@@ -82,7 +81,6 @@ export default function CampusLocationsManager() {
       parkingBays: campus.parkingBays || 20,
       contactPhone: campus.contactPhone || "",
       contactEmail: campus.contactEmail || "",
-      isPrimary: Boolean(campus.isPrimary),
       isActive: campus.isActive !== false,
     });
     setIsCampusModalOpen(true);
@@ -130,21 +128,6 @@ export default function CampusLocationsManager() {
     }
   };
 
-  const handleSetPrimaryCampus = async (campus: Campus) => {
-    if (campus.isPrimary) return;
-    const ok = await confirmDialog({
-      title: `Make ${campus.name} the primary campus?`,
-      message: "The primary campus is the main hub for dispatch.",
-      confirmLabel: "Make primary",
-    });
-    if (!ok) return;
-    try {
-      await store.setPrimaryCampus(campus.id);
-      toast(`${campus.name} is now the primary campus`);
-    } catch (err: any) {
-      toast("Could not change the primary campus: " + (err?.message || "Unknown error"), { tone: "error" });
-    }
-  };
 
   // Campus Location Modal States
   const [isCampusModalOpen, setIsCampusModalOpen] = useState(false);
@@ -163,7 +146,6 @@ export default function CampusLocationsManager() {
     parkingBays: 20,
     contactPhone: "",
     contactEmail: "",
-    isPrimary: false,
     isActive: true,
   });
   const [selectedStopId, setSelectedStopId] = useState<string | undefined>(undefined);
@@ -231,13 +213,7 @@ export default function CampusLocationsManager() {
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       <PageHeader
         title="Campus locations"
-        description="Campuses, bus depots and the primary dispatch hub."
-        actions={
-          <Button onClick={handleOpenCreateCampusLocation}>
-            <Plus aria-hidden className="w-4 h-4" />
-            Add campus
-          </Button>
-        }
+        description="Your campuses and bus depots. The owner adds campuses; administrators edit their details."
       />
 
       {campuses.length === 0 ? (
@@ -245,14 +221,8 @@ export default function CampusLocationsManager() {
           <EmptyState
             icon={<Building2 className="w-6 h-6" />}
             title="No campuses yet"
-            action={
-              <Button onClick={handleOpenCreateCampusLocation}>
-                <Plus aria-hidden className="w-4 h-4" />
-                Add campus
-              </Button>
-            }
           >
-            Add your first campus. Routes and stops are set up around it.
+            You have no campus yet. Ask your administrator to give you one on Team and campuses.
           </EmptyState>
         </Card>
       ) : (
@@ -266,11 +236,6 @@ export default function CampusLocationsManager() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      {campus.isPrimary && (
-                        <Badge tone="blue">
-                          <Star aria-hidden className="w-3.5 h-3.5" /> Primary
-                        </Badge>
-                      )}
                       <Badge tone={campus.isActive !== false ? "green" : "red"}>{campus.isActive !== false ? "Active" : "Inactive"}</Badge>
                     </div>
                     <h2 className="text-base font-semibold text-foreground mt-1 truncate">{campus.name}</h2>
@@ -294,27 +259,6 @@ export default function CampusLocationsManager() {
                   ))}
                 </dl>
 
-                <div className="flex items-center gap-2 pt-3 border-t border-border">
-                  {!campus.isPrimary && (
-                    <Button variant="secondary" onClick={() => handleSetPrimaryCampus(campus)}>
-                      <Star aria-hidden className="w-4 h-4" />
-                      Make primary
-                    </Button>
-                  )}
-                  <Button variant="secondary" className="flex-1" onClick={() => handleOpenEditCampusLocation(campus)}>
-                    <Pencil aria-hidden className="w-4 h-4" />
-                    Edit
-                  </Button>
-                  {!campus.isPrimary && (
-                    <IconButton
-                      label={`Delete ${campus.name}`}
-                      icon={<Trash2 className="w-4 h-4" />}
-                      variant="secondary"
-                      className="text-danger hover:bg-danger-soft"
-                      onClick={() => handleDeleteCampusLocation(campus)}
-                    />
-                  )}
-                </div>
               </Card>
             </li>
           ))}

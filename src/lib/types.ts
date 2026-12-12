@@ -52,7 +52,6 @@ export interface Campus {
   parkingBays?: number;
   contactPhone?: string;
   contactEmail?: string;
-  isPrimary?: boolean;
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;

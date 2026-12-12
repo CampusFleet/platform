@@ -167,12 +167,13 @@ export default function StudentOnboardingPage() {
         const lat = s?.homeLatitude ?? draft?.homeLat;
         const lng = s?.homeLongitude ?? draft?.homeLng;
         const address = s?.homeAddress || draft?.homeAddress || "";
-        const primary = camps.find((c) => c.isPrimary) || (camps.length === 1 ? camps[0] : undefined);
+        // Pre-selected only when there is one campus; otherwise the student picks (no default campus).
+        const onlyCampus = camps.length === 1 ? camps[0] : undefined;
         setForm({
           fullName: s?.fullName || draft?.fullName || user.fullName || "",
           phone: s?.phone || draft?.phone || "",
           studentIdCode: s?.studentIdCode || draft?.studentIdCode || emailStudentId(user.email),
-          campusId: s?.campusId || draft?.campusId || cls?.campus_id || primary?.id || "",
+          campusId: s?.campusId || draft?.campusId || cls?.campus_id || onlyCampus?.id || "",
           courseId: cls?.course_id || draft?.selectedCourseId || "",
           branchId: cls?.branch_id || draft?.selectedBranchId || "",
           specializationId: cls?.specialization_id || draft?.selectedSpecializationId || "",

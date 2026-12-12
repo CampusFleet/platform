@@ -118,7 +118,7 @@ export function RouteBuilderModal({
   const onDirectionChange = (val: string) => {
     const newDir = val as any;
     setRouteBuilderData((prev: any) => {
-      const primary = campuses.find((c: any) => c.isPrimary) || campuses[0];
+      const primary = campuses[0];
       const nonCampusStops = stops;
       let startId = prev.startStopId;
       let endId = prev.endStopId;
@@ -164,7 +164,7 @@ export function RouteBuilderModal({
 
   const campusOptions = campuses.map((c) => (
     <option key={c.id} value={c.id}>
-      {c.name} ({c.code}){c.isPrimary ? " · primary" : ""}
+      {c.name} ({c.code})
       {c.city ? ` · ${c.city}` : ""}
     </option>
   ));

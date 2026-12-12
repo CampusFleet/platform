@@ -6,14 +6,14 @@ import type { TourStep } from "@/components/tour/TourProvider";
  * the step list picks the one that is visible at the current screen width.
  */
 
-/** True from Tailwind's md breakpoint (768 px). False on the server. */
-function isWide(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
+/** True from Tailwind's md breakpoint (768 px), or lg (1024 px) for screens whose table starts there. False on the server. */
+function isWide(minPx = 768): boolean {
+  return typeof window !== "undefined" && window.matchMedia(`(min-width: ${minPx}px)`).matches;
 }
 
 export const ADMIN_USERS_TOUR_ID = "admin-users-v1";
 export function adminUsersTourSteps(): TourStep[] {
-  const wide = isWide();
+  const wide = isWide(1024); // Accounts table from lg
   const roleText = "Pick the new role and confirm with “Change role”. It applies when their page next loads.";
   return [
     {
@@ -88,13 +88,7 @@ export const adminTeamTourSteps: TourStep[] = [
     title: "Give campuses",
     description: "Tap a person to tick their campuses. They see and change only those campuses.",
     side: "bottom",
-  },
-  {
-    anchor: "admin-team-buses",
-    title: "Buses by campus",
-    description: "Owner only: each bus belongs to one campus. Pick another campus to move a bus.",
-    side: "top",
-  },
+  }
 ];
 
 /** Owner approvals (/owner/approvals, ApprovalsView). */

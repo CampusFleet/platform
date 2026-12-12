@@ -19,8 +19,16 @@ export interface NetworkInput {
   campuses: Campus[];
 }
 
-export function primaryCampusOf(campuses: Campus[]): Campus | undefined {
-  return campuses.find((c) => c.isPrimary) || campuses[0];
+/**
+ * The campus to use when nothing says which one: the given campus, else the only campus. With several
+ * campuses and no hint there is no default (there is no "primary" campus any more).
+ */
+export function defaultCampusOf(campuses: Campus[], campusId?: string | null): Campus | undefined {
+  if (campusId) {
+    const c = campuses.find((x) => x.id === campusId);
+    if (c) return c;
+  }
+  return campuses.length === 1 ? campuses[0] : undefined;
 }
 
 function campusAsStop(c: Campus): Stop {
@@ -45,13 +53,13 @@ export function stopsIncludingCampuses({ stops, campuses }: NetworkInput): Stop[
 
 /** Home-to-campus routes get their destination campus appended as the last stop. */
 export function routesWithCampusTerminus({ routes, campuses }: NetworkInput): Route[] {
-  const primary = primaryCampusOf(campuses);
+  const fallback = defaultCampusOf(campuses);
   return routes.map((r) => {
     if (!r.isActive || !r.stops || r.stops.length === 0) return r;
     const target =
       ((r as any).destinationCampusId ? campuses.find((c) => c.id === (r as any).destinationCampusId) : null) ||
       ((r as any).campusId ? campuses.find((c) => c.id === (r as any).campusId) : null) ||
-      primary;
+      fallback;
     if (!target) return r;
     if (r.direction !== "HOME_TO_CAMPUS" && r.direction) return r;
     const sorted = [...r.stops].sort((a, b) => a.stopOrder - b.stopOrder);

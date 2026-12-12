@@ -16,7 +16,6 @@ export async function loadCampusesPage(session: { userId: string; role: string }
       supabaseAdmin
         .from("campuses")
         .select("*")
-        .order("is_primary", { ascending: false })
         .order("name", { ascending: true }),
       supabaseAdmin
         .from("transit_zones")
@@ -38,7 +37,6 @@ export async function loadCampusesPage(session: { userId: string; role: string }
         latitude: Number(c.latitude),
         longitude: Number(c.longitude),
         geofenceRadiusMeters: Number(c.geofence_radius) || 200,
-        isPrimary: Boolean(c.is_primary),
       }));
     }
 

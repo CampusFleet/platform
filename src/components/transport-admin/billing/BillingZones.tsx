@@ -76,7 +76,6 @@ export function BillingZones({
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                       <span className="truncate">{c.name}</span>
-                      {c.isPrimary && <Badge tone="blue">Primary</Badge>}
                     </span>
                     <span className="block text-xs text-muted-foreground truncate">
                       {[c.city, `${zoneCount} zones`, `${stopCount} stops`].filter(Boolean).join(" · ")}

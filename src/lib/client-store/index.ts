@@ -16,7 +16,7 @@ import type {
   Booking, Bus, Campus, Guardian, MaintenanceRecord, PaymentRecord, Route, Shift, SpecialShiftAllocation,
   Staff, Stop, Student, SubscriptionPlan, TransitZone, Trip, UserAccount, UserRole,
 } from "../types";
-import { buildNetworkGraph, networkStats, primaryCampusOf, recommendRoutes } from "./graph";
+import { buildNetworkGraph, defaultCampusOf, networkStats, recommendRoutes } from "./graph";
 
 export interface CurrentUser {
   id: string;
@@ -238,7 +238,8 @@ export const store = {
 
   // Reads
   getCampuses: (): Campus[] => state.campuses,
-  getPrimaryCampus: (): Campus | undefined => primaryCampusOf(state.campuses),
+  /** The signed-in person's campus, else the only campus; undefined when there are several and none is theirs. */
+  getDefaultCampus: (): Campus | undefined => defaultCampusOf(state.campuses, currentUser?.campusId),
   /** The student's own campus, or undefined when it is not set (never a fallback campus). */
   getStudentPrimaryCampus(student?: Student | null): Campus | undefined {
     return findCampus(student?.campusId || student?.campus || currentUser?.campusId || currentUser?.campus);
@@ -261,12 +262,12 @@ export const store = {
   /** Not loaded (the legacy store never loaded it either); pages pass their own maintenance rows. */
   getMaintenance: (): MaintenanceRecord[] => [],
   /**
-   * Zones for a campus (default: the user's campus, then the primary campus). When that campus has
+   * Zones for a campus (default: the user's campus, else the only campus). When that campus has
    * none, every zone deduplicated by code. Inactive zones only with `includeInactive`.
    */
   getTransitZones(campusId?: string, includeInactive = false): TransitZone[] {
     const zones = includeInactive ? state.transitZones : state.transitZones.filter((z) => z.isActive !== false);
-    const targetCampusId = campusId || currentUser?.campusId || primaryCampusOf(state.campuses)?.id;
+    const targetCampusId = campusId || defaultCampusOf(state.campuses, currentUser?.campusId)?.id;
     if (targetCampusId) {
       const matching = zones.filter((z) => z.campusId === targetCampusId);
       if (matching.length > 0) return matching;
@@ -277,7 +278,7 @@ export const store = {
 
   // Stop network
   recommendRoute(homeLat: number, homeLng: number, campusStopId?: string): RouteRecommendation[] {
-    const campusId = campusStopId || currentUser?.campusId || primaryCampusOf(state.campuses)?.id;
+    const campusId = campusStopId || defaultCampusOf(state.campuses, currentUser?.campusId)?.id;
     return recommendRoutes(state, getGraph(), homeLat, homeLng, campusId);
   },
   getNetworkStats(): NetworkStats {
@@ -324,7 +325,6 @@ export const store = {
       fleetCapacity: campusData.fleetCapacity ?? 50,
       parkingBays: campusData.parkingBays ?? 20,
       isActive: campusData.isActive ?? true,
-      isPrimary: Boolean(campusData.isPrimary),
       createdAt: now,
       updatedAt: now,
     };
@@ -340,9 +340,6 @@ export const store = {
     if (state.campuses.length <= 1) throw new Error("Cannot delete the sole campus location.");
     await serverWrite("DELETE", `/api/campus?id=${encodeURIComponent(id)}`);
     return true;
-  },
-  async setPrimaryCampus(id: string): Promise<boolean> {
-    return Boolean(await store.updateCampus(id, { isPrimary: true }));
   },
 
   // Transit zones

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { store } from "@/lib/client-store";
 import { Campus, TransitZone, Stop } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { Building2, Layers, MapPin, Pencil, Phone, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Building2, Layers, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, IconButton, PageHeader, Segmented, Stat, cn, useConfirm, useToast } from "@/components/ui";
 import { StaffCampusFormSheet, StaffZoneFormSheet } from "./StaffCampusForms";
 
@@ -33,7 +33,7 @@ export function StaffCampusesView({
   // Active View Tabs
   const [activeSection, setActiveSection] = useState<"CAMPUSES" | "ZONES">("CAMPUSES");
   const [selectedCampusId, setSelectedCampusId] = useState<string>(() => {
-    return initialCampuses?.find((c) => c.isPrimary)?.id || initialCampuses?.[0]?.id || store.getPrimaryCampus()?.id || "";
+    return initialCampuses?.[0]?.id || store.getDefaultCampus()?.id || "";
   });
 
   // Notification Toast
@@ -60,7 +60,6 @@ export function StaffCampusesView({
     parkingBays: 16,
     contactPhone: "",
     contactEmail: "",
-    isPrimary: false,
     isActive: true,
   });
   const [isSavingCampus, setIsSavingCampus] = useState(false);
@@ -95,7 +94,7 @@ export function StaffCampusesView({
   // Ensure selected campus is valid
   useEffect(() => {
     if (!selectedCampusId && campuses.length > 0) {
-      setSelectedCampusId(campuses.find((c) => c.isPrimary)?.id || campuses[0].id);
+      setSelectedCampusId(campuses[0].id);
     }
   }, [campuses, selectedCampusId]);
 
@@ -127,7 +126,6 @@ export function StaffCampusesView({
       parkingBays: 15,
       contactPhone: "+91 ",
       contactEmail: "transport@university.ac.in",
-      isPrimary: campuses.length === 0,
       isActive: true,
     });
     setCampusModalOpen(true);
@@ -148,7 +146,6 @@ export function StaffCampusesView({
       parkingBays: campus.parkingBays || 16,
       contactPhone: campus.contactPhone || "",
       contactEmail: campus.contactEmail || "",
-      isPrimary: Boolean(campus.isPrimary),
       isActive: campus.isActive !== false,
     });
     setCampusModalOpen(true);
@@ -176,7 +173,6 @@ export function StaffCampusesView({
           parkingBays: Number(campusForm.parkingBays),
           contactPhone: campusForm.contactPhone.trim(),
           contactEmail: campusForm.contactEmail.trim(),
-          isPrimary: campusForm.isPrimary,
           isActive: campusForm.isActive,
         });
         setToast(`✓ Campus ${campusForm.name} updated successfully.`);
@@ -194,7 +190,6 @@ export function StaffCampusesView({
           parkingBays: Number(campusForm.parkingBays),
           contactPhone: campusForm.contactPhone.trim(),
           contactEmail: campusForm.contactEmail.trim(),
-          isPrimary: campusForm.isPrimary,
           isActive: campusForm.isActive,
         });
         setSelectedCampusId(created.id);
@@ -210,15 +205,6 @@ export function StaffCampusesView({
     }
   };
 
-  const handleSetPrimaryCampus = async (campusId: string) => {
-    try {
-      await store.setPrimaryCampus(campusId);
-      setToast("✓ Primary operational campus updated.");
-      await store.syncFromSupabase();
-    } catch (err: any) {
-      notify("Could not change the primary campus: " + err.message, { tone: "error" });
-    }
-  };
 
   const handleDeleteCampus = async (target?: Campus | null) => {
     const campusToDelete = target ?? deleteCampusConfirm;
@@ -388,7 +374,7 @@ export function StaffCampusesView({
         title={isOwnerMode ? "Campuses" : "Campuses and fare zones"}
         description={
           isOwnerMode
-            ? "Add and remove campuses and choose the primary one. Administrators edit their campuses' details and fee zones."
+            ? "Add and remove campuses. Administrators edit their campuses' details and fee zones."
             : "Edit your campuses' details and depot bays, price fare zones and group stops. The owner adds new campuses."
         }
         actions={
@@ -407,7 +393,7 @@ export function StaffCampusesView({
       />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat label="Campuses" value={campuses.length} hint={`Primary: ${campuses.find((c) => c.isPrimary)?.code || "None"}`} />
+        <Stat label="Campuses" value={campuses.length} />
         <Stat label="Fare zones" value={transitZones.length} hint={`Across ${campuses.length} campuses`} />
         <Stat label="Stops" value={stops.length} hint={`${activeCampusStops.length} at ${activeCampus?.code || "selected campus"}`} />
         <Stat
@@ -455,7 +441,7 @@ export function StaffCampusesView({
               const stopCount = stops.filter((s) => s.campusId === campus.id).length;
               return (
                 <li key={campus.id} className="min-w-0">
-                  <Card className={cn("h-full flex flex-col justify-between gap-4", campus.isPrimary && "border-primary")}>
+                  <Card className="h-full flex flex-col justify-between gap-4">
                     <div className="space-y-4 min-w-0">
                       <div className="flex items-start justify-between gap-3 min-w-0">
                         <div className="flex items-center gap-3 min-w-0">
@@ -471,7 +457,7 @@ export function StaffCampusesView({
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <IconButton label={`Edit ${campus.name}`} icon={<Pencil className="w-4 h-4" />} onClick={() => handleOpenEditCampus(campus)} />
-                          {isOwnerMode && !campus.isPrimary && campuses.length > 1 && (
+                          {isOwnerMode && campuses.length > 1 && (
                             <IconButton
                               label={`Delete ${campus.name}`}
                               icon={<Trash2 className="w-4 h-4" />}
@@ -482,17 +468,6 @@ export function StaffCampusesView({
                         </div>
                       </div>
 
-                      <div>
-                        {campus.isPrimary ? (
-                          <Badge tone="blue">
-                            <ShieldCheck aria-hidden className="w-3.5 h-3.5" /> Primary campus
-                          </Badge>
-                        ) : isOwnerMode ? (
-                          <Button size="sm" variant="secondary" className="h-11 sm:h-9" onClick={() => handleSetPrimaryCampus(campus.id)}>
-                            Make primary
-                          </Button>
-                        ) : null}
-                      </div>
 
                       <div className="p-3 rounded-xl bg-subtle text-sm space-y-0.5">
                         <p className="flex items-center gap-1.5 font-medium text-foreground">

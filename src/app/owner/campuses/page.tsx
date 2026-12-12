@@ -7,7 +7,7 @@ import { loadCampusesPage } from "@/lib/admin/campuses-page";
 export const metadata: Metadata = { title: "Campuses | Owner | CampusFleet" };
 export const dynamic = "force-dynamic";
 
-/** Owner: add, delete and make primary (administrators edit details and fee zones on /admin/campuses). */
+/** Owner: add and delete campuses (administrators edit details and fee zones on /admin/campuses). */
 export default async function OwnerCampusesPage() {
   const session = await getSession();
   if (!session) redirect("/login?redirect=/owner/campuses");

@@ -1,8 +1,8 @@
 "use client";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Building2, BusFront, Search, Users } from "lucide-react";
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, useToast } from "@/components/ui";
+import { Building2, Search, Users } from "lucide-react";
+import { Alert, Badge, Button, Card, Checkbox, EmptyState, Field, Input, PageHeader, Segmented, Sheet, useToast } from "@/components/ui";
 import { ROLE_LABELS, type AppRole } from "@/lib/security/roles";
 import type { TeamData, TeamPerson } from "@/lib/admin/team";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -21,27 +21,7 @@ export function TeamView({ initial, isOwner, accountsHref = "/admin/users" }: { 
   const [editing, setEditing] = useState<TeamPerson | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [movingBus, setMovingBus] = useState<number | null>(null);
   useAutoTour(ADMIN_TEAM_TOUR_ID, adminTeamTourSteps, !editing);
-
-  const moveBus = async (busId: number, busNumber: number, campusId: string) => {
-    setMovingBus(busId);
-    try {
-      const res = await fetch("/api/owner/bus-campus", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ busId, campusId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not move the bus.");
-      setTeam(data.team);
-      toast(`Bus ${busNumber} now belongs to ${team.campuses.find((c) => c.id === campusId)?.name ?? "that campus"}.`, { tone: "success" });
-    } catch (e) {
-      toast((e as Error).message, { tone: "error" });
-    } finally {
-      setMovingBus(null);
-    }
-  };
 
   const campusName = useMemo(() => new Map(team.campuses.map((c) => [c.id, c.name])), [team.campuses]);
   const roles = useMemo(() => Array.from(new Set(team.people.map((p) => p.role))), [team.people]);
@@ -168,41 +148,6 @@ export function TeamView({ initial, isOwner, accountsHref = "/admin/users" }: { 
         </ul>
       )}
 
-      {isOwner && team.buses && (
-        <Card data-tour="admin-team-buses" className="space-y-3">
-          <CardHeader
-            icon={<BusFront className="w-5 h-5" />}
-            title="Buses by campus"
-            subtitle="Each bus belongs to one campus. A bus with runs today or later cannot move until those runs are on another bus."
-          />
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {team.buses.map((b) => (
-              <li key={b.id} className="p-3 rounded-xl bg-subtle min-w-0 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground">Bus {b.number}</span>
-                  {b.hasUpcomingRuns && <Badge tone="amber">Has upcoming runs</Badge>}
-                </div>
-                <Select
-                  aria-label={`Campus of Bus ${b.number}`}
-                  value={b.campusId || ""}
-                  disabled={movingBus === b.id}
-                  onChange={(e) => e.target.value && void moveBus(b.id, b.number, e.target.value)}
-                >
-                  {!b.campusId && <option value="">Not set</option>}
-                  {team.campuses.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </Select>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-      {isOwner && team.ready && team.buses === null && (
-        <Alert tone="warning" title="Database update needed">
-          Buses by campus needs <code className="font-mono">20261217_campus_owned_fleet.sql</code>.
-        </Alert>
-      )}
 
       <Sheet
         open={Boolean(editing)}

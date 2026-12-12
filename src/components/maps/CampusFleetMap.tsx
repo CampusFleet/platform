@@ -18,9 +18,8 @@ export function getCampusStopFromDatabase(
 ): Stop {
   const activeCampus =
     primaryCampus ||
-    campuses?.find((c) => c.isPrimary) ||
     campuses?.[0] ||
-    (typeof window !== "undefined" ? store.getPrimaryCampus() : null);
+    (typeof window !== "undefined" ? store.getDefaultCampus() ?? store.getCampuses()[0] : null);
 
   if (activeCampus) {
     return {

@@ -18,7 +18,6 @@ export interface CampusFormState {
   parkingBays: number;
   contactPhone: string;
   contactEmail: string;
-  isPrimary: boolean;
   isActive: boolean;
 }
 
@@ -133,9 +132,6 @@ export function StaffCampusFormSheet({
         </div>
 
         <div className="flex flex-wrap gap-x-6 pt-2 border-t border-border">
-          <Check2 checked={campusForm.isPrimary} onChange={(v) => set("isPrimary", v)}>
-            Primary campus
-          </Check2>
           <Check2 checked={campusForm.isActive} onChange={(v) => set("isActive", v)}>
             Campus is active
           </Check2>

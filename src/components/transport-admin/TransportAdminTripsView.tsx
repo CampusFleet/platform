@@ -194,7 +194,7 @@ export default function TransportAdminTripsView({
   ): { origin: string; destination: string } => {
     const campusName =
       store.getCampuses().find((c) => c.id === routeObj?.destinationCampusId || c.id === routeObj?.campusId)?.name ||
-      store.getPrimaryCampus()?.name ||
+      store.getDefaultCampus()?.name ||
       "GEHU Campus";
 
     let cityStop = "City Corridor";

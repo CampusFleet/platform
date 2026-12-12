@@ -71,8 +71,8 @@ export default function StaffUsersView({
     email: "",
     phone: "",
     role: "student" as UserRole,
-    campus: store.getPrimaryCampus()?.name || "",
-    campusId: store.getPrimaryCampus()?.id || "",
+    campus: store.getDefaultCampus()?.name || "",
+    campusId: store.getDefaultCampus()?.id || "",
     provider: "Institutional SSO",
   });
 
@@ -220,8 +220,8 @@ export default function StaffUsersView({
       email: "",
       phone: "",
       role: "student",
-      campus: store.getPrimaryCampus()?.name || "",
-      campusId: store.getPrimaryCampus()?.id || "",
+      campus: store.getDefaultCampus()?.name || "",
+      campusId: store.getDefaultCampus()?.id || "",
       provider: "Institutional SSO",
     });
     toast(`Invited ${createdUser.fullName} (${ROLE_LABELS[createdUser.role] ?? createdUser.role}).`, { tone: "success" });
@@ -344,8 +344,8 @@ export default function StaffUsersView({
               <table className="w-full text-sm text-left">
                 <thead className="bg-subtle border-b border-border">
                   <tr>
-                    <th className={thClass}>User</th>
-                    <th className={thClass}>Email</th>
+                    <th className={thClass}>Person</th>
+                    <th className={thClass}>Campus</th>
                     <th className={thClass}>Sign-in</th>
                     <th className={thClass}>Role</th>
                     <th className={`${thClass} text-right`}>Change role</th>
@@ -359,18 +359,20 @@ export default function StaffUsersView({
                         <td className="p-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <Avatar initials={initialsOf(user.fullName)} />
-                            <div className="min-w-0">
-                              <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="truncate">{user.fullName}</span>
+                            <div className="min-w-0 max-w-[22rem]">
+                              <div className="font-semibold text-foreground flex items-center gap-1.5 min-w-0">
+                                <span className="truncate" title={user.fullName}>{user.fullName}</span>
                                 {isCurrentUser && <Badge tone="blue">You</Badge>}
                               </div>
-                              <div className="text-xs text-muted-foreground">{user.campus || "Not set"}</div>
+                              <div className="text-xs text-muted-foreground truncate" title={user.email || undefined}>{user.email || "Email not set"}</div>
                             </div>
                           </div>
                         </td>
-                        <td className="p-3 font-mono text-muted-foreground">{user.email || "Not set"}</td>
-                        <td className="p-3"><Badge>{user.provider || "Not set"}</Badge></td>
-                        <td className="p-3"><RoleBadge role={user.role} /></td>
+                        <td className="p-3">
+                          <div className="max-w-[14rem] truncate text-muted-foreground" title={user.campus || undefined}>{user.campus || "Not set"}</div>
+                        </td>
+                        <td className="p-3 whitespace-nowrap"><Badge>{user.provider || "Not set"}</Badge></td>
+                        <td className="p-3 whitespace-nowrap"><RoleBadge role={user.role} /></td>
                         <td className="p-3 text-right">
                           <Select
                             aria-label={`Change role for ${user.fullName}`}
@@ -378,7 +380,7 @@ export default function StaffUsersView({
                             disabled={updatingUserId === user.id || !canEditRole(user)}
                             value={user.role}
                             onChange={e => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
-                            className="w-48 ml-auto"
+                            className="w-44 ml-auto"
                           >
                             {optionsFor(user).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </Select>
@@ -442,7 +444,7 @@ export default function StaffUsersView({
               >
                 {campuses.length === 0 && <option value="">No campuses set up</option>}
                 {campuses.map(c => (
-                  <option key={c.id} value={c.name}>{c.name}{c.isPrimary ? " (primary)" : ""}</option>
+                  <option key={c.id} value={c.name}>{c.name}</option>
                 ))}
               </Select>
             </Field>

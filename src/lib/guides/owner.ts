@@ -10,7 +10,7 @@ export const ownerGuide: Guide = {
   intro: "Add campuses, give each one to an administrator, and approve students who travel between campuses.",
   helpHref: HELP_HREF.owner,
   welcome: [
-    { title: "Campuses", body: "Add and remove campuses and choose the primary one.", href: "/owner/campuses", icon: "route" },
+    { title: "Campuses", body: "Add and remove campuses.", href: "/owner/campuses", icon: "route" },
     { title: "Administrators", body: "Each administrator runs the campuses you give them.", href: "/owner/team", icon: "users" },
     { title: "Approvals", body: "Students on special shifts between campuses wait for you here.", href: "/owner/approvals", icon: "list" },
   ],
@@ -49,19 +49,6 @@ export const ownerGuide: Guide = {
         "Open Administrators and campuses and tap the person.",
         "Tick their campuses and tap “Save”.",
         "A warning lists campuses that have no administrator.",
-      ],
-      tryHref: "/owner/team",
-      tryLabel: "Open Administrators and campuses",
-      tourId: ADMIN_TEAM_TOUR_ID,
-    },
-    {
-      id: "move-bus-campus",
-      title: "Move a bus to another campus",
-      summary: "Each bus belongs to one campus.",
-      steps: [
-        "Open Administrators and campuses.",
-        "In “Buses by campus”, pick the new campus for the bus.",
-        "A bus with runs today or later cannot move until those runs are on another bus.",
       ],
       tryHref: "/owner/team",
       tryLabel: "Open Administrators and campuses",

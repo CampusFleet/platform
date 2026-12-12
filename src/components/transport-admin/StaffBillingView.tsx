@@ -41,7 +41,7 @@ export function StaffBillingView({
   const [campuses, setCampuses] = useState<Campus[]>(() => store.getCampuses());
   const [stops, setStops] = useState<Stop[]>(() => store.getStops());
   const [transitZones, setTransitZones] = useState<TransitZone[]>(() => store.getTransitZones(undefined, true));
-  const [selectedCampusId, setSelectedCampusId] = useState<string>(() => store.getPrimaryCampus()?.id || store.getCampuses()[0]?.id || "");
+  const [selectedCampusId, setSelectedCampusId] = useState<string>(() => store.getDefaultCampus()?.id || store.getCampuses()[0]?.id || "");
 
   // Zone Modal & CRUD State
   const [zoneModalOpen, setZoneModalOpen] = useState(false);
@@ -87,7 +87,7 @@ export function StaffBillingView({
 
   useEffect(() => {
     if (!selectedCampusId && campuses.length > 0) {
-      setSelectedCampusId(store.getPrimaryCampus()?.id || campuses[0]?.id || "");
+      setSelectedCampusId(store.getDefaultCampus()?.id || campuses[0]?.id || "");
     }
   }, [campuses, selectedCampusId]);
 

@@ -96,7 +96,7 @@ async function loadMasterData() {
     allowEmpty: true,
     fetchFn: async () => {
       const [campusesRes, stopsRes, routesRes, routeStopsRes, shiftsRes, zonesRes, busesRes] = await Promise.all([
-        supabaseAdmin.from("campuses").select("*").order("is_primary", { ascending: false }).order("name", { ascending: true }),
+        supabaseAdmin.from("campuses").select("*").order("name", { ascending: true }),
         supabaseAdmin.from("stops").select("*"),
         supabaseAdmin.from("routes").select("*"),
         supabaseAdmin.from("route_stops").select("*").order("stop_order", { ascending: true }),

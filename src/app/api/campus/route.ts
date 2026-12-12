@@ -7,7 +7,7 @@ import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-sco
 export const dynamic = "force-dynamic";
 
 /**
- * Who may change campuses (one role, one portal): the owner adds, deletes and picks the primary campus;
+ * Who may change campuses (one role, one portal): the owner adds and deletes campuses;
  * an administrator edits the details of their own campuses. The middleware allows only these two roles.
  */
 async function campusWriter(req: NextRequest, need: "owner" | "edit") {
@@ -35,7 +35,6 @@ function mapCampusRow(row: any) {
     parkingBays: Number(row.parking_bays ?? 20),
     contactPhone: row.contact_phone || "",
     contactEmail: row.contact_email || "",
-    isPrimary: Boolean(row.is_primary),
     isActive: Boolean(row.is_active ?? true),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -44,27 +43,23 @@ function mapCampusRow(row: any) {
 
 /**
  * GET /api/campus
- * Fetches all campus locations and identifies the primary campus hub.
+ * Fetches all campus locations (by name). There is no primary campus any more.
  */
 export async function GET(req: NextRequest) {
   try {
     const { data: rows, error } = await supabaseAdmin
       .from("campuses")
       .select("*")
-      .order("is_primary", { ascending: false })
       .order("name", { ascending: true });
 
     if (error) throw error;
 
     const campuses = (rows || []).map(mapCampusRow);
-    const primaryCampus = campuses.find((c) => c.isPrimary) || campuses[0] || null;
 
     return NextResponse.json(
       {
         success: true,
         campuses,
-        primaryCampus,
-        campus: primaryCampus, // Backwards-compatibility
       },
       {
         status: 200,
@@ -104,7 +99,6 @@ export async function POST(req: NextRequest) {
       parkingBays,
       contactPhone,
       contactEmail,
-      isPrimary,
       isActive,
     } = body;
 
@@ -120,11 +114,6 @@ export async function POST(req: NextRequest) {
 
     const campusId = id?.trim() || `campus-${code.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${Date.now().toString(36)}`;
 
-    // If setting as primary, demote other campuses
-    if (isPrimary) {
-      await supabaseAdmin.from("campuses").update({ is_primary: false }).neq("id", campusId);
-    }
-
     const insertData = {
       id: campusId,
       name: name.trim(),
@@ -138,7 +127,6 @@ export async function POST(req: NextRequest) {
       parking_bays: Number(parkingBays ?? 20),
       contact_phone: contactPhone ? contactPhone.trim() : null,
       contact_email: contactEmail ? contactEmail.trim() : null,
-      is_primary: Boolean(isPrimary),
       is_active: isActive !== undefined ? Boolean(isActive) : true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -194,14 +182,13 @@ export async function PATCH(req: NextRequest) {
       parkingBays,
       contactPhone,
       contactEmail,
-      isPrimary,
       isActive,
     } = body;
 
     if (!id) {
       return NextResponse.json({ error: "Campus ID is required." }, { status: 400 });
     }
-    // An administrator edits only their own campuses and cannot change which campus is primary.
+    // An administrator edits only their own campuses.
     const isOwner = w.session!.role === "owner";
     if (!isOwner) {
       try {
@@ -229,17 +216,6 @@ export async function PATCH(req: NextRequest) {
     if (contactEmail !== undefined) updates.contact_email = contactEmail ? contactEmail.trim() : null;
     if (isActive !== undefined) updates.is_active = Boolean(isActive);
 
-    // If marked as primary, reset other campuses
-    if (!isOwner) {
-      // the primary campus stays as the owner set it
-
-    } else if (isPrimary === true) {
-      updates.is_primary = true;
-      await supabaseAdmin.from("campuses").update({ is_primary: false }).neq("id", id);
-    } else if (isPrimary === false) {
-      updates.is_primary = false;
-    }
-
     const { data: updatedRow, error } = await supabaseAdmin
       .from("campuses")
       .update(updates)
@@ -248,21 +224,6 @@ export async function PATCH(req: NextRequest) {
       .single();
 
     if (error) throw error;
-
-    // Synchronize matching terminal stop in stops table if updated
-    if (updatedRow.is_primary || updatedRow.code === "GEHU-BHT") {
-      await supabaseAdmin
-        .from("stops")
-        .update({
-          name: `${updatedRow.name} Terminal`,
-          latitude: updatedRow.latitude,
-          longitude: updatedRow.longitude,
-          landmark: updatedRow.landmark || updatedRow.address,
-          geofence_radius: updatedRow.geofence_radius,
-          campus_id: updatedRow.id,
-        })
-        .or(`id.eq.stop-bhimtal-campus,code.eq.${updatedRow.code}`);
-    }
 
     // Insert audit log record
     await writeAudit(actorFromSession(await getSessionFromRequest(req)), {
@@ -304,10 +265,10 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Campus ID is required." }, { status: 400 });
     }
 
-    // Prevent deletion if it is the only campus or primary
+    // The last campus cannot be deleted.
     const { data: target } = await supabaseAdmin
       .from("campuses")
-      .select("id, name, is_primary")
+      .select("id, name")
       .eq("id", id)
       .single();
 
@@ -328,18 +289,6 @@ export async function DELETE(req: NextRequest) {
 
     const { error } = await supabaseAdmin.from("campuses").delete().eq("id", id);
     if (error) throw error;
-
-    // If was primary, promote another campus to primary
-    if (target.is_primary) {
-      const { data: nextCampus } = await supabaseAdmin
-        .from("campuses")
-        .select("id")
-        .limit(1)
-        .single();
-      if (nextCampus) {
-        await supabaseAdmin.from("campuses").update({ is_primary: true }).eq("id", nextCampus.id);
-      }
-    }
 
     // Audit log
     await writeAudit(actorFromSession(await getSessionFromRequest(req)), {

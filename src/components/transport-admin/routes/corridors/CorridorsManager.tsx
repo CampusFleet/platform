@@ -97,8 +97,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
 
   // Selected Active Campus for Transit Studio (Fixed Anchor 1) sourced directly from database
   const [selectedCampusId, setSelectedCampusId] = useState<string>(() => {
-    const primary = (campuses || []).find(c => c.isPrimary);
-    return primary?.id || campuses?.[0]?.id || "";
+    return store.getDefaultCampus()?.id || campuses?.[0]?.id || "";
   });
 
   // Sync route selection and its campus from URL query param (?routeId=...)
@@ -115,8 +114,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   // Keep selectedCampusId in sync with database campuses table
   useEffect(() => {
     if (!selectedCampusId && campuses && campuses.length > 0) {
-      const primary = campuses.find(c => c.isPrimary);
-      setSelectedCampusId(primary?.id || campuses[0].id);
+      setSelectedCampusId(campuses[0].id);
     }
   }, [campuses, selectedCampusId]);
 
@@ -125,8 +123,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     if (!campuses || campuses.length === 0) return null;
     const match = campuses.find(c => c.id === selectedCampusId);
     if (match) return match;
-    const primary = campuses.find(c => c.isPrimary);
-    return primary || campuses[0] || null;
+    return campuses[0] || null;
   }, [campuses, selectedCampusId]);
   // One tour per screen: the corridor list (view) and the builder (create).
   useAutoTour(TA_ROUTES_TOUR_ID, taRoutesTourSteps, mode === "view" && Boolean(selectedCampus));
@@ -249,7 +246,6 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     parkingBays: 20,
     contactPhone: "",
     contactEmail: "",
-    isPrimary: false,
     isActive: true,
   });
   const [selectedStopId, setSelectedStopId] = useState<string | undefined>(undefined);
@@ -321,20 +317,19 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   const handleOpenCreateCampusLocation = () => {
     setEditingCampus(null);
     setCampusLocationInputMode("MAP_PIN");
-    const primaryCampus = campuses.find(c => c.isPrimary);
+    const firstCampus = selectedCampus || campuses[0];
     setCampusLocationFormData({
       name: "",
       code: "",
       address: "",
       landmark: "",
-      latitude: primaryCampus?.latitude || 29.375015,
-      longitude: primaryCampus?.longitude || 79.529479,
+      latitude: firstCampus?.latitude || 29.375015,
+      longitude: firstCampus?.longitude || 79.529479,
       geofenceRadiusMeters: 100,
       fleetCapacity: 50,
       parkingBays: 20,
       contactPhone: "",
       contactEmail: "",
-      isPrimary: campuses.length === 0,
       isActive: true,
     });
     setIsCampusModalOpen(true);
@@ -355,7 +350,6 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       parkingBays: campus.parkingBays || 20,
       contactPhone: campus.contactPhone || "",
       contactEmail: campus.contactEmail || "",
-      isPrimary: Boolean(campus.isPrimary),
       isActive: campus.isActive !== false,
     });
     setIsCampusModalOpen(true);
@@ -397,16 +391,6 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     }
   };
 
-  const handleSetPrimaryCampus = async (campus: Campus) => {
-    if (campus.isPrimary) return;
-    const ok = await confirmDialog({ title: `Make ${campus.name} the primary campus?`, confirmLabel: "Make primary" });
-    if (!ok) return;
-    try {
-      await store.setPrimaryCampus(campus.id);
-    } catch (err: any) {
-      toastError("Could not change the primary campus: " + (err?.message || "Unknown error"));
-    }
-  };
 
   const activeRoute = routes.find(r => r.id === selectedRouteId) || routes[0];
 
@@ -415,7 +399,8 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   // -------------------------------------------------------------
   // Dynamically resolved Campus Terminal directly from campuses master table
   const currentCampusStop = useMemo(() => {
-    const primaryCampus = campuses.find(c => c.isPrimary) || campuses[0] || store.getPrimaryCampus();
+    // The campus being worked on (there is no primary campus).
+    const primaryCampus = selectedCampus;
     if (primaryCampus) {
       return {
         id: primaryCampus.id,
@@ -619,7 +604,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   // -------------------------------------------------------------
   const handleOpenCreateRoute = () => {
     setEditingRouteId(null);
-    const primaryCampus = campuses.find(c => c.isPrimary) || campuses[0] || store.getPrimaryCampus();
+    const primaryCampus = selectedCampus;
     const defaultCampusId = primaryCampus?.id || "";
     const startStop = stops[0];
     const nextRouteNum = routes.length + 101;
@@ -812,7 +797,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
 
     const originCampus = campuses.find(c => c.id === routeBuilderData.originCampusId || c.id === routeBuilderData.startStopId);
     const destCampus = campuses.find(c => c.id === routeBuilderData.destinationCampusId || c.id === routeBuilderData.endStopId);
-    const primaryCampus = campuses.find(c => c.isPrimary) || campuses[0];
+    const primaryCampus = selectedCampus;
     const resolvedCampusId = (routeBuilderData.direction === "HOME_TO_CAMPUS" ? destCampus?.id : (routeBuilderData.direction === "CAMPUS_TO_HOME" ? originCampus?.id : (destCampus?.id || originCampus?.id))) || primaryCampus?.id;
 
     if (editingRouteId) {

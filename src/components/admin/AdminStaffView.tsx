@@ -292,8 +292,8 @@ export default function AdminStaffView({
           </EmptyState>
         ) : (
           <>
-            {/* Wide screens: columns size to their content; name + email stack, long text truncates with a tooltip. */}
-            <div className="hidden lg:block overflow-x-auto">
+            {/* Wide screens (from 1280 px): columns size to their content; name + email stack, long text truncates with a tooltip. */}
+            <div className="hidden xl:block overflow-x-auto">
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-subtle text-xs font-medium text-muted-foreground">
@@ -352,7 +352,7 @@ export default function AdminStaffView({
             </div>
 
             {/* Phone cards */}
-            <ul className="lg:hidden divide-y divide-border">
+            <ul className="xl:hidden divide-y divide-border">
               {filteredUsers.map(user => {
                 const isCurrentUser = currentUser?.id === user.id;
                 return (

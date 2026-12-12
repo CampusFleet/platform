@@ -13,7 +13,7 @@ function isWide(minPx = 768): boolean {
 
 export const ADMIN_USERS_TOUR_ID = "admin-users-v1";
 export function adminUsersTourSteps(): TourStep[] {
-  const wide = isWide(1024); // Accounts table from lg
+  const wide = isWide(1280); // Accounts table from xl
   const roleText = "Pick the new role and confirm with “Change role”. It applies when their page next loads.";
   return [
     {

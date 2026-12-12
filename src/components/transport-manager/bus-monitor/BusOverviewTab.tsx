@@ -280,16 +280,19 @@ export function BusOverviewTab({
                     showCampusLandmark
                   />
                 </MapBoundary>
-                {!gps && (
-                  <p role="status" className="absolute left-2 top-2 z-10 px-3 py-1.5 rounded-xl bg-card/95 border border-border text-xs font-medium text-muted-foreground shadow-sm">
-                    GPS offline. Showing the route only.
-                  </p>
-                )}
-                {detail.mapRoute?.name && (
-                  <p className="absolute left-2 bottom-2 z-10 max-w-[calc(100%-1rem)] truncate px-3 py-1.5 rounded-xl bg-card/95 border border-border text-xs font-medium text-foreground shadow-sm">
-                    {detail.mapRoute.name}
-                  </p>
-                )}
+                {/* Top-left, clear of the map's route legend (bottom-left) and buttons (right). */}
+                <div className="absolute left-2 top-2 z-10 flex flex-col items-start gap-1 max-w-[calc(100%-4.5rem)] pointer-events-none">
+                  {detail.mapRoute?.name && (
+                    <p className="max-w-full truncate px-3 py-1.5 rounded-xl bg-card/95 border border-border text-xs font-medium text-foreground shadow-sm">
+                      {detail.mapRoute.name}
+                    </p>
+                  )}
+                  {!gps && (
+                    <p role="status" className="px-3 py-1.5 rounded-xl bg-card/95 border border-border text-xs font-medium text-muted-foreground shadow-sm">
+                      GPS offline. Showing the route only.
+                    </p>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="h-full flex items-center justify-center p-4">

@@ -80,6 +80,7 @@ export default function GoogleTransitMap({
   const userCircleRef = useRef<google.maps.Circle | null>(null);
 
   const initialFitDoneRef = useRef(false);
+  const roadPathRef = useRef<{ coords: [number, number][]; metrics?: { distanceKm: number; durationMins: number } } | null>(null);
   const busFocusDoneRef = useRef(false);
   const fleetFitKeyRef = useRef("");
   const lastWaypointsKeyRef = useRef<string>("");
@@ -383,13 +384,20 @@ export default function GoogleTransitMap({
       }
     };
 
-    // Immediately render waypoints on first paint so map is NEVER blank and fits bounds instantly
-    applyRouteCoordinates(waypoints);
-
+    // Same route as before (the parent re-rendered with a new stops array): keep the road path already
+    // drawn. Before, this redrew straight lines between stops and returned without the road.
     if (lastWaypointsKeyRef.current === cacheKey) {
+      if (roadPathRef.current) applyRouteCoordinates(roadPathRef.current.coords, roadPathRef.current.metrics);
       return;
     }
+    // New route: straight lines first so the map is never blank, then the road path replaces them.
+    applyRouteCoordinates(waypoints);
+    roadPathRef.current = null;
     lastWaypointsKeyRef.current = cacheKey;
+    const applyRoad = (coords: [number, number][], metrics?: { distanceKm: number; durationMins: number }) => {
+      roadPathRef.current = { coords, metrics };
+      applyRouteCoordinates(coords, metrics);
+    };
 
     // Check memory or sessionStorage cache
     try {
@@ -397,7 +405,7 @@ export default function GoogleTransitMap({
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed.coordinates) && parsed.coordinates.length >= 2) {
-          applyRouteCoordinates(parsed.coordinates, {
+          applyRoad(parsed.coordinates, {
             distanceKm: parsed.distanceKm,
             durationMins: parsed.durationMins,
           });
@@ -428,7 +436,7 @@ export default function GoogleTransitMap({
             );
           } catch {}
 
-          applyRouteCoordinates(data.coordinates, { distanceKm: distKm, durationMins: durMins });
+          applyRoad(data.coordinates, { distanceKm: distKm, durationMins: durMins });
         } else {
           applyRouteCoordinates(waypoints);
         }
@@ -440,9 +448,10 @@ export default function GoogleTransitMap({
     };
 
     fetchRoute();
-
     return () => {
       isMounted = false;
+      // Cancelled before the road arrived: fetch again next time instead of keeping straight lines.
+      if (!roadPathRef.current) lastWaypointsKeyRef.current = "";
     };
   }, [mapLoaded, stops, routeCoordinates, isPinDrop]);
 
@@ -623,7 +632,7 @@ export default function GoogleTransitMap({
       const busSvgUri = createBusMarkerSvgUri(busName || "Bus", heading, status);
       const title = `${busName || "Bus"} · ${busLocation?.ageSeconds != null ? freshnessLabel(busLocation.ageSeconds) : "GPS live"}`;
       if (!busMarkerRef.current) {
-        busMarkerRef.current = new google.maps.Marker({ position: latLng, map, icon: busMarkerIcon(busSvgUri, 48), title, zIndex: 500 });
+        busMarkerRef.current = new google.maps.Marker({ position: latLng, map, icon: busMarkerIcon(busSvgUri, 48), title, zIndex: 1000 }); // above stops (≤ 850) and campus
         lastBusHeadingRef.current = heading;
         lastBusStatusRef.current = status;
       } else {
@@ -663,7 +672,7 @@ export default function GoogleTransitMap({
       const icon = busMarkerIcon(createBusMarkerSvgUri(String(b.busNumber ?? b.shortLabel ?? ""), b.headingDeg || 0, fresh), size);
       const gpsText = b.gpsAgeSeconds != null && fresh !== "live" ? ` · ${freshnessLabel(b.gpsAgeSeconds)}` : "";
       const title = `Bus ${b.busNumber}${b.routeName ? ` · ${b.routeName}` : ""} · ${b.statusText || b.state}${fresh === "live" && b.speedKmh > 2 ? ` · ${Math.round(b.speedKmh)} km/h` : ""}${gpsText}`;
-      const z = focused ? 900 : fresh === "live" ? 600 : 550;
+      const z = focused ? 1000 : fresh === "live" ? 960 : 955; // buses above stops (≤ 850) and campus (950)
       let m = fleetMarkersRef.current.get(b.busId);
       if (!m) {
         m = new google.maps.Marker({ map, position: { lat: b.latitude, lng: b.longitude }, icon, title, zIndex: z });

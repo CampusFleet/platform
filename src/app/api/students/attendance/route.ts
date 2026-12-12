@@ -9,6 +9,7 @@ import { createTripId, createBookingId, createAttendanceId } from "@/lib/id";
 
 import { getOwnStudentId, isStaffRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
+import { readTransportSettings } from "@/lib/settings/transport-settings";
 
 /**
  * The student this request acts on, from the session only (AGENTS.md rule). Staff may name a student;
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
       { data: reservations },
       { data: allShifts },
     ] = await Promise.all([
-      supabaseAdmin.from("transport_settings").select("*").limit(1).maybeSingle(),
+      readTransportSettings("*").then((data) => ({ data: data as any })),
       supabaseAdmin
         .from("students")
         .select("id, user_id, primary_stop_id, primary_route_id, auto_assigned_stop_id, class_id")

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { invalidateAttendancePolicy } from "@/lib/attendance/server-policy";
+import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { clampRollCallMinutes, ROLL_CALL_MINUTES_DEFAULT } from "@/lib/boarding/roll-call-rules";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
@@ -15,13 +16,7 @@ const ALL_LOCKS = { faceId: true, dynamicQr: false, rfid: true, staticQr: true }
  */
 export async function GET() {
   try {
-    const { data, error } = await supabaseAdmin
-      .from("transport_settings")
-      .select("*")
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
+    const data = await readTransportSettings<any>("*");
 
     // Return settings or defaults
     const defaultLocks = ALL_LOCKS;
@@ -180,11 +175,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Upsert: update existing or insert new
-    const { data: existing } = await supabaseAdmin
-      .from("transport_settings")
-      .select("id")
-      .limit(1)
-      .maybeSingle();
+    // The default row (campus_id NULL). Campus rows are edited from the engineer portal (roles plan O11).
+    const existing = await readTransportSettings<{ id: string }>("id");
 
     let result;
     if (existing) {

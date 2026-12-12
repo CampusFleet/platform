@@ -48,6 +48,7 @@ interface RoleRule {
 
 const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/admin", roles: ADMIN },
+  { prefix: "/api/owner", roles: ["owner"] },
   // Who may give which role is checked in the handler (canChangeRole).
   { prefix: "/api/admin/update-role", roles: MANAGE },
   { prefix: "/api/gate/devices", roles: MANAGE },

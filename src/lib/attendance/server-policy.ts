@@ -1,6 +1,7 @@
 import { db as supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheDel, getOrFetchWithCache } from "@/lib/redis";
 import type { TransitAttendanceMode, ValidationLocksConfig } from "@/lib/types";
+import { readTransportSettings } from "@/lib/settings/transport-settings";
 
 /** Server-only: the transport office's active boarding methods (transport_settings.validation_locks). */
 export interface AttendancePolicy {
@@ -16,7 +17,7 @@ export async function getAttendancePolicy(): Promise<AttendancePolicy | null> {
       key: KEY,
       ttl: 30,
       fetchFn: async () => {
-        const { data } = await supabaseAdmin.from("transport_settings").select("attendance_mode, validation_locks").limit(1).maybeSingle();
+        const data = await readTransportSettings<{ attendance_mode: string | null; validation_locks: unknown }>("attendance_mode, validation_locks");
         if (!data?.validation_locks) return null;
         const l = data.validation_locks as Record<string, unknown>;
         return {

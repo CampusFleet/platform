@@ -25,6 +25,7 @@ import {
   type StudentAnswer,
   type TallyRow,
 } from "./roll-call-rules";
+import { readTransportSettings } from "@/lib/settings/transport-settings";
 
 /**
  * Pre-departure roll call (server-only). Tables roll_calls + roll_call_answers and RPC roll_call_answer
@@ -489,8 +490,8 @@ export async function getRollCallTally(tripId: string): Promise<RollCallTallyVie
 // ── Automatic start / remind / close (every minute) ─────────────────────────
 
 export async function getRollCallMinutesBefore(): Promise<number> {
-  const { data, error } = await db.from("transport_settings").select("roll_call_minutes_before").limit(1).maybeSingle();
-  if (error || !data) return clampRollCallMinutes(undefined);
+  const data = await readTransportSettings<{ roll_call_minutes_before?: number | null }>("roll_call_minutes_before");
+  if (!data) return clampRollCallMinutes(undefined);
   return clampRollCallMinutes(data.roll_call_minutes_before);
 }
 

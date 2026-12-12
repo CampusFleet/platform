@@ -4,6 +4,7 @@ import { getSession } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { evaluateSwitchRequest } from "@/lib/switch-evaluator";
 import type { Student, Bus, Stop, TransportSettings } from "@/lib/types";
+import { readTransportSettings } from "@/lib/settings/transport-settings";
 
 /**
  * GET /api/students/switch-requests?studentId=xxx
@@ -174,11 +175,7 @@ export async function POST(req: NextRequest) {
       .not("status", "in", '("CANCELLED","SWITCHED")');
 
     // 5. Fetch transport settings
-    const { data: settingsRaw } = await supabaseAdmin
-      .from("transport_settings")
-      .select("*")
-      .limit(1)
-      .maybeSingle();
+    const settingsRaw = await readTransportSettings<any>("*");
 
     const settings: TransportSettings = {
       id: settingsRaw?.id || "default",

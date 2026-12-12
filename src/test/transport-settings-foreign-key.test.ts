@@ -43,6 +43,14 @@ describe("Transport Settings Foreign Key & Audit Integrity", () => {
                 data: { id: "bbcfc592-3423-48f1-a1d1-ef743fb2f778" },
               }),
             }),
+            // default row (campus_id NULL), src/lib/settings/transport-settings.ts
+            is: () => ({
+              limit: () => ({
+                maybeSingle: async () => ({
+                  data: { id: "bbcfc592-3423-48f1-a1d1-ef743fb2f778" },
+                }),
+              }),
+            }),
           }),
           update: (payload: any) => {
             // CRITICAL TEST: payload.updated_by MUST NOT be "transport_admin"
@@ -115,6 +123,14 @@ describe("Transport Settings Foreign Key & Audit Integrity", () => {
             limit: () => ({
               maybeSingle: async () => ({
                 data: { id: "bbcfc592-3423-48f1-a1d1-ef743fb2f778" },
+              }),
+            }),
+            // default row (campus_id NULL), src/lib/settings/transport-settings.ts
+            is: () => ({
+              limit: () => ({
+                maybeSingle: async () => ({
+                  data: { id: "bbcfc592-3423-48f1-a1d1-ef743fb2f778" },
+                }),
               }),
             }),
           }),

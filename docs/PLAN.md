@@ -229,7 +229,7 @@ Decisions: engineer works on assigned campuses; the admin assigns engineers, tra
 - ✅ O1 Roles foundation (`roles.ts`, update-role and invite checks, `/engineer` and `/developer` shells, migration 20261215).
 - ✅ O2 `user_campuses` + `getCampusScope` / `assertCampusAccess`, rpc `set_user_campuses` (owner → admins any campus; admin → engineer / transport admin / manager, own campuses only).
 - ✅ O3 / O3b Team and campuses page (`/admin/team`): owner → administrators, admin → own campuses to engineers / transport staff. The owner works from `/admin` (campuses page already there).
-- ⬜ O4 `campus_id` on buses, shifts, transit settings; rpc `move_bus_to_campus`.
+- ✅ O4 `campus_id` on buses, shifts, transit settings; rpc `move_bus_to_campus`.
 - ⬜ O5 Campus scope on all staff data (admin data set, fleet plan, live fleet, bus monitor, demand, students, fees, dispatch, merges) + a test that staff routes use the scope.
 - ⬜ O6 Owner approval for campus-to-campus special shifts.
 - ⬜ O7–O10 Error inbox (server wrapper, client capture, developer portal, alerts + 30-day cleanup). Replaces Phase E below.

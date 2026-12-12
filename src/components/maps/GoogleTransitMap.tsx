@@ -165,43 +165,50 @@ export default function GoogleTransitMap({
   };
 
   // ── 3. Initialize Google Maps JS API Engine ──
+  // onError is often an inline function: keep it in a ref so a parent re-render never rebuilds the map.
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
   useEffect(() => {
+    const onError = (e: unknown) => onErrorRef.current?.(e as any);
     if (!resolvedApiKey) {
-      onError?.("No Google Maps API key provided");
+      onError("No Google Maps API key provided");
       return;
     }
     if (!containerRef.current) return;
-
     let isMounted = true;
-
     (window as any).gm_authFailure = () => {
       console.warn("Google Maps authentication failure. Falling back to Leaflet.");
-      if (isMounted) onError?.("Google Maps authentication error");
+      if (isMounted) onError("Google Maps authentication error");
     };
-
     try {
       setOptions({
         key: resolvedApiKey,
         v: "weekly",
       });
-
       Promise.all([
         importLibrary("maps"),
         importLibrary("geometry"),
       ])
         .then(([mapsLib]) => {
           if (!isMounted || !containerRef.current) return;
-
+          // One map per component. Markers and lines are attached to it; making a second map left them on
+          // the old (hidden) one, so the bus vanished a few seconds after load (first parent re-render).
+          if (mapRef.current) {
+            const dark = tileTheme === "CARTO_DARK" || (tileTheme === "AUTO" && document.documentElement.classList.contains("dark"));
+            mapRef.current.setOptions({
+              mapTypeId: tileTheme === "GOOGLE_HYBRID" ? google.maps.MapTypeId.HYBRID : google.maps.MapTypeId.ROADMAP,
+              styles: dark ? DARK_MAP_STYLES : [],
+            });
+            return;
+          }
           const defaultCenter = draftPinLocation
             ? { lat: draftPinLocation[0], lng: draftPinLocation[1] }
             : stops.length > 0
             ? { lat: stops[0].latitude, lng: stops[0].longitude }
             : { lat: 29.375015, lng: 79.529479 };
-
           const isDarkTheme =
             tileTheme === "CARTO_DARK" ||
             (tileTheme === "AUTO" && typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
-
           const map = new mapsLib.Map(containerRef.current, {
             center: defaultCenter,
             zoom: zoom || 14,
@@ -212,7 +219,6 @@ export default function GoogleTransitMap({
             gestureHandling: "greedy",
             clickableIcons: false,
           });
-
           map.addListener("click", (e: google.maps.MapMouseEvent) => {
             if (pinHintTimerRef.current) clearTimeout(pinHintTimerRef.current);
             setShowPinHint(false);
@@ -220,24 +226,24 @@ export default function GoogleTransitMap({
               onMapClick(Number(e.latLng.lat().toFixed(6)), Number(e.latLng.lng().toFixed(6)));
             }
           });
-
           mapRef.current = map;
           setMapLoaded(true);
         })
         .catch((err) => {
           if (isMounted) {
             console.warn("Failed to load Google Maps libraries:", err);
-            onError?.(err);
+            onError(err);
           }
         });
     } catch (e) {
-      onError?.(e);
+      onError(e);
     }
-
     return () => {
       isMounted = false;
     };
-  }, [resolvedApiKey, onError, tileTheme, zoom]);
+    // zoom is the starting zoom only; later changes must not rebuild the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedApiKey, tileTheme]);
 
   // ── 4. Dynamic Traveled vs Upcoming Polyline Projection ──
   const updateTraveledAndUpcoming = useCallback(

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getOrFetchWithCache, cacheDel } from "@/lib/redis";
 import type { Route, Bus, Stop, Student, Trip, Booking, Staff, UserAccount, Campus, ClassItem, Shift, TripDirection, RestZone } from "@/lib/types";
+import { photoRef } from "@/lib/students/photo-ref";
 
 // ── Row → type mappers (shared with src/lib/client-state-data.ts) ───────────
 
@@ -208,7 +209,7 @@ export function mapStaffRow(st: any): Staff {
   };
 }
 
-export const STAFF_RAW_KEY = "staff:transport_admin_raw_tables_v4";
+export const STAFF_RAW_KEY = "staff:transport_admin_raw_tables_v5";
 /**
  * Trips kept in the cached admin data set: undated ones plus the last TRIP_HISTORY_DAYS days and all future ones.
  * Loading every trip ever made the Redis value too large (Upstash request timeouts on cacheSet).
@@ -278,13 +279,16 @@ export async function loadStaffData(options: { fresh?: boolean } = {}) {
         supabaseAdmin.from("rest_zones").select("*"),
       ]);
 
+      // Keep the set small enough to cache: inline photos become links (see photoRef).
+      const slimStudents = (dbStudents || []).map((r: any) => ({ ...r, photo_url: photoRef(r.photo_url, r.id), avatar_url: photoRef(r.avatar_url, r.id) }));
+      const slimBookings = (dbBookings || []).map((r: any) => ({ ...r, student_photo_url: photoRef(r.student_photo_url, r.student_id) }));
       return {
         dbTrips,
         dbBuses,
         dbRoutes,
-        dbBookings,
+        dbBookings: slimBookings,
         dbStops,
-        dbStudents,
+        dbStudents: slimStudents,
         dbStaff,
         dbUsers,
         dbRouteStops,

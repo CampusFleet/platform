@@ -46,3 +46,19 @@ describe("error inbox: grouping and alerts", () => {
     expect(shouldAlert({ isNew: true, reopened: false, lastHour: 1, prevHour: 0, status: "ignored" })).toBe(false);
   });
 });
+
+describe("error inbox: request bodies", () => {
+  it("keeps the body a handler read, by request id", async () => {
+    const { installErrorCapture, capturedBody } = await import("@/lib/errors/server-capture");
+    installErrorCapture();
+    const req = new Request("http://x/api/y", { method: "POST", headers: { "x-request-id": "req-1", "content-type": "application/json" }, body: JSON.stringify({ busId: 4, otp: "1234" }) });
+    expect(await req.json()).toEqual({ busId: 4, otp: "1234" });
+    expect(capturedBody("req-1")).toEqual({ busId: 4, otp: "1234" }); // otp is removed later by redactValue
+    expect((redactValue(capturedBody("req-1")) as any).otp).toBe("[removed]");
+    const fd = new FormData();
+    fd.set("name", "Ravi");
+    const r2 = new Request("http://x/api/z", { method: "POST", headers: { "x-request-id": "req-2" }, body: fd });
+    await r2.formData();
+    expect(capturedBody("req-2")).toEqual({ name: "Ravi" });
+  });
+});

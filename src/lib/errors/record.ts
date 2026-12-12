@@ -25,6 +25,8 @@ export interface ErrorInput {
   role?: string | null;
   userAgent?: string | null;
   logs?: string[];
+  /** Request body the handler read (redacted before storing). */
+  body?: unknown;
   extra?: Record<string, unknown>;
 }
 
@@ -86,11 +88,11 @@ async function store(input: ErrorInput): Promise<void> {
     campusId,
     userAgent: input.userAgent ? input.userAgent.slice(0, 300) : null,
     logs: (input.logs || []).slice(-50).map((l) => scrubText(l).slice(0, 1000)),
-    extra: input.extra ? redactValue(input.extra) : null,
+    extra: input.extra || input.body !== undefined ? redactValue({ ...(input.extra || {}), ...(input.body !== undefined ? { body: input.body } : {}) }) : null,
   };
   if (process.env.ERROR_INBOX_DEBUG === "1") {
     // Local check of the capture without a database: print what would be stored (no secrets in it).
-    warn("debug", JSON.stringify({ fp, kind: event.kind, method: event.method, path: event.path, role: event.role, requestId: event.requestId, logs: event.logs.length, message: event.message.slice(0, 120) }));
+    warn("debug", JSON.stringify({ fp, kind: event.kind, method: event.method, path: event.path, role: event.role, requestId: event.requestId, logs: event.logs.length, message: event.message.slice(0, 120), extra: event.extra }));
     return;
   }
   const { data, error } = await db.rpc("record_error_event", { p_fingerprint: fp, p_event: event, p_store: await allowStore(fp) });

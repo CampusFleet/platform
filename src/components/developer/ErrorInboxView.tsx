@@ -84,6 +84,7 @@ export function ErrorInboxView({
       ev.stack || "(no stack)",
       "",
       ...(ev.logs || []),
+      ...(ev.extra && "body" in ev.extra ? ["", "body:", JSON.stringify(ev.extra.body, null, 2)] : []),
     ].join("\n");
     void navigator.clipboard?.writeText(text).then(() => toast("Copied for a bug report.", { tone: "success" }));
   };
@@ -241,10 +242,18 @@ export function ErrorInboxView({
                     </div>
                   ))}
                 </dl>
-                {ev.extra && Object.keys(ev.extra).length > 0 && (
+                {ev.extra && "body" in ev.extra && (
+                  <div>
+                    <h3 className="text-xs font-semibold text-muted-foreground mb-1">Request body (secrets removed)</h3>
+                    <pre className="text-xs bg-subtle rounded-xl p-3 overflow-x-auto max-h-60 whitespace-pre-wrap break-words">{JSON.stringify(ev.extra.body, null, 2)}</pre>
+                  </div>
+                )}
+                {ev.extra && Object.keys(ev.extra).some((k) => k !== "body") && (
                   <div>
                     <h3 className="text-xs font-semibold text-muted-foreground mb-1">Details</h3>
-                    <pre className="text-xs bg-subtle rounded-xl p-3 overflow-x-auto max-h-48 whitespace-pre-wrap break-words">{JSON.stringify(ev.extra, null, 2)}</pre>
+                    <pre className="text-xs bg-subtle rounded-xl p-3 overflow-x-auto max-h-48 whitespace-pre-wrap break-words">
+                      {JSON.stringify(Object.fromEntries(Object.entries(ev.extra).filter(([k]) => k !== "body")), null, 2)}
+                    </pre>
                   </div>
                 )}
                 <div>

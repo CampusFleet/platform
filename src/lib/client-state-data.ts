@@ -163,7 +163,7 @@ async function loadOwnStaff(session: SessionPayload): Promise<Staff | null> {
 export async function getClientState(session: SessionPayload, options: { fresh?: boolean } = {}): Promise<ClientState> {
   if (isManageRole(session.role)) {
     if (options.fresh) await Promise.all([cacheDel(ADMIN_EXTRA_KEY), cacheDel(CLIENT_STATE_MASTER_KEY)]);
-    const [staffData, extras] = await Promise.all([loadStaffData({ fresh: options.fresh }), loadAdminExtras()]);
+    const [staffData, extras] = await Promise.all([loadStaffData({ fresh: options.fresh, session }), loadAdminExtras()]);
     return {
       scope: "manage",
       campuses: staffData.campuses,

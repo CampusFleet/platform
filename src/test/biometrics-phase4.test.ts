@@ -8,6 +8,16 @@ import {
   updateSecurityIncidentStatus,
 } from "@/lib/biometrics";
 
+// Campus scope: these tests cover one campus, so everyone sees everything.
+vi.mock("@/lib/security/campus-scope", () => ({
+  getCampusScope: async () => ({ all: true }),
+  getCampusFleet: async () => ({ all: true, busOk: () => true, routeOk: () => true }),
+  busOutsideScope: async () => null,
+  studentOutsideScope: async () => null,
+  studentIdsInScope: async () => null,
+  campusesByUser: async () => new Map(),
+  incidentOutsideScope: async () => null,
+}));
 vi.mock("@/lib/jwt", () => ({
   getSessionFromRequest: vi.fn(),
 }));

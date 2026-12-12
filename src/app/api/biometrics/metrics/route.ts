@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { computeFaceMetrics, goNoGo } from "@/lib/biometrics-metrics";
+import { isManageRole } from "@/lib/security/actor";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/biometrics/metrics?days=14&busIds=1,2 — pilot dashboard data + go/no-go evaluation. */
 export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);
-  if (!session || !["admin", "transport_admin", "transport_manager"].includes(session.role)) {
+  if (!session || !isManageRole(session.role || "")) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
   const sp = new URL(req.url).searchParams;

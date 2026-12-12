@@ -13,6 +13,7 @@ import { useConductorContext } from "./ConductorContext";
 import { useAttendancePolicy } from "@/lib/attendance";
 import { Badge, EmptyState, IconButton, cn } from "@/components/ui";
 import { linkButton } from "./crewStyles";
+import { roleSatisfies } from "@/lib/security/roles";
 
 /**
  * Conductor shell. The bus/trip comes from the transport manager's assignment; the conductor can
@@ -27,7 +28,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
     useConductorContext();
   const { rules: attendanceRules } = useAttendancePolicy();
   const [isRadarOpen, setIsRadarOpen] = useState(false);
-  const isManager = ["admin", "transport_admin", "transport_manager"].includes(currentUser?.role);
+  const isManager = roleSatisfies(currentUser?.role, ["admin", "transport_admin", "transport_manager"]);
 
   const links = [
     { href: "/conductor", label: t("hub"), icon: Home },

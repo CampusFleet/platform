@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { getSecurityIncidents } from "@/lib/biometrics";
 import type { IncidentStatus, SecuritySeverity } from "@/lib/types";
+import { isManageRole } from "@/lib/security/actor";
+import { getCampusFleet } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +14,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Unauthorized: Missing active session token" }, { status: 401 });
     }
 
-    const authorizedRoles = ["transport_manager", "transport_admin", "admin"];
-    if (!authorizedRoles.includes(session.role)) {
+    if (!isManageRole(session.role)) {
       return NextResponse.json(
         { success: false, message: `Forbidden: Role '${session.role}' is not authorized to inspect security incidents` },
         { status: 403 }
@@ -33,10 +34,12 @@ export async function GET(req: NextRequest) {
       limit: limitParam ? parseInt(limitParam, 10) : 50,
     });
 
+    const fleet = await getCampusFleet(session);
+    const shown = incidents.filter((i) => fleet.busOk(i.busId));
     return NextResponse.json({
       success: true,
-      count: incidents.length,
-      incidents,
+      count: shown.length,
+      incidents: shown,
     });
   } catch (err: any) {
     console.error("Fetch security incidents error:", err);

@@ -9,6 +9,8 @@ import {
 } from "@/lib/manager/bus-monitor";
 import { isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
 import { checkRecorderNow } from "@/lib/mdvr/sync";
+import { scopedBusDetail } from "@/lib/security/campus-views";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +27,10 @@ export async function GET(req: NextRequest, context: { params: Promise<{ busId: 
   const { busId: rawBusId } = await context.params;
   const busId = parseBusId(rawBusId);
   if (!busId) return NextResponse.json({ error: "Invalid busId" }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
 
-  const detail = await getBusMonitorDetail(busId);
+  const detail = await scopedBusDetail(session, busId);
   if (!detail) return NextResponse.json({ error: "Bus not found" }, { status: 404 });
 
   return NextResponse.json({ success: true, detail }, { headers: { "cache-control": "no-store" } });
@@ -40,6 +44,8 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ busId: 
   const { busId: rawBusId } = await context.params;
   const busId = parseBusId(rawBusId);
   if (!busId) return NextResponse.json({ error: "Invalid busId" }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
 
   let json: unknown;
   try {
@@ -73,10 +79,12 @@ export async function POST(req: NextRequest, context: { params: Promise<{ busId:
   const { busId: rawBusId } = await context.params;
   const busId = parseBusId(rawBusId);
   if (!busId) return NextResponse.json({ error: "Invalid busId" }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   if (!isCmsv6Configured()) return NextResponse.json({ error: "Lagaam is not configured (CMSV6_* env vars)." }, { status: 503 });
   try {
     const check = await checkRecorderNow(busId);
-    const detail = await getBusMonitorDetail(busId);
+    const detail = await scopedBusDetail(session, busId);
     return NextResponse.json({ success: true, ...check, detail }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (!isCmsv6Error(e)) console.error("[mdvr-status check]", e);

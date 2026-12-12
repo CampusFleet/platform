@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { filterStaffRaw } from "@/lib/security/campus-filter";
+
+/**
+ * Every staff API route must limit data to the caller's campuses (roles plan O5): it uses a helper from
+ * src/lib/security/campus-scope.ts / campus-views.ts, or a loader that applies it, or is listed here
+ * with the reason it is not campus data.
+ */
+const STAFF_API_DIRS = ["transport-manager", "transport-admin", "staff", "payments", "merges", "dispatch", "bookings", "fleet", "admin"];
+const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/team/;
+const NOT_CAMPUS_DATA: Record<string, string> = {
+  "admin/update-role/route.ts": "role changes; checked by canChangeRole",
+  "transport-admin/users/route.ts": "invites a new account; checked by canGrantRole",
+  "dispatch/halt-requests/route.ts": "crew of the trip only (canActOnTrip)",
+  "dispatch/route.ts": "one dispatch config for all campuses (moves to the engineer portal, O11)",
+  "fleet/settings/route.ts": "default transit settings; campus rows come with the engineer portal (O11)",
+  "merges/points/route.ts": "merge points per stop; lists are filtered in /api/merges",
+  "payments/razorpay/create-link/route.ts": "a student's own payment link",
+  "payments/razorpay/verify-link/route.ts": "a student's own payment",
+  "payments/razorpay/webhook/route.ts": "Razorpay signature, no session",
+  "staff/salary/profile/route.ts": "the caller's own salary profile",
+  "staff/salary/admin/route.ts": "payroll is for the whole organisation (staff are not tied to a campus)",
+  "staff/salary/admin/disburse/route.ts": "payroll is for the whole organisation",
+  "staff/salary/admin/role-defaults/route.ts": "payroll is for the whole organisation",
+  "staff/salary/admin/staff-config/route.ts": "payroll is for the whole organisation",
+  "transport-admin/special-allocations/route.ts": "owner approval for campus-to-campus shifts (O6)",
+};
+
+function routes(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...routes(p));
+    else if (name === "route.ts") out.push(p);
+  }
+  return out;
+}
+
+describe("campus scope on staff routes", () => {
+  it("every staff route uses the campus scope or says why not", () => {
+    const base = join(process.cwd(), "src/app/api");
+    const missing: string[] = [];
+    for (const d of STAFF_API_DIRS) {
+      for (const file of routes(join(base, d))) {
+        const rel = file.slice(base.length + 1);
+        if (NOT_CAMPUS_DATA[rel]) continue;
+        if (!SCOPE_MARKERS.test(readFileSync(file, "utf8"))) missing.push(rel);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("filters the admin data set to the caller's campuses", () => {
+    const raw = {
+      dbCampuses: [{ id: "A" }, { id: "B" }],
+      dbRoutes: [{ id: "rA", campus_id: "A" }, { id: "rB", campus_id: "B" }, { id: "rAB", origin_campus_id: "A", destination_campus_id: "B" }],
+      dbRouteStops: [{ route_id: "rA", stop_id: "s1" }, { route_id: "rB", stop_id: "s2" }],
+      dbStops: [{ id: "s1", campus_id: null }, { id: "s2", campus_id: "B" }],
+      dbStudents: [{ id: "st1", campus_id: "A" }, { id: "st2", campus_id: "B" }, { id: "st3", campus_id: null }],
+      dbClasses: [{ id: "c1", campus_id: "B" }],
+      dbRestZones: [],
+      dbBuses: [{ id: 1, campus_id: "A" }, { id: 2, campus_id: "B" }],
+      dbShifts: [{ id: "sh", campus_id: "A" }],
+      dbTrips: [{ id: "t1", route_id: "rA", bus_id: 1 }, { id: "t2", route_id: "rB", bus_id: 2 }],
+      dbBookings: [{ id: "b1", trip_id: "t1" }, { id: "b2", trip_id: "t2" }],
+      dbUsers: [{ id: "u1", campus_id: "A" }, { id: "u2", campus_id: "B" }, { id: "u3" }],
+      dbStaff: [],
+    };
+    const f = filterStaffRaw(raw as any, { all: false, campusIds: ["A"] }, new Map([["u2", ["A"]]]));
+    expect(f.dbCampuses!.map((c: any) => c.id)).toEqual(["A"]);
+    expect(f.dbRoutes!.map((r: any) => r.id)).toEqual(["rA", "rAB"]);
+    expect(f.dbStops!.map((s: any) => s.id)).toEqual(["s1"]);
+    expect(f.dbStudents!.map((s: any) => s.id)).toEqual(["st1", "st3"]);
+    expect(f.dbClasses).toEqual([]);
+    expect(f.dbBuses!.map((b: any) => b.id)).toEqual([1]);
+    expect(f.dbTrips!.map((t: any) => t.id)).toEqual(["t1"]);
+    expect(f.dbBookings!.map((b: any) => b.id)).toEqual(["b1"]);
+    expect(f.dbUsers!.map((u: any) => u.id)).toEqual(["u1", "u2", "u3"]);
+    expect(filterStaffRaw(raw as any, { all: true })).toBe(raw);
+  });
+});

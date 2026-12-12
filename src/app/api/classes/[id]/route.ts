@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSession } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { isAdminRole } from "@/lib/security/roles";
+import { isManageRole } from "@/lib/security/actor";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -191,7 +192,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getSession();
-    if (!session || !["admin", "transport_admin", "transport_manager"].includes(session.role)) {
+    if (!session || !isManageRole(session.role || "")) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: session ? 403 : 401 });
     }
     const classId = params.id;

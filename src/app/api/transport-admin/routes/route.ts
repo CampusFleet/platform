@@ -3,6 +3,8 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
 import { routeInput, saveRoute, deleteRoute, AdminError } from "@/lib/admin/fleet";
+import { db } from "@/lib/supabaseClient";
+import { getCampusFleet, getCampusScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,16 @@ export async function PUT(req: NextRequest) {
   if (!s || !isManageRole(s.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const p = routeInput.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid route." }, { status: 400 });
+  // Existing route: must be on the caller's campuses. New route: its campus must be one of theirs.
+  const scope = await getCampusScope(s);
+  const { data: existing } = await db.from("routes").select("id, campus_id").eq("id", p.data.id).maybeSingle();
+  // An edit without a campus keeps the route's campus (saveRoute writes campus_id).
+  if (existing && p.data.campusId === undefined) p.data.campusId = existing.campus_id;
+  if (!scope.all) {
+    if (existing && !(await getCampusFleet(s)).routeOk(p.data.id)) return NextResponse.json({ success: false, error: "Route not found." }, { status: 404 });
+    if (p.data.campusId && !scope.campusIds.includes(p.data.campusId)) return NextResponse.json({ success: false, error: "That campus is not yours." }, { status: 403 });
+    if (!existing && !p.data.campusId) p.data.campusId = scope.campusIds[0] ?? null;
+  }
   try {
     return NextResponse.json({ success: true, ...(await saveRoute(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
@@ -24,6 +36,7 @@ export async function DELETE(req: NextRequest) {
   if (!s || !isManageRole(s.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const id = req.nextUrl.searchParams.get("id");
   if (!isSafeId(id)) return NextResponse.json({ success: false, error: "Invalid route." }, { status: 400 });
+  if (!(await getCampusFleet(s)).routeOk(id)) return NextResponse.json({ success: false, error: "Route not found." }, { status: 404 });
   try {
     return NextResponse.json({ success: true, ...(await deleteRoute(id, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {

@@ -36,6 +36,8 @@ export const busInput = z.object({
   status: z.string().trim().min(2).max(20).optional(),
   gpsDeviceId: z.string().trim().max(80).optional().nullable(),
   currentRouteId: z.string().max(128).optional().nullable(),
+  /** Set on create only (moving a bus later is the owner's move_bus_to_campus). */
+  campusId: z.string().max(64).optional().nullable(),
 });
 const busRow = (b: Partial<z.infer<typeof busInput>>) => {
   const r: Record<string, unknown> = {};
@@ -53,8 +55,15 @@ const busRow = (b: Partial<z.infer<typeof busInput>>) => {
 };
 
 export async function createBus(input: z.infer<typeof busInput>, actor: Actor) {
-  const { data, error } = await db.from("buses").insert(busRow(input) as any).select("id").single();
+  const row = { ...busRow(input), ...(input.campusId ? { campus_id: input.campusId } : {}) };
+  let { data, error } = await db.from("buses").insert(row as any).select("id").single();
+  // buses.campus_id arrives with migration 20261217.
+  if (error?.code === "42703" && "campus_id" in row) {
+    const { campus_id: _c, ...rest } = row as Record<string, unknown>;
+    ({ data, error } = await db.from("buses").insert(rest as any).select("id").single());
+  }
   if (error) throw new AdminError(error.code === "23505" ? "A bus with that number or registration already exists." : "Could not add the bus.", error.code === "23505" ? 409 : 500);
+  if (!data) throw new AdminError("Could not add the bus.", 500);
   await audit(actor, "BUS_CREATED", "Bus", String(data.id), input);
   return { id: data.id as number };
 }

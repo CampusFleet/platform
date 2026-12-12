@@ -3,6 +3,7 @@ import { getSemesterFee } from "@/lib/students/fees";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { faceIdRequiredButMissing } from "@/lib/face/status";
+import { isManageRole } from "@/lib/security/actor";
 
 export async function POST(request: NextRequest) {
   const session = await getSessionFromRequest(request);
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     const amountInPaise = Math.round(amountToPay * 100);
 
     // Verify ownership
-    const isStaffOrAdmin = ["admin", "transport_admin", "transport_manager"].includes(session.role);
+    const isStaffOrAdmin = isManageRole(session.role || "");
     if (!isStaffOrAdmin) {
       if (!studentRecord || studentRecord.user_id !== session.userId) {
         return NextResponse.json(

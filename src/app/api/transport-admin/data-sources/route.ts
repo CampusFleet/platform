@@ -5,6 +5,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { listBusDataSources, saveLocationSource } from "@/lib/telematics/data-sources";
 import { forgetLocationSourceSetting, LOCATION_SOURCE_SETTINGS } from "@/lib/telematics/sources";
+import { busOutsideScope, getCampusFleet } from "@/lib/security/campus-scope";
 export const dynamic = "force-dynamic";
 const EDITORS = ["admin", "transport_admin"];
 /** GET: Bus Data Sources (managers can look). */
@@ -12,7 +13,8 @@ export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);
   if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   try {
-    const { rows, settingSaved } = await listBusDataSources();
+    const [{ rows: all, settingSaved }, fleet] = await Promise.all([listBusDataSources(), getCampusFleet(session)]);
+    const rows = all.filter((r) => fleet.busOk(r.busId));
     return NextResponse.json({ success: true, rows, settingSaved, canEdit: EDITORS.includes(session.role) }, { headers: { "cache-control": "no-store" } });
   } catch {
     return NextResponse.json({ success: false, error: "Could not load the buses." }, { status: 500 });
@@ -26,6 +28,8 @@ export async function PUT(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: "Send busId and locationSource." }, { status: 400 });
   const { busId, locationSource } = parsed.data;
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const r = await saveLocationSource(busId, locationSource as (typeof LOCATION_SOURCE_SETTINGS)[number]);
   if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status });
   await forgetLocationSourceSetting(busId);

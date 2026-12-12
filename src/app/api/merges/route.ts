@@ -11,12 +11,17 @@ import { Bus, Route, Booking } from "@/lib/types";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isAuthorizedCron } from "@/lib/security/cron-auth";
 import { writeAudit, actorFromSession, SYSTEM_ACTOR } from "@/lib/audit/log";
+import { isManageRole } from "@/lib/security/actor";
+import { getCampusFleet } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 // GET /api/merges - List merge & route-stitch suggestions, history, and reconciliation stats
 export async function GET(req: NextRequest) {
+  const viewer = await getSessionFromRequest(req);
+  if (!viewer || !isManageRole(viewer.role)) return NextResponse.json({ success: false, message: "Forbidden." }, { status: viewer ? 403 : 401 });
+  const fleet = await getCampusFleet(viewer);
   try {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
@@ -42,7 +47,7 @@ export async function GET(req: NextRequest) {
     const busMap = new Map((buses || []).map((b) => [String(b.id), b]));
     const routeMap = new Map((routes || []).map((r) => [r.id, r]));
 
-    const enriched = (suggestions || []).map((s) => {
+    const enriched = (suggestions || []).filter((s) => fleet.routeOk(s.route_id) || fleet.busOk(s.source_bus_id)).map((s) => {
       const sourceBus = busMap.get(String(s.source_bus_id));
       const targetBus = busMap.get(String(s.target_bus_id));
       const route = routeMap.get(s.route_id);
@@ -152,7 +157,7 @@ export async function POST(req: NextRequest) {
   try {
     const userSession = await getSessionFromRequest(req);
     const isCron = !userSession && isAuthorizedCron(req);
-    if (!isCron && (!userSession || !["admin", "transport_admin", "transport_manager"].includes(userSession.role))) {
+    if (!isCron && (!userSession || !isManageRole(userSession.role || ""))) {
       return NextResponse.json({ success: false, message: "Forbidden." }, { status: userSession ? 403 : 401 });
     }
     const session = userSession || {

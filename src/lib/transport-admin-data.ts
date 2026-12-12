@@ -6,6 +6,8 @@ import { getOrFetchWithCache, cacheDel } from "@/lib/redis";
 import type { Route, Bus, Stop, Student, Trip, Booking, Staff, UserAccount, Campus, ClassItem, Shift, TripDirection, RestZone } from "@/lib/types";
 import { photoRef } from "@/lib/students/photo-ref";
 import { isAdminRole } from "@/lib/security/roles";
+import { campusesByUser, getCampusScope } from "@/lib/security/campus-scope";
+import { filterStaffRaw, type StaffRaw } from "@/lib/security/campus-filter";
 
 // ── Row → type mappers (shared with src/lib/client-state-data.ts) ───────────
 
@@ -224,24 +226,10 @@ const TRIP_COLUMNS =
  * No session checks: callers must only use this for MANAGE roles.
  * `fresh` drops the cached copy first (used right after an admin write).
  */
-export async function loadStaffData(options: { fresh?: boolean } = {}) {
+export async function loadStaffData(options: { fresh?: boolean; session?: { userId: string; role: string } } = {}) {
   if (options.fresh) await cacheDel(STAFF_RAW_KEY);
 
-  const {
-    dbTrips,
-    dbBuses,
-    dbRoutes,
-    dbBookings,
-    dbStops,
-    dbStudents,
-    dbStaff,
-    dbUsers,
-    dbRouteStops,
-    dbCampuses,
-    dbClasses,
-    dbShifts,
-    dbRestZones,
-  } = await getOrFetchWithCache({
+  const rawAll = await getOrFetchWithCache({
     key: STAFF_RAW_KEY,
     ttl: 20, // 20s cache with jitter for instant page switching
     allowEmpty: true,
@@ -272,7 +260,7 @@ export async function loadStaffData(options: { fresh?: boolean } = {}) {
         supabaseAdmin.from("stops").select("*"),
         supabaseAdmin.from("students_full").select("*"),
         supabaseAdmin.from("staff").select("*"),
-        supabaseAdmin.from("users").select("id, full_name, email, role, phone"),
+        supabaseAdmin.from("users").select("id, full_name, email, role, phone, campus_id"),
         supabaseAdmin.from("route_stops").select("*").order("stop_order", { ascending: true }),
         supabaseAdmin.from("campuses").select("*").order("is_primary", { ascending: false }).order("name", { ascending: true }),
         supabaseAdmin.from("v_classes_expanded").select("*"),
@@ -301,6 +289,24 @@ export async function loadStaffData(options: { fresh?: boolean } = {}) {
     },
   });
 
+  // One cached copy for everyone; each caller sees only their campuses (src/lib/security/campus-filter.ts).
+  const scope = options.session ? await getCampusScope(options.session) : ({ all: true } as const);
+  const userCampuses = scope.all ? new Map<string, string[]>() : await campusesByUser(((rawAll as any).dbUsers || []).map((u: any) => u.id));
+  const {
+    dbTrips,
+    dbBuses,
+    dbRoutes,
+    dbBookings,
+    dbStops,
+    dbStudents,
+    dbStaff,
+    dbUsers,
+    dbRouteStops,
+    dbCampuses,
+    dbClasses,
+    dbShifts,
+    dbRestZones,
+  } = filterStaffRaw(rawAll as unknown as StaffRaw, scope, userCampuses) as any;
   const campusNameMap = new Map<string, string>((dbCampuses || []).map((c: any) => [c.id, c.name]));
   const stops = mapStopRows(dbStops || [], campusNameMap);
   const stopMap = new Map(stops.map((s) => [s.id, s]));
@@ -451,7 +457,7 @@ export async function getStaffServerData(redirectPath: string = "/transport-admi
     redirect(session.role === "driver" ? "/driver" : session.role === "conductor" ? "/conductor" : "/portal");
   }
 
-  return { session, ...(await loadStaffData()) };
+  return { session, ...(await loadStaffData({ session })) };
 }
 
 /**

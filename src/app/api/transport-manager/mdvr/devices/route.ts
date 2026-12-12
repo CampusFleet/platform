@@ -5,6 +5,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { actorFromSession } from "@/lib/audit/log";
 import { isCmsv6Configured, isCmsv6Error } from "@/lib/mdvr/cmsv6";
 import { discoverDevices, linkDevice } from "@/lib/mdvr/sync";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,8 @@ export async function POST(req: NextRequest) {
   if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const parsed = Link.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: "Send deviceId and busId." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, parsed.data.busId);
+  if (outOfScope) return outOfScope;
   try {
     await linkDevice(parsed.data.deviceId, parsed.data.busId, actorFromSession(session));
     return NextResponse.json({ success: true });

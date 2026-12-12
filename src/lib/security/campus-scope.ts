@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { ALL_CAMPUS_ROLES, scopeAllows, type CampusScope } from "./campus-rules";
+import { isSafeId } from "./safe-id";
 
 /**
  * Which campuses a signed-in person works on (server-only). Owner and developer: all campuses.
@@ -61,4 +62,70 @@ export async function campusesByUser(userIds: string[]): Promise<Map<string, str
   const { data } = await db.from("user_campuses").select("user_id, campus_id").in("user_id", userIds);
   for (const r of (data || []) as { user_id: string; campus_id: string }[]) out.set(r.user_id, [...(out.get(r.user_id) || []), r.campus_id]);
   return out;
+}
+
+/** Buses and routes of the caller's campuses, for filtering fleet screens and checking writes. */
+export interface CampusFleet {
+  all: boolean;
+  busOk: (busId: number | null | undefined) => boolean;
+  routeOk: (routeId: string | null | undefined) => boolean;
+}
+
+export async function getCampusFleet(session: { userId: string; role: string }): Promise<CampusFleet> {
+  const scope = await getCampusScope(session);
+  if (scope.all) return { all: true, busOk: () => true, routeOk: () => true };
+  const ids = scope.campusIds.filter(isSafeId); // interpolated into a PostgREST .or() filter
+  if (ids.length === 0) return { all: false, busOk: () => false, routeOk: () => false };
+  const list = ids.join(",");
+  const [buses, routes] = await Promise.all([
+    db.from("buses").select("id").in("campus_id", ids),
+    db.from("routes").select("id").or(`campus_id.in.(${list}),origin_campus_id.in.(${list}),destination_campus_id.in.(${list})`),
+  ]);
+  // Before migration 20261217 buses have no campus_id: keep every bus (routes still scope the runs).
+  const busSet = buses.error ? null : new Set<number>(((buses.data || []) as { id: number }[]).map((b) => b.id));
+  const routeSet = new Set<string>(((routes.data || []) as { id: string }[]).map((r) => r.id));
+  return {
+    all: false,
+    busOk: (id) => id != null && (busSet ? busSet.has(id) : true),
+    routeOk: (id) => Boolean(id) && routeSet.has(id as string),
+  };
+}
+
+/**
+ * For per-bus API routes: a 404 response when the bus is on a campus the caller does not work on, else null.
+ * (404, not 403, so other campuses' bus ids are not confirmed.)
+ */
+export async function busOutsideScope(session: { userId: string; role: string } | null, busId: number): Promise<Response | null> {
+  if (!session) return null; // the route's own session check answers
+  const f = await getCampusFleet(session);
+  if (f.busOk(busId)) return null;
+  return Response.json({ success: false, error: "Bus not found." }, { status: 404 });
+}
+
+/**
+ * Student ids the caller may see (students.campus_id in scope, or no campus yet). null = every student.
+ * Used to filter staff lists of fees, access and similar.
+ */
+export async function studentIdsInScope(session: { userId: string; role: string }): Promise<Set<string> | null> {
+  const scope = await getCampusScope(session);
+  if (scope.all) return null;
+  const ids = scope.campusIds.filter(isSafeId);
+  const q = db.from("students").select("id");
+  const { data } = ids.length ? await q.or(`campus_id.is.null,campus_id.in.(${ids.join(",")})`) : await q.is("campus_id", null);
+  return new Set(((data || []) as { id: string }[]).map((r) => r.id));
+}
+
+/** 404 response when the student is on a campus the caller does not work on, else null. */
+export async function studentOutsideScope(session: { userId: string; role: string } | null, studentId: string): Promise<Response | null> {
+  if (!session) return null;
+  const allowed = await studentIdsInScope(session);
+  if (!allowed || allowed.has(studentId)) return null;
+  return Response.json({ success: false, error: "Student not found." }, { status: 404 });
+}
+
+/** 404 response when the security incident's bus is on another campus, else null. */
+export async function incidentOutsideScope(session: { userId: string; role: string } | null, incidentId: string): Promise<Response | null> {
+  if (!session) return null;
+  const { data } = await db.from("bus_security_incidents").select("bus_id").eq("id", incidentId).maybeSingle();
+  return data?.bus_id != null ? busOutsideScope(session, Number(data.bus_id)) : null;
 }

@@ -7,6 +7,7 @@ import { buildRecorderChannels } from "@/lib/mdvr/channels";
 import { CameraSettingsSchema, DEFAULT_HEADCOUNT_TOLERANCE, normalizeCameraFunctions } from "@/lib/mdvr/camera-functions";
 import { analyzeImage, FaceServiceError } from "@/lib/face/client";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -26,6 +27,8 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const busId = Number(params.busId);
   if (!Number.isInteger(busId) || busId <= 0) return NextResponse.json({ success: false, error: "Bad bus." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const r = await load(busId);
   if (r.error) return NextResponse.json({ success: false, error: r.error }, { status: 500 });
   if (!r.cfg?.device_id_no) return NextResponse.json({ success: true, linked: false });
@@ -52,6 +55,8 @@ export async function PUT(req: NextRequest, { params }: { params: { busId: strin
   const busId = Number(params.busId);
   const parsed = CameraSettingsSchema.safeParse(await req.json().catch(() => null));
   if (!Number.isInteger(busId) || busId <= 0 || !parsed.success) return NextResponse.json({ success: false, error: parsed.success ? "Bad bus." : parsed.error.issues[0]?.message || "Invalid settings." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const r = await load(busId);
   if (r.error) return NextResponse.json({ success: false, error: r.error }, { status: 500 });
   if (!r.cfg?.device_id_no) return NextResponse.json({ success: false, error: "This bus has no linked recorder." }, { status: 404 });
@@ -85,6 +90,8 @@ export async function POST(req: NextRequest, { params }: { params: { busId: stri
   const busId = Number(params.busId);
   const parsed = TestBody.safeParse(await req.json().catch(() => null));
   if (!Number.isInteger(busId) || busId <= 0 || !parsed.success) return NextResponse.json({ success: false, error: "Send { channel, image }." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const r = await load(busId);
   if (r.error) return NextResponse.json({ success: false, error: r.error }, { status: 500 });
   if (!r.cfg?.device_id_no) return NextResponse.json({ success: false, error: "This bus has no linked recorder." }, { status: 404 });

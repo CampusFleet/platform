@@ -7,6 +7,7 @@ import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { busSeatList, parseSeatMap } from "@/lib/seat-map";
 import { getSeatCalibration, saveSeatCalibration } from "@/lib/mdvr/seat-check";
 import { SeatCalibrationSchema } from "@/lib/mdvr/seat-check-rules";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 export const dynamic = "force-dynamic";
 const EDITORS = ["admin", "transport_admin"];
 const Channel = z.string().regex(/^CH([1-9]|1[0-6])$/);
@@ -25,6 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   const busId = busIdOf(params.busId);
   const ch = Channel.safeParse(req.nextUrl.searchParams.get("channel"));
   if (!busId || !ch.success) return NextResponse.json({ success: false, error: "Send a bus and channel=CHn." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const { data: bus } = await db.from("buses").select("*").eq("id", busId).maybeSingle();
   if (!bus) return NextResponse.json({ success: false, error: "Bus not found." }, { status: 404 });
   const seatNames = busSeatList({ capacity: bus.capacity, seatLayout: bus.seat_layout, totalRows: bus.total_rows, seatMap: parseSeatMap(bus.seat_map) });
@@ -51,6 +54,8 @@ export async function PUT(req: NextRequest, { params }: { params: { busId: strin
   const busId = busIdOf(params.busId);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!busId || !parsed.success) return NextResponse.json({ success: false, error: parsed.success ? "Bad bus." : parsed.error.issues[0]?.message || "Invalid seats." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const pic = Buffer.from(parsed.data.picture, "base64");
   if (pic[0] !== 0xff || pic[1] !== 0xd8 || pic[2] !== 0xff) return NextResponse.json({ success: false, error: "The picture must be a JPEG." }, { status: 400 });
   const { channel, picture, ...cal } = parsed.data;

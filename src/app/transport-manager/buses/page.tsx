@@ -4,6 +4,7 @@ import { getSession } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { getBusDirectory } from "@/lib/manager/bus-monitor";
 import BusFleetDirectoryView from "@/components/transport-manager/BusFleetDirectoryView";
+import { scopedBusDirectory } from "@/lib/security/campus-views";
 
 export const metadata: Metadata = {
   title: "Bus monitor | Transport Manager",
@@ -16,7 +17,7 @@ export default async function TransportManagerBusesPage() {
     redirect("/login?redirect=/transport-manager/buses");
   }
 
-  const data = await getBusDirectory();
+  const data = await scopedBusDirectory(session);
   return <BusFleetDirectoryView initialBuses={data.buses} migrationReady={data.migrationReady} />;
 }
 

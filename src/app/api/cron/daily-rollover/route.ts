@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isAuthorizedCron } from "@/lib/security/cron-auth";
 import { SYSTEM_ACTOR, actorFromSession } from "@/lib/audit/log";
+import { isManageRole } from "@/lib/security/actor";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(result, { status: result.success ? 200 : 500 });
   }
   const getSession = await getSessionFromRequest(req);
-  if ((!getSession || !["admin", "transport_admin", "transport_manager"].includes(getSession.role))) {
+  if ((!getSession || !isManageRole(getSession.role || ""))) {
     return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
   }
   try {
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
     if (!isCron && !session) {
       return NextResponse.json({ success: false, message: "Unauthorized cron request." }, { status: 401 });
     }
-    const canForce = isCron || (session && ["admin", "transport_admin", "transport_manager"].includes(session.role));
+    const canForce = isCron || (session && isManageRole(session.role || ""));
 
     const { targetDate, force, triggeredBy = "API_REQUEST" } = body;
 

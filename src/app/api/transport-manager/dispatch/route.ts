@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { dispatchAction, getDispatchBoard, runDispatchAction, DispatchError } from "@/lib/manager/dispatch";
+import { checkDispatchAction, scopedDispatchBoard } from "@/lib/security/campus-views";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const d = req.nextUrl.searchParams.get("date");
   const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : istToday();
-  return NextResponse.json({ success: true, ...(await getDispatchBoard(date)) }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ success: true, ...(await scopedDispatchBoard(session, date)) }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {
@@ -26,6 +27,8 @@ export async function POST(req: NextRequest) {
   const parsed = dispatchAction.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message || "Invalid request." }, { status: 400 });
   try {
+    const outside = await checkDispatchAction(session, parsed.data);
+    if (outside) return NextResponse.json({ success: false, error: outside }, { status: 403 });
     const result = await runDispatchAction(parsed.data, { userId: session.userId, role: session.role });
     return NextResponse.json({ success: true, ...result });
   } catch (e) {

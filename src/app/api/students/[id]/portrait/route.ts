@@ -4,6 +4,7 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { db } from "@/lib/supabaseClient";
 import { isManageRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
+import { studentOutsideScope } from "@/lib/security/campus-scope";
 import { savePortrait } from "@/lib/students/portrait";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
   if (!isManageRole(session.role)) return NextResponse.json({ success: false, error: "Only transport staff can change a student's photo." }, { status: 403 });
   if (!isSafeId(params.id)) return NextResponse.json({ success: false, error: "Invalid student id." }, { status: 400 });
+  const outOfScope = await studentOutsideScope(session, params.id);
+  if (outOfScope) return outOfScope;
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: "Send one JPEG photo." }, { status: 400 });
 

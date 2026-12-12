@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { isManageRole } from "@/lib/security/actor";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Not authenticated" }, { status: 401 });
     }
 
-    const isAuthorized = ["admin", "transport_admin", "transport_manager"].includes(session.role);
+    const isAuthorized = isManageRole(session.role || "");
     if (!isAuthorized) {
       return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 403 });
     }

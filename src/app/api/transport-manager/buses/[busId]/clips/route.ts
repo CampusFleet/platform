@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { ClipRequestInputSchema, requestVideoClip } from "@/lib/manager/bus-monitor";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export async function POST(req: NextRequest, context: { params: Promise<{ busId:
   if (!Number.isInteger(busId) || busId <= 0) {
     return NextResponse.json({ error: "Invalid busId" }, { status: 400 });
   }
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
 
   let json: unknown;
   try {

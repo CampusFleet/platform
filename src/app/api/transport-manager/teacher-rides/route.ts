@@ -5,6 +5,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
 import { getTeacherRideSettings, saveTeacherRideSettings, teacherRideInput, TeacherRideError } from "@/lib/teachers/ride";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { getCampusScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,9 @@ export async function GET(req: NextRequest) {
     if (!isSafeId(userId)) return NextResponse.json({ success: false, error: "Invalid teacher." }, { status: 400 });
     return NextResponse.json({ success: true, ...(await getTeacherRideSettings(userId)) });
   }
+  const scope = await getCampusScope(session);
   const [{ data: teachers }, rides, { data: routes }, { data: stops }] = await Promise.all([
-    db.from("users").select("id, full_name, email").in("role", ["teacher", "faculty"]).order("full_name"),
+    db.from("users").select("id, full_name, email, campus_id").in("role", ["teacher", "faculty"]).order("full_name"),
     db.from("teacher_rides").select("user_id, route_id, stop_id, is_active"),
     db.from("routes").select("id, name"),
     db.from("stops").select("id, name"),
@@ -33,7 +35,8 @@ export async function GET(req: NextRequest) {
   const sName = new Map((stops || []).map((s) => [s.id, s.name]));
   return NextResponse.json({
     success: true,
-    teachers: (teachers || []).map((t) => {
+    // Teachers of the caller's campuses, and teachers with no campus yet.
+    teachers: (teachers || []).filter((t) => scope.all || !t.campus_id || scope.campusIds.includes(t.campus_id)).map((t) => {
       const r: any = rideBy.get(t.id);
       return { userId: t.id, name: t.full_name || "Teacher", email: t.email, routeName: r ? rName.get(r.route_id) ?? null : null, stopName: r ? sName.get(r.stop_id) ?? null : null, active: Boolean(r?.is_active) };
     }),

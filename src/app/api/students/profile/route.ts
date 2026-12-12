@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { cacheSet, invalidateCachedStudentProfile } from "@/lib/redis";
 import { createStudentId } from "@/lib/id";
+import { isManageRole } from "@/lib/security/actor";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
     const cleanEmail = (session.email || "").toLowerCase().trim();
     const userId = session.userId;
     // Cloudflare Security Audit: Only verified session role can perform administrative updates
-    const isStaffOrAdmin = ["admin", "transport_admin", "transport_manager"].includes(session.role);
+    const isStaffOrAdmin = isManageRole(session.role || "");
 
     // 1. Check if student already exists by user_id or email and inspect photo/campus lock status
     let existingStudentId: string | null = null;

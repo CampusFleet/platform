@@ -5,6 +5,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { SeatMapSchema } from "@/lib/seat-map";
 import { getBusSeatMap, saveBusSeatMap } from "@/lib/admin/seat-map";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 export const dynamic = "force-dynamic";
 const EDITORS = ["admin", "transport_admin"];
 const busIdOf = (raw: string) => {
@@ -17,6 +18,8 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const busId = busIdOf(params.busId);
   if (!busId) return NextResponse.json({ success: false, error: "Bad bus." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const m = await getBusSeatMap(busId);
   if (!m) return NextResponse.json({ success: false, error: "Bus not found." }, { status: 404 });
   return NextResponse.json({ success: true, ...m, canEdit: EDITORS.includes(session.role) }, { headers: { "cache-control": "no-store" } });
@@ -29,6 +32,8 @@ export async function PUT(req: NextRequest, { params }: { params: { busId: strin
   const busId = busIdOf(params.busId);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!busId || !parsed.success) return NextResponse.json({ success: false, error: "Send a valid seat map." }, { status: 400 });
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const r = await saveBusSeatMap(busId, parsed.data.seatMap);
   if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status });
   await writeAudit(actorFromSession(session), { action: "BUS_SEAT_MAP", entity: "Bus", entityId: String(busId), newValue: { ...parsed.data.seatMap, seats: r.seats, freed: r.freed } });

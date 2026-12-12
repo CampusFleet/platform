@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { busInput, createBus, updateBus, deleteBus, AdminError } from "@/lib/admin/fleet";
+import { busOutsideScope, getCampusFleet, getCampusScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,13 @@ export async function POST(req: NextRequest) {
   if (!s) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const p = busInput.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid bus." }, { status: 400 });
+  // A new bus belongs to one of the caller's campuses (the first one unless they pick another of theirs).
+  const scope = await getCampusScope(s);
+  if (!scope.all) {
+    if (p.data.campusId && !scope.campusIds.includes(p.data.campusId)) return NextResponse.json({ success: false, error: "That campus is not yours." }, { status: 403 });
+    if (!scope.campusIds.length) return NextResponse.json({ success: false, error: "You have no campus yet. Ask your administrator." }, { status: 403 });
+    p.data.campusId = p.data.campusId || scope.campusIds[0];
+  }
   try {
     return NextResponse.json({ success: true, ...(await createBus(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
@@ -33,6 +41,12 @@ export async function PATCH(req: NextRequest) {
   if (!Number.isInteger(id)) return NextResponse.json({ success: false, error: "Invalid bus." }, { status: 400 });
   const p = busInput.partial().safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid bus." }, { status: 400 });
+  delete p.data.campusId; // moving a bus between campuses is the owner's job (POST /api/owner/bus-campus)
+  const outOfScope = await busOutsideScope(s, id);
+  if (outOfScope) return outOfScope;
+  if (p.data.currentRouteId && !(await getCampusFleet(s)).routeOk(p.data.currentRouteId)) {
+    return NextResponse.json({ success: false, error: "That route is on a campus you do not work on." }, { status: 403 });
+  }
   try {
     await updateBus(id, p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null });
     return NextResponse.json({ success: true });
@@ -46,6 +60,8 @@ export async function DELETE(req: NextRequest) {
   if (!s) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const id = idOf(req);
   if (!Number.isInteger(id)) return NextResponse.json({ success: false, error: "Invalid bus." }, { status: 400 });
+  const outOfScope = await busOutsideScope(s, id);
+  if (outOfScope) return outOfScope;
   try {
     return NextResponse.json({ success: true, ...(await deleteBus(id, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {

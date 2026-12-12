@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { updateSecurityIncidentStatus } from "@/lib/biometrics";
 import { z } from "zod";
+import { isManageRole } from "@/lib/security/actor";
+import { incidentOutsideScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +24,7 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: "Unauthorized: Missing active session token" }, { status: 401 });
     }
 
-    const authorizedRoles = ["transport_manager", "transport_admin", "admin"];
-    if (!authorizedRoles.includes(session.role)) {
+    if (!isManageRole(session.role)) {
       return NextResponse.json(
         { success: false, message: `Forbidden: Role '${session.role}' is not authorized to update security incidents` },
         { status: 403 }
@@ -35,6 +36,8 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: "Incident ID is required" }, { status: 400 });
     }
 
+    const outOfScope = await incidentOutsideScope(session, id);
+    if (outOfScope) return outOfScope;
     const body = await req.json();
     const parsed = UpdateIncidentSchema.safeParse(body);
     if (!parsed.success) {

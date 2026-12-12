@@ -6,6 +6,7 @@ import { getBusMonitorDetail } from "@/lib/manager/bus-monitor";
 import BusCommandCenterView, {
   type MonitorTab,
 } from "@/components/transport-manager/bus-monitor/BusCommandCenterView";
+import { scopedBusDetail } from "@/lib/security/campus-views";
 
 export const metadata: Metadata = {
   title: "Bus detail | Transport Manager",
@@ -32,7 +33,7 @@ export default async function TransportManagerBusDetailPage({
     notFound();
   }
 
-  const detail = await getBusMonitorDetail(busId);
+  const detail = await scopedBusDetail(session, busId);
   if (!detail) {
     notFound();
   }

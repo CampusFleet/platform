@@ -1,10 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { getSessionFromRequest } from "@/lib/jwt";
+import { isManageRole } from "@/lib/security/actor";
+import { getCampusFleet } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const session = await getSessionFromRequest(req);
+  if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
+  const fleet = await getCampusFleet(session);
   try {
     // 1. Fetch routes, stops, route_stops
     const { data: routes } = await supabaseAdmin.from("routes").select("*");
@@ -14,12 +20,13 @@ export async function GET() {
     const { data: trips } = await supabaseAdmin.from("trips").select("id, route_id, bus_id, status");
     const { data: buses } = await supabaseAdmin.from("buses").select("id, bus_number, capacity, status, current_route_id");
 
-    const activeBuses = (buses || []).filter(b => b.status === "ACTIVE");
+    // Only the caller's campuses (src/lib/security/campus-scope.ts).
+    const activeBuses = (buses || []).filter(b => b.status === "ACTIVE" && fleet.busOk(b.id));
     const avgBusCapacity = activeBuses.length > 0
       ? Math.round(activeBuses.reduce((acc, b) => acc + (b.capacity || 32), 0) / activeBuses.length)
       : 32;
 
-    const analytics = (routes || []).map((route) => {
+    const analytics = (routes || []).filter((route) => fleet.routeOk(route.id)).map((route) => {
       // Students registered on this route
       const routeStudents = (students || []).filter(s => s.primary_route_id === route.id);
       const paidStudents = routeStudents.filter(s => s.payment_status === "APPROVED");

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { isManageRole } from "@/lib/security/actor";
+import { studentIdsInScope, studentOutsideScope } from "@/lib/security/campus-scope";
 
 /**
  * GET /api/payments/approvals
@@ -11,8 +13,7 @@ import { writeAudit, actorFromSession } from "@/lib/audit/log";
 export async function GET(request: NextRequest) {
   const session = await getSessionFromRequest(request);
   const isStaffOrAdmin =
-    session &&
-    ["admin", "transport_admin", "transport_manager"].includes(session.role);
+    session && isManageRole(session.role);
 
   // Allow students to query their own submissions (filtered below)
   if (!session) {
@@ -63,7 +64,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({ success: true, submissions: submissions || [] });
+    // Staff see only their campuses' students (src/lib/security/campus-scope.ts).
+    const allowed = isStaffOrAdmin ? await studentIdsInScope(session) : null;
+    const list = (submissions || []).filter((s: any) => !allowed || allowed.has(s.student_id));
+    return NextResponse.json({ success: true, submissions: list });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message || "Internal server error" },
@@ -96,8 +100,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const allowedRoles = ["admin", "transport_admin", "transport_manager"];
-  if (!allowedRoles.includes(session.role)) {
+  if (!isManageRole(session.role)) {
     return NextResponse.json(
       { success: false, error: "Only transport staff and administrators can approve payments." },
       { status: 403 }
@@ -128,6 +131,10 @@ export async function POST(request: NextRequest) {
       .select("*")
       .eq("id", submissionId)
       .single();
+    if (submission?.student_id) {
+      const outOfScope = await studentOutsideScope(session, submission.student_id);
+      if (outOfScope) return outOfScope;
+    }
 
     if (fetchErr || !submission) {
       return NextResponse.json(

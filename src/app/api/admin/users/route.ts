@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isAdminRole } from "@/lib/security/roles";
+import { campusesByUser, getCampusScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,16 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const users = (dbUsers || []).map((u: any) => ({
+    // People of the caller's campuses (assigned or by users.campus_id); people with no campus yet stay visible.
+    const scope = await getCampusScope(session!);
+    const assigned = scope.all ? new Map<string, string[]>() : await campusesByUser((dbUsers || []).map((u: any) => u.id));
+    const inScope = (u: any) => {
+      if (scope.all) return true;
+      const a = assigned.get(u.id);
+      if (a?.length) return a.some((c) => scope.campusIds.includes(c));
+      return !u.campus_id || scope.campusIds.includes(u.campus_id);
+    };
+    const users = (dbUsers || []).filter(inScope).map((u: any) => ({
       id: u.id,
       fullName: u.full_name || "User",
       email: u.email || "",

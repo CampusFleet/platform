@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/recipients";
+import { isManageRole } from "@/lib/security/actor";
+import { studentOutsideScope } from "@/lib/security/campus-scope";
 
 // POST /api/bookings/cancel
 export async function POST(req: NextRequest) {
@@ -34,7 +36,11 @@ export async function POST(req: NextRequest) {
     }
 
     // 1b. Cloudflare Security Audit: Booking Ownership Check
-    const isStaffOrAdmin = ["admin", "transport_admin", "transport_manager"].includes(session.role);
+    const isStaffOrAdmin = isManageRole(session.role || "");
+    if (isStaffOrAdmin && booking.student_id) {
+      const outOfScope = await studentOutsideScope(session, booking.student_id);
+      if (outOfScope) return outOfScope;
+    }
     if (!isStaffOrAdmin) {
       const isDirectMatch =
         booking.student_id === session.userId ||

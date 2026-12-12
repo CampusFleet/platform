@@ -6,6 +6,7 @@ import { isCmsv6Configured, isCmsv6Error, recordingPlaybackUrl } from "@/lib/mdv
 import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
 import { dayRecordings } from "@/lib/mdvr/recordings";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 const Query = z.object({
@@ -28,6 +29,8 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   const q = Query.safeParse(Object.fromEntries(req.nextUrl.searchParams));
   if (!q.success) return NextResponse.json({ success: false, error: "Send date, channel and startS." }, { status: 400 });
   const busId = Number(params.busId);
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const rc = await resolveRecorderChannel(busId, q.data.channel);
   if (!rc.ok) return NextResponse.json({ success: false, error: rc.error }, { status: rc.status });
   try {

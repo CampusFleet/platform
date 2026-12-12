@@ -5,6 +5,7 @@ import { isManageRole } from "@/lib/security/actor";
 import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
 import { isCmsv6Configured, isCmsv6Error, isRecorderOnline, liveHlsUrl, probeHls } from "@/lib/mdvr/cmsv6";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { busOutsideScope } from "@/lib/security/campus-scope";
 export const dynamic = "force-dynamic";
 /**
  * GET /api/transport-manager/buses/:busId/live-url?channel=CH1[&probe=1]
@@ -21,6 +22,8 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
   if (!session || !isManageRole(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   if (!isCmsv6Configured()) return NextResponse.json({ success: false, error: "Lagaam is not configured (CMSV6_* env vars)." }, { status: 503 });
   const busId = Number(params.busId);
+  const outOfScope = await busOutsideScope(session, busId);
+  if (outOfScope) return outOfScope;
   const rc = await resolveRecorderChannel(busId, req.nextUrl.searchParams.get("channel"));
   if (!rc.ok) return NextResponse.json({ success: false, error: rc.error }, { status: rc.status });
   const ch = `CH${rc.index + 1}`;

@@ -25,7 +25,6 @@ const NOT_CAMPUS_DATA: Record<string, string> = {
   "staff/salary/admin/disburse/route.ts": "payroll is for the whole organisation",
   "staff/salary/admin/role-defaults/route.ts": "payroll is for the whole organisation",
   "staff/salary/admin/staff-config/route.ts": "payroll is for the whole organisation",
-  "transport-admin/special-allocations/route.ts": "owner approval for campus-to-campus shifts (O6)",
 };
 
 function routes(dir: string): string[] {

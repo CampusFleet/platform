@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { allocateSpecial, removeSpecial, AdminError } from "@/lib/admin/fleet";
+import { studentOutsideScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ export async function POST(req: NextRequest) {
   if (!s || !isManageRole(s.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const p = Body.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: "Invalid request." }, { status: 400 });
+  const outOfScope = await studentOutsideScope(s, p.data.studentId);
+  if (outOfScope) return outOfScope;
   try {
     return NextResponse.json({ success: true, ...(await allocateSpecial(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
@@ -26,6 +29,8 @@ export async function DELETE(req: NextRequest) {
   if (!s || !isManageRole(s.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const p = Body.pick({ shiftId: true, studentId: true }).safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: "Invalid request." }, { status: 400 });
+  const outOfScope = await studentOutsideScope(s, p.data.studentId);
+  if (outOfScope) return outOfScope;
   try {
     await removeSpecial(p.data.shiftId, p.data.studentId, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null });
     return NextResponse.json({ success: true });

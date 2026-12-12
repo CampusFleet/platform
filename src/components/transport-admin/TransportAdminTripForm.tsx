@@ -210,6 +210,7 @@ export function TransportAdminTripAllocationSheet({
   const tripBus = allocatingTrip ? buses.find((b) => b.id === allocatingTrip.busId) : undefined;
   const shiftAllocations = allocatingTrip ? allocations.filter((a) => a.shiftId === allocatingTrip.shiftId) : [];
   const allocatedStudentIds = new Set(shiftAllocations.map((a) => a.studentId));
+  const allocationOf = new Map(shiftAllocations.map((a) => [a.studentId, a]));
 
   const filteredStudents = students.filter((s) => {
     const query = studentSearch.toLowerCase();
@@ -280,6 +281,7 @@ export function TransportAdminTripAllocationSheet({
             <ul className="space-y-2">
               {filteredStudents.map((student) => {
                 const isAllocated = allocatedStudentIds.has(student.id);
+                const allocation = allocationOf.get(student.id);
                 return (
                   <li
                     key={student.id}
@@ -295,7 +297,14 @@ export function TransportAdminTripAllocationSheet({
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2 min-w-0">
                           <span className="truncate">{student.fullName}</span>
-                          {isAllocated && <Badge tone="amber">Allocated</Badge>}
+                          {isAllocated &&
+                            (allocation?.status === "PENDING" ? (
+                              <Badge tone="blue">Waiting for owner</Badge>
+                            ) : allocation?.status === "REJECTED" ? (
+                              <Badge tone="red">Rejected</Badge>
+                            ) : (
+                              <Badge tone="amber">Allocated</Badge>
+                            ))}
                         </p>
                         <p className="text-xs text-muted-foreground truncate">
                           ID: {student.studentIdCode || "Not set"}
@@ -303,6 +312,9 @@ export function TransportAdminTripAllocationSheet({
                           {student.department || student.courseName ? ` · ${student.department || student.courseName}` : ""}
                           {student.semester ? ` (Sem ${student.semester})` : ""}
                         </p>
+                        {allocation?.status === "REJECTED" && allocation.decisionReason && (
+                          <p className="text-xs text-danger break-words">Owner: {allocation.decisionReason}</p>
+                        )}
                       </div>
                     </div>
 
@@ -323,8 +335,14 @@ export function TransportAdminTripAllocationSheet({
                         className="shrink-0"
                         onClick={async () => {
                           await store.allocateStudentToSpecialShift(allocatingTrip.shiftId, student.id, allocatingTrip.id);
-                          setAllocations([...store.getSpecialShiftAllocations()]);
-                          showToast(`Allocated ${student.fullName} to ${tripShift?.name || "the shift"}`);
+                          const all = [...store.getSpecialShiftAllocations()];
+                          setAllocations(all);
+                          const added = all.find((a) => a.shiftId === allocatingTrip.shiftId && a.studentId === student.id);
+                          showToast(
+                            added?.status === "PENDING"
+                              ? `${student.fullName} travels between campuses: sent to the owner for approval`
+                              : `Allocated ${student.fullName} to ${tripShift?.name || "the shift"}`
+                          );
                         }}
                       >
                         <UserPlus aria-hidden className="w-4 h-4" />

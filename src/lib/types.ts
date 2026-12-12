@@ -182,6 +182,9 @@ export interface SpecialShiftAllocation {
   notes?: string;
   allocatedBy?: string;
   createdAt?: string;
+  /** PENDING = waiting for the owner (between campuses); REJECTED stays listed with the reason. */
+  status?: "PENDING" | "APPROVED" | "REJECTED";
+  decisionReason?: string;
 }
 
 export type TripDirection = "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | "CAMPUS_TO_CAMPUS";

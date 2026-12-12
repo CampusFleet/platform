@@ -70,6 +70,8 @@ function mapAllocationRow(a: any): SpecialShiftAllocation {
     notes: a.notes || undefined,
     allocatedBy: a.allocated_by || undefined,
     createdAt: a.created_at || undefined,
+    status: a.status || "APPROVED",
+    decisionReason: a.decision_reason || undefined,
   };
 }
 

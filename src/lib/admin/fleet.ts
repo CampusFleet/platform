@@ -3,6 +3,7 @@ import { db } from "@/lib/supabaseClient";
 import { cacheDel } from "@/lib/redis";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { notifyRouteBusChange } from "@/lib/manager/route-change-notify";
+import { notifyUsers } from "@/lib/notifications/notify";
 
 /**
  * Transport admin writes for buses, routes and special-shift allocations (server-only).
@@ -158,6 +159,22 @@ export async function deleteRoute(id: string, actor: Actor) {
 
 // ── Special-shift allocations (placement drives, events) ─────────────────
 export async function allocateSpecial(input: { shiftId: string; studentId: string; tripId?: string | null; notes?: string | null }, actor: Actor) {
+  // Between campuses needs the owner's approval (rpc request_special_allocation, migration 20261218).
+  const rpc = await (db as any).rpc("request_special_allocation", {
+    p_actor: actor.userId,
+    p_shift_id: input.shiftId,
+    p_student_id: input.studentId,
+    p_trip_id: input.tripId ?? null,
+    p_notes: input.notes ?? null,
+  });
+  if (!rpc.error) {
+    if (!rpc.data?.ok) throw new AdminError(String(rpc.data?.error || "Could not add the student."), 409);
+    if (rpc.data.already) return { already: true };
+    if (rpc.data.status === "PENDING") await notifyOwnersOfRequest(input.shiftId, input.studentId);
+    return { added: rpc.data.status === "APPROVED", pending: rpc.data.status === "PENDING" };
+  }
+  if (rpc.error.code !== "PGRST202") throw new AdminError("Could not add the student.", 500);
+  // Before the migration: add directly, as before.
   const { data: existing } = await db.from("special_shift_allocations").select("id").eq("shift_id", input.shiftId).eq("student_id", input.studentId).maybeSingle();
   if (existing) return { already: true };
   const { error } = await db.from("special_shift_allocations").insert({ shift_id: input.shiftId, student_id: input.studentId, trip_id: input.tripId ?? null, notes: input.notes ?? null, allocated_by: actor.userId });
@@ -166,6 +183,19 @@ export async function allocateSpecial(input: { shiftId: string; studentId: strin
   return { added: true };
 }
 
+async function notifyOwnersOfRequest(shiftId: string, studentId: string) {
+  const [{ data: owners }, { data: shift }, { data: student }] = await Promise.all([
+    db.from("users").select("id").eq("role", "owner"),
+    db.from("shifts").select("name").eq("id", shiftId).maybeSingle(),
+    db.from("students").select("full_name").eq("id", studentId).maybeSingle(),
+  ]);
+  await notifyUsers((owners || []).map((o) => o.id), {
+    title: "Approval needed: student between campuses",
+    message: `${student?.full_name || "A student"} was added to ${shift?.name || "a special shift"} that travels between campuses. Approve or reject it.`,
+    type: "SPECIAL_SHIFT_APPROVAL",
+    url: "/admin/approvals",
+  });
+}
 export async function removeSpecial(shiftId: string, studentId: string, actor: Actor) {
   const { error } = await db.from("special_shift_allocations").delete().eq("shift_id", shiftId).eq("student_id", studentId);
   if (error) throw new AdminError("Could not remove the student.", 500);

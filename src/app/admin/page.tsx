@@ -1,5 +1,6 @@
 import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
-import { Wrench, Users, Building2, Compass, Banknote, History, UserCog } from "lucide-react";
+import { Wrench, Users, Building2, Compass, Banknote, History, UserCog, CheckCircle2 } from "lucide-react";
+import { getSession } from "@/lib/jwt";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -57,12 +58,23 @@ const adminModules: HubModule[] = [
   }
 ];
 
-export default function AdminPage() {
+export const dynamic = "force-dynamic";
+const ownerModules: HubModule[] = [
+  {
+    title: "Approvals",
+    description: "Students on special shifts that travel between campuses wait here for your approval.",
+    icon: CheckCircle2,
+    href: "/admin/approvals",
+  },
+];
+export default async function AdminPage() {
+  const session = await getSession();
+  const isOwner = session?.role === "owner";
   return (
-    <HubDashboardView 
-      title="Admin" 
+    <HubDashboardView
+      title={isOwner ? "Owner" : "Admin"}
       subtitle="Choose what you want to manage."
-      modules={adminModules}
+      modules={isOwner ? [...ownerModules, ...adminModules] : adminModules}
     />
   );
 }

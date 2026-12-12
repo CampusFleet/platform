@@ -13,7 +13,7 @@ scanned only by staff. `resolveValidationLocks` always returns `dynamicQr: false
   - `useAttendancePolicy()`: React hook; starts from the server-rendered value (`AttendancePolicyProvider`).
   - `boardingWays(locks)` / `joinWays`: the student-facing phrases for the methods that are on. Use these for all instructions.
   - `PolicyStandbyScreen`: shown when a page's method is switched off; lists only the methods that are on (no settings link on /portal pages).
-- `server-policy.ts`: `getAttendancePolicy` (Redis `policy:attendance`, 30 s), `isBoardingMethodOn(method)` (treated as on if the setting can't be read), `methodDisabledBody(method)` (403 `METHOD_DISABLED`).
+- `server-policy.ts`: `getAttendancePolicy(where?)` (per campus: the campus's own transit settings, else the shared default; Redis `policy:attendance:<campus|default>`, 30 s), `isBoardingMethodOn(method, where?)` (pass the bus / student / user so the campus's setting applies; treated as on if the setting can't be read), `methodDisabledBody(method)` (403 `METHOD_DISABLED`).
 - `strategies/*`: server-side validation per method (`DynamicQrStrategy` checks the HMAC pass from
   `src/lib/security/student-pass.ts`; `StaticQrStrategy` checks bus + geofence; `RfidStrategy`; `FaceIdStrategy` is legacy v1).
 - `AttendanceEngine.ts`: runs a strategy and writes the attendance record; `persist.ts`: `persistGateAttendance`.

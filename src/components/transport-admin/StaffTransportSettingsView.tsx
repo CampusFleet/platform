@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { AlertTriangle, ArrowRightLeft, BellRing, CheckCircle2, CreditCard, MapPin, QrCode, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
-import { Alert, Badge, Button, Card, CardHeader, PageHeader, Skeleton, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Field, PageHeader, Select, Skeleton, cn, useConfirm, useToast } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_TRANSIT_TOUR_ID, taTransitTourSteps } from "@/lib/tours/transport-admin";
 import type { TransportSettings, SeatSelectionMode, TransitAttendanceMode, ValidationLocksConfig } from "@/lib/types";
@@ -28,6 +28,8 @@ const DEFAULT_SETTINGS: TransportSettings = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
+type Targets = { campuses: { id: string; name: string; hasOwn: boolean }[]; canEditDefault: boolean };
+
 /** `readOnlyReason`: shown when the viewer may not change technical setup (src/lib/security/engineering.ts). */
 export default function StaffTransportSettingsView({ readOnlyReason = null }: { readOnlyReason?: string | null } = {}) {
   const [settings, setSettings] = useState<TransportSettings>(DEFAULT_SETTINGS);
@@ -37,16 +39,27 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const [hasChanges, setHasChanges] = useState(false);
+  // Which settings are shown: "default" (shared by all campuses) or a campus id. Engineers only get their campuses.
+  const [target, setTarget] = useState<string | null>(null);
+  const [targets, setTargets] = useState<Targets | null>(null);
+  const [source, setSource] = useState<"campus" | "default">("default");
 
-  // Fetch settings on mount
-  const fetchSettings = useCallback(async () => {
+  const fetchSettings = useCallback(async (which: string | null) => {
     setLoading(true);
     try {
-      const res = await fetch("/api/fleet/settings");
+      const res = await fetch(`/api/fleet/settings${which ? `?campusId=${encodeURIComponent(which)}` : ""}`, { cache: "no-store" });
       const data = await res.json();
       if (data.success && data.settings) {
         setSettings(data.settings);
         setOriginalSettings(data.settings);
+        setSource(data.source === "campus" ? "campus" : "default");
+        if (data.targets) setTargets(data.targets);
+        if (!which && data.targets) {
+          // First load: the owner starts on the shared settings, everyone else on their first campus.
+          const first = data.targets.canEditDefault ? "default" : data.targets.campuses[0]?.id ?? "default";
+          setTarget(first);
+          if (first !== "default") return fetchSettings(first);
+        }
       }
     } catch (err) {
       console.error("Failed to load transport settings:", err);
@@ -56,8 +69,28 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   }, []);
 
   useEffect(() => {
-    fetchSettings();
+    fetchSettings(null);
   }, [fetchSettings]);
+
+  const confirm = useConfirm();
+  const pick = async (which: string) => {
+    if (hasChanges && !(await confirm({ title: "Leave without saving?", message: "Your changes to these settings are not saved.", confirmLabel: "Leave" }))) return;
+    setTarget(which);
+    void fetchSettings(which);
+  };
+  const campusName = targets?.campuses.find((c) => c.id === target)?.name ?? null;
+  const editingCampus = Boolean(target && target !== "default");
+  const noTarget = Boolean(targets && !targets.canEditDefault && targets.campuses.length === 0);
+  const readOnly = Boolean(readOnlyReason) || noTarget;
+
+  const useShared = async () => {
+    if (!editingCampus || !target) return;
+    const res = await fetch(`/api/fleet/settings?campusId=${encodeURIComponent(target)}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!data.success) return showToast(data.error || "Could not reset the campus.", "error");
+    showToast(`${campusName ?? "This campus"} uses the shared settings again.`, "success");
+    void fetchSettings(target);
+  };
 
   // Track changes
   useEffect(() => {
@@ -75,6 +108,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...settings,
+          campusId: target ?? "default",
           updatedBy: currentUser?.id || undefined,
         }),
       });
@@ -82,12 +116,13 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       if (data.success) {
         setOriginalSettings(data.settings);
         setSettings(data.settings);
+        setSource(data.source === "campus" ? "campus" : "default");
         if (data.settings?.attendanceMode) {
           broadcastAttendanceModeChange(data.settings.attendanceMode, data.settings.validationLocks);
         }
-        showToast("Transport settings saved successfully!", "success");
+        showToast(editingCampus ? `Saved for ${campusName ?? "this campus"}.` : "Shared settings saved for every campus without its own.", "success");
       } else {
-        showToast(data.message || "Failed to save settings.", "error");
+        showToast(data.error || data.message || "Failed to save settings.", "error");
       }
     } catch (err) {
       showToast("Network error. Please try again.", "error");
@@ -190,20 +225,53 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <PageHeader
-        title="Transit settings"
+        title={editingCampus && targets && targets.campuses.length === 1 && !targets.canEditDefault ? `Transit settings for ${campusName}` : "Transit settings"}
         description="Boarding checks, walking distance, ride time and bus switch rules."
         actions={
           <>
-            <Button variant="secondary" onClick={resetToDefaults} disabled={Boolean(readOnlyReason)}>
+            <Button variant="secondary" onClick={resetToDefaults} disabled={readOnly}>
               Reset to defaults
             </Button>
-            <Button onClick={handleSave} loading={saving} disabled={!hasChanges || Boolean(readOnlyReason)} data-tour="transport-admin-save-settings">
+            <Button onClick={handleSave} loading={saving} disabled={!hasChanges || readOnly} data-tour="transport-admin-save-settings">
               {!saving && <Save aria-hidden className="w-4 h-4" />}
               {saving ? "Saving…" : "Save settings"}
             </Button>
           </>
         }
       />
+      {targets && (targets.campuses.length > 1 || (targets.canEditDefault && targets.campuses.length > 0)) && (
+        <Field label="Settings for" className="max-w-md">
+          <Select value={target ?? "default"} onChange={(e) => void pick(e.target.value)} data-tour="transit-settings-campus">
+            {targets.canEditDefault && <option value="default">Shared settings (every campus without its own)</option>}
+            {targets.campuses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.hasOwn ? " · own settings" : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {editingCampus && (
+        <Alert
+          tone={source === "campus" ? "success" : "info"}
+          title={source === "campus" ? `${campusName} uses its own settings` : `${campusName} uses the shared settings`}
+          action={
+            source === "campus" && !readOnly ? (
+              <Button variant="ghost" size="sm" onClick={useShared}>
+                Use the shared settings again
+              </Button>
+            ) : undefined
+          }
+        >
+          {source === "campus" ? "Changes here apply only to this campus's buses and students." : "Using the shared settings until you save. Saving gives this campus its own settings."}
+        </Alert>
+      )}
+      {noTarget && !readOnlyReason && (
+        <Alert tone="info" title="View only">
+          You have no campus yet. Ask your administrator to give you one on Team and campuses.
+        </Alert>
+      )}
       {readOnlyReason && (
         <Alert tone="info" title="View only">
           {readOnlyReason}

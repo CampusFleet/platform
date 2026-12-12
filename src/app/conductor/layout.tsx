@@ -20,7 +20,9 @@ export default async function ConductorLayout({ children }: { children: React.Re
   if (!session) redirect("/login?redirect=/conductor");
   if (!ALLOWED.includes(session.role)) redirect(session.role === "driver" ? "/driver" : "/portal");
 
-  const [duty, policy] = await Promise.all([getCrewDuty(session).catch(() => null), getAttendancePolicy()]);
+  const duty = await getCrewDuty(session).catch(() => null);
+  // Boarding methods of today's bus campus (else the crew member's own campus).
+  const policy = await getAttendancePolicy({ busId: duty?.trip?.bus?.id ?? null, userId: session.userId });
 
   return (
     <AttendancePolicyProvider initial={policy}>

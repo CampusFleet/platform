@@ -334,7 +334,7 @@ export async function POST(req: NextRequest) {
     }
 
     // RFID switched off: card registration above still works (for issuing cards), but no attendance.
-    if (!(await isBoardingMethodOn("rfid"))) {
+    if (!(await isBoardingMethodOn("rfid", { busId: Number(effectiveBusId) || null, studentId: student.id }))) {
       return NextResponse.json(methodDisabledBody("rfid"), { status: 403 });
     }
     // 2. Resolve Today's Date in IST (UTC+5:30)

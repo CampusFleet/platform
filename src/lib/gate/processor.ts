@@ -376,7 +376,7 @@ async function applyDecision(args: {
   const { c, decision, matched, reservation, trip, stopId, busLabel } = args;
   if (decision.outcome === "DUPLICATE") return;
   // Face ID switched off after this capture was queued: keep the security log, skip attendance.
-  const faceIdOn = await isBoardingMethodOn("faceId");
+  const faceIdOn = await isBoardingMethodOn("faceId", { busId: c.bus_id });
 
   const at = c.captured_at;
   const studentId = matched?.student_id || null;

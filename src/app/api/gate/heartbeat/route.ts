@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   await publishOpsEvent({ type: "DEVICE", busId: auth.device.bus_id, deviceId: auth.device.id, status: "HEARTBEAT" });
 
   // Same switch the capture endpoint enforces (transport_settings.validation_locks.faceId).
-  const faceEnabled = await isBoardingMethodOn("faceId");
+  const faceEnabled = await isBoardingMethodOn("faceId", { busId: auth.device.bus_id });
   // Retry sweep: captures that failed (face service down, cold start) are retried within a minute
   // instead of waiting for the next capture on this bus or the daily cron.
   if (faceEnabled && auth.device.bus_id) {

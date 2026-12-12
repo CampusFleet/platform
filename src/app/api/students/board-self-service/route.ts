@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Unauthorized: Student session required." }, { status: 401 });
     }
 
-    if (!(await isBoardingMethodOn("staticQr"))) {
+    if (!(await isBoardingMethodOn("staticQr", { userId: session.userId }))) {
       return NextResponse.json(methodDisabledBody("staticQr"), { status: 403 });
     }
 

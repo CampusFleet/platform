@@ -28,9 +28,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   }
 
-  if (!(await isBoardingMethodOn("staticQr"))) {
-    return NextResponse.json(methodDisabledBody("staticQr"), { status: 403 });
-  }
   const { searchParams } = new URL(request.url);
   const busId = searchParams.get("busId");
 
@@ -39,6 +36,9 @@ export async function GET(request: NextRequest) {
       { success: false, error: "Missing or invalid busId parameter." },
       { status: 400 }
     );
+  }
+  if (!(await isBoardingMethodOn("staticQr", { busId: Number(busId) || null, userId: session.userId }))) {
+    return NextResponse.json(methodDisabledBody("staticQr"), { status: 403 });
   }
 
   const { data: bus } = await supabaseAdmin

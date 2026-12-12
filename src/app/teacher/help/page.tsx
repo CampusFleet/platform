@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "How it works | CampusFleet" };
 export default async function TeacherHelpPage() {
   const session = await getSession();
   if (!session) redirect("/login?redirect=/teacher/help");
-  const policy = await getAttendancePolicy();
+  const policy = await getAttendancePolicy({ userId: session.userId });
   return (
     <AttendancePolicyProvider initial={policy}>
       <TeacherHelp />

@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
   if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
   if (session.role !== "student") return NextResponse.json({ success: false, error: "Only students can scan on the bus." }, { status: 403 });
-  if (!(await isBoardingMethodOn("faceId"))) return NextResponse.json(methodDisabledBody("faceId"), { status: 403 });
+  if (!(await isBoardingMethodOn("faceId", { userId: session.userId }))) return NextResponse.json(methodDisabledBody("faceId"), { status: 403 });
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ success: false, error: "Invalid location." }, { status: 400 });
   const { studentId } = await resolveActingStudentId(session, null);

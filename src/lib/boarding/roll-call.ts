@@ -26,6 +26,7 @@ import {
   type TallyRow,
 } from "./roll-call-rules";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
+import { campusOfBus } from "@/lib/settings/campus-of";
 
 /**
  * Pre-departure roll call (server-only). Tables roll_calls + roll_call_answers and RPC roll_call_answer
@@ -489,8 +490,9 @@ export async function getRollCallTally(tripId: string): Promise<RollCallTallyVie
 
 // ── Automatic start / remind / close (every minute) ─────────────────────────
 
-export async function getRollCallMinutesBefore(): Promise<number> {
-  const data = await readTransportSettings<{ roll_call_minutes_before?: number | null }>("roll_call_minutes_before");
+/** Roll call lead time of a campus (its own transit settings, else the shared default). */
+export async function getRollCallMinutesBefore(campusId?: string | null): Promise<number> {
+  const data = await readTransportSettings<{ roll_call_minutes_before?: number | null }>("roll_call_minutes_before", campusId);
   if (!data) return clampRollCallMinutes(undefined);
   return clampRollCallMinutes(data.roll_call_minutes_before);
 }
@@ -525,10 +527,16 @@ export async function runRollCallTick(now: Date = new Date()): Promise<RollCallT
   }
   out.closed = (closed || []).length;
 
-  const minutes = await getRollCallMinutesBefore();
+  // Lead time per campus of the run's bus (memoised for this tick).
+  const minutesByCampus = new Map<string, number>();
+  const minutesFor = async (busId: number | null) => {
+    const campus = (await campusOfBus(busId)) || "";
+    if (!minutesByCampus.has(campus)) minutesByCampus.set(campus, await getRollCallMinutesBefore(campus || null));
+    return minutesByCampus.get(campus)!;
+  };
   const { data: trips, error: tErr } = await db
     .from("trips")
-    .select("id, status, shift:shifts(start_time)")
+    .select("id, status, bus_id, shift:shifts(start_time)")
     .eq("trip_date", getTodayIST(now))
     .in("status", ["SCHEDULED", "IN_PROGRESS"]);
   if (tErr) {
@@ -550,7 +558,7 @@ export async function runRollCallTick(now: Date = new Date()): Promise<RollCallT
     const start = timeStringToMinutes(String(t.shift.start_time));
     const prior = byTrip.get(id) || [];
     try {
-      if (t.status === "SCHEDULED" && prior.length === 0 && inAutoStartWindow(start, nowMin, minutes)) {
+      if (t.status === "SCHEDULED" && prior.length === 0 && inAutoStartWindow(start, nowMin, await minutesFor(t.bus_id ?? null))) {
         const r = await startRollCall(id, SYSTEM_ACTOR);
         if (r.created) out.started += 1;
         continue;

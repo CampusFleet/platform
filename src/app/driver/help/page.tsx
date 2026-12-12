@@ -3,6 +3,7 @@ import { RoleGuidePage } from "@/components/guide/RoleGuidePage";
 import { DriverShell } from "@/components/driver/DriverShell";
 import { getAttendancePolicy } from "@/lib/attendance/server-policy";
 import { AttendancePolicyProvider } from "@/lib/attendance/policy";
+import { getSession } from "@/lib/jwt";
 
 // Reads live boarding settings / the session: never pre-render at build time.
 export const dynamic = "force-dynamic";
@@ -13,7 +14,8 @@ export const metadata: Metadata = {
 
 /** Driver "How it works". The driver portal has no layout, so the page brings its own shell (DriverShell). */
 export default async function DriverHelpPage() {
-  const policy = await getAttendancePolicy();
+  const session = await getSession();
+  const policy = await getAttendancePolicy(session ? { userId: session.userId } : undefined);
   return (
     <AttendancePolicyProvider initial={policy}>
       <DriverShell subtitle="How it works">

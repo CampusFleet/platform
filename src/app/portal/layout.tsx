@@ -16,7 +16,8 @@ export default async function PortalLayout({ children }: { children: React.React
     photoUrl = access.photoUrl;
   }
 
-  const policy = await getAttendancePolicy();
+  // Boarding methods of the student's campus (its own transit settings, else the shared default).
+  const policy = await getAttendancePolicy(session ? { userId: session.userId } : undefined);
   return (
     <AttendancePolicyProvider initial={policy}>
       <ClientPortalLayout initialIsSubscribed={isSubscribed} initialPhotoUrl={photoUrl}>

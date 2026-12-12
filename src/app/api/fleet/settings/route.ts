@@ -5,19 +5,32 @@ import { invalidateAttendancePolicy } from "@/lib/attendance/server-policy";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { clampRollCallMinutes, ROLL_CALL_MINUTES_DEFAULT } from "@/lib/boarding/roll-call-rules";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
-import { engineeringWriteDenied } from "@/lib/security/engineering";
+import { canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
+import { settingsTargets } from "@/lib/settings/settings-targets";
+import { campusOfUser } from "@/lib/settings/campus-of";
+import { isSafeId } from "@/lib/security/safe-id";
 
 // The rotating QR pass is a permanent staff-scanned backup, not a switchable method:
 // dynamicQr is always stored and returned as false.
 const ALL_LOCKS = { faceId: true, dynamicQr: false, rfid: true, staticQr: true };
 
 /**
- * GET /api/fleet/settings — Fetch transport settings
- * POST /api/fleet/settings — Update transport settings
+ * Transit settings, per campus (a campus row overrides the shared default row; migration 20261217).
+ * GET ?campusId=<id>|default — that campus (or the default). Without campusId: the caller's own campus
+ *   (students, teachers, crew), so boarding screens follow their campus. Staff also get `targets`:
+ *   the campuses they may edit and whether they may edit the shared default.
+ * POST { campusId?: <id>|"default", ...settings } — engineers save only their campuses; the shared default
+ *   only the owner (or an admin who works on every campus while no engineer is appointed).
+ * DELETE ?campusId=<id> — the campus goes back to the shared default.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const data = await readTransportSettings<any>("*");
+    const session = await getSessionFromRequest(req).catch(() => null);
+    const asked = req.nextUrl.searchParams.get("campusId");
+    const campusId = asked === "default" ? null : asked && isSafeId(asked) ? asked : session ? await campusOfUser(session.userId) : null;
+    const own = campusId ? await campusRow(campusId) : null;
+    const data = own || (await readTransportSettings<any>("*"));
+    const targets = session && canReadEngineering(session.role) ? await settingsTargets(session) : null;
 
     // Return settings or defaults
     const defaultLocks = ALL_LOCKS;
@@ -64,7 +77,7 @@ export async function GET() {
           updatedBy: null,
         };
 
-    return NextResponse.json({ success: true, settings });
+    return NextResponse.json({ success: true, settings, campusId, source: own ? "campus" : "default", targets });
   } catch (error: any) {
     return NextResponse.json(
       { success: false, message: error.message || "Failed to fetch transport settings." },
@@ -88,12 +101,18 @@ export async function POST(req: NextRequest) {
       switchAutoApproveBelowPct,
       rollCallMinutesBefore,
     } = body;
+    const target: string | null = typeof body.campusId === "string" && body.campusId !== "default" ? body.campusId : null;
 
     // 1. Resolve and validate updater user ID against public.users
     let validUserId: string | null = null;
     const session = await getSessionFromRequest(req);
     const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
-    if (denied) return NextResponse.json({ success: false, error: denied, message: denied }, { status: 403 });
+    if (denied || !session) return NextResponse.json({ success: false, error: denied, message: denied }, { status: 403 });
+    const targets = await settingsTargets(session);
+    const refused = target
+      ? (!isSafeId(target) || !targets.campuses.some((c) => c.id === target)) && "That campus is not one of yours."
+      : !targets.canEditDefault && "Only the owner can change the shared settings. Pick your campus.";
+    if (refused) return NextResponse.json({ success: false, error: refused, message: refused }, { status: 403 });
     // Actor comes from the session only (never from the request body).
     const candidateUserId = session?.userId || null;
 
@@ -177,9 +196,28 @@ export async function POST(req: NextRequest) {
       updates.updated_by = validUserId;
     }
 
-    // Upsert: update existing or insert new
-    // The default row (campus_id NULL). Campus rows are edited from the engineer portal (roles plan O11).
-    const existing = await readTransportSettings<{ id: string }>("id");
+    // Upsert: the campus's own row, or the shared default row (campus_id NULL).
+    const existing = target ? await campusRow(target) : await readTransportSettings<{ id: string }>("id");
+    if (target && !existing) {
+      // First save for this campus: start from the shared default, then apply the changes.
+      const base = (await readTransportSettings<any>("*")) || {};
+      const { id: _id, campus_id: _c, updated_at: _u, updated_by: _b, ...copy } = base;
+      const { data, error } = await supabaseAdmin
+        .from("transport_settings")
+        .insert({ ...copy, ...updates, campus_id: target, updated_by: validUserId } as any)
+        .select()
+        .single();
+      if (error || !data) throw error || new Error("Settings not saved.");
+      await invalidateAttendancePolicy(target);
+      await writeAudit({ ...actorFromSession(session), userId: validUserId }, {
+        action: "UPDATE_TRANSPORT_SETTINGS",
+        entity: "TransportSettings",
+        entityId: data.id,
+        reason: `Campus ${target} now has its own transit settings`,
+        newValue: data,
+      });
+      return NextResponse.json({ success: true, campusId: target, source: "campus", settings: shape(data) });
+    }
 
     let result;
     if (existing) {
@@ -213,7 +251,7 @@ export async function POST(req: NextRequest) {
       result = data;
     }
 
-    await invalidateAttendancePolicy();
+    await invalidateAttendancePolicy(target);
 
     // Audit log
     await writeAudit({ ...actorFromSession(session), userId: validUserId }, {
@@ -224,28 +262,56 @@ export async function POST(req: NextRequest) {
       newValue: result,
     });
 
-    return NextResponse.json({
-      success: true,
-      settings: {
-        id: result.id,
-        maxWalkDistanceKm: Number(result.max_walk_distance_km),
-        autoAssignmentEnabled: result.auto_assignment_enabled,
-        seatSelectionMode: result.seat_selection_mode,
-        attendanceMode: result.attendance_mode || "ALL",
-        validationLocks: result.validation_locks ? { ...result.validation_locks, dynamicQr: false } : ALL_LOCKS,
-        minFillPercent: result.min_fill_percent,
-        maxRideTimeMins: result.max_ride_time_mins,
-        capacityBufferPercent: result.capacity_buffer_percent,
-        switchAutoApproveBelowPct: result.switch_auto_approve_below_pct,
-        rollCallMinutesBefore: clampRollCallMinutes((result as any).roll_call_minutes_before ?? ROLL_CALL_MINUTES_DEFAULT),
-        updatedAt: result.updated_at,
-        updatedBy: result.updated_by,
-      },
-    });
+    return NextResponse.json({ success: true, campusId: target, source: target ? "campus" : "default", settings: shape(result) });
   } catch (error: any) {
     return NextResponse.json(
       { success: false, message: error.message || "Failed to update transport settings." },
       { status: 500 },
     );
   }
+}
+
+function shape(result: any) {
+  return {
+    id: result.id,
+    maxWalkDistanceKm: Number(result.max_walk_distance_km),
+    autoAssignmentEnabled: result.auto_assignment_enabled,
+    seatSelectionMode: result.seat_selection_mode,
+    attendanceMode: result.attendance_mode || "ALL",
+    validationLocks: result.validation_locks ? { ...result.validation_locks, dynamicQr: false } : ALL_LOCKS,
+    minFillPercent: result.min_fill_percent,
+    maxRideTimeMins: result.max_ride_time_mins,
+    capacityBufferPercent: result.capacity_buffer_percent,
+    switchAutoApproveBelowPct: result.switch_auto_approve_below_pct,
+    rollCallMinutesBefore: clampRollCallMinutes(result.roll_call_minutes_before ?? ROLL_CALL_MINUTES_DEFAULT),
+    updatedAt: result.updated_at,
+    updatedBy: result.updated_by,
+  };
+}
+
+/** The campus's own settings row, or null (no override, or campus_id column missing). */
+async function campusRow(campusId: string): Promise<any | null> {
+  const { data, error } = await (supabaseAdmin as any).from("transport_settings").select("*").eq("campus_id", campusId).maybeSingle();
+  return error ? null : data;
+}
+
+/** DELETE ?campusId=<id>: that campus uses the shared default again. */
+export async function DELETE(req: NextRequest) {
+  const session = await getSessionFromRequest(req);
+  const denied = await engineeringWriteDenied(session, ["admin", "transport_admin", "transport_manager"]);
+  if (denied || !session) return NextResponse.json({ success: false, error: denied }, { status: 403 });
+  const campusId = req.nextUrl.searchParams.get("campusId");
+  if (!campusId || !isSafeId(campusId)) return NextResponse.json({ success: false, error: "Pick a campus." }, { status: 400 });
+  const targets = await settingsTargets(session);
+  if (!targets.campuses.some((c) => c.id === campusId)) return NextResponse.json({ success: false, error: "That campus is not one of yours." }, { status: 403 });
+  const { error } = await (supabaseAdmin as any).from("transport_settings").delete().eq("campus_id", campusId);
+  if (error) return NextResponse.json({ success: false, error: "Could not reset the campus." }, { status: 500 });
+  await invalidateAttendancePolicy(campusId);
+  await writeAudit(actorFromSession(session), {
+    action: "UPDATE_TRANSPORT_SETTINGS",
+    entity: "TransportSettings",
+    entityId: campusId,
+    reason: `Campus ${campusId} uses the shared transit settings again`,
+  });
+  return NextResponse.json({ success: true });
 }

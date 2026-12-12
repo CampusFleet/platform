@@ -21,6 +21,6 @@ export async function hasActiveFaceId(studentId: string): Promise<boolean> {
  * transport_settings.validation_locks, because the door cameras can only check in enrolled riders.
  */
 export async function faceIdRequiredButMissing(studentId: string): Promise<boolean> {
-  if (!(await isBoardingMethodOn("faceId"))) return false;
+  if (!(await isBoardingMethodOn("faceId", { studentId }))) return false;
   return !(await hasActiveFaceId(studentId));
 }

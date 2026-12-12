@@ -5,7 +5,8 @@ import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 
 // Who may change transit settings is tested on its own; here everyone may.
-vi.mock("@/lib/security/engineering", () => ({ engineeringWriteDenied: async () => null }));
+vi.mock("@/lib/security/engineering", () => ({ engineeringWriteDenied: async () => null, canReadEngineering: () => true }));
+vi.mock("@/lib/settings/settings-targets", () => ({ settingsTargets: async () => ({ campuses: [], canEditDefault: true }) }));
 vi.mock("@/lib/supabaseClient", () => {
   return {
     supabaseAdmin: {
@@ -85,6 +86,8 @@ describe("Transport Settings Foreign Key & Audit Integrity", () => {
       return {};
     });
 
+    // A signed-in caller whose id is not in users (the old bug sent the role as the user id).
+    (getSessionFromRequest as any).mockResolvedValue({ userId: "transport_admin", role: "transport_admin" });
     const req = new NextRequest("http://localhost:3000/api/fleet/settings", {
       method: "POST",
       body: JSON.stringify({

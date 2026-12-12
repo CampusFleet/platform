@@ -21,9 +21,6 @@ const CREW_ROLES = ["driver", "conductor"];
  * Response 200: { accepted: [...], rejected: [...] } — devices delete accepted items from their queue.
  */
 export async function POST(req: NextRequest) {
-  if (!(await isBoardingMethodOn("faceId"))) {
-    return NextResponse.json(methodDisabledBody("faceId"), { status: 403 });
-  }
   const raw = Buffer.from(await req.arrayBuffer());
   if (raw.length > MAX_BODY_BYTES) return NextResponse.json({ error: "Batch too large." }, { status: 413 });
 
@@ -55,6 +52,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `captures must contain 1–${MAX_BATCH} items.` }, { status: 400 });
   }
 
+  // Face ID setting of the bus's campus (checked once the bus is known).
+  if (!(await isBoardingMethodOn("faceId", { busId: device.bus_id }))) {
+    return NextResponse.json(methodDisabledBody("faceId"), { status: 403 });
+  }
   const result = await ingestCaptures(device, captures, tripId);
   waitUntil(touchDevice(device.id, { last_ip: req.headers.get("x-forwarded-for")?.split(",")[0] || null }));
   if (result.accepted.some((a) => !a.duplicate)) {

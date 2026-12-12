@@ -56,12 +56,16 @@ export default function AdminStaffView({
       if (!initialUsers || initialUsers.length === 0) {
         setUsers(store.getUsers());
       }
-      setCurrentUser(store.getCurrentUser());
+      // The server passes the stored role; the browser store may hold the role from an older sign-in.
+      if (!initialUser) setCurrentUser(store.getCurrentUser());
     });
     return unsub;
-  }, [initialUsers]);
+  }, [initialUsers, initialUser]);
 
-  const adminCount = users.filter(u => isAdminRole(u.role)).length;
+  const ownerCount = users.filter(u => u.role === "owner").length;
+  const adminCount = users.filter(u => u.role === "admin").length;
+  const engineerCount = users.filter(u => u.role === "transport_engineer").length;
+  const developerCount = users.filter(u => u.role === "developer").length;
   const transportManagerCount = users.filter(u => u.role === "transport_manager").length;
   const transportAdminCount = users.filter(u => u.role === "transport_admin").length;
   const teacherCount = users.filter(u => u.role === "teacher").length;
@@ -211,7 +215,10 @@ export default function AdminStaffView({
     canEditRole(u) ? roleOptions : [{ value: u.role, label: ROLE_NAMES[u.role as AppRole] ?? u.role }];
 
   const counts = [
+    { role: "owner", count: ownerCount },
     { role: "admin", count: adminCount },
+    { role: "transport_engineer", count: engineerCount },
+    { role: "developer", count: developerCount },
     { role: "transport_manager", count: transportManagerCount },
     { role: "transport_admin", count: transportAdminCount },
     { role: "driver", count: driverCount },
@@ -241,7 +248,7 @@ export default function AdminStaffView({
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" data-tour="admin-role-counts">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3" data-tour="admin-role-counts">
         {counts.map(c => (
           <Stat key={c.role} label={ROLE_LABEL[c.role]} value={c.count} />
         ))}
@@ -461,7 +468,10 @@ const ROLE_LABEL: Record<string, string> = {
 
 function RoleBadge({ role }: { role: UserRole }) {
   const map: Record<string, { tone: "red" | "blue" | "green" | "amber" | "neutral"; Icon: typeof Shield }> = {
+    owner: { tone: "red", Icon: Shield },
     admin: { tone: "red", Icon: Shield },
+    transport_engineer: { tone: "blue", Icon: ShieldCheck },
+    developer: { tone: "neutral", Icon: ShieldCheck },
     transport_manager: { tone: "blue", Icon: Briefcase },
     transport_admin: { tone: "blue", Icon: ShieldCheck },
     teacher: { tone: "green", Icon: BookOpen },

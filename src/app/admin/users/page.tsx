@@ -5,6 +5,7 @@ import AdminStaffView from "@/components/admin/AdminStaffView";
 import type { UserAccount } from "@/lib/types";
 import { createUserId } from "@/lib/id";
 import { isAdminRole } from "@/lib/security/roles";
+import { currentRoleOf, listDirectoryUsers } from "@/lib/admin/user-directory";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -27,35 +28,23 @@ export default async function UserAndRBACManagementPage() {
     redirect("/portal");
   }
 
-  const [{ data: dbUsers }, { data: dbStudents }] = await Promise.all([
-    supabaseAdmin
-      .from("users")
-      .select("id, full_name, email, role, phone, campus_id, provider, created_at")
-      .order("created_at", { ascending: false }),
+  // Stored role, not the cookie's (a role changed since sign-in, e.g. made owner, applies at once).
+  const role = await currentRoleOf(session.userId, session.role);
+  const [userList, { data: dbStudents }, { data: allUsers }] = await Promise.all([
+    listDirectoryUsers({ userId: session.userId, role }),
     supabaseAdmin
       .from("students_full")
       .select("id, user_id, full_name, email, phone, campus, campus_id, created_at")
       .order("created_at", { ascending: false }),
+    // Every account (not only this admin's campuses), so the heal below never overwrites an existing one.
+    supabaseAdmin.from("users").select("id, email"),
   ]);
-
-  const userList: UserAccount[] = (dbUsers || []).map((u: any) => ({
-    id: u.id,
-    fullName: u.full_name || "User",
-    email: u.email || "",
-    role: (u.role || "student") as any,
-    phone: u.phone || undefined,
-    campusId: u.campus_id || u.campus || undefined,
-    campus: u.campus || undefined,
-    provider: u.provider || "NONE",
-    createdAt: u.created_at || new Date().toISOString(),
-  }));
-
   // Auto-heal / cross-reference any student who has a profile in students table
   // but might be missing from users table
-  const userEmails = new Set(userList.map(u => u.email.toLowerCase().trim()).filter(Boolean));
-  const userIds = new Set(userList.map(u => u.id));
+  const userEmails = new Set((allUsers || []).map(u => (u.email || "").toLowerCase().trim()).filter(Boolean));
+  const userIds = new Set((allUsers || []).map(u => u.id));
 
-  for (const s of (dbStudents || [])) {
+  for (const s of (allUsers ? dbStudents || [] : [])) {
     const sEmail = (s.email || "").toLowerCase().trim();
     if (!userIds.has(s.user_id) && (!sEmail || !userEmails.has(sEmail))) {
       const fallbackId = s.user_id || s.id || createUserId();
@@ -65,8 +54,8 @@ export default async function UserAndRBACManagementPage() {
         email: s.email || "",
         role: "student",
         phone: s.phone || undefined,
-        campusId: s.campus_id || s.campus || "",
-        campus: s.campus || "",
+        campusId: s.campus_id || undefined,
+        campus: s.campus || undefined,
         provider: "NONE",
         createdAt: s.created_at || new Date().toISOString(),
       };
@@ -90,7 +79,7 @@ export default async function UserAndRBACManagementPage() {
   return (
     <AdminStaffView
       initialUsers={userList}
-      initialUser={session}
+      initialUser={{ id: session.userId, role, fullName: session.fullName, email: session.email }}
     />
   );
 }

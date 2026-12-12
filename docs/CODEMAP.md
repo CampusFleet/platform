@@ -171,7 +171,7 @@ Handler helpers in `src/lib/security/actor.ts`:
   - `getSessionFromRequest(req)`: session from a request.
   - `getSession()`: session via `cookies()`.
   - `createSessionCookie`, `clearSessionCookie`.
-- `src/lib/account-service.ts`: `findOrCreateUser` (uses ADMIN_EMAIL).
+- `src/lib/account-service.ts`: `findOrCreateUser` (OWNER_EMAIL → owner while there is no owner; ADMIN_EMAIL → administrator on first sign-in).
 - `src/lib/email.ts`: `sendOtpEmail` (GMAIL_USER, GMAIL_APP_PASSWORD, SMTP_PASS).
 - `src/lib/auth-service.ts`: `authService`, the client singleton; `src/lib/client-store` takes the current user from it.
 - `src/lib/clear-user-data.ts`: `clearClientUserData`.
@@ -207,7 +207,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 **Purpose:** admin user management, role changes, notification preferences and self-deletion.
 
 **Pages:**
-- `src/app/admin/users/page.tsx`
+- `src/app/admin/users/page.tsx` (Accounts and roles). Data: `src/lib/admin/user-directory.ts` `listDirectoryUsers` (campus per person: a student's onboarding campus, staff's assigned campuses, else `users.campus_id`; scoped like `/api/admin/users`) and `currentRoleOf` (the stored role; the page, `/api/admin/users` and `/api/admin/update-role` use it instead of the cookie's role, so a role changed since sign-in applies at once).
 - `src/app/transport-admin/system/users/page.tsx` (`StaffUsersView`)
 - `src/components/admin/AdminStaffView.tsx`
 - `src/app/account-deleted/page.tsx`
@@ -216,7 +216,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 
 | Route | Methods | What it does | Auth | Tables |
 |---|---|---|---|---|
-| /api/admin/users | GET | List users | MW ADMIN | users |
+| /api/admin/users | GET | List users of the caller's campuses (`listDirectoryUsers`) | MW ADMIN | users, user_campuses, campuses, students_full |
 | /api/admin/update-role | POST | Change a user's role | MW ADMIN | users |
 | /api/users/update-profile | POST | Update profile | H | users, students, students_full, staff |
 | /api/users/notifications | GET, POST | Notification preferences | H | users |
@@ -963,7 +963,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Google OAuth:** GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (auth/google*).
 - **Maps and routing:** GOOGLE_MAPS_API_KEY, NEXT_PUBLIC_GOOGLE_MAPS_API_KEY (geo routes, road-distance, map components); ROUTING_PROVIDER, OSRM_BASE_URL (road-distance).
 - **Email:** GMAIL_USER, GMAIL_APP_PASSWORD, SMTP_PASS (email.ts).
-- **Accounts:** ADMIN_EMAIL (account-service.ts).
+- **Accounts:** OWNER_EMAIL, ADMIN_EMAIL (account-service.ts, server-only). NEXT_PUBLIC_ADMIN_EMAIL is unused.
 - **Web Push:** VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (push/send.ts; the browser reads the public key from /api/push/public-key).
 
 ## Maps (Google only)

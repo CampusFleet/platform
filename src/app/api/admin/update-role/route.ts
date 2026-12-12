@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { ALL_ROLES, canChangeRole, ROLE_LABELS, type AppRole } from "@/lib/security/roles";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { currentRoleOf } from "@/lib/admin/user-directory";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,9 @@ export async function POST(req: NextRequest) {
   const { data: target } = await supabaseAdmin.from("users").select("id, email, full_name, role").eq("id", userId).maybeSingle();
   if (!target) return NextResponse.json({ success: false, error: "User not found." }, { status: 404 });
 
-  const allowed = canChangeRole({ userId: session.userId, role: session.role }, { userId: target.id, currentRole: target.role }, role);
+  // The stored role, not the cookie's: a role changed since sign-in (made owner, or demoted) applies at once.
+  const actorRole = await currentRoleOf(session.userId, session.role);
+  const allowed = canChangeRole({ userId: session.userId, role: actorRole }, { userId: target.id, currentRole: target.role }, role);
   if (!allowed.ok) return NextResponse.json({ success: false, error: allowed.reason }, { status: 403 });
 
   const { error } = await supabaseAdmin.from("users").update({ role }).eq("id", target.id);

@@ -37,8 +37,11 @@ export async function findOrCreateUser({
   provider,
 }: FindOrCreateUserParams): Promise<{ user: AuthUserResult; isNewUser: boolean }> {
   const cleanEmail = (email || "").trim().toLowerCase();
-  // Server-only bootstrap admin identity (not NEXT_PUBLIC_*: it must not ship in the browser bundle)
+  // Server-only bootstrap identities (not NEXT_PUBLIC_*: they must not ship in the browser bundle).
+  // OWNER_EMAIL becomes the owner while the app has no owner; ADMIN_EMAIL (older setting) a new administrator.
+  const ownerEmail = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
   const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const isOwnerEmail = Boolean(ownerEmail) && cleanEmail === ownerEmail;
 
   // For conductor security and student verification, reject casual Google OAuth avatars (lh3.googleusercontent.com)
   // Only accept genuine institutional student photos.
@@ -62,6 +65,11 @@ export async function findOrCreateUser({
   if (existingUser) {
     // Already present account: sign in as normal
     const updates: Record<string, any> = {};
+    if (isOwnerEmail && existingUser.role !== "owner" && !(await ownerExists())) {
+      updates.role = "owner";
+      existingUser.role = "owner";
+      console.info("[account] OWNER_EMAIL signed in and there was no owner: made owner.");
+    }
     if (validPhoto && !existingUser.photo_url) {
       updates.photo_url = validPhoto;
     }
@@ -131,7 +139,7 @@ export async function findOrCreateUser({
   }
 
   // 2. First-time sign-in: automatically create user account
-  const role = adminEmail && cleanEmail === adminEmail ? "admin" : "student";
+  const role = isOwnerEmail && !(await ownerExists()) ? "owner" : adminEmail && cleanEmail === adminEmail ? "admin" : "student";
   const userId = createUserId();
 
   const realName =
@@ -223,4 +231,11 @@ export async function findOrCreateUser({
     user: createdUser,
     isNewUser: true,
   };
+}
+
+/** Is there an owner account yet? (OWNER_EMAIL only makes the first owner; later owners are made in the app.) */
+async function ownerExists(): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("users").select("id").eq("role", "owner").limit(1);
+  if (error) return true; // unsure → do not promote
+  return (data || []).length > 0;
 }

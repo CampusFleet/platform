@@ -14,6 +14,10 @@ const lagaamHls = `https://${lagaamHost}:16604`;
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // src/instrumentation.ts installs the error inbox capture (Next 14 needs this flag).
+  experimental: {
+    instrumentationHook: true,
+  },
   images: {
     remotePatterns: [
       {

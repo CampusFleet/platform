@@ -1,18 +1,12 @@
 import type { Metadata } from "next";
-import { Bug } from "lucide-react";
-import { Card, EmptyState, PageHeader } from "@/components/ui";
+import { listErrorGroups } from "@/lib/errors/inbox";
+import { ErrorInboxView } from "@/components/developer/ErrorInboxView";
 
-export const metadata: Metadata = { title: "Developer | CampusFleet" };
+export const metadata: Metadata = { title: "Errors | Developer | CampusFleet" };
+export const dynamic = "force-dynamic";
 
-export default function DeveloperHome() {
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Errors" description="Every error any role hits, with the request that caused it." />
-      <Card>
-        <EmptyState icon={<Bug className="w-5 h-5" />} title="Error recording is not switched on yet">
-          The error inbox is the next step of this portal. Errors are in the Vercel logs until then.
-        </EmptyState>
-      </Card>
-    </div>
-  );
+/** Developer error inbox (layout checks the role). ?fp= opens one error (link from the DEV_ERROR alert). */
+export default async function DeveloperHome({ searchParams }: { searchParams: { fp?: string } }) {
+  const initial = await listErrorGroups({ status: "open", kind: "all", days: 7 });
+  return <ErrorInboxView initial={initial} openFingerprint={searchParams.fp && /^[a-z]+-[0-9a-f]{8}$/.test(searchParams.fp) ? searchParams.fp : null} />;
 }

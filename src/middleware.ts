@@ -162,6 +162,16 @@ export async function middleware(req: NextRequest) {
     // Add request ID header for audit trail correlation
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set("x-request-id", crypto.randomUUID());
+    // For the error inbox (src/lib/errors/server-capture.ts): who made the request. Never trusted for access.
+    requestHeaders.delete("x-user-id");
+    requestHeaders.delete("x-user-role");
+    if (session) {
+      requestHeaders.set("x-user-id", session.userId);
+      requestHeaders.set("x-user-role", session.role);
+    }
+    requestHeaders.set("x-cf-path", pathname);
+    requestHeaders.set("x-cf-method", req.method);
+    requestHeaders.set("x-cf-query", req.nextUrl.search.slice(0, 1000));
     return NextResponse.next({
       request: { headers: requestHeaders },
     });
@@ -207,6 +217,9 @@ export async function middleware(req: NextRequest) {
   requestHeaders.set("x-user-email", session.email);
   requestHeaders.set("x-user-role", session.role);
   requestHeaders.set("x-request-id", crypto.randomUUID());
+  requestHeaders.set("x-cf-path", pathname);
+  requestHeaders.set("x-cf-method", req.method);
+  requestHeaders.set("x-cf-query", req.nextUrl.search.slice(0, 1000));
 
   // ── Cross-portal guard ─────────────────────────────────────────────
   // If the user is on the wrong portal for their role, redirect to the correct one.

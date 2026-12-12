@@ -28,6 +28,7 @@ const PUBLIC_PREFIXES = [
   "/api/gate/captures", // per-device HMAC signature OR crew session, verified in handler
   "/api/gate/cabin", // single-camera cabin/MDVR ingest: x-device-key, HMAC signature, or crew session
   "/api/gate/heartbeat", // per-device HMAC signature, verified in handler
+  "/api/client-errors", // browser error reports, also before sign-in; size and rate limited in handler
 ];
 
 /** Public only for the given methods. */
@@ -49,6 +50,7 @@ interface RoleRule {
 const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/admin", roles: ADMIN },
   { prefix: "/api/owner", roles: ["owner"] },
+  { prefix: "/api/developer", roles: ["developer", "owner"] },
   // Who may give which role is checked in the handler (canChangeRole).
   { prefix: "/api/admin/update-role", roles: MANAGE },
   { prefix: "/api/gate/devices", roles: MANAGE },

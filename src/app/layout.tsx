@@ -11,6 +11,7 @@ import { NavigationProgressBar } from "@/components/common/NavigationProgressBar
 import { FeedbackProvider } from "@/components/ui/Feedback";
 import { RingingScreen } from "@/components/common/RingingScreen";
 import { TourProvider } from "@/components/tour/TourProvider";
+import { ErrorReporter } from "@/components/common/ErrorReporter";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -62,6 +63,7 @@ export default function RootLayout({
         <ThemeProvider>
           <FeedbackProvider>
             <TourProvider>
+              <ErrorReporter />
           <LanguageProvider>
             <CampusTimeProvider>
               <Suspense fallback={null}>

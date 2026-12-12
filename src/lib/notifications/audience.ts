@@ -30,6 +30,7 @@ export const NOTIFICATION_TYPE_AUDIENCE: Readonly<Record<string, NotificationAud
   BUS_CHANGE_CREW: "staff",
   SPECIAL_SHIFT_APPROVAL: "staff",
   SPECIAL_SHIFT_DECIDED: "staff",
+  DEV_ERROR: "staff",
 };
 // Not mapped on purpose (show everywhere): LEAVE_EARLY (students get the decision, teachers or managers the
 // request), ALERT (payment rejected, but the type is generic), and any type added later.
@@ -68,6 +69,7 @@ export function inboxAudienceForPortal(portalRole: string | null | undefined): I
     case "transport_manager":
     case "transport_admin":
     case "transport_engineer":
+    case "developer":
       return "staff";
     default:
       return "all";

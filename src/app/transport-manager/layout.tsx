@@ -82,14 +82,6 @@ export default function TransportManagerLayout({ children }: { children: React.R
         { href: "/transport-manager/teachers", label: "Teachers on the bus", shortLabel: "Teachers", icon: Users },
       ],
     },
-    demand: {
-      title: "Passenger demand",
-      subtitle: "Seat demand per route",
-      items: [
-        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/demand", label: "Route demand", shortLabel: "Demand", icon: BarChart3 },
-      ],
-    },
     combine: {
       title: "Combine buses",
       subtitle: "Merge lightly used buses",
@@ -149,10 +141,6 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.drivers.items;
     currentTitle = subPortals.drivers.title;
     currentSubtitle = subPortals.drivers.subtitle;
-  } else if (pathname.startsWith("/transport-manager/demand")) {
-    currentNavLinks = subPortals.demand.items;
-    currentTitle = subPortals.demand.title;
-    currentSubtitle = subPortals.demand.subtitle;
   } else if (pathname.startsWith("/transport-manager/audit")) {
     currentNavLinks = subPortals.audit.items;
     currentTitle = subPortals.audit.title;

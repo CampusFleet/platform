@@ -695,7 +695,7 @@ Tables for `/api/telematics/devices`: buses, audit_logs.
 **Purpose:** dispatch configuration, duty blocks, crew assignment, bus merges and merge points, demand.
 
 **Pages:** `src/app/transport-manager/{combine-buses,demand,drivers,trips,page}`. Components: `TransportManagerMergesView`, `TransportManagerDemandView`, `TransportManagerCrewView`, `ManagerTodayTripsView`, `TransportManagerHubView`, `CrewBusSelectorModal`.
-- Passenger demand (`/transport-manager/demand`, `/api/staff/route-analytics`): "Assigned" = in-service buses whose `current_route_id` is the route (before: distinct buses on its trips, shown as 1 when there were none). "Assign buses" (admin / transport admin only, `canAssignBuses`) opens the Bus routes board (`/transport-admin/bus-routes`, see Fleet plan). Managers change a single run's bus on the dispatch board.
+- Passenger demand (`/transport-admin/demand`, moved from the manager portal (Dec 2026); `/transport-manager/demand` redirects there; `/api/staff/route-analytics`): "Assigned" = in-service buses whose `current_route_id` is the route (before: distinct buses on its trips, shown as 1 when there were none). "Assign buses" (admin / transport admin only, `canAssignBuses`) opens the Bus routes board (`/transport-admin/bus-routes`, see Fleet plan). Managers change a single run's bus on the dispatch board.
 
 **API routes:**
 

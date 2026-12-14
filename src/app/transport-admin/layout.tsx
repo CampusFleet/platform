@@ -21,6 +21,7 @@ import {
   Compass,
   BusFront,
   Route,
+  TrendingUp,
   MapPin,
   Navigation,
   Settings2,
@@ -84,6 +85,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin/live", label: "Live fleet", shortLabel: "Live", icon: MapPin },
         { href: "/transport-admin/data-sources", label: "Bus Data Sources", shortLabel: "Sources", icon: Cable },
         { href: "/transport-admin/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Route },
+        { href: "/transport-admin/demand", label: "Passenger demand", shortLabel: "Demand", icon: TrendingUp },
       ]
     },
     routes: {
@@ -93,6 +95,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin/routes", label: "GIS Corridors & Stops", shortLabel: "Corridors", icon: Route },
         { href: "/transport-admin/routes/locations", label: "Campuses", shortLabel: "Campuses", icon: Building2 },
         { href: "/transport-admin/bus-routes", label: "Bus routes", shortLabel: "Assign", icon: BusFront },
+        { href: "/transport-admin/demand", label: "Passenger demand", shortLabel: "Demand", icon: TrendingUp },
       ]
     },
     trips: {
@@ -158,7 +161,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/transport-admin/rfid") || pathname.startsWith("/transport-admin/esp32") || pathname.startsWith("/transport-admin/data-sources")) {
     currentNavLinks = subPortals.rfid.items;
     currentTitle = subPortals.rfid.title;
-  } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes")) {
+  } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes") || pathname.startsWith("/transport-admin/demand")) {
     currentNavLinks = subPortals.buses.items;
     currentTitle = subPortals.buses.title;
   } else if (pathname.startsWith("/transport-admin/routes")) {

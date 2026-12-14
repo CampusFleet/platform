@@ -103,6 +103,12 @@ export async function middleware(req: NextRequest) {
     redirectUrl.pathname = newPath;
     return NextResponse.redirect(redirectUrl, { status: 301 });
   }
+  // Passenger demand moved to the transport admin portal.
+  if (pathname === "/transport-manager/demand") {
+    const redirectUrl = req.nextUrl.clone();
+    redirectUrl.pathname = "/transport-admin/demand";
+    return NextResponse.redirect(redirectUrl, { status: 308 });
+  }
   // Owner approvals moved to the owner portal (older notifications link here).
   if (pathname === "/admin/approvals") {
     const redirectUrl = req.nextUrl.clone();

@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { 
+  BarChart3,
   Compass,
   CreditCard, 
   GraduationCap, 
@@ -97,6 +98,12 @@ export default function TransportAdminHubView() {
         description: "See and choose which device feeds each bus: live position, cameras, GPS unit, RFID reader and door cameras.",
         icon: Cable,
         href: "/transport-admin/data-sources",
+      },
+      {
+        title: "Passenger demand",
+        description: "Buses needed per route from registered riders, so each route gets the right bus size.",
+        icon: BarChart3,
+        href: "/transport-admin/demand",
       },
       {
         title: "Bus Routes Board",

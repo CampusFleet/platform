@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Users,
   Navigation,
-  BarChart3,
   GitMerge,
   Radio,
   ShieldAlert,
@@ -95,12 +94,6 @@ export default function TransportManagerHubView() {
         description: "Morning and evening trips, delays and halts.",
         icon: Navigation,
         href: "/transport-manager/trips",
-      },
-      {
-        title: "Passenger demand",
-        description: "Seat demand per route, so each route gets the right bus size.",
-        icon: BarChart3,
-        href: "/transport-manager/demand",
       },
       {
         title: "Combine buses",

@@ -22,7 +22,6 @@ import {
   AlertTriangle,
   Users,
   Wrench,
-  TrendingUp,
   GitMerge,
   Compass,
   FileBarChart,
@@ -356,12 +355,6 @@ export function MobileBottomNav({
             href: "/transport-manager/drivers",
             label: "Crew",
             icon: Users,
-          },
-          {
-            id: "demand",
-            href: "/transport-manager/demand",
-            label: "Demand",
-            icon: TrendingUp,
           },
           {
             id: "combine",

@@ -193,7 +193,6 @@ export const transportManagerGuide: Guide = {
       title: "Combine lightly used buses",
       summary: "Check seat demand and approve or reject suggested merges.",
       steps: [
-        "Open Passenger demand to see routes that need more or fewer buses.",
         "Open Combine buses and look through the suggestions.",
         "Approve a merge, or reject it and give a reason.",
       ],

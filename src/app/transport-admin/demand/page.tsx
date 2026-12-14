@@ -1,12 +1,13 @@
 import { getStaffServerData } from "@/lib/staff-data";
-import { getSession } from "@/lib/jwt";
 import { isRouteBoardRole } from "@/lib/security/actor";
 import TransportManagerDemandView from "@/components/transport-manager/TransportManagerDemandView";
 
 export const dynamic = "force-dynamic";
 
-export default async function TransportManagerDemandPage() {
-  const [data, session] = await Promise.all([getStaffServerData("/transport-manager/demand"), getSession()]);
+/** Passenger demand (moved here from /transport-manager/demand): buses needed per route; "Assign buses" opens the Bus routes board. */
+export default async function TransportAdminDemandPage() {
+  const data = await getStaffServerData("/transport-admin/demand");
+  const session = data.session;
 
   return (
     <TransportManagerDemandView

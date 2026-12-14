@@ -17,7 +17,7 @@ export const tmHubTourSteps: TourStep[] = [
   {
     anchor: "tm-hub-modules",
     title: "Your tools",
-    description: "Each card opens one task: live fleet, bus cameras, crew, trips, demand and combining buses.",
+    description: "Each card opens one task: live fleet, bus cameras, crew, trips and combining buses.",
     side: "top",
   },
   {

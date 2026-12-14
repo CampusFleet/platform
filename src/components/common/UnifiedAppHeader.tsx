@@ -410,7 +410,7 @@ export function UnifiedAppHeader({
           Skip to content
         </a>
 
-        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 h-14 lg:h-16 flex items-center justify-between gap-2">
+        <div className="relative max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 h-14 lg:h-16 flex items-center justify-between gap-2">
           {/* Left: optional drawer button and brand */}
           <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             {navStyle === "side" && (
@@ -470,7 +470,7 @@ export function UnifiedAppHeader({
           {/* Right: apps, notifications, theme, account */}
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             {customActions}
-            <div className="relative" ref={appsRef}>
+            <div className="sm:relative" ref={appsRef}>
               <IconButton
                 label="Transit services"
                 onClick={() => {
@@ -506,7 +506,7 @@ export function UnifiedAppHeader({
               icon={theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             />
 
-            <div className="relative" ref={profileRef}>
+            <div className="sm:relative" ref={profileRef}>
               <button
                 type="button"
                 onClick={() => {

@@ -118,8 +118,8 @@ export default function TransportAdminHubView() {
         href: "/transport-admin/routes",
       },
       {
-        title: "Today's Trips",
-        description: "Monitor running morning and evening trips, track delays, and review halts.",
+        title: "Shifts and trips",
+        description: "Set each shift's times and booking cutoff, and see the runs of every shift with their bus and crew.",
         icon: Navigation,
         href: "/transport-admin/trips",
       },

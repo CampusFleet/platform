@@ -42,6 +42,7 @@ export function filterStaffRaw<T extends StaffRaw>(raw: T, scope: CampusScope, u
   const busIds = new Set(buses.map((b) => b.id));
   const trips = (raw.dbTrips || []).filter((t) => routeIds.has(t.route_id) || (t.bus_id != null && busIds.has(t.bus_id) && !t.route_id));
   const tripIds = new Set(trips.map((t) => t.id));
+  const tripShiftIds = new Set(trips.map((t) => t.shift_id).filter(Boolean));
 
   return {
     ...raw,
@@ -54,7 +55,9 @@ export function filterStaffRaw<T extends StaffRaw>(raw: T, scope: CampusScope, u
     dbClasses: (raw.dbClasses || []).filter((c) => has(c.campus_id)),
     dbRestZones: (raw.dbRestZones || []).filter(keepOwned),
     dbBuses: buses,
-    dbShifts: (raw.dbShifts || []).filter(keepOwned),
+    // A shift is kept when it is on one of your campuses, or a run in your scope uses it (the shift's own campus
+    // may differ from the route's, e.g. set to the then-primary campus by migration 20261217).
+    dbShifts: (raw.dbShifts || []).filter((sh) => keepOwned(sh) || tripShiftIds.has(sh.id)),
     dbTrips: trips,
     dbBookings: (raw.dbBookings || []).filter((b) => b.trip_id && tripIds.has(b.trip_id)),
     dbUsers: (raw.dbUsers || []).filter((u) => {

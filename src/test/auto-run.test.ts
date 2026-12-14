@@ -84,3 +84,12 @@ describe("pickPassBooking", () => {
     expect(pickPassBooking([{ ...am, status: "CANCELLED" }], t("07:20"))).toBeNull();
   });
 });
+
+import { formatTime } from "@/lib/utils";
+describe("formatTime", () => {
+  it("reads database shift times and never says Invalid Date", () => {
+    expect(formatTime("07:15:00")).toBe("7:15 AM");
+    expect(formatTime("17:45")).toBe("5:45 PM");
+    expect(formatTime("Not set")).toBe("Not set");
+  });
+});

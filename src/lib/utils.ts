@@ -15,8 +15,8 @@ export function formatCurrency(amount: number): string {
 
 export function formatTime(timeStr?: string): string {
   if (!timeStr) return "--:--";
-  // If in HH:MM format
-  if (/^\d{2}:\d{2}$/.test(timeStr)) {
+  // "07:15" or "07:15:00" (shift times from the database)
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(timeStr)) {
     const [hours, minutes] = timeStr.split(":");
     const h = parseInt(hours, 10);
     const ampm = h >= 12 ? "PM" : "AM";
@@ -26,6 +26,7 @@ export function formatTime(timeStr?: string): string {
   // If ISO string
   try {
     const d = new Date(timeStr);
+    if (Number.isNaN(d.getTime())) return timeStr; // e.g. "Not set": show it as is, never "Invalid Date"
     return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
   } catch {
     return timeStr;

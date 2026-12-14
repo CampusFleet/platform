@@ -113,19 +113,19 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       ]
     },
     trips: {
-      title: "Trips & Dispatches",
+      title: "Shifts and trips",
       items: [
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-admin/trips", label: "Trips & Dispatches", shortLabel: "Trips", icon: Navigation },
-        { href: "/transport-admin/shifts", label: "Shift Master", shortLabel: "Shifts", icon: Clock },
+        { href: "/transport-admin/trips", label: "Trips", shortLabel: "Trips", icon: Navigation },
+        { href: "/transport-admin/shifts", label: "Shifts", shortLabel: "Shifts", icon: Clock },
       ]
     },
     shifts: {
-      title: "Shift Master Directory",
+      title: "Shifts and trips",
       items: [
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-admin/trips", label: "Trips & Dispatches", shortLabel: "Trips", icon: Navigation },
-        { href: "/transport-admin/shifts", label: "Shift Master", shortLabel: "Shifts", icon: Clock },
+        { href: "/transport-admin/trips", label: "Trips", shortLabel: "Trips", icon: Navigation },
+        { href: "/transport-admin/shifts", label: "Shifts", shortLabel: "Shifts", icon: Clock },
       ]
     },
     system: {

@@ -80,3 +80,15 @@ describe("campus scope on staff routes", () => {
     expect(filterStaffRaw(raw as any, { all: true })).toBe(raw);
   });
 });
+
+describe("shifts of runs in scope", () => {
+  it("keeps a shift that a run on your route uses, even when the shift's campus is another", () => {
+    const raw = {
+      dbCampuses: [{ id: "A" }], dbRoutes: [{ id: "rA", campus_id: "A" }], dbRouteStops: [], dbStops: [], dbStudents: [], dbClasses: [], dbRestZones: [],
+      dbBuses: [], dbShifts: [{ id: "sh1", campus_id: "B" }, { id: "sh2", campus_id: "B" }],
+      dbTrips: [{ id: "t1", route_id: "rA", shift_id: "sh1" }], dbBookings: [], dbUsers: [], dbStaff: [],
+    };
+    const f = filterStaffRaw(raw as any, { all: false, campusIds: ["A"] });
+    expect(f.dbShifts!.map((s: any) => s.id)).toEqual(["sh1"]);
+  });
+});

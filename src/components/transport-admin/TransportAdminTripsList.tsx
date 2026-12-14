@@ -71,7 +71,7 @@ function TripCard({ trip, ctx }: { trip: Trip; ctx: TripsCtx }) {
         <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground min-w-0">
             <TripStatusBadge status={trip.status} />
-            <span>{t.isCutoff ? "Booking closed" : `Booking closes ${t.shift?.bookingCutoffMins ?? 30} min before`}</span>
+            <span>{t.missing.shift ? "Booking time not set" : t.isCutoff ? "Booking closed" : `Booking closes ${t.shift?.bookingCutoffMins ?? 30} min before`}</span>
           </div>
           {special && (
             <Button size="sm" variant="secondary" className="h-11 sm:h-9" onClick={() => ctx.onAllocate(trip)}>
@@ -143,7 +143,7 @@ function TripsTable({ trips, ctx }: { trips: Trip[]; ctx: TripsCtx }) {
                   <td className="py-3 px-4">
                     <TripStatusBadge status={trip.status} />
                     <div className="text-xs text-muted-foreground mt-1">
-                      {t.isCutoff ? "Booking closed" : `Closes ${t.shift?.bookingCutoffMins ?? 30} min before`}
+                      {t.missing.shift ? "Not set" : t.isCutoff ? "Booking closed" : `Closes ${t.shift?.bookingCutoffMins ?? 30} min before`}
                     </div>
                   </td>
                   <td className="py-3 px-4">

@@ -50,3 +50,15 @@ describe("stopDistancesToCampus", () => {
     expect(() => stopDistancesToCampus([1, 2], 3, true)).toThrow();
   });
 });
+
+import { fareInput } from "@/lib/fares/settings";
+describe("fare settings input", () => {
+  const ok = { campusId: "c1", subscriptionEnabled: true, perTripEnabled: true, baseRupees: 10, perKmRupees: 8, minRupees: 20, roundToRupees: 5 };
+  it("accepts a normal setting", () => expect(fareInput.safeParse(ok).success).toBe(true));
+  it("refuses both ways to pay off", () => expect(fareInput.safeParse({ ...ok, subscriptionEnabled: false, perTripEnabled: false }).success).toBe(false));
+  it("refuses per trip with no fare", () => expect(fareInput.safeParse({ ...ok, baseRupees: 0, perKmRupees: 0, minRupees: 0 }).success).toBe(false));
+  it("refuses negative amounts and round-to below ₹1", () => {
+    expect(fareInput.safeParse({ ...ok, perKmRupees: -1 }).success).toBe(false);
+    expect(fareInput.safeParse({ ...ok, roundToRupees: 0 }).success).toBe(false);
+  });
+});

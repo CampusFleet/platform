@@ -88,6 +88,7 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/transport-manager/buses", roles: ENGINEERING },
   { prefix: "/api/transport-manager/mdvr", roles: ENGINEERING },
   { prefix: "/api/transport-admin", roles: MANAGE },
+  { prefix: "/api/transport-admin/fares", roles: ["transport_admin"] }, // Fees and payments → Fares and plans
   { prefix: "/api/transport-admin/data-sources", roles: ["transport_engineer"] }, // engineer portal only
   // Bus setup (cameras, seat marking, seat map, device ids): handlers decide who may change what.
   { prefix: "/api/transport-admin/buses", roles: ENGINEERING },

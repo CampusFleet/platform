@@ -251,7 +251,7 @@ Each role opens only its own portal and the APIs that portal calls; no role pass
 ### Fares: per-trip price + prepaid wallet (Dec 2026)
 Owner answers: wallet + pay a single trip; road distance along the route; hold at booking, charge on boarding; student picks pass or per trip when both are on; a no-show pays; wallet refunds go back to the original payment after admin approval. Details in `docs/CODEMAP.md` §5 "Per-trip fares".
 - 🔄 F1 Migration `20261220_fares_wallet.sql` (tables, triggers, rpcs) + fare formula + stop distances on route save. **Owner action:** apply it in the Supabase SQL Editor (`zdjooiztjzmbiwaknfir`).
-- ⬜ F2 Fares and plans on Transport Admin → Billing (rates per campus, pass / per trip switches, fare preview per stop, recalculate distances).
+- ✅ F2 Fares and plans on Transport Admin → Billing (rates per campus, pass / per trip switches, fare preview per stop, recalculate distances).
 - ⬜ F3 Wallet: balance + history, Razorpay top-up (`notes.purpose`), `verify-link` / webhook credit the wallet.
 - ⬜ F4 Student chooses pass or per trip; portal access for per-trip students.
 - ⬜ F5 Book a paid ride (wallet, or pay this trip), cancel with the cutoff rule, notifications.

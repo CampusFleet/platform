@@ -12,7 +12,7 @@ import { useTheme } from "./ThemeProvider";
 import { usePWAInstall } from "@/lib/usePWAInstall";
 import { InstallAppModal } from "./InstallAppModal";
 import { IconButton, cn } from "@/components/ui";
-import { AppsMenu } from "./header/AppsMenu";
+import { AppsMenu, type ServiceAction } from "./header/AppsMenu";
 import { helpHrefFor } from "@/lib/guides/help-href";
 import { homeForRoleName } from "@/lib/security/roles";
 import { ProfileMenu } from "./header/ProfileMenu";
@@ -56,6 +56,8 @@ interface UnifiedAppHeaderProps {
   showInstall?: boolean;
   onOpenInstall?: () => void;
   customActions?: React.ReactNode;
+  /** Extra actions shown in the "Transit services" menu (SOS is added from showSOS / onOpenSOS). */
+  serviceActions?: ServiceAction[];
   mobilePrimaryAction?: {
     label: string;
     href: string;
@@ -188,6 +190,7 @@ export function UnifiedAppHeader({
   showInstall = false,
   onOpenInstall,
   customActions,
+  serviceActions = [],
   mobilePrimaryAction,
   userPhotoUrl,
 }: UnifiedAppHeaderProps) {
@@ -466,22 +469,10 @@ export function UnifiedAppHeader({
 
           {/* Right: apps, notifications, theme, account */}
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-            {showSOS && onOpenSOS && (
-              <button
-                type="button"
-                onClick={onOpenSOS}
-                aria-label="SOS: get emergency help"
-                title="SOS: get emergency help"
-                className={cn("h-11 min-w-11 px-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-danger text-white text-sm font-bold hover:bg-danger/90", focusRing)}
-              >
-                <Siren aria-hidden className="w-4 h-4" />
-                <span className="hidden sm:inline">SOS</span>
-              </button>
-            )}
             {customActions}
             <div className="relative" ref={appsRef}>
               <IconButton
-                label="Transit services and portals"
+                label="Transit services"
                 onClick={() => {
                   setIsAppsOpen(!isAppsOpen);
                   setIsProfileOpen(false);
@@ -496,6 +487,12 @@ export function UnifiedAppHeader({
                   id="header-apps-menu"
                   userAccountRole={userAccountRole}
                   isActualAdmin={isActualAdmin}
+                  actions={[
+                    ...(showSOS && onOpenSOS
+                      ? [{ id: "sos", label: "SOS", hint: "Get emergency help", icon: Siren, onClick: onOpenSOS, tone: "danger" as const }]
+                      : []),
+                    ...serviceActions,
+                  ]}
                   onNavigate={() => setIsAppsOpen(false)}
                 />
               )}
@@ -506,7 +503,6 @@ export function UnifiedAppHeader({
             <IconButton
               label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className={cn(showSOS && "hidden sm:inline-flex")}
               icon={theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             />
 

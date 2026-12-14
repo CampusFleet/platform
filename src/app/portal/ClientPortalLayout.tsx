@@ -12,7 +12,7 @@ import { SOSModal } from "@/components/common/SOSModal";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { isStudentSubscriptionActive } from "@/lib/subscription-utils";
 import { BusFront, QrCode, CreditCard, Wallet, ListChecks, ArrowRight, ShieldAlert, Radio, PhoneCall, MessageSquare, Settings as SettingsIcon } from "lucide-react";
-import { Button, Card, Skeleton } from "@/components/ui";
+import { Card, Skeleton } from "@/components/ui";
 import BusDepartureAlertModal from "@/components/portal/BusDepartureAlertModal";
 import RollCallSheet from "@/components/portal/RollCallSheet";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
@@ -247,18 +247,9 @@ export default function ClientPortalLayout({
         userPhotoUrl={initialPhotoUrl}
         showSOS={true}
         onOpenSOS={() => setIsSOSOpen(true)}
-        customActions={
-          <Button
-            variant="secondary"
-            onClick={() => setIsContactCrewOpen(true)}
-            aria-label="Contact your bus crew"
-            title="Contact your bus crew"
-            className="w-11 px-0 sm:w-auto sm:px-3"
-          >
-            <PhoneCall aria-hidden className="w-4 h-4 text-success" />
-            <span className="hidden sm:inline">Call crew</span>
-          </Button>
-        }
+        serviceActions={[
+          { id: "crew", label: "Call crew", hint: "Your bus driver and conductor", icon: PhoneCall, onClick: () => setIsContactCrewOpen(true) },
+        ]}
         mobilePrimaryAction={
           isSubscriptionActive
               ? {

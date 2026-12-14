@@ -1096,4 +1096,4 @@ Everyone signs up as a student, so staff accounts kept a `students` row that the
 - Notification types added to `lib/notifications/audience.ts`: `RIDE_PAYMENT`, `WALLET_REFUND` (commuter), `SECURITY_ALERT` (staff).
 - `getCampusStopFromDatabase` (`components/maps/CampusFleetMap.tsx`) returns null when there is no campus (no built-in campus).
 - Salary disburse skips staff without their own salary / bank / UPI details (`status: SKIPPED`, reason) instead of paying invented values.
-
+- Header "Transit services" menu (`components/common/header/AppsMenu.tsx`): no quick links any more (the bottom nav has every page). It holds actions (`ServiceAction`: SOS from `showSOS`/`onOpenSOS`, plus `serviceActions`, e.g. the student's "Call crew") and, for staff, a link to their own portal. SOS and Call crew are no longer buttons in the header bar.

@@ -23,7 +23,6 @@ import {
   ScanLine,
   Layers,
   Sliders,
-  Cable,
   ArrowLeftRight,
 } from "lucide-react";
 import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
@@ -99,12 +98,6 @@ export default function TransportAdminHubView() {
         description: "Manage buses, vehicle registrations, seat layouts, and fleet telemetry units.",
         icon: BusFront,
         href: "/transport-admin/buses",
-      },
-      {
-        title: "Bus Data Sources",
-        description: "See and choose which device feeds each bus: live position, cameras, GPS unit, RFID reader and door cameras.",
-        icon: Cable,
-        href: "/transport-admin/data-sources",
       },
       {
         title: "Passenger demand",

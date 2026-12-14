@@ -29,7 +29,6 @@ import {
   Cpu,
   Clock,
   Banknote,
-  Cable,
 } from "lucide-react";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
@@ -82,7 +81,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-admin/buses", label: "Bus Fleet", shortLabel: "Buses", icon: BusFront },
         { href: "/transport-admin/live", label: "Live fleet", shortLabel: "Live", icon: MapPin },
-        { href: "/transport-admin/data-sources", label: "Bus Data Sources", shortLabel: "Sources", icon: Cable },
         { href: "/transport-admin/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Route },
         { href: "/transport-admin/demand", label: "Passenger demand", shortLabel: "Demand", icon: TrendingUp },
         { href: "/transport-admin/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
@@ -144,7 +142,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-admin/rfid", label: "RFID Card Issuance", shortLabel: "Cards", icon: Radio },
         { href: "/transport-admin/esp32", label: "ESP32 Terminals", shortLabel: "ESP32", icon: Cpu },
-        { href: "/transport-admin/data-sources", label: "Bus Data Sources", shortLabel: "Sources", icon: Cable },
         { href: "/transport-admin/academics/students", label: "Student List", shortLabel: "Students", icon: GraduationCap },
       ]
     },
@@ -165,7 +162,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   if (pathname.startsWith("/transport-admin/salary")) {
     currentNavLinks = subPortals.salary.items;
     currentTitle = subPortals.salary.title;
-  } else if (pathname.startsWith("/transport-admin/rfid") || pathname.startsWith("/transport-admin/esp32") || pathname.startsWith("/transport-admin/data-sources")) {
+  } else if (pathname.startsWith("/transport-admin/rfid") || pathname.startsWith("/transport-admin/esp32")) {
     currentNavLinks = subPortals.rfid.items;
     currentTitle = subPortals.rfid.title;
   } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes") || pathname.startsWith("/transport-admin/demand") || pathname.startsWith("/transport-admin/live")) {

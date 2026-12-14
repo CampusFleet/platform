@@ -121,6 +121,8 @@ export async function middleware(req: NextRequest) {
     "/transport-manager/drivers": "/transport-admin/crew",
     "/transport-manager/teachers": "/transport-admin/teachers",
     "/transport-manager/audit": "/transport-admin/audit",
+    // Bus Data Sources moved to the transport engineer portal.
+    "/transport-admin/data-sources": "/engineer/data-sources",
   };
   if (movedToAdmin[pathname]) {
     const redirectUrl = req.nextUrl.clone();

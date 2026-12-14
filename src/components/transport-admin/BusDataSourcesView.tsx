@@ -8,7 +8,7 @@ import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, SelectMenu, 
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_DATA_SOURCES_TOUR_ID, taDataSourcesTourSteps } from "@/lib/tours/transport-admin";
 /**
- * Bus Data Sources (/transport-admin/data-sources): one card per bus showing which device feeds it,
+ * Bus Data Sources (/engineer/data-sources, transport engineers only): one card per bus showing which device feeds it,
  * like the RFID-card → student and ESP32 → bus pairing, but for every kind of bus data:
  * live position (choose the source), cameras (Lagaam recorder), GPS unit / RFID reader (ESP32) and door cameras.
  */
@@ -206,7 +206,7 @@ export function BusDataSourcesView() {
                   <p className="text-sm text-foreground">
                     RFID: <span className="font-mono break-all">{row.rfidDeviceId || "Not set"}</span>
                   </p>
-                  <Link href="/transport-admin/esp32" className="text-xs font-medium text-primary underline-offset-2 hover:underline inline-flex min-h-11 sm:min-h-0 items-center">
+                  <Link href="/engineer/esp32" className="text-xs font-medium text-primary underline-offset-2 hover:underline inline-flex min-h-11 sm:min-h-0 items-center">
                     Change in ESP32 Terminals
                   </Link>
                 </Row>

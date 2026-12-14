@@ -16,7 +16,7 @@ export async function settingsTargets(session: { userId: string; role: string })
     getCampusScope(session),
     supabaseAdmin.from("campuses").select("id, name").order("name"),
     (supabaseAdmin as any).from("transport_settings").select("campus_id").not("campus_id", "is", null),
-    engineeringWriteDenied(session, ["transport_admin", "transport_manager"]),
+    engineeringWriteDenied(session, []), // transit settings are the engineer portal only
   ]);
   const all = (campusesRes.data || []) as { id: string; name: string | null }[];
   const own = new Set(((rows.data || []) as { campus_id: string }[]).map((r) => r.campus_id));

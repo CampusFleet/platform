@@ -9,7 +9,6 @@ import {
   TA_FEES_TOUR_ID,
   TA_SHIFTS_TOUR_ID,
   TA_STUDENTS_TOUR_ID,
-  TA_TRANSIT_TOUR_ID,
   TA_USERS_TOUR_ID,
 } from "@/lib/tours/transport-admin";
 
@@ -49,9 +48,8 @@ export const transportAdminGuide: Guide = {
       title: "Boarding checks",
       body: (c) => {
         const ways = boardingWays(c.locks);
-        return ways.length ? `Right now students ${joinWays(ways).replace(/\byour\b/g, "their")}. Change this in Transit settings.` : "Choose how students check in at the bus door in Transit settings.";
+        return ways.length ? `Right now students ${joinWays(ways).replace(/\byour\b/g, "their")}. Your transport engineer sets this.` : "Your transport engineer chooses how students check in at the bus door.";
       },
-      href: "/transport-admin/transit",
       icon: "settings",
     },
   ],
@@ -200,34 +198,6 @@ export const transportAdminGuide: Guide = {
       tryHref: "/transport-admin/system/users",
       tryLabel: "Open user accounts",
       tourId: TA_USERS_TOUR_ID,
-    },
-    {
-      id: "boarding-methods",
-      title: "Change how students board",
-      summary: "Turn boarding checks on or off for all buses.",
-      steps: [
-        "Open Smart Transit & Attendance.",
-        "Under “Boarding checks”, switch Face ID, RFID smart card or Bus QR (ESP32 display or poster) on or off.",
-        "At least one check must stay on. Students can always show their QR pass to the conductor or a manager as a backup.",
-        "Tap “Save settings”. Every bus and student app uses the new checks.",
-      ],
-      tryHref: "/transport-admin/transit",
-      tryLabel: "Open Transit settings",
-      tourId: TA_TRANSIT_TOUR_ID,
-    },
-    {
-      id: "roll-call-setting",
-      title: "Set when the roll call starts",
-      summary: "The roll call asks every student on a bus “Are you in the bus?” before it leaves.",
-      steps: [
-        "Open Smart Transit & Attendance.",
-        "Under “Roll call before departure”, choose how many minutes before the shift start it begins (1–30).",
-        "A reminder goes out 2 minutes before departure to students who have not answered or are coming.",
-        "Tap “Save settings”. Conductors can also start the roll call themselves.",
-      ],
-      tryHref: "/transport-admin/transit",
-      tryLabel: "Open Transit settings",
-      tourId: TA_TRANSIT_TOUR_ID,
     },
     {
       id: "bus-qr",

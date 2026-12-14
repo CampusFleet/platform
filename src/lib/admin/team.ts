@@ -12,7 +12,7 @@ import { campusesByUser, getCampusScope, setUserCampuses } from "@/lib/security/
  */
 export const TEAM_ROLES_FOR_OWNER = ["admin"] as const;
 /** The role each viewer must make sure every campus has. */
-const GAP_ROLE = { owner: "admin", admin: "transport_admin" } as const;
+const GAP_ROLES = { owner: ["admin"], admin: ["transport_admin", "transport_engineer"] } as const;
 
 export interface TeamPerson {
   id: string;
@@ -26,7 +26,7 @@ export interface TeamData {
   /** Campuses the viewer may give (owner: all). */
   campuses: { id: string; name: string }[];
   people: TeamPerson[];
-  /** Campuses (of the viewer) with nobody in the role that runs them: owner → no administrator, admin → no transport admin. */
+  /** Campuses (of the viewer) with nobody in a role they need: owner → no administrator; admin → no transport admin, no transport engineer (transit settings). */
   gaps: { campusId: string; name: string; role: string }[];
 }
 
@@ -50,11 +50,13 @@ export async function getTeam(session: { userId: string; role: string }): Promis
     role: p.role || "student",
     campusIds: byUser.get(p.id) || [],
   }));
-  const gapRole = session.role === "owner" ? GAP_ROLE.owner : GAP_ROLE.admin;
+  const gapRoles: readonly string[] = session.role === "owner" ? GAP_ROLES.owner : GAP_ROLES.admin;
   const gaps = !probe.error
-    ? campuses
-        .filter((c) => !list.some((p) => p.role === gapRole && p.campusIds.includes(c.id)))
-        .map((c) => ({ campusId: c.id, name: c.name, role: gapRole }))
+    ? gapRoles.flatMap((role) =>
+        campuses
+          .filter((c) => !list.some((p) => p.role === role && p.campusIds.includes(c.id)))
+          .map((c) => ({ campusId: c.id, name: c.name, role }))
+      )
     : [];
   return { ready: !probe.error, campuses, people: list, gaps };
 }

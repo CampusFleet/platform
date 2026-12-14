@@ -68,14 +68,20 @@ export function TeamView({ initial, isOwner, accountsHref = "/admin/users" }: { 
             : "Give your campuses to transport engineers, transport admins and transport managers. Change roles on the Accounts page."
         }
       />
-      {team.gaps.length > 0 && (
-        <Alert tone="warning" title={isOwner ? "Campuses without an administrator" : "Campuses without a transport admin"}>
-          {team.gaps.map((g) => g.name).join(", ")}{" "}
-          {isOwner
-            ? "has nobody to manage accounts and campus details. Give the campus to an administrator below."
-            : "has nobody to set up buses, routes and shifts. Give the campus to a transport admin below."}
-        </Alert>
-      )}
+      {(["admin", "transport_admin", "transport_engineer"] as const).map((role) => {
+        const names = team.gaps.filter((g) => g.role === role).map((g) => g.name);
+        if (!names.length) return null;
+        const text = {
+          admin: { title: "Campuses without an administrator", body: "has nobody to manage accounts and campus details. Give the campus to an administrator below." },
+          transport_admin: { title: "Campuses without a transport admin", body: "has nobody to set up buses, routes and shifts. Give the campus to a transport admin below." },
+          transport_engineer: { title: "Campuses without a transport engineer", body: "has nobody to change transit settings, cameras or readers. Give the campus to a transport engineer below." },
+        }[role];
+        return (
+          <Alert key={role} tone="warning" title={text.title}>
+            {names.join(", ")} {text.body}
+          </Alert>
+        );
+      })}
       {!team.ready && (
         <Alert tone="warning" title="Database update needed">
           Campus assignments need <code className="font-mono">20261216_user_campuses.sql</code>. Until it is applied, everyone sees every campus.

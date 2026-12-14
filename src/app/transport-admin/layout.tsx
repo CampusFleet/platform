@@ -122,15 +122,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin/system/reports", label: "Download Reports", shortLabel: "Reports", icon: FileBarChart },
       ]
     },
-    transit: {
-      title: "Smart Transit & Fleet Policies",
-      items: [
-        { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-admin/transit", label: "Transit Policies", shortLabel: "Policies", icon: Settings2 },
-        { href: "/transport-admin/academics/students", label: "Student Passes", shortLabel: "Students", icon: GraduationCap },
-        { href: "/transport-admin/buses", label: "Bus Fleet", shortLabel: "Fleet", icon: BusFront },
-      ]
-    },
     rfid: {
       title: "RFID & IoT Hardware",
       items: [
@@ -185,9 +176,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/transport-admin/maintenance")) {
     currentNavLinks = subPortals.maintenance.items;
     currentTitle = subPortals.maintenance.title;
-  } else if (pathname.startsWith("/transport-admin/transit") || pathname.startsWith("/transport-admin/settings/transit")) {
-    currentNavLinks = subPortals.transit.items;
-    currentTitle = subPortals.transit.title;
   } else if (pathname.startsWith("/transport-admin/system")) {
     currentNavLinks = subPortals.system.items;
     currentTitle = subPortals.system.title;

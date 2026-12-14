@@ -1,5 +1,6 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
+import { TA_TRANSIT_TOUR_ID } from "@/lib/tours/transport-admin";
 
 /** "How it works" for the transport engineer portal (src/app/engineer). */
 export const engineerGuide: Guide = {
@@ -14,6 +15,34 @@ export const engineerGuide: Guide = {
     { title: "Transit settings", body: "Boarding checks, walking distance, ride time and roll call timing.", href: "/engineer/transit", icon: "settings" },
   ],
   tasks: [
+    {
+      id: "boarding-methods",
+      title: "Change how students board",
+      summary: "Turn boarding checks on or off for all buses.",
+      steps: [
+        "Open Transit settings.",
+        "Under “Boarding checks”, switch Face ID, RFID smart card or Bus QR (ESP32 display or poster) on or off.",
+        "At least one check must stay on. Students can always show their bus pass to the conductor.",
+        "Tap “Save settings”. Every bus and student app uses the new checks.",
+      ],
+      tryHref: "/engineer/transit",
+      tryLabel: "Open Transit settings",
+      tourId: TA_TRANSIT_TOUR_ID,
+    },
+    {
+      id: "roll-call-setting",
+      title: "Set when the roll call starts",
+      summary: "The roll call asks every student on a bus “Are you in the bus?” before it leaves.",
+      steps: [
+        "Open Transit settings.",
+        "Under “Roll call before departure”, choose how many minutes before the shift start it begins (1–30).",
+        "A reminder goes out 2 minutes before departure to students who have not answered or are coming.",
+        "Tap “Save settings”. Conductors can also start the roll call themselves.",
+      ],
+      tryHref: "/engineer/transit",
+      tryLabel: "Open Transit settings",
+      tourId: TA_TRANSIT_TOUR_ID,
+    },
     {
       id: "camera-functions",
       title: "Set what a bus camera does",

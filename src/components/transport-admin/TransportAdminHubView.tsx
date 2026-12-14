@@ -60,19 +60,6 @@ export default function TransportAdminHubView() {
         icon: Compass,
         href: "/transport-admin/live",
       },
-      {
-        title: "Smart Transit & Attendance",
-        description: "Configure fleet attendance verification policy (Face ID, Dynamic QR, RFID, Door QR), walk distance limits, seat allocation, and bus consolidation.",
-        icon: Settings2,
-        href: "/transport-admin/transit",
-        badge: rules.modeLabel,
-        badgeColor:
-          mode === "STATIC_QR"
-            ? "bg-warning-soft text-warning border-warning/30"
-            : mode === "ALL"
-            ? "bg-success-soft text-success border-success/30"
-            : undefined,
-      },
     ];
 
     // Only display RFID Smart Cards card if RFID is primary or hybrid
@@ -165,15 +152,14 @@ export default function TransportAdminHubView() {
   }, [mode, rules]);
 
   const headerRight = (
-    <Link
-      href="/transport-admin/transit"
-      className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card hover:bg-subtle text-sm font-medium text-foreground transition-colors min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      title="View or change the attendance mode in Transit policy"
+    <div
+      className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card text-sm font-medium text-foreground min-w-0"
+      title="Boarding checks are set by the transport engineer (Transit settings)"
     >
       {attendanceIcon}
       <span className="text-muted-foreground">Attendance:</span>
       <span className="font-semibold truncate">{rules.modeLabel}</span>
-    </Link>
+    </div>
   );
 
   return (

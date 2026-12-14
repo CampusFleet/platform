@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Cpu, Plus, Radio, Settings } from "lucide-react";
 import type { Student, Stop, Route, Bus } from "@/lib/types";
 import { Alert, Badge, Button, PageHeader, useConfirm, useToast } from "@/components/ui";
@@ -43,6 +44,8 @@ export default function RfidCardIssuanceView({
   const [routes] = useState<Route[]>(initialRoutes);
   const [buses, setBuses] = useState<Bus[]>(initialBuses);
   const { mode: policyMode, rules: policyRules } = useAttendancePolicy();
+  // Transit settings are in the engineer portal only (one role, one portal).
+  const transitHref = (usePathname() || "").startsWith("/engineer") ? "/engineer/transit" : null;
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -411,8 +414,8 @@ function formatTimeAgo(isoString?: string | null): string {
           pageFeature="Physical contactless Mifare/NFC smart card pairing and issuance"
           requiredModeDescription="Physical smart card issuance is active when institutional attendance is set to Contactless RFID Smart Cards or Hybrid Multi-Modal."
           activeMode={policyRules.mode}
-          returnHref="/transport-admin/transit"
-          returnLabel="Manage Transit Policy"
+          returnHref={transitHref ?? "/transport-admin"}
+          returnLabel={transitHref ? "Open Transit settings" : "Back to the hub"}
         />
       </div>
     );
@@ -447,9 +450,11 @@ function formatTimeAgo(isoString?: string | null): string {
           tone="warning"
           title={`Attendance is set to ${policyRules.modeLabel}`}
           action={
-            <Link href="/transport-admin/transit" className="inline-flex items-center h-11 px-3 rounded-xl bg-card border border-border text-sm font-semibold text-foreground hover:bg-subtle">
-              Change policy
-            </Link>
+            transitHref ? (
+              <Link href={transitHref} className="inline-flex items-center h-11 px-3 rounded-xl bg-card border border-border text-sm font-semibold text-foreground hover:bg-subtle">
+                Change policy
+              </Link>
+            ) : undefined
           }
         >
           Card issuance is on standby. Cards you pair here are stored for later.

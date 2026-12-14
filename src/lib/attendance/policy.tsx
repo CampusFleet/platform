@@ -337,9 +337,9 @@ export function PolicyStandbyScreen({
             <ArrowLeft className="w-4 h-4" />
             <span>{returnLabel}</span>
           </Link>
-          {!isStudentPage && (
+          {returnHref.startsWith("/engineer") && (
             <Link
-              href="/transport-admin/transit"
+              href="/engineer/transit"
               className="py-3 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-bold text-xs border border-zinc-200 dark:border-zinc-800 transition-all flex items-center justify-center gap-1"
               title="Transport settings"
             >

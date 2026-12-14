@@ -2,17 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useAttendancePolicy } from "@/lib/attendance";
 import { saveOnboardingDraft, loadOnboardingDraft, clearOnboardingDraft } from "@/lib/onboarding-cache";
-import { Alert, Button, Card, Skeleton } from "@/components/ui";
+import { Alert, Button, Skeleton } from "@/components/ui";
 import {
   OnboardingHeader,
   DetailsSection,
   HomePickupSection,
   LiveFaceCapture,
   PhotoFaceIdSection,
-  PaySummarySection,
   EMPTY_FORM,
   formProblems,
   semesterOf,
@@ -27,18 +25,17 @@ import {
 } from "@/components/portal/onboarding";
 
 /**
- * Single-page onboarding: details → home and pickup stop → live pass photo → Face ID (required while
- * camera boarding is on in validation_locks; the server checks this again before payment) → pay.
+ * Single-page onboarding, details only (fares plan F4): details → home and pickup stop → live pass photo →
+ * Face ID (required while camera boarding is on in validation_locks). "Save and continue" goes to
+ * /portal/plan, where the student picks the semester pass or pay per trip. No payment here.
  *
  * - Everything shown comes from the server: campuses (/api/students/onboarding GET), classes
  *   (/api/academic/cascade), stops/zone/fee (/api/students/pickup-options). No placeholder values.
  * - POST /api/students/onboarding saves the profile (creating the students row) before the camera
  *   opens, because enroll-v2 and the portrait route need that row.
  * - The pass photo is never uploaded from a file and never sent through /api/students/profile.
- * - Students with a paid pass are redirected to /portal by onboarding/layout.tsx on the server.
+ * - Students who can already ride are redirected to /portal by onboarding/layout.tsx on the server.
  */
-
-type VerifyState = "IDLE" | "VERIFYING" | "SUCCESS" | "ERROR";
 
 const isStoredPortrait = (url?: string | null) => Boolean(url && url.startsWith("/api/biometrics/portrait/"));
 
@@ -76,10 +73,9 @@ export default function StudentOnboardingPage() {
 
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [studentId, setStudentId] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"photo" | "pay" | null>(null);
+  const [busy, setBusy] = useState<"photo" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
-  const [verify, setVerify] = useState<VerifyState>("IDLE");
 
   // Face ID status survives reloads: an enrolled student sees "Set up", not a fresh setup that
   // would revoke their templates.
@@ -98,44 +94,6 @@ export default function StudentOnboardingPage() {
       cancelled = true;
     };
   }, []);
-  // ── Payment return from Razorpay ────────────────────────────────────────
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    const paymentId = p.get("razorpay_payment_id");
-    const linkId = p.get("razorpay_payment_link_id");
-    const sig = p.get("razorpay_signature");
-    if (!paymentId || !linkId || !sig) return;
-    setVerify("VERIFYING");
-    fetch("/api/payments/razorpay/verify-link", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        razorpay_payment_id: paymentId,
-        razorpay_payment_link_id: linkId,
-        razorpay_payment_link_reference_id: p.get("razorpay_payment_link_reference_id"),
-        razorpay_payment_link_status: p.get("razorpay_payment_link_status"),
-        razorpay_signature: sig,
-      }),
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        window.history.replaceState({}, document.title, window.location.pathname);
-        if (!d.success) {
-          setVerify("ERROR");
-          setError(d.error || "We could not confirm the payment. If money was taken, it will show in Payments within a few minutes.");
-          return;
-        }
-        clearOnboardingDraft(userId);
-        setVerify("SUCCESS");
-        setTimeout(() => (window.location.href = "/portal"), 2000);
-      })
-      .catch(() => {
-        setVerify("ERROR");
-        setError("Network error while confirming the payment. Check Payments before paying again.");
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // ── Initial data ─────────────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
@@ -202,7 +160,7 @@ export default function StudentOnboardingPage() {
 
   // ── Draft (survives refresh and tab sleep; the photo is never stored here) ─
   useEffect(() => {
-    if (!ready || verify !== "IDLE") return;
+    if (!ready) return;
     const t = setTimeout(() => {
       saveOnboardingDraft(userId, {
         activeStep: 1,
@@ -224,7 +182,7 @@ export default function StudentOnboardingPage() {
       });
     }, 400);
     return () => clearTimeout(t);
-  }, [form, ready, userId, verify]);
+  }, [form, ready, userId]);
 
   // ── Pickup options for the home location ────────────────────────────────
   const homeLat = form.home?.latitude;
@@ -272,7 +230,6 @@ export default function StudentOnboardingPage() {
   const problems = formProblems(form);
   const formComplete = problems.details.length === 0 && problems.home.length === 0;
   const formKey = useMemo(() => JSON.stringify(form), [form]);
-  const selected = options.find((o) => o.stopId === form.stopId) || null;
   const campus = campuses.find((c) => c.id === form.campusId) || null;
 
   const save = async (): Promise<string | null> => {
@@ -320,8 +277,10 @@ export default function StudentOnboardingPage() {
     }
   };
 
-  const pay = async () => {
-    setBusy("pay");
+  const faceIdMissing = faceIdRequired && !faceIdDone;
+
+  const saveAndContinue = async () => {
+    setBusy("save");
     try {
       const id = await save();
       if (!id) return;
@@ -333,46 +292,14 @@ export default function StudentOnboardingPage() {
         setError("Set up Face ID first (step 2). The bus door cameras use it to check you in.");
         return;
       }
-      const res = await fetch("/api/payments/razorpay/create-link", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId: id, callbackPath: "/portal/onboarding" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success || !data.short_url) throw new Error(data.error || "Could not start the payment.");
-      window.location.href = data.short_url;
-    } catch (e) {
-      setError((e as Error).message);
+      clearOnboardingDraft(userId);
+      router.push("/portal/plan");
+    } finally {
       setBusy(null);
     }
   };
 
   // ── Screens ──────────────────────────────────────────────────────────────
-  if (verify === "VERIFYING" || verify === "SUCCESS") {
-    return (
-      <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-background">
-        <Card className="w-full max-w-sm text-center space-y-3 py-8" role="status">
-          {verify === "VERIFYING" ? (
-            <>
-              <span aria-hidden className="block w-10 h-10 mx-auto rounded-full border-4 border-primary border-t-transparent animate-spin" />
-              <h1 className="text-xl font-bold text-foreground">Confirming your payment</h1>
-              <p className="text-sm text-muted-foreground">Please keep this page open.</p>
-            </>
-          ) : (
-            <>
-              <CheckCircle2 aria-hidden className="w-12 h-12 mx-auto text-success" />
-              <h1 className="text-xl font-bold text-foreground">Your bus pass is active</h1>
-              <p className="text-sm text-muted-foreground">Opening My Commute…</p>
-              <Button block size="lg" onClick={() => (window.location.href = "/portal")}>
-                Open My Commute <ArrowRight aria-hidden className="w-4 h-4" />
-              </Button>
-            </>
-          )}
-        </Card>
-      </div>
-    );
-  }
-
   if (!ready) {
     return (
       <div className="min-h-[100dvh] bg-background">
@@ -401,24 +328,20 @@ export default function StudentOnboardingPage() {
     );
   }
 
-  const fee = selected?.semesterFee ?? null;
-  const faceIdMissing = faceIdRequired && !faceIdDone;
-  const canPay = formComplete && Boolean(photo) && !faceIdMissing && fee != null;
-  const payBlockedReason = !formComplete
+  const canContinue = formComplete && Boolean(photo) && !faceIdMissing;
+  const blockedReason = !formComplete
     ? `Still needed: ${[...problems.details, ...problems.home].join(", ")}.`
     : !photo
       ? "Take your pass photo first."
       : faceIdMissing
         ? "Set up Face ID first (step 2). The bus door cameras use it to check you in."
-        : "The fee for this stop is not set yet.";
+        : null;
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground pb-[calc(env(safe-area-inset-bottom)+8rem)]">
       <OnboardingHeader onBack={() => router.push("/portal")} />
 
       <div className="w-full max-w-2xl mx-auto px-3 sm:px-6 py-4 space-y-4">
-        {verify === "ERROR" && error && <Alert tone="danger" title="Payment not confirmed">{error}</Alert>}
-
         <DetailsSection form={form} set={set} campuses={campuses} academic={academic} showErrors={showErrors} />
 
         <HomePickupSection
@@ -444,37 +367,35 @@ export default function StudentOnboardingPage() {
           extraLook={extraLook}
           openCamera={openCamera}
         />
-
-        <PaySummarySection selected={selected} fee={fee} />
       </div>
 
       {/* Sticky action bar */}
       <div className="fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-border">
         <div className="max-w-2xl mx-auto px-3 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] space-y-2">
-          {error && verify !== "ERROR" ? (
+          {error ? (
             <p className="text-xs font-medium text-danger" role="alert">
               {error}
             </p>
-          ) : !canPay ? (
-            <p className="text-xs text-muted-foreground">{payBlockedReason}</p>
+          ) : blockedReason ? (
+            <p className="text-xs text-muted-foreground">{blockedReason}</p>
           ) : null}
           <Button
             block
             size="lg"
             onClick={
-              canPay
-                ? pay
+              canContinue
+                ? saveAndContinue
                 : () => {
                     setShowErrors(true);
-                    setError(payBlockedReason);
+                    setError(blockedReason);
                   }
             }
-            loading={busy === "pay"}
+            loading={busy === "save"}
             disabled={busy !== null}
-            aria-disabled={!canPay || undefined}
-            className={!canPay ? "opacity-60" : undefined}
+            aria-disabled={!canContinue || undefined}
+            className={!canContinue ? "opacity-60" : undefined}
           >
-            {fee != null ? `Pay ₹${fee.toLocaleString("en-IN")} and activate` : "Pay and activate"}
+            Save and continue
           </Button>
         </div>
       </div>

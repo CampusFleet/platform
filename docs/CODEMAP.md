@@ -97,7 +97,6 @@ absent on the morning bus → evening seat kept only if the student confirms it 
 `resolveApiAccess` (api-access.ts L93-104) checks in this order:
 1. **`PUBLIC_PREFIXES` (L22-30):**
    - `/api/auth`
-   - `/api/payments/razorpay/webhook`
    - `/api/webhooks/`
    - `/api/cron/`
    - `/api/photo-proxy`
@@ -241,8 +240,8 @@ Handler helpers in `src/lib/security/actor.ts`:
 **Purpose:** KYC (profile, ID, photo), home location, zone and stop selection, pass activation.
 
 **Pages:**
-- `src/app/portal/onboarding/page.tsx`: one page, four cards (details → home and pickup → live pass photo → pay). Loads campuses, classes and stop options from the server only; keeps a localStorage draft (no photo); handles the Razorpay return (`verify-link`).
-  Face ID is required to pay while `validation_locks.faceId` is on: the page blocks Pay until Face ID is set up, and `POST /api/payments/razorpay/create-link` returns 409 `FACE_ID_REQUIRED` (`lib/face/status.ts`: `hasActiveFaceId`, `faceIdRequiredButMissing`). Components in `src/components/portal/onboarding/*`: `DetailsSection` (Student ID; class cascade course → branch → specialization → semester → section, all on the common `CustomDropdown`; specialization is always asked and pre-filled only when the branch has one; `formProblems` requires each step), `HomePickupSection` (address search, GPS, pin map, stop list), `LiveFaceCapture` (camera, see section 9), `OnboardingHeader`, `form.ts` (form type, `formProblems`, `phoneError`).
+- `src/app/portal/onboarding/page.tsx`: one page, three cards (details → home and pickup → live pass photo + Face ID), **no payment** (fares F4): "Save and continue" → `/portal/plan`. Loads campuses, classes and stop options from the server only; keeps a localStorage draft (no photo).
+  Face ID is required while `validation_locks.faceId` is on: the page blocks "Save and continue" until Face ID is set up, and for the pass `POST /api/payments/razorpay/create-link` returns 409 `FACE_ID_REQUIRED` (`lib/face/status.ts`: `hasActiveFaceId`, `faceIdRequiredButMissing`). Components in `src/components/portal/onboarding/*`: `DetailsSection` (Student ID; class cascade course → branch → specialization → semester → section, all on the common `CustomDropdown`; specialization is always asked and pre-filled only when the branch has one; `formProblems` requires each step), `HomePickupSection` (address search, GPS, pin map, stop list), `LiveFaceCapture` (camera, see section 9), `OnboardingHeader`, `form.ts` (form type, `formProblems`, `phoneError`).
 - `src/app/portal/settings/page.tsx`
 - `src/components/portal/HomeStopSettings.tsx` (Settings home + stop, reuses `HomePickupSection`), `src/components/common/CommuterSeatPreferencesCard.tsx`
 - `src/app/verify/student/page.tsx`: public ID verification.
@@ -320,29 +319,32 @@ Handler helpers in `src/lib/security/actor.ts`:
 
 ## 5. Payments (Razorpay links, approvals, receipts)
 
-**Purpose:** semester fee payment through Razorpay payment links; the webhook / verify-link / reconcile cron approve it and activate the subscription. No manual approval (Dec 2026): `/transport-admin/billing` has Ledger (with a "Needs attention" list of Razorpay payments not approved, each with "Check with Razorpay") and Zones and fees; `/transport-admin/billing/approvals` redirects there.
+**Purpose:** semester fee payment through Razorpay payment links (no webhook); verify-link, the student payment sync and the reconcile cron approve it and activate the subscription. No manual approval (Dec 2026): `/transport-admin/billing` has Ledger (with a "Needs attention" list of Razorpay payments not approved, each with "Check with Razorpay") and Zones and fees; `/transport-admin/billing/approvals` redirects there.
 
 **Pages:**
-- `src/app/portal/payments/page.tsx` (`PortalPaymentsView`)
+- `src/app/portal/payments/page.tsx` (`PortalPaymentsView`; students without a pass go to the wallet, the plan choice or onboarding)
+- `src/app/portal/plan/page.tsx` (`PortalPlanView`) and `src/app/portal/wallet/page.tsx` (`PortalWalletView`): see "Per-trip fares and the wallet" below.
 - `src/app/transport-admin/billing/page.tsx` (`StaffBillingView`)
 
 **API routes:**
 
 | Route | Methods | What it does | Auth | Tables |
 |---|---|---|---|---|
-| /api/payments/razorpay/create-link | POST | Creates a Razorpay payment link (`api.razorpay.com/v1/payment_links`, L110) | H | students_full, transit_zones |
-| /api/payments/razorpay/verify-link | POST | Fetches the link status (L50), activates the subscription, `markStudentSubscriptionActiveInCache` (L134) | H | payment_submissions, students, students_full, subscription_plans, subscriptions |
-| /api/payments/razorpay/webhook | POST | HMAC-verified webhook (RAZORPAY_WEBHOOK_SECRET) activates the subscription (L108) | public + signature | same plus audit_logs |
+| /api/payments/razorpay/create-link | POST | Razorpay payment link. Student from the session (`resolveActingStudentId`). Default: semester pass (server fee, refused when the campus turned the pass off, Face ID required). `purpose: WALLET_TOPUP` + `amountRupees` (₹50–₹5000, own wallet, per trip on). `purpose: RIDE_PAYMENT`: exactly `pendingRideFor().shortPaise`, refused after the cutoff, `expire_by` = cutoff when ≥ 16 min away. Notes: `studentId`, `userId`, `purpose`, `reservationId` (ride). Records the link in `payment_links` | H | students_full, transit_zones, fare_settings, fare_holds, payment_links |
+| /api/payments/razorpay/verify-link | POST | Return from Razorpay: checks the callback signature, fetches the link from Razorpay, only the payer (or staff) may confirm; `confirmLink` → pass recorded + activated, or wallet credited. Returns `{purpose, amountPaise, activated, ride}` | H | payment_submissions, subscriptions, wallets, wallet_ledger, wallet_topups, fare_holds, payment_links |
 | /api/payments/approvals | GET, POST | GET returns own rows (scoped in handler); POST `REVERIFY_RAZORPAY` only (manual approve / reject removed, Dec 2026): asks `v1/payments/{id}`, on capture marks APPROVED, activates the pass when fully paid (`activateIfFullyPaid`), audit `PAYMENT_REVERIFIED`; nothing is approved without Razorpay confirming | MW write MANAGE | payment_submissions, payment_submissions_full, students, students_full, subscription_plans, subscriptions, notifications, audit_logs |
-| /api/cron/reconcile-payments | GET | Reconciles pending payments | CRON_SECRET | payment_submissions, students, students_full, subscriptions, subscription_plans, audit_logs |
+| /api/cron/reconcile-payments | GET | Backup for payments nobody confirmed: every captured Razorpay payment of the last 48 h (all pages, max 20 × 100), `notes.studentId` must pass `isSafeId`, then `confirmPayment` (pass / top-up / ride). Called every 10 min by pg_cron + pg_net (`trigger_reconcile_payments`, migration 20261222; Vercel Hobby crons are daily only) | CRON_SECRET | payment_submissions, subscriptions, wallets, wallet_ledger, wallet_topups, audit_logs |
+| /api/students/payments/sync | POST | Quiet check when Plan, Wallet or Commute opens: the student's own `payment_links` (CREATED, last 7 days, max 10) asked at Razorpay, paid ones confirmed. Once per 30 s per student (Redis `payments:sync:<studentId>`) | student | payment_links (+ as confirmPayment) |
 
 **Lib:**
 - `src/lib/redis.ts`: `markStudentSubscriptionActiveInCache`.
+- `src/lib/payments/razorpay.ts` (server): **payment links only, no webhook** (the webhook route was deleted in Dec 2026: it turned any captured payment into a pass, used `total_fee_due`, inserted duplicate subscriptions). `purposeOf(notes)`, `razorpayKeys`, `razorpayAuthHeader`, `fetchPaymentLink`, `recordPaymentLink`, `recordPassPayment` (one `payment_submissions` row per payment id, pass activated when approved total ≥ `getSemesterFee`, no duplicate subscription), `confirmPayment`, `confirmLink`, `syncStudentPayments`.
+- `src/components/portal/payments/usePayments.ts` (client): `useRazorpayReturn`, `usePaymentSync`, `startPayment`, `paymentMessage`.
 - `src/lib/subscription-utils.ts` (see §3).
 
 **DB views:** `payment_submissions_full`. Migrations: `20260919_multi_receipt_payment.sql`, `20261102_payment_submissions_full_view.sql`.
 
-**Env:** RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, NEXT_PUBLIC_RAZORPAY_KEY_ID, RAZORPAY_WEBHOOK_SECRET, BLOB_READ_WRITE_TOKEN.
+**Env:** RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, NEXT_PUBLIC_RAZORPAY_KEY_ID, BLOB_READ_WRITE_TOKEN. (RAZORPAY_WEBHOOK_SECRET is no longer used.)
 
 **Note:** `/api/payments/upload-receipt` (public Blob) was deleted; pass photos are stored privately via `lib/students/portrait.ts`.
 
@@ -351,7 +353,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 - **Who pays per trip:** `student_pays_per_trip(id)`: `students.billing_mode = 'PER_TRIP'`, the campus's `fare_settings.per_trip_enabled`, and no valid semester pass (same rule as `isSubscriptionRowActive`). No `fare_settings` row = semester pass only.
 - **Tables:** `fare_settings` (per campus), `wallets` (balance + held), `wallet_ledger` (append-only, one row per change), `wallet_topups` (one per Razorpay payment; refunded amount), `fare_holds` (one per reservation: HELD / CHARGED / RELEASED / UNPAID + `owed`), `wallet_refund_requests`. Columns: `route_stops.distance_to_campus_m`, `students.billing_mode`, `students.auto_book_rides`. New `assigned_by` value `PAID_RIDE`.
 - **Charging is done by triggers on `bus_reservations`** (covers every boarding path):
-  - BEFORE INSERT `fare_check`: planned automatic bookings (`AI_AUTO` / `SHIFT_PREF` with status ASSIGNED / SEAT_SELECTED) are skipped for per-trip students; a `PAID_RIDE` without a known fare is refused.
+  - BEFORE INSERT `fare_check`: a `PAID_RIDE` without a known fare is refused. Since migration 20261222 automatic assignments (`AI_AUTO` / `SHIFT_PREF`) are made for per-trip students too (before: skipped).
   - AFTER INSERT `fare_hold` → `_fare_open`: holds the fare; charges at once if inserted already boarded. Without enough money a `PAID_RIDE` raises `INSUFFICIENT_BALANCE`; any other row (crew, camera, self-service boarding, early run) is kept and the fare becomes UNPAID.
   - AFTER UPDATE OF status `fare_settle`: charge on BOARDED / ALIGHTED / ABSENT (no-show pays), or on CANCELLED with `cancel_reason = 'STUDENT_CANCELLED'` after the shift's booking cutoff; release on any other cancel / SWITCHED; a cancelled booking that comes back (re-booked, re-homed) is held again unless it was already charged.
   - AFTER DELETE: releases.
@@ -359,8 +361,13 @@ Handler helpers in `src/lib/security/actor.ts`:
 - **RPCs (service_role only):** `credit_wallet(student, payment_id, amount, purpose)` (idempotent per payment), `book_paid_ride(student, trip)` (checks cutoff, stop on route, capacity, balance; returns `{ok, code, error, farePaise}`), `request_wallet_refund`, `reject_wallet_refund`, `complete_wallet_refund(actor, role, id, parts, error)`, `auto_book_paid_rides(now)`.
 - **Lib:** `src/lib/fares/fare.ts` (pure: `computeFare` = SQL `fare_for`, `formatRupees`, `rupeesToPaise`, `stopDistancesToCampus`), `src/lib/fares/stop-distances.ts` `computeRouteStopDistances(routeId)` (road data only; called by `saveRoute`, whose response now includes `distances`).
 - **Fares and plans (F2):** Fees and payments → tab "Fares and plans" (`src/components/transport-admin/billing/BillingFares.tsx`): per campus the semester pass / pay per trip switches, base fare, per km, minimum, round up to (rupees on screen, paise in `fare_settings`), example 10 km fare, fare per stop of every route (`computeFare`), "Work out distances" (road data per route). `src/lib/fares/settings.ts` (`getFares`, `saveFares` (zod `fareInput`: one way to pay must stay on; per trip needs a fare; audit `FARE_SETTINGS_SET`), `recalcDistances` (audit `FARE_DISTANCES_RECALCULATED`)). `GET|PUT|POST /api/transport-admin/fares` (transport admin, own campuses). Before migration 20261220: "Database update needed".
+- **Auto-assignment and payment pending (F5, migration `20261222_per_trip_auto_assign.sql`):** per-trip students are assigned like everyone else (no "Book" button). Wallet balance covers the fare → HELD. Otherwise the ride is *payment pending* (fare_holds UNPAID, not owed; trigger `fare_pending_notify` → notification "Pay ₹X before HH:MM"). `release_unpaid_rides()` (pg_cron `release-unpaid-rides`, every 5 min) cancels pending rides at the cutoff with `cancel_reason = 'UNPAID_AT_CUTOFF'` (released, nothing charged, notification). A payment after that stays in the wallet. Table `payment_links` (every link the app creates). pg_cron `reconcile-payments` every 10 min (`trigger_reconcile_payments`, Vault `campusfleet_url` / `cron_secret`).
+- **Pending rides are hidden:** `src/lib/fares/pending-ride.ts` (`pendingRideFor` → shift, date, time, fare, `shortPaise`, cutoff; `pendingReservationIds`; `toPublicPending` drops the reservation id; `reservationFareStatus`). Used by `lib/students/ride.ts` (`PublicRide.paymentPending`; a pending reservation is never the ride, so no bus, seat, conductor, stops or live position), `/api/students/pass-token` (no bus on the pass), `/api/students/attendance` GET (`reservation: null`, `paymentPending: true`). `PendingRideCard` on My Commute and the wallet: "Pay ₹X for this ride" (RIDE_PAYMENT) or "Add money to wallet" (`/portal/wallet?amount=`).
+- **Plan choice (F4):** onboarding saves details only and goes to `/portal/plan` (`PortalPlanView`): a card per option the campus offers (pass fee / per-trip fare from the student's stop); pass → Razorpay; per trip → `POST /api/students/plan`. `src/lib/fares/student-plan.ts` (`getPlanOptions`, `hasTransportAccess`, `choosePlan`); `src/lib/students/landing.ts` `studentLandingPath` (portal / onboarding / plan), used by the portal page, payments page and `ClientPortalLayout`; `getStudentAccess` returns `profileDone` and `paysPerTrip` (nav: "Wallet" instead of "Pass & Fees").
+- **Wallet (F3):** `/portal/wallet` (`PortalWalletView`): **Wallet balance** = balance − kept for rides − unpaid rides (never "free"), lines "₹45 kept for <shift>, <time>" and "₹90 for unpaid rides", Add money (₹50–₹5000), history. `src/lib/fares/wallet.ts` (`getWallet` → `walletBalancePaise`, `kept`, `duesPaise`, ledger; `creditTopup(…, purpose TOPUP | TRIP)`); `src/lib/fares/wallet-shared.ts` (client-safe: `formatRupees`, `checkTopupRupees`, `topupPrefillRupees`, `shortAmountPaise`, `walletBalanceOf`, `ledgerLabel`, `ledgerSign`).
+- **Student APIs (ROLE_RULES student):** `GET|POST /api/students/plan`, `GET /api/students/wallet` (wallet + `pendingRide`), `POST /api/students/payments/sync`.
 - `/api/bookings/cancel` sets `cancel_reason` `STUDENT_CANCELLED` (student) or `OFFICE_CANCELLED` (staff).
-- Tests: `src/test/fares.test.ts`. The SQL was checked on a local Postgres with stub tables (book, hold, board, no-show, late cancel, re-home, delete, dues, refunds, auto-book).
+- Tests: `src/test/fares.test.ts`, `src/test/fares-wallet.test.ts`. Migration 20261222 checked on a local Postgres (enough → HELD; short → pending, ride payment → HELD; cutoff → released, no charge; late payment stays in the wallet). The SQL was checked on a local Postgres with stub tables (book, hold, board, no-show, late cancel, re-home, delete, dues, refunds, auto-book).
 
 ## 6. Bookings / reservations, seat allocation and daily rollover
 
@@ -864,7 +871,7 @@ All three use GOOGLE_MAPS_API_KEY, falling back to NEXT_PUBLIC_GOOGLE_MAPS_API_K
 | `auth_otp:{email}` | send-otp L54 | verify-otp L55 | verify-otp L62 |
 | `user:role:{userId}` | auth/session L65 | auth/session L35 | logout, delete-account |
 | `student:profile:{id}` | setCachedStudentProfile | portal/layout L22 | invalidateCachedStudentProfile (logout, delete) |
-| `student:subscription:{userId}` | portal/layout L51 (3600 s or 5 s), markStudentSubscriptionActiveInCache (verify-link, webhook, approvals) | portal/layout, portal/page L25 | invalidateCachedStudentProfile |
+| `student:subscription:{userId}` | portal/layout L51 (3600 s or 5 s), markStudentSubscriptionActiveInCache (lib/payments/razorpay, approvals) | portal/layout, portal/page L25 | invalidateCachedStudentProfile |
 | `student:photo:{userId}` | portal/layout L52 | portal/layout | logout, delete-account |
 | `portal:student_row:{userId}` | portal/page and portal/radar via getOrFetchWithCache | same | portal/page L27 |
 | `portal:shared_fleet_data` | portal/page, portal/radar | same | TTL |
@@ -962,7 +969,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Redis:** KV_REST_API_URL, KV_REST_API_TOKEN, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, REDIS_URL, REDIS_TOKEN (redis.ts).
 - **MongoDB:** MONGODB_URI, MONGODB_DB_NAME (mongodb.ts).
 - **Blob:** BLOB_READ_WRITE_TOKEN (maintenance/upload, delete-account); EVIDENCE_READ_WRITE_TOKEN (gate/evidence.ts).
-- **Razorpay:** RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, NEXT_PUBLIC_RAZORPAY_KEY_ID (approvals, create-link, verify-link, razorpay-payouts); RAZORPAY_WEBHOOK_SECRET (webhook); RAZORPAYX_ACCOUNT_NUMBER (payouts).
+- **Razorpay:** RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, NEXT_PUBLIC_RAZORPAY_KEY_ID (approvals, create-link, verify-link, razorpay-payouts); RAZORPAYX_ACCOUNT_NUMBER (payouts).
 - **Function region:** `vercel.json` `regions: ["sin1"]` (Singapore), next to the Supabase database (AWS ap-southeast-1). face-service runs in `bom1`.
 - **Face service:** FACE_SERVICE_URL, FACE_SERVICE_KEY (face/client.ts).
 - **Face ID enrollment:** FACE_CHALLENGE_SECRET (optional, falls back to JWT_SECRET; face/challenge.ts); FACE_ENROLL_POSE_CHECK (`off` disables the head-turn check), FACE_ENROLL_TURN_MIN (default 0.12), FACE_ENROLL_FRONTAL_MAX (default 0.10) (enroll-v2).
@@ -1023,7 +1030,7 @@ Rules: `design.md` (WCAG 2.2 AA, 44 px targets, type scale with a 12 px floor, t
 
 ### Frontend files added by the redesign (Phase R, Dec 2026; original exports kept)
 - Shell: `common/header/` (`AppsMenu`, `ProfileMenu`, `NavDrawer`, `Avatar`, `menu-styles.ts`), `common/settings/` (`ProfileSection`, `AppearanceSection`, `NotificationsSection`, `PrivacySection`, `DataSection`, `DangerZoneSection`, `SettingRow`). `MobileBottomNav` shows at most 5 slots (4 + More sheet).
-- Student: `portal/onboarding/PhotoFaceIdSection.tsx`, `PaySummarySection.tsx`.
+- Student: `portal/onboarding/PhotoFaceIdSection.tsx`, `portal/PortalPlanView.tsx`, `portal/PortalWalletView.tsx`, `portal/PendingRideCard.tsx`.
 - Crew: `scanner/useQrPassScanner.ts` (all QRPassScanner logic), `scannerFeedback.ts`, `QRIdentityCheck.tsx`, `QRScanResult.tsx`, `QRBoardingQueue.tsx` (`QRPassScanner` gained optional `headerSlot`); `driver/gateCameraFeedback.ts`, `GateEventFeed.tsx`, `GateCameraStandby.tsx`; `conductor/crewStyles.ts`. `ConductorContext.showToast(msg, tone?)` now uses `useToast`.
 - Manager: `transport-manager/merges-types.ts`, `MergesSuggestionCards.tsx`, `MergesDispatchTab.tsx`, `MergesRecordsTabs.tsx`, `SecurityIncidentCard.tsx`. Hub no longer uses `common/HubDashboardView`.
 - Transport admin: `salary/` (`SalaryRoster`, `SalaryRoleDefaults`, `SalaryBatchRun`, `SalaryLedger`, `StaffDetailSheet`, `SalaryForms`, `shared`), `billing/` (`BillingApprovals`, `BillingLedger`, `BillingZones`, `ZoneFormSheet`), `fee-approvals/` (`FeeSubmissionList`, `FeeSheets`, `shared`), `classes/` (`ClassList`, `ClassDetail`, `ClassForms`), `TransportAdminTripsList`, `TransportAdminTripForm`, `TransportAdminTripsShared` (`resolveTrip`), `StaffCampusForms`, `RfidCardList`, `RfidCardSheets`, `ESP32ReaderSheets`, `TransportAdminBusForm`, `TransportAdminShiftForm`, `StaffMaintenanceSheets`, `routes/corridors/CorridorsCampusList`.

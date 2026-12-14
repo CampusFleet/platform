@@ -11,6 +11,7 @@ import { getOwnStudentId, isStaffRole } from "@/lib/security/actor";
 import { isSafeId } from "@/lib/security/safe-id";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { resolveCampus } from "@/lib/settings/campus-of";
+import { pendingReservationIds } from "@/lib/fares/pending-ride";
 
 /**
  * The student this request acts on, from the session only (AGENTS.md rule). Staff may name a student;
@@ -349,6 +350,15 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Pay per trip (fares F5): a ride still waiting for payment shows no bus, seat or stop details.
+    const pendingIds = await pendingReservationIds(
+      resolvedStudentId,
+      [...(reservations || []).map((r: any) => String(r.id)), ...(activeReservation?.id ? [String(activeReservation.id)] : [])],
+    );
+    const paymentPending = Boolean(activeReservation?.id && pendingIds.has(String(activeReservation.id)));
+    if (paymentPending) activeReservation = null;
+    const visibleReservations = (reservations || []).filter((r: any) => !pendingIds.has(String(r.id)));
+    const visibleMorning = morningReservation && !pendingIds.has(String(morningReservation.id)) ? morningReservation : null;
     // 3. If we have a reservation, enrich with bus and stop info
     let enriched = null;
     if (activeReservation) {
@@ -598,8 +608,9 @@ export async function GET(req: NextRequest) {
               ? "NO_SHIFTS_CONFIGURED"
               : "COMMUTE_CONCLUDED"),
       },
-      previousReservation: morningReservation || null,
-      allReservationsToday: reservations || [],
+      previousReservation: visibleMorning,
+      allReservationsToday: visibleReservations,
+      paymentPending,
     });
   } catch (err: any) {
     console.error("[api/students/reservations] GET error:", err);

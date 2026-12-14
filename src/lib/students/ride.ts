@@ -3,6 +3,7 @@ import { cacheGet, getOrFetchWithCache } from "@/lib/redis";
 import { getHaltRequest } from "@/lib/dispatch/halt";
 import { assignTripSeats } from "./seating";
 import { estimatedStopOffsets } from "@/lib/routes/stop-eta";
+import { pendingReservationIds, pendingRideFor, toPublicPending, type PublicPendingRide } from "@/lib/fares/pending-ride";
 
 /**
  * The signed-in student's ride today, for the live radar. Server-only.
@@ -43,6 +44,11 @@ export interface PublicRide {
   home: { latitude: number; longitude: number } | null;
   campus: { name: string | null; latitude: number; longitude: number } | null;
   conductor: { name: string | null; phone: string | null } | null;
+  /**
+   * Pay-per-trip ride waiting for payment (fares F5): shift, time, fare and cutoff only. A pending ride is
+   * never the ride above: its bus, seat, conductor, stops and live position stay hidden until it is paid.
+   */
+  paymentPending: PublicPendingRide | null;
 }
 
 export interface RideInternal extends PublicRide {
@@ -77,7 +83,7 @@ const toMin = (t: string | null | undefined) => (t ? Number(t.slice(0, 2)) * 60 
 export const EMPTY_RIDE: RideInternal = {
   hasRide: false, studentId: null, tripId: null, busId: null, busNumber: null, busModel: null, registrationNo: null, capacity: null,
   shiftName: null, departureTime: null, arrivalTime: null, direction: null, routeName: null, routeColor: null, stops: [],
-  myStopId: null, myStopLandmark: null, home: null, campus: null, conductor: null,
+  myStopId: null, myStopLandmark: null, home: null, campus: null, conductor: null, paymentPending: null,
 };
 
 async function buildRide(userId: string): Promise<RideInternal> {
@@ -97,11 +103,18 @@ async function buildRide(userId: string): Promise<RideInternal> {
 
   const { data: reservations } = await db
     .from("bus_reservations")
-    .select("trip_id, bus_id, boarding_stop_id, status, shift:shifts(name, start_time, end_time, direction)")
+    .select("id, trip_id, bus_id, boarding_stop_id, status, shift:shifts(name, start_time, end_time, direction)")
     .eq("student_id", s.id)
     .eq("reservation_date", todayIst())
     .neq("status", "CANCELLED");
-  const list = ((reservations || []) as any[]).filter((r) => r.trip_id);
+  const all = ((reservations || []) as any[]).filter((r) => r.trip_id);
+  // Pay per trip: rides still waiting for payment are not shown as a ride (no bus details).
+  const [pendingIds, pending] = await Promise.all([
+    pendingReservationIds(s.id, all.map((r) => String(r.id))),
+    pendingRideFor(s.id).catch(() => null),
+  ]);
+  base.paymentPending = toPublicPending(pending);
+  const list = all.filter((r) => !pendingIds.has(String(r.id)));
   if (list.length === 0) return base;
 
   return rideFromReservations(base, list, s.campus_id ?? null, s.primary_stop_id ?? null);

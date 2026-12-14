@@ -26,7 +26,7 @@ export function PhotoFaceIdSection({
   faceIdDone: boolean;
   consent: boolean;
   onConsent: (v: boolean) => void;
-  busy: "photo" | "pay" | null;
+  busy: "photo" | "save" | null;
   capture: CaptureMode | null;
   extraLook: boolean;
   openCamera: (mode: CaptureMode, append?: boolean) => void;

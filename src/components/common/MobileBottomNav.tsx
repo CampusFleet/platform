@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { store } from "@/lib/client-store";
 import {
   CreditCard,
+  Wallet,
+  ListChecks,
   Settings as SettingsIcon,
   BusFront,
   QrCode,
@@ -48,6 +50,8 @@ export interface MobileBottomNavItem {
 
 export interface MobileBottomNavProps {
   isPaymentApproved?: boolean;
+  /** Student pays per trip: "Wallet" instead of "Pass & Fees". */
+  paysPerTrip?: boolean;
   navItems?: MobileBottomNavItem[];
   unreadCount?: number;
   onOpenSettings?: () => void;
@@ -64,6 +68,7 @@ export interface MobileBottomNavProps {
  */
 export function MobileBottomNav({
   isPaymentApproved = true,
+  paysPerTrip = false,
   navItems,
   unreadCount = 0,
   onOpenSettings,
@@ -451,9 +456,9 @@ export function MobileBottomNav({
           return [
             {
               id: "payments",
-              href: "/portal/payments",
-              label: "Activate Pass",
-              icon: CreditCard,
+              href: "/portal/plan",
+              label: "Choose a plan",
+              icon: ListChecks,
             },
             {
               id: "chat",
@@ -491,12 +496,9 @@ export function MobileBottomNav({
             icon: MessageSquare,
             badge: unreadCount > 0 ? unreadCount : undefined,
           },
-          {
-            id: "payments",
-            href: "/portal/payments",
-            label: "Pass & Fees",
-            icon: CreditCard,
-          },
+          paysPerTrip
+            ? { id: "payments", href: "/portal/wallet", label: "Wallet", icon: Wallet }
+            : { id: "payments", href: "/portal/payments", label: "Pass & Fees", icon: CreditCard },
           {
             id: "settings",
             href: "/portal/settings",
@@ -572,7 +574,7 @@ export function MobileBottomNav({
           {itemsToRender.map((item, idx) => {
             const isActive = isItemActive(item);
 
-            if (!isPaymentApproved && item.href === "/portal/payments") {
+            if (!isPaymentApproved && item.href === "/portal/plan") {
               const Icon = item.icon;
               return (
                 <li key={item.href || idx} className="flex-[2] min-w-0 flex items-center py-2">

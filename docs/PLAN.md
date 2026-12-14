@@ -252,9 +252,9 @@ Each role opens only its own portal and the APIs that portal calls; no role pass
 Owner answers: wallet + pay a single trip; road distance along the route; hold at booking, charge on boarding; student picks pass or per trip when both are on; a no-show pays; wallet refunds go back to the original payment after admin approval. Details in `docs/CODEMAP.md` §5 "Per-trip fares".
 - 🔄 F1 Migration `20261220_fares_wallet.sql` (tables, triggers, rpcs) + fare formula + stop distances on route save. **Owner action:** apply it in the Supabase SQL Editor (`zdjooiztjzmbiwaknfir`).
 - ✅ F2 Fares and plans on Transport Admin → Billing (rates per campus, pass / per trip switches, fare preview per stop, recalculate distances).
-- ⬜ F3 Wallet: balance + history, Razorpay top-up (`notes.purpose`), `verify-link` / webhook credit the wallet.
-- ⬜ F4 Student chooses pass or per trip; portal access for per-trip students.
-- ⬜ F5 Book a paid ride (wallet, or pay this trip), cancel with the cutoff rule, notifications.
+- ✅ F3 Wallet (`/portal/wallet`): wallet balance, money kept for rides, unpaid rides, history, Razorpay top-up (`notes.purpose = WALLET_TOPUP`). Payment links only: the Razorpay webhook was removed; payments are confirmed on return (`verify-link`), by a quiet check when Plan / Wallet / Commute opens, and by pg_cron every 10 min.
+- ✅ F4 Onboarding collects details only; the student picks pass or per trip on `/portal/plan` (only what the campus offers); per-trip students get portal access.
+- ✅ F5 Per-trip students are auto-assigned (owner decision: no "Book" button). Wallet covers the fare → kept aside; otherwise payment pending: shift and time only, "Pay ₹X for this ride" or "Add money"; unpaid at the cutoff → released, nothing charged (owner decision). Migration `20261222_per_trip_auto_assign.sql`. **Owner action:** apply it after 20261220 and 20261221; remove any webhook URL in the Razorpay Dashboard.
 - ⬜ F6 "Book my timetable rides" (`auto_book_paid_rides` from the boarding chart cron).
 - ⬜ F7 Refund requests + admin queue (Razorpay refunds, newest top-up first).
 - ⬜ F8 Reports / CSV, guides and tour.

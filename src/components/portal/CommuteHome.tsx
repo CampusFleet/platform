@@ -11,6 +11,15 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_HOME_TOUR_ID, studentHomeTourSteps } from "@/lib/tours/student";
 import { TEACHER_COMMUTE_TOUR_ID, teacherCommuteTourSteps } from "@/lib/tours/teacher";
 import { EnablePushCard } from "@/components/common/EnablePushCard";
+import PendingRideCard from "@/components/portal/PendingRideCard";
+import { usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
+
+/** Student only: confirms a ride payment on return from Razorpay and checks unfinished payments on open. */
+function PaymentWatcher({ onChange }: { onChange: () => void }) {
+  useRazorpayReturn(onChange);
+  usePaymentSync(onChange);
+  return null;
+}
 
 /**
  * Student "My Commute" home. Data is the student's own ride (lib/students/ride.ts) rendered by the
@@ -102,9 +111,23 @@ export default function CommuteHome({
     );
   }
 
+  // Pay per trip (fares F5): a ride waiting for payment shows only shift, time and fare; bus details after payment.
+  const pendingCard = !teacher && ride.paymentPending ? <PendingRideCard ride={ride.paymentPending} /> : null;
+  const watcher = teacher ? null : <PaymentWatcher onChange={refreshAll} />;
+
+  if (!ride.hasRide && pendingCard) {
+    return (
+      <div className="space-y-4">
+        {watcher}
+        {pendingCard}
+      </div>
+    );
+  }
+
   if (!ride.hasRide) {
     return (
       <Card>
+        {watcher}
         <EmptyState
           icon={<BusFront className="w-6 h-6" />}
           title="No bus assigned yet"
@@ -152,6 +175,8 @@ export default function CommuteHome({
 
   return (
     <div className="space-y-4">
+      {watcher}
+      {pendingCard}
       {/* Push for roll calls and bus alerts; hides itself when push is on, blocked or dismissed. */}
       {!teacher && <EnablePushCard tour="student-push-card" message="Get the roll call and bus alerts on this phone, even when the app is closed." />}
       {/* Today's bus: the clearest thing on the screen. */}

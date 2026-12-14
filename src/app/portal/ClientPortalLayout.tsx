@@ -11,21 +11,28 @@ import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { SOSModal } from "@/components/common/SOSModal";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { isStudentSubscriptionActive } from "@/lib/subscription-utils";
-import { BusFront, QrCode, CreditCard, ArrowRight, ShieldAlert, Radio, PhoneCall, MessageSquare, Settings as SettingsIcon } from "lucide-react";
+import { BusFront, QrCode, CreditCard, Wallet, ListChecks, ArrowRight, ShieldAlert, Radio, PhoneCall, MessageSquare, Settings as SettingsIcon } from "lucide-react";
 import { Button, Card, Skeleton } from "@/components/ui";
 import BusDepartureAlertModal from "@/components/portal/BusDepartureAlertModal";
 import RollCallSheet from "@/components/portal/RollCallSheet";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
 import { isAdminRole } from "@/lib/security/roles";
+import { studentLandingPath } from "@/lib/students/landing";
 
 export default function ClientPortalLayout({
   children,
   initialIsSubscribed,
   initialPhotoUrl,
+  initialProfileDone = false,
+  initialPaysPerTrip = false,
 }: {
   children: React.ReactNode;
   initialIsSubscribed: boolean;
   initialPhotoUrl?: string | null;
+  /** Onboarding details saved (server, getStudentAccess). */
+  initialProfileDone?: boolean;
+  /** Rides are paid from the wallet (pay per trip). */
+  initialPaysPerTrip?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -143,16 +150,19 @@ export default function ClientPortalLayout({
   
   const isOnboardingPage = Boolean(pathname?.startsWith("/portal/onboarding"));
   const isPaymentPage = Boolean(pathname?.startsWith("/portal/payments"));
+  // Plan choice and wallet stay open before the student can ride (that is where they get access).
+  const isPlanPage = Boolean(pathname?.startsWith("/portal/plan") || pathname?.startsWith("/portal/wallet"));
   // "How it works" stays open before the pass is active (it explains activation).
   const isHelpPage = Boolean(pathname?.startsWith("/portal/help"));
   
   // Only block access if the server definitively said they are NOT subscribed!
-  const isAccessBlocked = isStudent && !isSubscriptionActive && !isPaymentPage && !isOnboardingPage && !isHelpPage;
+  const isAccessBlocked = isStudent && !isSubscriptionActive && !isPaymentPage && !isOnboardingPage && !isHelpPage && !isPlanPage;
+  const landing = studentLandingPath({ profileDone: initialProfileDone, hasAccess: false });
 
-  // Unsubscribed students go to onboarding (one redirect, decided by the server's answer).
+  // Students who cannot ride yet go to onboarding (details) or the plan choice (one redirect, from the server's answer).
   useEffect(() => {
-    if (isAccessBlocked) router.replace("/portal/onboarding");
-  }, [isAccessBlocked, router]);
+    if (isAccessBlocked) router.replace(landing);
+  }, [isAccessBlocked, landing, router]);
 
   if (currentUser && !isAuthorizedStudent) {
     const role = currentUser.role;
@@ -198,7 +208,7 @@ export default function ClientPortalLayout({
   const isRadarPage = pathname === "/portal/radar" || pathname === "/portal/tracker";
 
   // Dynamic Navigation Links:
-  // 1. If Inactive/Unpaid/Expired: ONLY show Pass Activation & Fees (other pages are hidden)
+  // 1. Cannot ride yet: only "Your details" (onboarding) or "Plan", and Settings
   // 2. If Paid & Active: Show Commute Cockpit, Live Radar, Seat Booking, Digital Pass
   const navLinks = isSubscriptionActive
     ? [
@@ -206,11 +216,16 @@ export default function ClientPortalLayout({
         { href: "/portal/qr", label: "Boarding", icon: QrCode, requiresPayment: false },
         { href: "/portal/radar", label: "Radar", icon: Radio, requiresPayment: false },
         { href: "/chat", label: "Chat", icon: MessageSquare, requiresPayment: false },
-        { href: "/portal/payments", label: "Pass & Fees", icon: CreditCard, requiresPayment: false },
+        initialPaysPerTrip
+          ? { href: "/portal/wallet", label: "Wallet", icon: Wallet, requiresPayment: false }
+          : { href: "/portal/payments", label: "Pass & Fees", icon: CreditCard, requiresPayment: false },
+        { href: "/portal/plan", label: "Plan", icon: ListChecks, requiresPayment: false },
         { href: "/portal/settings", label: "Settings", icon: SettingsIcon, requiresPayment: false },
       ]
     : [
-        { href: "/portal/onboarding", label: "Pass Activation", icon: CreditCard, requiresPayment: false },
+        initialProfileDone
+          ? { href: "/portal/plan", label: "Plan", icon: ListChecks, requiresPayment: false }
+          : { href: "/portal/onboarding", label: "Your details", icon: CreditCard, requiresPayment: false },
         { href: "/portal/settings", label: "Settings", icon: SettingsIcon, requiresPayment: false },
       ];
 
@@ -252,12 +267,19 @@ export default function ClientPortalLayout({
                   subtitle: "Book seats, view pass & track buses",
                   icon: BusFront,
                 }
-            : {
-                label: "Activate Transit Pass",
-                href: "/portal/onboarding",
-                subtitle: "Confirm home address & unlock transit pass",
-                icon: CreditCard,
-              }
+            : initialProfileDone
+              ? {
+                  label: "Choose how to pay",
+                  href: "/portal/plan",
+                  subtitle: "Semester pass or pay per trip",
+                  icon: ListChecks,
+                }
+              : {
+                  label: "Add your details",
+                  href: "/portal/onboarding",
+                  subtitle: "Home address, pickup stop and photo",
+                  icon: CreditCard,
+                }
         }
       />
 
@@ -272,7 +294,7 @@ export default function ClientPortalLayout({
         {isAccessBlocked ? (
           <div className="flex flex-col items-center justify-center min-h-[60dvh] gap-3" role="status">
             <span aria-hidden className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-            <p className="text-sm text-muted-foreground">Opening pass activation…</p>
+            <p className="text-sm text-muted-foreground">{initialProfileDone ? "Opening your plan…" : "Opening your details…"}</p>
           </div>
         ) : (
           children
@@ -280,7 +302,7 @@ export default function ClientPortalLayout({
       </main>
 
       {/* Modern Floating Bottom Navigation Bar for Mobile Commuters */}
-      <MobileBottomNav isPaymentApproved={isSubscriptionActive} />
+      <MobileBottomNav isPaymentApproved={isSubscriptionActive} paysPerTrip={initialPaysPerTrip} />
 
       {/* SOS Modal */}
       <SOSModal

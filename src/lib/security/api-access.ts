@@ -27,7 +27,6 @@ type Roles = readonly string[];
 /** No session required. Each of these authenticates in its own handler. */
 const PUBLIC_PREFIXES = [
   "/api/auth", // login/OTP/OAuth (handlers check session where needed)
-  "/api/payments/razorpay/webhook", // HMAC signature verified in handler
   "/api/webhooks/", // shared secret verified in handler
   "/api/cron/", // CRON_SECRET verified in handler
   "/api/photo-proxy", // allow-listed public image hosts only
@@ -105,6 +104,10 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/boarding/pass-colours", roles: STAFF },
   { prefix: "/api/conductor", roles: STAFF },
   { prefix: "/api/students/roll-call", roles: ["student"] }, // own row only (session → students.id)
+  // Fares F3–F5: the student's own plan, wallet and payment check (session → students.id).
+  { prefix: "/api/students/plan", roles: ["student"] },
+  { prefix: "/api/students/wallet", roles: ["student"] },
+  { prefix: "/api/students/payments", roles: ["student"] },
   { prefix: "/api/crew", roles: STAFF },
   { prefix: "/api/biometrics/verify-gate", roles: STAFF },
   { prefix: "/api/teacher", roles: [...TEACHING, ...MANAGE] },

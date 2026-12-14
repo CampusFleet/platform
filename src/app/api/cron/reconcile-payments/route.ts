@@ -1,123 +1,74 @@
 import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
-import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isAuthorizedCron } from "@/lib/security/cron-auth";
+import { isSafeId } from "@/lib/security/safe-id";
 import { writeAudit, SYSTEM_ACTOR } from "@/lib/audit/log";
+import { supabaseAdmin } from "@/lib/supabaseClient";
+import { confirmPayment, razorpayKeys } from "@/lib/payments/razorpay";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const WINDOW_HOURS = 48;
+const PAGE = 100;
+const MAX_PAGES = 20;
+
+/**
+ * GET /api/cron/reconcile-payments: backup for payments nobody confirmed (the student closed the tab after
+ * paying). Called every 10 minutes by pg_cron through pg_net (migration 20261222; Vercel Hobby crons run only
+ * daily). Reads every captured Razorpay payment of the last 48 hours and counts each CampusFleet one once:
+ * pass, wallet top-up or ride payment (src/lib/payments/razorpay.ts confirmPayment). There is no webhook.
+ */
 export async function GET(request: NextRequest) {
-  // 1. Verify Cron Secret (header only — secrets in query strings end up in access logs)
+  // Header only: secrets in query strings end up in access logs.
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
-
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+  const keys = razorpayKeys();
+  if (!keys) {
     return NextResponse.json({ success: false, error: "Razorpay credentials not configured" }, { status: 500 });
   }
 
   try {
-    const razorpay = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET,
-    });
+    const razorpay = new Razorpay({ key_id: keys.keyId, key_secret: keys.keySecret });
+    const to = Math.floor(Date.now() / 1000);
+    const from = to - WINDOW_HOURS * 3600;
 
-    // Fetch payments from the last 24 hours
-    const toTimestamp = Math.floor(Date.now() / 1000);
-    const fromTimestamp = toTimestamp - 24 * 60 * 60;
+    const captured: any[] = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const res: any = await razorpay.payments.all({ from, to, count: PAGE, skip: page * PAGE });
+      const items = (res?.items || []) as any[];
+      captured.push(...items.filter((p) => p.status === "captured"));
+      if (items.length < PAGE) break;
+    }
 
-    const paymentsResponse = await razorpay.payments.all({
-      from: fromTimestamp,
-      to: toTimestamp,
-      count: 100, // Process in batches if necessary
-    });
-
-    const successfulPayments = paymentsResponse.items.filter((p: any) => p.status === "captured");
-    let reconciledCount = 0;
-    const reconciledIds = [];
-
-    for (const payment of successfulPayments) {
-      const paymentId = payment.id;
-      const orderId = payment.order_id;
+    const reconciled: string[] = [];
+    let failed = 0;
+    for (const payment of captured) {
       const studentId = payment.notes?.studentId;
-      const amountPaid = Number(payment.amount) / 100;
-
-      if (!studentId) continue; // Not a CampusFleet payment (or missing notes)
-
-      // Check if already in DB
-      const { data: existingTxn } = await supabaseAdmin
-        .from("payment_submissions")
-        .select("id")
-        .eq("transaction_id", paymentId)
-        .maybeSingle();
-
-      if (!existingTxn) {
-        // Missing! We need to reconcile it
-        const receiptNumber = `RZP-REC-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-
-        const { data: student } = await supabaseAdmin
-          .from("students_full")
-          .select("full_name, zone_code, total_fee_due, total_fee_paid")
-          .eq("id", studentId)
-          .maybeSingle();
-
-        await supabaseAdmin.from("payment_submissions").insert({
-          student_id: studentId,
-          student_name: student?.full_name ?? null,
-          zone_code: student?.zone_code ?? null,
-          amount: amountPaid,
-          installment_no: 1,
-          total_installments: 1,
-          transaction_id: paymentId,
-          receipt_number: orderId || receiptNumber,
-          status: "APPROVED",
-          auto_detected: true,
-          ocr_full_text: "RAZORPAY_CRON_RECONCILED",
-        });
-
-        // Check if fully paid and activate subscription
-        const newTotalPaid = Number(student?.total_fee_paid || 0) + amountPaid;
-        const amountLeft = Math.max(0, Number(student?.total_fee_due || 0) - newTotalPaid);
-        
-        if (amountLeft <= 0) {
-          const { data: defaultPlan } = await supabaseAdmin
-            .from("subscription_plans")
-            .select("id")
-            .limit(1)
-            .maybeSingle();
-
-          await supabaseAdmin.from("subscriptions").insert({
-            student_id: studentId,
-            plan_id: defaultPlan?.id || "plan-standard",
-            start_date: new Date().toISOString().split("T")[0],
-            end_date: new Date(Date.now() + 180 * 86400000).toISOString().split("T")[0],
-            status: "ACTIVE",
-          });
-
-          await supabaseAdmin
-            .from("students")
-            .update({ transport_access_suspended: false })
-            .eq("id", studentId);
+      if (!isSafeId(studentId) || !isSafeId(payment.id)) continue; // not a CampusFleet payment
+      const { data: exists } = await supabaseAdmin.from("students").select("id").eq("id", studentId).maybeSingle();
+      if (!exists) continue;
+      try {
+        const r = await confirmPayment({ studentId, paymentId: payment.id, amountPaise: Number(payment.amount) || 0, notes: payment.notes, source: "reconcile-payments" });
+        if (r.fresh) {
+          reconciled.push(payment.id);
+          await writeAudit(SYSTEM_ACTOR, {
+            action: "RAZORPAY_CRON_RECONCILED",
+            entity: "Student",
+            entityId: studentId,
+            newValue: { paymentId: payment.id, purpose: r.purpose, amountPaise: r.amountPaise, activated: r.activated ?? null },
+          }).catch(() => {});
         }
-
-        await writeAudit(SYSTEM_ACTOR, {
-          action: "RAZORPAY_CRON_RECONCILED",
-          entity: "Student",
-          entityId: studentId,
-          newValue: { paymentId, orderId, amountPaid, payerUserId: payment.notes?.userId || null },
-        });
-
-        reconciledCount++;
-        reconciledIds.push(paymentId);
+      } catch (e) {
+        failed++;
+        console.error("[reconcile-payments]", payment.id, (e as Error).message);
       }
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      scanned: successfulPayments.length,
-      reconciledCount,
-      reconciledIds,
-    });
+    return NextResponse.json({ success: true, scanned: captured.length, reconciledCount: reconciled.length, reconciledIds: reconciled, failed });
   } catch (err: any) {
-    console.error("Razorpay cron reconcile error:", err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    console.error("Razorpay cron reconcile error:", err?.message || err);
+    return NextResponse.json({ success: false, error: "Reconcile failed." }, { status: 500 });
   }
 }

@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { issueStudentPass } from "@/lib/security/student-pass";
 import { passColourFeed } from "@/lib/boarding/pass-colour";
 import { minutesOf, pickPassBooking, shiftEndMin } from "@/lib/trips/auto-run";
+import { pendingReservationIds } from "@/lib/fares/pending-ride";
 
 /** Today's assigned bus for the pass: bus number and shift name only (never the run id). */
 async function assignedBus(studentId: string): Promise<{ busNumber: number | null; shiftName: string | null } | null> {
@@ -29,7 +30,9 @@ async function assignedBus(studentId: string): Promise<{ busNumber: number | nul
       shiftName: b.shifts?.name ?? null,
     };
   });
-  const pick = pickPassBooking(rows, nowMin);
+  // Pay per trip: a ride waiting for payment shows no bus on the pass.
+  const pending = await pendingReservationIds(studentId, rows.map((r) => r.id));
+  const pick = pickPassBooking(rows.filter((r) => !pending.has(r.id)), nowMin);
   return pick ? { busNumber: pick.busNumber, shiftName: pick.shiftName } : null;
 }
 

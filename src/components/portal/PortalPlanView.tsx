@@ -1,0 +1,150 @@
+"use client";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Bus, CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { formatRupees } from "@/lib/fares/wallet-shared";
+import { startPayment, usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
+
+/** Server-built view model from src/app/portal/plan/page.tsx (no ids). null = not set. */
+export interface PlanViewData {
+  ready: boolean;
+  passActive: boolean;
+  passEnabled: boolean;
+  perTripEnabled: boolean;
+  billingMode: "SUBSCRIPTION" | "PER_TRIP" | null;
+  /** Semester fee in rupees. */
+  fee: number | null;
+  /** Per-trip fare from the student's stop, in paise. */
+  farePaise: number | null;
+  stopName: string | null;
+  zoneName: string | null;
+  hasAccess: boolean;
+}
+
+/**
+ * Plan choice (fares plan F4): one card per option the campus offers. Semester pass → Razorpay link, confirmed
+ * on return (verify-link) or by the automatic check; pay per trip → saved at once, then the wallet.
+ */
+export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<"pass" | "trip" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { verifying } = useRazorpayReturn((r) => {
+    if (r.success && r.activated) setTimeout(() => (window.location.href = "/portal"), 1500);
+  });
+  usePaymentSync(() => router.refresh());
+
+  const payPass = async () => {
+    setBusy("pass");
+    setError(null);
+    try {
+      await startPayment({ callbackPath: "/portal/plan" });
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const choosePerTrip = async () => {
+    setBusy("trip");
+    setError(null);
+    try {
+      const res = await fetch("/api/students/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "PER_TRIP" }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw new Error(d.error || "Could not save your choice.");
+      // Full load: the portal layout reads the new access on the server.
+      window.location.href = "/portal/wallet";
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const onPerTrip = plan.hasAccess && plan.billingMode === "PER_TRIP" && !plan.passActive;
+  const nothingOffered = !plan.passEnabled && !plan.perTripEnabled;
+
+  return (
+    <div className="w-full max-w-screen-sm mx-auto space-y-4">
+      <PageHeader title="Choose how to pay" description="Pick what suits you. You can see what each option costs before paying." />
+      {verifying && <Alert tone="info" title="Confirming your payment…">Keep this page open. It takes a few seconds.</Alert>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!plan.ready && (
+        <Alert tone="warning" title="Only the semester pass for now">Pay per trip is being set up by the transport office.</Alert>
+      )}
+
+      {nothingOffered ? (
+        <Card>
+          <EmptyState title="No way to pay is offered yet">Contact the transport office. They decide how students pay on your campus.</EmptyState>
+        </Card>
+      ) : null}
+
+      {plan.passEnabled && (
+        <Card>
+          <CardHeader
+            icon={<ShieldCheck className="w-5 h-5" />}
+            title="Semester pass"
+            subtitle="One payment, ride every day of the semester"
+            action={plan.passActive ? <Badge tone="green" dot>Active</Badge> : undefined}
+          />
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">
+            <dt className="text-muted-foreground">Zone</dt>
+            <dd className="font-semibold text-foreground text-right truncate">{plan.zoneName || "Not set"}</dd>
+            <dt className="text-muted-foreground">Semester fee</dt>
+            <dd className="text-xl font-bold text-foreground text-right tabular-nums">
+              {plan.fee != null ? `₹${plan.fee.toLocaleString("en-IN")}` : "Not set"}
+            </dd>
+          </dl>
+          {plan.passActive ? (
+            <LinkButton href="/portal/payments" variant="secondary" block className="mt-4">
+              See pass and receipts
+            </LinkButton>
+          ) : plan.fee == null ? (
+            <p className="mt-4 text-sm text-muted-foreground">The fee for your zone is not set yet. Contact the transport office.</p>
+          ) : (
+            <Button block size="lg" className="mt-4" onClick={payPass} loading={busy === "pass"} disabled={busy !== null || verifying}>
+              Pay ₹{plan.fee.toLocaleString("en-IN")} for the semester
+            </Button>
+          )}
+        </Card>
+      )}
+
+      {plan.perTripEnabled && (
+        <Card>
+          <CardHeader
+            icon={<Bus className="w-5 h-5" />}
+            title="Pay per trip"
+            subtitle="Add money to your wallet; each ride is paid from it"
+            action={onPerTrip ? <Badge tone="green" dot>Your plan</Badge> : undefined}
+          />
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">
+            <dt className="text-muted-foreground">Your stop</dt>
+            <dd className="font-semibold text-foreground text-right truncate">{plan.stopName || "Not set"}</dd>
+            <dt className="text-muted-foreground">Fare each way</dt>
+            <dd className="text-xl font-bold text-foreground text-right tabular-nums">{plan.farePaise != null ? formatRupees(plan.farePaise) : "Fare not set yet"}</dd>
+          </dl>
+          <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
+            <li className="flex gap-2"><CheckCircle2 aria-hidden className="w-4 h-4 mt-0.5 shrink-0 text-success" />Your rides are assigned as usual.</li>
+            <li className="flex gap-2"><CheckCircle2 aria-hidden className="w-4 h-4 mt-0.5 shrink-0 text-success" />The fare is kept aside from your wallet and charged when you board.</li>
+            <li className="flex gap-2"><CheckCircle2 aria-hidden className="w-4 h-4 mt-0.5 shrink-0 text-success" />Not paid by the booking cutoff? The ride is released and nothing is charged.</li>
+          </ul>
+          {plan.passActive ? (
+            <p className="mt-4 text-sm text-muted-foreground">You have a semester pass. You can switch to pay per trip when it ends.</p>
+          ) : onPerTrip ? (
+            <LinkButton href="/portal/wallet" block size="lg" className="mt-4">
+              <Wallet aria-hidden className="w-4 h-4" /> Open wallet
+            </LinkButton>
+          ) : (
+            <Button block size="lg" variant={plan.passEnabled ? "secondary" : "primary"} className="mt-4" onClick={choosePerTrip} loading={busy === "trip"} disabled={busy !== null || verifying || !plan.ready}>
+              Pay per trip
+            </Button>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}

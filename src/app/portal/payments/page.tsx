@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/jwt";
 import { db } from "@/lib/supabaseClient";
-import { isSubscriptionRowActive } from "@/lib/student-access";
+import { getStudentAccess, isSubscriptionRowActive, studentLandingPath } from "@/lib/student-access";
 import { getSemesterFee } from "@/lib/students/fees";
 import PortalPaymentsView, { type PaymentsData } from "@/components/portal/PortalPaymentsView";
 
@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 /**
  * Pass and payments. Everything is read on the server for the signed-in student; the fee comes from
  * getSemesterFee (the same helper create-link charges with). Missing values are null and shown as "Not set".
- * Students without a paid pass go to onboarding, except when returning from Razorpay.
+ * Students without a paid pass go to the wallet (pay per trip), the plan choice or onboarding, except when
+ * returning from Razorpay.
  */
 export default async function PaymentsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await getSession();
@@ -26,7 +27,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams?: Pr
     .maybeSingle();
 
   const isActive = s ? isSubscriptionRowActive(s) : false;
-  if (session.role === "student" && !isActive && !isPaymentReturn) redirect("/portal/onboarding");
+  if (session.role === "student" && !isActive && !isPaymentReturn) {
+    const access = await getStudentAccess(session.userId);
+    // Pay-per-trip riders keep their money in the wallet; others choose a plan (or finish their details).
+    redirect(access.isSubscribed ? "/portal/wallet" : studentLandingPath({ profileDone: access.profileDone, hasAccess: false }));
+  }
 
   const [zoneRes, historyRes, fee] = await Promise.all([
     s?.zone_id ? db.from("transit_zones").select("name").eq("id", s.zone_id).maybeSingle() : Promise.resolve({ data: null }),

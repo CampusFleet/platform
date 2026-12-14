@@ -1,7 +1,9 @@
 import { db as supabaseAdmin } from "@/lib/supabaseClient";
+export { studentLandingPath } from "@/lib/students/landing";
 
 /**
- * The single rule for "may this student use the transport pass right now?".
+ * The single rule for "may this student use the transport pass right now?": a valid semester pass, or
+ * pay per trip chosen on a campus that offers it (fares plan F4).
  * Used by the portal layout (redirects) and the onboarding layout, so the two can never disagree
  * (that disagreement caused the onboarding ↔ portal redirect flicker).
  * Reads the database directly; no Redis or browser state is involved.
@@ -10,6 +12,10 @@ export interface StudentAccess {
   studentId: string | null;
   isSubscribed: boolean;
   photoUrl: string | null;
+  /** Onboarding details saved: pickup stop, pass photo and phone (same rule as getPlanOptions). */
+  profileDone: boolean;
+  /** Rides are paid from the wallet (pay per trip, no valid pass). */
+  paysPerTrip: boolean;
 }
 
 export function isSubscriptionRowActive(row: {
@@ -31,10 +37,24 @@ export function isSubscriptionRowActive(row: {
 export async function getStudentAccess(userId: string): Promise<StudentAccess> {
   const { data } = await supabaseAdmin
     .from("students_full")
-    .select("id, has_active_subscription, payment_status, transport_access_suspended, subscription_expiry_date, photo_url")
+    .select("id, campus_id, has_active_subscription, payment_status, transport_access_suspended, subscription_expiry_date, photo_url, primary_stop_id, phone")
     .eq("user_id", userId)
     .limit(1)
     .maybeSingle();
-  if (!data) return { studentId: null, isSubscribed: false, photoUrl: null };
-  return { studentId: data.id, isSubscribed: isSubscriptionRowActive(data), photoUrl: data.photo_url || null };
+  if (!data) return { studentId: null, isSubscribed: false, photoUrl: null, profileDone: false, paysPerTrip: false };
+  const profileDone = Boolean(data.primary_stop_id && data.photo_url && data.phone);
+  const pass = isSubscriptionRowActive(data);
+  // Pay per trip (fares plan F4): active without a pass when chosen and the campus offers it.
+  const perTrip = !pass && !data.transport_access_suspended && data.campus_id ? await paysPerTrip(data.id, data.campus_id) : false;
+  return { studentId: data.id, isSubscribed: pass || perTrip, photoUrl: data.photo_url || null, profileDone, paysPerTrip: perTrip };
+}
+
+async function paysPerTrip(studentId: string, campusId: string): Promise<boolean> {
+  const db = supabaseAdmin as any; // billing_mode / fare_settings arrive with migration 20261220
+  const [mode, fs] = await Promise.all([
+    db.from("students").select("billing_mode").eq("id", studentId).maybeSingle(),
+    db.from("fare_settings").select("per_trip_enabled").eq("campus_id", campusId).maybeSingle(),
+  ]);
+  if (mode.error || fs.error) return false;
+  return mode.data?.billing_mode === "PER_TRIP" && Boolean(fs.data?.per_trip_enabled);
 }

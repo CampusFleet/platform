@@ -19,7 +19,6 @@ const NOT_CAMPUS_DATA: Record<string, string> = {
   "merges/points/route.ts": "merge points per stop; lists are filtered in /api/merges",
   "payments/razorpay/create-link/route.ts": "a student's own payment link",
   "payments/razorpay/verify-link/route.ts": "a student's own payment",
-  "payments/razorpay/webhook/route.ts": "Razorpay signature, no session",
   "staff/salary/profile/route.ts": "the caller's own salary profile",
   "staff/salary/admin/route.ts": "payroll is for the whole organisation (staff are not tied to a campus)",
   "staff/salary/admin/disburse/route.ts": "payroll is for the whole organisation",

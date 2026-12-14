@@ -2,7 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { isManageRole } from "@/lib/security/actor";
+import { isSafeId } from "@/lib/security/safe-id";
+import { confirmLink, fetchPaymentLink, purposeOf, razorpayKeys } from "@/lib/payments/razorpay";
 
+/**
+ * POST /api/payments/razorpay/verify-link: the student is back from a Razorpay payment link.
+ * The callback signature is checked, then Razorpay itself is asked for the link (server to server); only a
+ * captured payment counts. Pass → recorded and the pass activated; wallet top-up / ride payment → credited
+ * once (credit_wallet). Shared with the sync and the reconcile cron: src/lib/payments/razorpay.ts.
+ */
 export async function POST(request: NextRequest) {
   const session = await getSessionFromRequest(request);
   if (!session) {
@@ -11,141 +20,74 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { 
-      razorpay_payment_id, 
-      razorpay_payment_link_id, 
+    const {
+      razorpay_payment_id,
+      razorpay_payment_link_id,
       razorpay_payment_link_reference_id,
       razorpay_payment_link_status,
-      razorpay_signature
-    } = body;
+      razorpay_signature,
+    } = body || {};
 
     if (!razorpay_payment_id || !razorpay_payment_link_id || !razorpay_signature || !razorpay_payment_link_reference_id || !razorpay_payment_link_status) {
       return NextResponse.json({ success: false, error: "Missing required payment parameters." }, { status: 400 });
     }
-
-    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-      return NextResponse.json(
-        { success: false, error: "Razorpay credentials not configured on the server." },
-        { status: 500 }
-      );
+    if (!isSafeId(razorpay_payment_link_id) || !isSafeId(razorpay_payment_id)) {
+      return NextResponse.json({ success: false, error: "Invalid payment parameters." }, { status: 400 });
     }
-    const keyId = process.env.RAZORPAY_KEY_ID.trim().replace(/['"]/g, "");
-    const keySecret = process.env.RAZORPAY_KEY_SECRET.trim().replace(/['"]/g, "");
 
-    // Razorpay signature for payment links:
-    // HMAC-SHA256(payment_link_id + "|" + payment_link_reference_id + "|" + payment_link_status + "|" + payment_id, secret)
-    const generatedSignature = crypto
-      .createHmac("sha256", keySecret)
+    const keys = razorpayKeys();
+    if (!keys) {
+      return NextResponse.json({ success: false, error: "Razorpay credentials not configured on the server." }, { status: 500 });
+    }
+
+    // HMAC-SHA256(payment_link_id|payment_link_reference_id|payment_link_status|payment_id, secret)
+    const expected = crypto
+      .createHmac("sha256", keys.keySecret)
       .update(`${razorpay_payment_link_id}|${razorpay_payment_link_reference_id}|${razorpay_payment_link_status}|${razorpay_payment_id}`)
       .digest("hex");
-
-    if (generatedSignature !== razorpay_signature) {
+    const a = Buffer.from(expected, "utf8");
+    const b = Buffer.from(String(razorpay_signature), "utf8");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       return NextResponse.json({ success: false, error: "Invalid payment signature. Verification failed." }, { status: 400 });
     }
 
-    // --------------------------------------------------------
-    // SECURITY AUDIT: S2S Verification to prevent IDOR and forgery
-    // --------------------------------------------------------
-    const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-    const rzpRes = await fetch(`https://api.razorpay.com/v1/payment_links/${razorpay_payment_link_id}`, {
-      headers: {
-        "Authorization": `Basic ${auth}`
+    const link = await fetchPaymentLink(razorpay_payment_link_id);
+    if (!link) {
+      return NextResponse.json({ success: false, error: "Could not reach Razorpay. Your payment will be checked again automatically." }, { status: 502 });
+    }
+    const studentId = link.notes?.studentId;
+    if (!isSafeId(studentId)) {
+      return NextResponse.json({ success: false, error: "Could not tell whose payment this is." }, { status: 400 });
+    }
+
+    // Only the payer (or staff) may confirm it.
+    if (!isManageRole(session.role || "")) {
+      const { data: owner } = await supabaseAdmin.from("students").select("user_id").eq("id", studentId).maybeSingle();
+      if (!owner || owner.user_id !== session.userId) {
+        return NextResponse.json({ success: false, error: "This payment belongs to another account." }, { status: 403 });
       }
-    });
-
-    if (!rzpRes.ok) {
-      return NextResponse.json({ success: false, error: "Failed to fetch secure payment details from Razorpay." }, { status: 500 });
     }
 
-    const linkData = await rzpRes.json();
-    const studentId = linkData.notes?.studentId;
-    const amountPaid = (linkData.amount_paid || linkData.amount) / 100; // Convert from paise to INR
-
-    if (!studentId) {
-      return NextResponse.json({ success: false, error: "Could not determine student ID securely from payment metadata." }, { status: 400 });
+    const purpose = purposeOf(link.notes);
+    const results = await confirmLink(link, studentId, "verify-link");
+    if (results.length === 0) {
+      return NextResponse.json({ success: false, purpose, error: "Razorpay has not confirmed this payment yet. It will be checked again automatically." }, { status: 409 });
     }
-
-    const { data: studentRecord, error: fetchError } = await supabaseAdmin
-      .from("students_full")
-      .select("id, user_id, email, total_fee_paid, full_name, zone_code, total_fee_due")
-      .eq("id", studentId)
-      .maybeSingle();
-
-    if (fetchError || !studentRecord) {
-      return NextResponse.json({ success: false, error: "Student record not found." }, { status: 404 });
+    if (results.some((r) => r.notReady)) {
+      return NextResponse.json({ success: false, purpose, error: "The wallet is not set up yet. The transport office has been told." }, { status: 503 });
     }
-
-    // Check if we already processed this payment
-    const { data: existingTxn } = await supabaseAdmin
-      .from("payment_submissions")
-      .select("id")
-      .eq("transaction_id", razorpay_payment_id)
-      .maybeSingle();
-
-    if (!existingTxn) {
-      // 1. Insert into payment_submissions so it shows in the app history
-      // This will trigger the `trg_fulfill_subscription_submissions_insert` trigger
-      // which handles extending the subscription logically.
-      const receiptNumber = `RZP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      await supabaseAdmin.from("payment_submissions").insert({
-        student_id: studentId,
-        student_name: studentRecord.full_name ?? null,
-        zone_code: studentRecord.zone_code ?? null,
-        amount: amountPaid,
-        receipt_url: `https://dashboard.razorpay.com/app/payments/${razorpay_payment_id}`,
-        transaction_id: razorpay_payment_id,
-        auto_detected: true,
-        status: "APPROVED",
-        receipt_number: receiptNumber
-      });
-    }
-
-    // 2. Ensure active subscription row exists in subscriptions table as a fail-safe
-    const { data: defaultPlan } = await supabaseAdmin
-      .from("subscription_plans")
-      .select("id")
-      .limit(1)
-      .maybeSingle();
-
-    const { data: existingSub } = await supabaseAdmin
-      .from("subscriptions")
-      .select("id")
-      .eq("student_id", studentId)
-      .eq("status", "ACTIVE")
-      .maybeSingle();
-
-    if (!existingSub) {
-      await supabaseAdmin.from("subscriptions").insert({
-        student_id: studentId,
-        plan_id: defaultPlan?.id || "plan-standard",
-        start_date: new Date().toISOString().split("T")[0],
-        end_date: new Date(Date.now() + 180 * 86400000).toISOString().split("T")[0],
-        status: "ACTIVE",
-      });
-    }
-
-    await supabaseAdmin
-      .from("students")
-      .update({ transport_access_suspended: false })
-      .eq("id", studentId);
-
-    // 3. Actively write TRUE to Redis and bust stale profiles across all student/user/email aliases
-    const { markStudentSubscriptionActiveInCache } = await import("@/lib/redis");
-    await markStudentSubscriptionActiveInCache({
-      studentId,
-      userId: session.userId || (studentRecord as any).user_id,
-      email: session.email || (studentRecord as any).email,
-    });
-
+    const amountPaise = results.reduce((s, r) => s + r.amountPaise, 0);
     return NextResponse.json({
       success: true,
-      message: "Payment verified and transit pass unlocked.",
+      purpose,
+      amountPaise,
+      activated: results.some((r) => r.activated),
+      ride: results.find((r) => r.ride)?.ride ?? null,
       studentId,
-      userId: session.userId || (studentRecord as any).user_id,
+      userId: session.userId,
     });
-
   } catch (error: any) {
-    console.error("Razorpay Link Verification Error:", error);
+    console.error("Razorpay Link Verification Error:", error?.message || error);
     return NextResponse.json({ success: false, error: "Server error verifying payment link." }, { status: 500 });
   }
 }

@@ -8,9 +8,11 @@ import type { BusSecurityIncident } from "@/lib/types";
 
 export function SecurityThreatAlertBanner() {
   const [activeIncidents, setActiveIncidents] = useState<BusSecurityIncident[]>([]);
-  const [isMuted, setIsMuted] = useState(false);
+  // Mute is remembered on this device.
+  const [isMuted, setIsMuted] = useState(() => typeof window !== "undefined" && localStorage.getItem("campusfleet_alarm_muted") === "1");
   const [isDismissed, setIsDismissed] = useState(false);
-  const audioIntervalRef = useRef<NodeJS.Timeout>();
+  // Critical incidents already sounded (the siren plays once per new incident, not on a loop).
+  const soundedRef = useRef<Set<string>>(new Set());
 
   // Web Audio emergency pulse
   const playAlarmSiren = useCallback(() => {
@@ -84,16 +86,12 @@ export function SecurityThreatAlertBanner() {
     };
   }, [fetchActiveIncidents, playAlarmSiren]);
 
-  // Play alarm pulse every 12 seconds if critical threats are active and not dismissed
+  // Sound once for each critical incident that was not sounded before.
   useEffect(() => {
-    const hasCritical = activeIncidents.some((i) => i.severity === "CRITICAL");
-    if (hasCritical && !isDismissed && !isMuted) {
-      playAlarmSiren();
-      audioIntervalRef.current = setInterval(playAlarmSiren, 12000);
-    }
-    return () => {
-      if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
-    };
+    const fresh = activeIncidents.filter((i) => i.severity === "CRITICAL" && !soundedRef.current.has(String(i.id)));
+    if (fresh.length === 0) return;
+    fresh.forEach((i) => soundedRef.current.add(String(i.id)));
+    if (!isDismissed && !isMuted) playAlarmSiren();
   }, [activeIncidents, isDismissed, isMuted, playAlarmSiren]);
 
   if (activeIncidents.length === 0 || isDismissed) {
@@ -159,7 +157,13 @@ export function SecurityThreatAlertBanner() {
         <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-end">
           <IconButton
             variant="secondary"
-            onClick={() => setIsMuted(!isMuted)}
+            onClick={() => {
+              const next = !isMuted;
+              setIsMuted(next);
+              try {
+                localStorage.setItem("campusfleet_alarm_muted", next ? "1" : "0");
+              } catch {}
+            }}
             aria-pressed={isMuted}
             label={isMuted ? "Unmute alarm sound" : "Mute alarm sound"}
             icon={isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}

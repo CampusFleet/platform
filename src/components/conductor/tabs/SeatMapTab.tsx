@@ -39,7 +39,7 @@ export function SeatMapTab({
   onPickPassenger,
 }: SeatMapTabProps) {
   useAutoTour(CONDUCTOR_SEAT_MAP_TOUR_ID, conductorSeatMapTourSteps, true);
-  const capacity = Number(bus?.capacity || 40);
+  const capacity = Number(bus?.capacity || 0); // unknown capacity: the seat map stays empty
   const layout = bus?.seatLayout || "TWO_BY_TWO";
   const customRows = (bus as any)?.totalRows;
   const { left: leftCount, right: rightCount } = parseSeatLayout(layout);
@@ -52,14 +52,14 @@ export function SeatMapTab({
       ? (bus as any).teacher_seats_count
       : typeof (bus as any)?.teacherSeatsCount === "number"
       ? (bus as any).teacherSeatsCount
-      : 2;
+      : 0;
 
   const seatMap = (bus as any)?.seatMap ?? null;
   const allGeneratedSeats = useMemo(() => {
     // The bus's real seat map (missing seats left out) when saved; else the old generated grid.
     if (seatMap) return busSeatList({ seatMap });
     if (!capacity || capacity <= 0 || !layout || layout === "NONE" || leftCount <= 0 || rightCount <= 0) {
-      return generateSeatLayout(capacity || 40, "TWO_BY_TWO", customRows);
+      return capacity > 0 ? generateSeatLayout(capacity, "TWO_BY_TWO", customRows) : [];
     }
     return generateSeatLayout(capacity, layout, customRows);
   }, [seatMap, capacity, layout, customRows, leftCount, rightCount]);

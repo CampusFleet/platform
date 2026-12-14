@@ -15,7 +15,7 @@ export function getCampusStopFromDatabase(
   stops?: Stop[],
   campuses?: Campus[],
   primaryCampus?: Campus | null
-): Stop {
+): Stop | null {
   const activeCampus =
     primaryCampus ||
     campuses?.[0] ||
@@ -43,18 +43,8 @@ export function getCampusStopFromDatabase(
     if (match) return match;
   }
 
-  // Institutional default: Graphic Era Hill University - Bhimtal Campus
-  return {
-    id: "campus-gehu-bhimtal",
-    name: "Graphic Era Hill University - Bhimtal Campus",
-    code: "GEHU-BHT",
-    latitude: 29.375015,
-    longitude: 79.529479,
-    landmark: "GEHU Main Gate & Fleet Parking Depot, Sattal Road",
-    geofenceRadiusMeters: 150,
-    campusId: "campus-gehu-bhimtal",
-    zoneCode: "ZONE_CAMPUS",
-  };
+  // No campus and no terminal stop: nothing is shown (never an invented campus).
+  return null;
 }
 
 // Crisp vector SVG icons for high-DPI Leaflet markers (replaces low-res emojis)

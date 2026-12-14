@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { GitMerge, RefreshCw, Zap } from "lucide-react";
-import { Alert, Button, Field, IconButton, PageHeader, Segmented, Sheet, Stat, Textarea } from "@/components/ui";
+import { Alert, Button, Field, IconButton, Input, PageHeader, Segmented, Select, Sheet, Stat, Textarea, useConfirm, useToast } from "@/components/ui";
+import { store } from "@/lib/client-store";
 import type {
   DispatchBus,
   DispatchConfig,
@@ -30,6 +31,9 @@ export default function TransportManagerMergesView({
   initialSuggestions = [],
   initialMergePoints = [],
 }: TransportManagerMergesProps = {}) {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const [savingPoint, setSavingPoint] = useState(false);
   const [suggestions, setSuggestions] = useState<MergeSuggestion[]>(initialSuggestions);
   const [mergePoints, setMergePoints] = useState<MergePoint[]>(initialMergePoints);
   const [latestRecon, setLatestRecon] = useState<ReconciliationRun | null>(null);
@@ -107,7 +111,6 @@ export default function TransportManagerMergesView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "RECONCILE_AND_DETECT",
-          reviewerName: "Transport Dispatch Manager",
         }),
       });
       const data = await res.json();
@@ -130,6 +133,13 @@ export default function TransportManagerMergesView({
 
   // 1-Click Auto-Pilot: Execute All Pending Recommended Disassemblies & Stitches
   const handleExecuteAll = async () => {
+    const ok = await confirm({
+      title: `Merge all ${pendingSuggestions.length} suggested buses?`,
+      message: "Riders move to the merged buses and the freed buses are taken off these runs. Their crews and riders are told.",
+      confirmLabel: "Merge all",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       setIsExecutingAll(true);
       setStatusMessage(null);
@@ -138,7 +148,6 @@ export default function TransportManagerMergesView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "EXECUTE_ALL_RECOMMENDED",
-          reviewerName: "Auto-Pilot Fleet Controller",
         }),
       });
       const data = await res.json();
@@ -166,7 +175,6 @@ export default function TransportManagerMergesView({
         body: JSON.stringify({
           action: "APPROVE",
           suggestionId,
-          reviewerName: "Transport Manager",
         }),
       });
       const data = await res.json();
@@ -195,7 +203,6 @@ export default function TransportManagerMergesView({
           action: "REJECT",
           suggestionId: selectedSuggestionForReject,
           rejectionReason,
-          reviewerName: "Transport Manager",
         }),
       });
       const data = await res.json();
@@ -239,6 +246,35 @@ export default function TransportManagerMergesView({
   };
 
   // Filter lists
+  // Routes of the manager's campuses (client store is campus-scoped) and the stops on the chosen route.
+  const pointRoutes = store.getRoutes();
+  const pointStops = pointRoutes.find((r) => r.id === newPointForm.routeId)?.stops || [];
+  const handleAddPoint = async () => {
+    const f = newPointForm;
+    if (!f.routeId || !f.stopId || !f.name.trim() || !f.code.trim()) {
+      toast("Choose a route and a stop, and enter a name and a code.", { tone: "error" });
+      return;
+    }
+    setSavingPoint(true);
+    try {
+      const res = await fetch("/api/merges/points", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ routeId: f.routeId, stopId: f.stopId, name: f.name.trim(), code: f.code.trim(), description: f.description.trim() || undefined }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw new Error(d.message || d.error || "Could not add the merge stop.");
+      toast(`Merge stop ${f.code.trim().toUpperCase()} added.`);
+      setAddPointModalOpen(false);
+      setNewPointForm({ routeId: "", stopId: "", name: "", code: "", description: "" });
+      fetchData();
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setSavingPoint(false);
+    }
+  };
+
   const pendingSuggestions = suggestions.filter((s) => s.status === "PENDING");
   const historySuggestions = suggestions.filter((s) => s.status !== "PENDING");
 
@@ -345,6 +381,51 @@ export default function TransportManagerMergesView({
       )}
       {activeTab === "mergePoints" && <MergePointsTab points={mergePoints} onAdd={() => setAddPointModalOpen(true)} />}
       {activeTab === "history" && <MergeHistoryTab history={historySuggestions} />}
+
+      <Sheet
+        open={addPointModalOpen}
+        onClose={() => setAddPointModalOpen(false)}
+        title="Add a merge stop"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAddPointModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddPoint} loading={savingPoint}>Add merge stop</Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Route" required>
+            <Select value={newPointForm.routeId} onChange={(e) => setNewPointForm({ ...newPointForm, routeId: e.target.value, stopId: "" })}>
+              <option value="">Choose a route</option>
+              {pointRoutes.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Stop on this route" required hint="Where the two buses meet.">
+            <Select value={newPointForm.stopId} disabled={!newPointForm.routeId} onChange={(e) => {
+              const st = pointStops.find((x) => x.stopId === e.target.value)?.stop;
+              setNewPointForm({ ...newPointForm, stopId: e.target.value, name: newPointForm.name || st?.name || "" });
+            }}>
+              <option value="">{newPointForm.routeId ? "Choose a stop" : "Choose a route first"}</option>
+              {pointStops.map((rs) => (
+                <option key={rs.stopId} value={rs.stopId}>{rs.stop?.name || "Stop"}</option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Name" required>
+              <Input value={newPointForm.name} maxLength={80} onChange={(e) => setNewPointForm({ ...newPointForm, name: e.target.value })} />
+            </Field>
+            <Field label="Code" required hint="Short and unique, for example MP-1.">
+              <Input value={newPointForm.code} maxLength={20} onChange={(e) => setNewPointForm({ ...newPointForm, code: e.target.value.toUpperCase() })} />
+            </Field>
+          </div>
+          <Field label="Notes (optional)">
+            <Textarea rows={2} value={newPointForm.description} maxLength={200} onChange={(e) => setNewPointForm({ ...newPointForm, description: e.target.value })} />
+          </Field>
+        </div>
+      </Sheet>
 
       <Sheet
         open={rejectModalOpen}

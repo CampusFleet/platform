@@ -84,7 +84,7 @@ function RoleBenchmarkCard({
     return assignedStaff.filter((s) => s.baseSalary !== rd.base_salary);
   }, [assignedStaff, rd.base_salary]);
 
-  const totalMonthlyCommitment = useMemo(() => {
+  const totalPerCycle = useMemo(() => {
     return assignedStaff.length * baseSalary;
   }, [assignedStaff.length, baseSalary]);
 
@@ -115,7 +115,11 @@ function RoleBenchmarkCard({
 
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Staff in role" value={assignedStaff.length} />
-        <Stat label="Total base pay" value={inr(totalMonthlyCommitment)} hint="Staff × base salary" />
+        <Stat
+          label={`Base pay per ${frequency === "DAILY" ? "day" : frequency === "WEEKLY" ? "week" : "month"}`}
+          value={inr(totalPerCycle)}
+          hint={`Staff × base salary, paid ${frequency === "DAILY" ? "daily" : frequency === "WEEKLY" ? "weekly" : "monthly"}`}
+        />
       </div>
 
       {outOfSyncStaff.length > 0 ? (

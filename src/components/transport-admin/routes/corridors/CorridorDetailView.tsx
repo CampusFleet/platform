@@ -81,7 +81,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
 
   const activeRoute = useMemo(() => {
     if (!routes || routes.length === 0) return null;
-    return routes.find(r => r.id === routeId || r.code === routeId) || routes[0];
+    return routes.find(r => r.id === routeId || r.code === routeId) || null; // a wrong link shows "not found", never another corridor
   }, [routes, routeId]);
   useAutoTour(TA_CORRIDOR_TOUR_ID, taCorridorTourSteps, Boolean(activeRoute));
 

@@ -113,7 +113,7 @@ export function useQrPassScanner({
             triggerHaptic("warning");
             setLastResult({
               status: "DUPLICATE",
-              studentName: data.student?.fullName || data.studentName || "Commuter",
+              studentName: data.student?.fullName || data.studentName || "Name not set",
                             seatNumber: data.booking?.seatNumber || data.seatNumber || "",
               photoUrl: data.student?.photoUrl || data.photoUrl || "",
               department: data.student?.department || data.department || "",

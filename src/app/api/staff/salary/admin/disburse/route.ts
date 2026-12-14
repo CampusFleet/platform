@@ -105,7 +105,20 @@ export async function POST(req: NextRequest) {
         ? decryptSensitiveField(config.upi_id_encrypted)
         : "";
 
-      const baseAmount = Number(config?.base_salary || staff.base_salary || 20000);
+      const baseAmount = Number(config?.base_salary || staff.base_salary || 0);
+      const ifsc = config?.bank_ifsc || staff.bank_ifsc || "";
+      // Never pay without the person's own payout details (no invented account, IFSC or salary).
+      const missing =
+        !(baseAmount > 0)
+          ? "Base salary not set"
+          : payoutMethod === "UPI"
+            ? !decryptedUpi && "UPI ID not set"
+            : (!decryptedAccount || !ifsc) && "Bank account or IFSC not set";
+      if (missing) {
+        failedCount++;
+        results.push({ staffId: staff.staff_id, staffName: staff.full_name, role: staff.role, payoutRef: null, status: "SKIPPED", gatewayPayoutId: null, netAmount: 0, recipientMasked: null, failureReason: missing });
+        continue;
+      }
       const bonusAmount = Number(config?.active_bonus_amount || staff.active_bonus_amount || 0);
       const bonusReason = config?.active_bonus_reason || staff.active_bonus_reason || undefined;
 
@@ -121,9 +134,9 @@ export async function POST(req: NextRequest) {
         destination: {
           method: payoutMethod,
           accountHolderName: config?.account_holder_name || staff.account_holder_name || staff.full_name,
-          bankAccount: decryptedAccount || "50100492817263",
-          bankIfsc: config?.bank_ifsc || staff.bank_ifsc || "SBIN0000726",
-          bankName: config?.bank_name || staff.bank_name || "State Bank of India",
+          bankAccount: decryptedAccount,
+          bankIfsc: ifsc,
+          bankName: config?.bank_name || staff.bank_name || "",
           upiId: decryptedUpi,
         },
       });
@@ -183,7 +196,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `✓ Payroll execution completed: ${successCount} disbursed successfully (₹${totalDisbursedInr.toLocaleString("en-IN")}), ${failedCount} failed.`,
+      message: `${successCount} paid (₹${totalDisbursedInr.toLocaleString("en-IN")}), ${failedCount} not paid. Staff without payout details were skipped.`,
       summary: {
         totalRecipients: targetStaffList.length,
         successCount,

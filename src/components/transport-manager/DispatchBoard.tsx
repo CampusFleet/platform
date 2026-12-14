@@ -33,11 +33,15 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
     setLoading(true);
     try {
       const r = await fetch(`/api/transport-manager/dispatch?date=${date}`, { cache: "no-store" });
-      const d = await r.json();
-      if (d.success) {
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.success) {
         setBoard(d);
         setDrafts({});
+      } else {
+        setMsg({ ok: false, text: d.error || "Could not load the runs for this day. Try again." });
       }
+    } catch {
+      setMsg({ ok: false, text: "Could not load the runs for this day. Check your connection and try again." });
     } finally {
       setLoading(false);
     }

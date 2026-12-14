@@ -1089,3 +1089,11 @@ Rules: `design.md` 8b, `docs/TOUR_BRIEF.md`. Framework: `src/components/tour/Tou
 
 ### Role change releases the student profile (migration `20261210_role_change_releases_seats.sql`)
 Everyone signs up as a student, so staff accounts kept a `students` row that the booking jobs (all skip suspended students) kept booking, wasting seats and sending commuter messages to staff. Trigger `users_role_release_student` (AFTER UPDATE OF role on users) calls `release_student_profile_for_role(user_id, role)`: not a student → `students.transport_access_suspended = true`, `suspended_reason = 'NOT_A_STUDENT'`, today's and future non-final bookings CANCELLED (seat released); back to student → lifts only that automatic suspension. One-time backfill for existing staff accounts and marks their old commuter notifications read.
+
+### Dec 2026 bug sweep (R8)
+- `POST /api/transport-manager/incidents/[id]/alert-driver` (managers, campus scope via `incidentOutsideScope`): notification type `SECURITY_ALERT` + push to the driver of the incident's bus today; returns `sent: 0` when no driver is assigned. Replaces the same-browser BroadcastChannel "Alert driver".
+- `POST /api/merges/points`: session required, route must be on the caller's campuses, stop must be on the route. UI: "Add a merge stop" sheet in `TransportManagerMergesView`.
+- Notification types added to `lib/notifications/audience.ts`: `RIDE_PAYMENT`, `WALLET_REFUND` (commuter), `SECURITY_ALERT` (staff).
+- `getCampusStopFromDatabase` (`components/maps/CampusFleetMap.tsx`) returns null when there is no campus (no built-in campus).
+- Salary disburse skips staff without their own salary / bank / UPI details (`status: SKIPPED`, reason) instead of paying invented values.
+

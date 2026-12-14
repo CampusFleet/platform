@@ -51,7 +51,7 @@ export default async function StaffSystemUsersPage() {
       if (!existingUserIds.has(targetId) && !existingUserIds.has(st.id)) {
         userList.push({
           id: targetId,
-          fullName: st.full_name || "Commuter",
+          fullName: st.full_name || "Name not set",
           email: st.email || "",
           role: "student",
           phone: st.phone || undefined,

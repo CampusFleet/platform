@@ -10,11 +10,19 @@ export function FaceIdMetricsView() {
   const [busIds, setBusIds] = useState("");
   const [data, setData] = useState<{ metrics: FaceMetrics; evaluation: { go: boolean; checks: { name: string; ok: boolean; value: any }[] } } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetch(`/api/biometrics/metrics?days=${days}&busIds=${encodeURIComponent(busIds)}`, { cache: "no-store" });
-    if (res.ok) setData(await res.json());
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const res = await fetch(`/api/biometrics/metrics?days=${days}&busIds=${encodeURIComponent(busIds)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      setData(await res.json());
+    } catch {
+      setLoadError("Could not load the Face ID metrics. Check your connection and tap Refresh.");
+    } finally {
+      setLoading(false);
+    }
   }, [days, busIds]);
   useEffect(() => {
     load();
@@ -39,6 +47,7 @@ export function FaceIdMetricsView() {
           {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
         </Button>
       </div>
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
       {!m && loading && (
         <div className="space-y-3" aria-busy="true">
           <Skeleton className="h-24 rounded-2xl" />

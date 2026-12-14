@@ -74,7 +74,7 @@ export default function CommuteHome({
     } catch {
       /* keep last value */
     }
-  }, []);
+  }, [api]);
 
   const refreshAll = async () => {
     setRefreshing(true);

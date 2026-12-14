@@ -93,8 +93,8 @@ export default async function TeacherAttendancePage() {
       .select("id, student_id, trip_id, scanned_at:timestamp, buses(bus_number)")
       .in("student_id", studentIds)
       .gte("timestamp", startOfDay)
-      .lte("scanned_at", endOfDay)
-      .order("scanned_at", { ascending: false });
+      .lte("timestamp", endOfDay)
+      .order("timestamp", { ascending: false });
 
     (attRecords || []).forEach((r) => {
       if (!attendanceMap.has(r.student_id)) {

@@ -46,8 +46,8 @@ export function StaffBillingView({
   const [zoneForm, setZoneForm] = useState({
     code: "ZONE_A",
     name: "",
-    semesterFee: 12000,
-    installmentsAllowed: 3,
+    semesterFee: 0,
+    installmentsAllowed: 1,
     corridorDescription: "",
     isActive: true,
     assignedStopIds: [] as string[],
@@ -132,9 +132,9 @@ export function StaffBillingView({
     const nextCodeLetter = String.fromCharCode(65 + (campusZones.length % 26));
     setZoneForm({
       code: `ZONE_${nextCodeLetter}`,
-      name: `Zone ${nextCodeLetter}: Corridor`,
-      semesterFee: 12000,
-      installmentsAllowed: 3,
+      name: "",
+      semesterFee: 0,
+      installmentsAllowed: 1,
       corridorDescription: "",
       isActive: true,
       assignedStopIds: [],
@@ -203,6 +203,10 @@ export function StaffBillingView({
     }
     if (!zoneForm.code.trim() || !zoneForm.name.trim()) {
       toast("Zone code and zone name are required.", { tone: "error" });
+      return;
+    }
+    if (!(Number(zoneForm.semesterFee) > 0)) {
+      toast("Enter the semester fee for this zone.", { tone: "error" });
       return;
     }
     setIsSavingZone(true);

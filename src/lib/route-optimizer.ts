@@ -1117,8 +1117,8 @@ export function computeDirectExpressRoute(
     return {
       isExpressDirect: bypassedStopsCount > 0,
       reason: isFullyBooked
-        ? `⚡ Full Capacity Reached (${confirmedBookings.length}/${busCapacity} seats filled). Bypassing ${bypassedStopsCount} empty stops directly to GEHU Campus!`
-        : `⚡ All confirmed passengers picked up by stop #${maxBookedStopIdx + 1}. Bypassing ${bypassedStopsCount} empty stops direct to Campus!`,
+        ? `⚡ Full Capacity Reached (${confirmedBookings.length}/${busCapacity} seats filled). Bypassing ${bypassedStopsCount} empty stops directly to campus.`
+        : `⚡ All confirmed passengers picked up by stop #${maxBookedStopIdx + 1}. Bypassing ${bypassedStopsCount} empty stops directly to campus.`,
       activeStops: effectiveStops,
       lastPassengerStop: allRouteStops[maxBookedStopIdx] || null,
       campusStop,

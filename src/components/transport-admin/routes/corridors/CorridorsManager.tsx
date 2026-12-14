@@ -9,6 +9,7 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_CREATE_CORRIDOR_TOUR_ID, TA_ROUTES_TOUR_ID, taCreateCorridorTourSteps, taRoutesTourSteps } from "@/lib/tours/transport-admin";
 import TransitStudioMap from "@/components/maps/TransitStudioMap";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { store } from "@/lib/client-store";
@@ -230,6 +231,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   };
 
   // Campus Location Modal States
+  const router = useRouter();
   const [isCampusModalOpen, setIsCampusModalOpen] = useState(false);
   const [editingCampus, setEditingCampus] = useState<Campus | null>(null);
   const [campusLocationInputMode, setCampusLocationInputMode] = useState<"MAP_PIN" | "MANUAL">("MAP_PIN");
@@ -936,7 +938,10 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       {mode === "create" ? (
         <RouteBuilderModal
           isRouteBuilderOpen={true}
-          setIsRouteBuilderOpen={setIsRouteBuilderOpen}
+          // Create mode is its own page: closing (Cancel) goes back to the corridors list.
+          setIsRouteBuilderOpen={(open: boolean) => {
+            if (!open) router.push("/transport-admin/routes/corridors");
+          }}
           editingRouteId={editingRouteId}
           routeBuilderData={routeBuilderData}
           setRouteBuilderData={setRouteBuilderData}

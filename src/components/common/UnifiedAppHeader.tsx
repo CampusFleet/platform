@@ -34,6 +34,7 @@ import {
   Crown,
   Wrench,
   Bug,
+  Siren,
 } from "lucide-react";
 
 export interface NavLinkItem {
@@ -465,6 +466,19 @@ export function UnifiedAppHeader({
 
           {/* Right: apps, notifications, theme, account */}
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            {showSOS && onOpenSOS && (
+              <button
+                type="button"
+                onClick={onOpenSOS}
+                aria-label="SOS: get emergency help"
+                title="SOS: get emergency help"
+                className={cn("h-11 min-w-11 px-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-danger text-white text-sm font-bold hover:bg-danger/90", focusRing)}
+              >
+                <Siren aria-hidden className="w-4 h-4" />
+                <span className="hidden sm:inline">SOS</span>
+              </button>
+            )}
+            {customActions}
             <div className="relative" ref={appsRef}>
               <IconButton
                 label="Transit services and portals"
@@ -492,6 +506,7 @@ export function UnifiedAppHeader({
             <IconButton
               label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              className={cn(showSOS && "hidden sm:inline-flex")}
               icon={theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             />
 

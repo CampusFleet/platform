@@ -137,16 +137,13 @@ export async function PUT(req: NextRequest) {
     if (bonusAmount !== undefined && bonusAmount !== null) {
       const numBonus = Number(bonusAmount);
       updatePayload.active_bonus_amount = isNaN(numBonus) ? 0 : Math.max(0, numBonus);
-      updatePayload.active_bonus_reason = bonusReason?.trim() || "Performance incentive";
+      updatePayload.active_bonus_reason = bonusReason?.trim() || null;
     }
 
     // If config didn't exist yet, fill mandatory fields
     if (!existingConfig) {
       updatePayload.account_holder_name = staff.full_name;
-      updatePayload.bank_account_masked = "••••••••" + Math.floor(1000 + Math.random() * 9000);
-      updatePayload.bank_ifsc = "SBIN0000726";
-      updatePayload.bank_name = "State Bank of India";
-      if (!updatePayload.base_salary) updatePayload.base_salary = 20000.00;
+      // Bank details stay empty until the staff member or admin enters them (never invented).
       if (!updatePayload.payment_frequency) updatePayload.payment_frequency = "MONTHLY";
     }
 

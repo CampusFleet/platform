@@ -6,6 +6,13 @@ import TeacherScheduleShiftView, {
   ShiftItem,
   ClassShiftScheduleRow,
 } from "@/components/teacher/TeacherScheduleShiftView";
+
+/** 1 → "1st", 2 → "2nd", 3 → "3rd", 11 → "11th". */
+const ordinal = (n: number) => {
+  const t = n % 100;
+  if (t >= 11 && t <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] || "th"}`;
+};
 import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
@@ -101,7 +108,7 @@ export default async function TeacherScheduleShiftPage() {
     name: cls.name,
     course: cls.course || "",
     semester: cls.semester || "",
-    year: cls.year_num ? `${cls.year_num}th Year` : cls.year || "",
+    year: cls.year_num ? `${ordinal(Number(cls.year_num))} Year` : cls.year || "",
     section: cls.section || "",
     department: cls.department || "",
     specialization: cls.specialization || "",

@@ -176,7 +176,7 @@ export function ChatComposer({
 
       <div className="flex items-center gap-1 px-2 sm:px-3 py-2">
         <IconButton
-          label={isAttachmentOpen ? "Close attach menu" : "Attach a file or poll"}
+          label={isAttachmentOpen ? "Close menu" : "Create a poll"}
           aria-expanded={isAttachmentOpen}
           icon={<Plus className={cn("w-5 h-5 transition-transform duration-200", isAttachmentOpen && "rotate-45")} />}
           onClick={onToggleAttachment}

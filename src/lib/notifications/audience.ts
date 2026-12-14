@@ -22,6 +22,8 @@ export const NOTIFICATION_TYPE_AUDIENCE: Readonly<Record<string, NotificationAud
   CONFIRMATION: "commuter",
   COMPANION_INVITE: "commuter",
   BILLING: "commuter",
+  RIDE_PAYMENT: "commuter",
+  WALLET_REFUND: "commuter",
   // Staff
   MDVR_ALARM: "staff",
   HEADCOUNT_ALERT: "staff",
@@ -31,6 +33,7 @@ export const NOTIFICATION_TYPE_AUDIENCE: Readonly<Record<string, NotificationAud
   SPECIAL_SHIFT_APPROVAL: "staff",
   SPECIAL_SHIFT_DECIDED: "staff",
   DEV_ERROR: "staff",
+  SECURITY_ALERT: "staff",
 };
 // Not mapped on purpose (show everywhere): LEAVE_EARLY (students get the decision, teachers or managers the
 // request), ALERT (payment rejected, but the type is generic), and any type added later.

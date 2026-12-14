@@ -54,8 +54,8 @@ export async function GET() {
     const result = (classes || []).map(c => ({
       id: c.id,
       course: c.course,
-      department: c.department || "Computer Science & Engineering",
-      semester: c.semester || "4th Sem",
+      department: c.department || null,
+      semester: c.semester || null,
       year: c.year,
       section: c.section,
       specialization: c.specialization || "Core",

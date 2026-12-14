@@ -123,7 +123,7 @@ export function SeatInspectorModal({
             </div>
             <div className="flex justify-between items-center gap-2">
               <dt className="text-muted-foreground">Ticket</dt>
-              <dd className="font-mono text-foreground truncate">{booking.bookingCode || `BK-${booking.id.substring(0, 6)}`}</dd>
+              <dd className="font-mono text-foreground truncate">{booking.bookingCode || "Not set"}</dd>
             </div>
           </dl>
 

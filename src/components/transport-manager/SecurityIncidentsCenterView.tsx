@@ -142,26 +142,17 @@ export function SecurityIncidentsCenterView({
     }
   };
 
-  const handleDispatchDriverNotice = (incident: BusSecurityIncident) => {
-    // Dispatch notice to driver console
+  const handleDispatchDriverNotice = async (incident: BusSecurityIncident) => {
+    // Server notification + push to the driver of this bus today (the screen says so only when it went out).
     try {
-      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-        const driverChannel = new BroadcastChannel("campusfleet_driver_alerts");
-        driverChannel.postMessage({
-          type: "SECURITY_INTERCEPT_ORDER",
-          busId: incident.busId,
-          incidentId: incident.id,
-          title: "INTRUDER INTERCEPT ORDER",
-          message: `Transport Manager ordered manual ticket verification at stop: ${incident.stopName || "current stop"}.`,
-        });
-        driverChannel.close();
-      }
-      toast(`Alert sent to the driver of Bus ${incident.busNumber || incident.busId}.`, { tone: "success" });
+      const res = await fetch(`/api/transport-manager/incidents/${encodeURIComponent(String(incident.id))}/alert-driver`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw new Error(d.error || "Could not alert the driver.");
+      toast(d.message || "Alert sent.", { tone: d.sent ? "success" : "error" });
     } catch (e) {
-      console.warn("Broadcast error:", e);
+      toast((e as Error).message || "Could not alert the driver.", { tone: "error" });
     }
   };
-
   if (mode !== "FACE_ID" && mode !== "ALL") {
     return (
       <div className="py-4 max-w-6xl mx-auto">

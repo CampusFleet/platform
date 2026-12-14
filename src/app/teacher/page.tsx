@@ -109,8 +109,8 @@ export default async function TeacherRootPage() {
       .from("attendance_records")
       .select("id", { count: "exact", head: true })
       .in("student_id", studentIds)
-      .gte("scanned_at", startOfDay)
-      .lte("scanned_at", endOfDay);
+      .gte("timestamp", startOfDay)
+      .lte("timestamp", endOfDay);
 
     todayBoarded = attendanceCount || 0;
   }

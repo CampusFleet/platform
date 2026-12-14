@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest) {
       baseSalary,
       paymentFrequency = "MONTHLY",
       dailyAllowance = 0,
-      tripBonusRate = 100,
+      tripBonusRate = 0,
       description,
       applyToExistingStaff = true,
     } = body;
@@ -97,10 +97,8 @@ export async function PUT(req: NextRequest) {
             payment_frequency: paymentFrequency,
             payout_method: "BANK_ACCOUNT",
             account_holder_name: s.full_name,
-            bank_name: "State Bank of India",
-            bank_ifsc: "SBIN0000726",
-            bank_account_masked: "••••••••" + Math.floor(1000 + Math.random() * 9000),
-            is_verified: true,
+            // Bank details stay empty (and unverified) until the staff member enters their own.
+            is_verified: false,
             active_bonus_amount: 0,
             updated_at: new Date().toISOString(),
           }));
@@ -213,10 +211,8 @@ export async function POST(req: NextRequest) {
         payment_frequency: targetFreq,
         payout_method: "BANK_ACCOUNT",
         account_holder_name: s.full_name,
-        bank_name: "State Bank of India",
-        bank_ifsc: "SBIN0000726",
-        bank_account_masked: "••••••••" + Math.floor(1000 + Math.random() * 9000),
-        is_verified: true,
+        // Bank details stay empty (and unverified) until the staff member enters their own.
+        is_verified: false,
         active_bonus_amount: 0,
         updated_at: new Date().toISOString(),
       }));

@@ -16,11 +16,14 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const requestRef = useRef<number>();
+  // The frame loop reads this ref, not the isActive state (a scheduled frame keeps the state of its first render).
+  const activeRef = useRef(false);
 
   const startCamera = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsActive(true);
+    activeRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" }
@@ -38,6 +41,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
       setHasPermission(false);
       setErrorMsg("The camera is blocked or not available. Allow camera access for this site, then try again.");
       setIsActive(false);
+      activeRef.current = false;
     }
   };
 
@@ -49,6 +53,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
     if (requestRef.current) {
       cancelAnimationFrame(requestRef.current);
     }
+    activeRef.current = false;
     setIsActive(false);
   }, []);
 
@@ -185,7 +190,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
   };
 
   const scanTick = () => {
-    if (!videoRef.current || !canvasRef.current) return;
+    if (!activeRef.current || !videoRef.current || !canvasRef.current) return;
     
     if (videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
       const canvas = canvasRef.current;
@@ -207,7 +212,7 @@ export function StudentSelfScanner({ onSuccess, fullScreenMode = false }: { onSu
       }
     }
     
-    if (isActive) {
+    if (activeRef.current) {
       requestRef.current = requestAnimationFrame(scanTick);
     }
   };

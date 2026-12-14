@@ -34,8 +34,8 @@ export function DriverGateCameraConsole({
   busId,
   busNumber = "",
   tripId,
-  capacity = 50,
-  currentStopName = "Current Stop",
+  capacity = 0,
+  currentStopName = "",
   latitude,
   longitude,
   speedKmh = null,
@@ -210,7 +210,7 @@ export function DriverGateCameraConsole({
       playSound(ok ? (outcome === "ALIGHTED" ? "ALIGHTED" : "BOARDED") : "INTRUDER");
       triggerHaptic(ok ? "success" : "alert");
     }
-    if (outcome === "BOARDED") setOccupancyCount((p) => Math.min(capacity, p + 1));
+    if (outcome === "BOARDED") setOccupancyCount((p) => (capacity > 0 ? Math.min(capacity, p + 1) : p + 1));
     if (outcome === "ALIGHTED") setOccupancyCount((p) => Math.max(0, p - 1));
     onGateDecision?.();
     const titles: Record<string, string> = {
@@ -241,7 +241,7 @@ export function DriverGateCameraConsole({
         studentIdCode: d?.student?.studentIdCode || "UNKNOWN",
         isAuthorized: ok,
         confidence: d?.confidence ?? 0,
-        stopName: currentStopName,
+        stopName: currentStopName || undefined,
         timestamp: now,
       },
       ...prev.slice(0, 14),
@@ -341,7 +341,7 @@ export function DriverGateCameraConsole({
     await submitCapture(box);
   };
 
-  const occupancyPercent = Math.min(100, Math.round((occupancyCount / capacity) * 100));
+  const occupancyPercent = capacity > 0 ? Math.min(100, Math.round((occupancyCount / capacity) * 100)) : 0;
 
   // Cabin camera tour: first time the camera is on (so it never cuts into the console tour on page load),
   // or right away when replayed from "How it works" (?tour=).
@@ -382,7 +382,7 @@ export function DriverGateCameraConsole({
 
       <div className="grid grid-cols-2 gap-2">
         <Stat label="On board" value={<>{occupancyCount}<span className="text-sm font-medium text-muted-foreground"> / {capacity}</span></>} />
-        <Stat label="Load" value={<span className="text-base">{occupancyPercent}%</span>} hint={load.label} />
+        <Stat label="Load" value={<span className="text-base">{capacity > 0 ? `${occupancyPercent}%` : "Not set"}</span>} hint={capacity > 0 ? load.label : "Bus capacity not set"} />
       </div>
 
       {lastError && <Alert tone="warning">{lastError}</Alert>}

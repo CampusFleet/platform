@@ -53,7 +53,7 @@ export function TransportAdminTripForm({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} loading={isSubmitting} disabled={!newTrip.routeId || !newTrip.busId}>
+          <Button type="submit" form={formId} loading={isSubmitting} disabled={!newTrip.routeId || !(newTrip.busId > 0) || !newTrip.shiftId}>
             {!isSubmitting && <Check aria-hidden className="w-4 h-4" />}
             {isSubmitting ? "Scheduling…" : "Schedule trip"}
           </Button>
@@ -127,8 +127,8 @@ export function TransportAdminTripForm({
             </Select>
           </Field>
           <Field label="Shift" required>
-            <Select value={newTrip.shiftId || shifts[0]?.id || ""} onChange={(e) => setNewTrip((prev) => ({ ...prev, shiftId: e.target.value }))}>
-              {shifts.length === 0 && <option value="">No shifts yet</option>}
+            <Select value={newTrip.shiftId || ""} onChange={(e) => setNewTrip((prev) => ({ ...prev, shiftId: e.target.value }))}>
+              <option value="">{shifts.length === 0 ? "No shifts yet" : "Choose a shift"}</option>
               {shifts.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.startTime} – {s.endTime})

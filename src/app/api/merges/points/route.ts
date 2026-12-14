@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { getCampusScope, scopeAllowsAny } from "@/lib/security/campus-scope";
+import { isSafeId } from "@/lib/security/safe-id";
 
 // GET /api/merges/points?routeId=...
 export async function GET(req: NextRequest) {
@@ -57,8 +59,13 @@ export async function GET(req: NextRequest) {
 // POST /api/merges/points - Create a new merge point on a route
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSessionFromRequest(req);
+    if (!session) return NextResponse.json({ success: false, message: "Authentication required." }, { status: 401 });
     const body = await req.json();
     const { routeId, stopId, name, code, description } = body;
+    if (!isSafeId(routeId) || !isSafeId(stopId)) {
+      return NextResponse.json({ success: false, message: "Choose a route and a stop." }, { status: 400 });
+    }
 
     if (!routeId || !stopId || !name || !code) {
       return NextResponse.json(
@@ -70,9 +77,16 @@ export async function POST(req: NextRequest) {
     // Verify route exists
     const { data: route, error: routeErr } = await supabaseAdmin
       .from("routes")
-      .select("id, name")
+      .select("id, name, campus_id, origin_campus_id, destination_campus_id")
       .eq("id", routeId)
       .single();
+    // Only routes of the caller's campuses.
+    const scope = await getCampusScope(session);
+    if (route && !scopeAllowsAny(scope, [(route as any).campus_id, (route as any).origin_campus_id, (route as any).destination_campus_id])) {
+      return NextResponse.json({ success: false, message: "Selected route does not exist." }, { status: 404 });
+    }
+    const { data: onRoute } = await supabaseAdmin.from("route_stops").select("stop_id").eq("route_id", routeId).eq("stop_id", stopId).limit(1).maybeSingle();
+    if (!onRoute) return NextResponse.json({ success: false, message: "That stop is not on this route." }, { status: 400 });
 
     if (routeErr || !route) {
       return NextResponse.json(

@@ -113,6 +113,15 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
         </Card>
       )}
 
+      {plan.ready && !plan.perTripEnabled && (
+        <Card className="opacity-80">
+          <CardHeader icon={<Bus className="w-5 h-5" />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not offered yet</Badge>} />
+          <p className="text-sm text-muted-foreground">
+            Your campus's transport office has not switched on pay per trip. When they do, you can choose it here instead of the semester pass.
+          </p>
+        </Card>
+      )}
+
       {plan.perTripEnabled && (
         <Card>
           <CardHeader

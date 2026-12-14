@@ -34,7 +34,7 @@ export default async function StaffSystemReportsPage() {
 
   const bookings: Booking[] = (dbBookings || []).map((b: any) => ({
     id: b.id,
-    bookingCode: b.booking_code || b.booking_ref || `BK-${b.id.slice(0, 6)}`,
+    bookingCode: b.booking_code || b.booking_ref || "",
     studentId: b.student_id,
     tripId: b.trip_id,
     busId: b.bus_id || "",

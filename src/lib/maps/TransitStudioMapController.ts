@@ -456,33 +456,20 @@ export class TransitStudioMapController extends BaseMapController {
       return true;
     });
 
-    // Filter valid students or synthesize localized commuter pins near primary stop
-    this.demandPoints = commuterStudents.map((s, idx) => {
-      let lat = s.homeLatitude;
-      let lng = s.homeLongitude;
-
-      // Realistic localized spatial fallback if student hasn't completed onboarding pin-drop yet
-      if (!lat || !lng || isNaN(lat) || isNaN(lng)) {
-        // Base around Haldwani commuter center
-        const seed = (s.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) + idx) % 1000;
-        const radius = (seed / 1000) * 0.035; // ~3-4 km spread
-        const angle = (seed * 137.5 * Math.PI) / 180;
-        lat = 29.218 + Math.cos(angle) * radius;
-        lng = 79.512 + Math.sin(angle) * radius;
-      }
-
-      return {
+    // Only students with a real home pin are drawn (none are placed at made-up spots); missing details stay empty.
+    this.demandPoints = commuterStudents
+      .filter((s) => Number.isFinite(Number(s.homeLatitude)) && Number.isFinite(Number(s.homeLongitude)) && Number(s.homeLatitude) !== 0)
+      .map((s) => ({
         id: s.id,
-        name: s.fullName || `Student ${idx + 1}`,
-        studentIdCode: s.studentIdCode || `ST-${23000000 + idx}`,
-        department: s.department || "B.Tech CSE",
-        semester: s.semester ? `Sem ${s.semester}` : "Sem 4",
-        latitude: lat,
-        longitude: lng,
+        name: s.fullName || "Name not set",
+        studentIdCode: s.studentIdCode || "",
+        department: s.department || "",
+        semester: s.semester ? `Sem ${s.semester}` : "",
+        latitude: Number(s.homeLatitude),
+        longitude: Number(s.homeLongitude),
         walkDistanceMeters: 0,
         walkStatus: "WALKABLE",
-      };
-    });
+      }));
 
     this.recalculateDemandWalkability();
   }

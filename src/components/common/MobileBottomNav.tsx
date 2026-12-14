@@ -584,7 +584,7 @@ export function MobileBottomNav({
                     className="w-full h-12 inline-flex items-center justify-center gap-2 px-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     <Icon aria-hidden className="w-5 h-5 shrink-0" />
-                    <span className="truncate">Activate pass and pay fees</span>
+                    <span className="truncate">Choose how to pay</span>
                   </Link>
                 </li>
               );

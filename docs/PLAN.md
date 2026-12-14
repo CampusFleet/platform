@@ -13,7 +13,7 @@ Status: ✅ done · 🔄 in progress · ⬜ planned. Update this file as work la
 - ✅ `dispatch` restricted to managers; audit log records the real caller.
 - ✅ QR pass uses the server-signed token.
 - ✅ No fake profile defaults (student ID 2361030, "B.Tech CSE", "5th").
-- ⬜ **Owner action:** rotate the Supabase DB password (committed in old scripts in git history; repo is public).
+- ✅ **Owner action (done Dec 2026):** rotate the Supabase DB password (committed in old scripts in git history; repo is public).
 
 ## Phase 0.5 — Boarding chart ✅ (two follow-ups open)
 Rules agreed with the owner:
@@ -86,7 +86,7 @@ Steps:
 - ✅ Drivers can no longer open `/conductor`; conductor's radar is read-only for trip state.
 - ✅ Pass scanner no longer verifies locally when the server is unreachable.
 - ⬜ Rewrite ManifestTab / HaltRequestsTab / AuditTab / ConductorLiveRadarView UI on shared components (they now run on the new data).
-- ⬜ Every boarding API refuses methods whose lock is off.
+- ✅ Every boarding API refuses methods whose lock is off (`isBoardingMethodOn` in face, self-service QR, RFID, gate routes; the staff-scanned pass stays as the backup).
 
 ## Phase 4 — Admin portals ⬜
 - Transport admin / manager / admin on shared components; merge duplicates (salary ×2, maintenance ×2, users ×2, campuses ×2, trips ×2).
@@ -134,7 +134,7 @@ Steps:
 - ✅ Commuter notifications (roll call, seat hold, boarding scan, standby promotion, seat partner, shift time change, gate rider messages, leave-early reviewers) go only to student / teacher accounts (`lib/notifications/recipients.ts`).
 - ✅ Transport admin → Students hides staff accounts (`suspended_reason = 'NOT_A_STUDENT'`).
 - ✅ Every TS audit write goes through `writeAudit` with the real actor (system jobs `SYSTEM_ACTOR`).
-- ⬜ payments/approvals notifications still insert `students.id` as `user_id` (the `trg_notifications_owner_fix` trigger maps it) and have no role filter.
+- ✅ (gone: approvals no longer send notifications) payments/approvals notifications still insert `students.id` as `user_id` (the `trg_notifications_owner_fix` trigger maps it) and have no role filter.
 
 ## Live video + stability fix (Dec 2026)
 - [x] Live video blocked by our own CSP (no `media-src`, Lagaam :16604 missing from `connect-src`): fixed in next.config.mjs.
@@ -182,12 +182,12 @@ How it works: the recorder keeps video on its own SD card / disk until it fills 
 - ⬜ Halt-requests tab restyle; driver "leave site?" warning while on duty.
 - ⬜ Admin merges (users, maintenance, campuses, fees); salary rebuild (no fake "PAID"); classes screen; teacher re-homing.
 - ⬜ Chat → Postgres; push notifications.
-- ⬜ Owner rotates the Supabase DB password.
+- ✅ Owner rotated the Supabase DB password.
 - ✅ Bus routes board: drag and drop (or tap) buses into route slots sized by demand, side panel of unassigned buses, draft + publish in one transaction (migration 20261214, apply in SQL Editor), riders of changed routes told (`BUS_ASSIGNMENT`).
 - ✅ Bus replacement on the board: drop a bus (same or more seats) onto a bus; permanent, and the bus takes the replaced bus's runs that have not left yet; booked riders and crew of those runs told, My commute updated.
 - ✅ Bus routes board moved to the transport admin desk (`/transport-admin/bus-routes`, hub card), with a coach-mark tour and guide tasks.
 - ✅ Corridor map Students switch: "This route" / "All routes" (walk distance to any stop of the campus's active routes).
-- ⬜ Corridor map Students layer still invents a home location, department and semester for students without a home pin; decide whether to hide them instead.
+- ✅ Corridor map Students layer shows only students with a real home pin (was: invents a home location, department and semester for students without a home pin; decide whether to hide them instead.
 
 ### Phase R: frontend redesign (design.md v2)
 Audit before starting (Dec 2026, 219 .tsx files, ~50k lines; only 45 use the UI kit):
@@ -209,19 +209,20 @@ Standard: WCAG 2.2 AA, 44 px touch targets (Apple HIG 44 pt / Material 48 dp), N
 - Logic bugs fixed during the redesign: Remove-stop button crashed (`RouteBuilderModal` called a missing function); "Add a second look" replaced the student's Face ID (`LiveFaceCapture` stale `append`); bus edit sheet stayed open after save; fake phone "+91 98765 43210" saved on the next new user; MDVR form saved a made-up server address; `StaffPayoutCredentialsCard` hooks order.
 - ✅ R8a fixed (Dec 2026): Suspend/Restore student and "Add user" now save to the database (new routes, audit-logged, role escalation blocked); emergency override and chat "Photo or file" removed (they only changed the screen); bulk bonus counts only real successes and keeps failed staff selected; departure alert says "on board" only when the server agrees; seat/shift/partner saves show network errors; trips with a missing bus/route/shift show "not set"; salary forms no longer pre-fill ₹20,000, "State Bank of India" or bonus amounts/reasons (bonus needs an amount and reason; bank name required); payout `processed_by` from the session; scanner no longer sends the fake "Conductor Terminal" name (server already used the session).
 - ⬜ Real features still to build: corridor emergency override (reroute + notify), chat file uploads (private Blob + scan), campus locations add/edit form, "Add merge stop" dialog.
-- ⬜ R8 logic bugs found by the redesign (remaining, behaviour changes):
-  - Saves that only change the screen, never the database: student Suspend/Restore (`StaffStudentsView`), "Add user" (`StaffUsersView`, `AdminStaffView`), corridor "Emergency override", chat attachments (text only).
-  - Silent failures / wrong success: bulk bonus counts failures as success; class shift saves ignore `res.ok`; departure-alert "You're marked on board" without checking the response; merge dispatch save, FaceIdMetrics load (spinner forever), live-fleet `openRun`, DispatchBoard `load`, shift/seat preference saves.
-  - Wrong data shown: `resolveTrip` falls back to the first bus/route/shift; corridor detail falls back to the first corridor; trips show hard-coded "GEHU Campus → City Corridor" endpoints; payslip of a past payout shows current pay; role base-pay total ignores pay cycle; teacher schedule "1th/2th/3th Year"; teacher attendance filter mixes `timestamp` and `scanned_at`.
-  - Fake values still stored or sent: salary prefills (₹20,000, "State Bank of India", bonus amounts, `processedBy: "Transport Administrator"`, payslip header university name), new zone fee ₹12,000, reviewer/rejection fallbacks, campus contact email default, classes page course defaults, users page "User"/"Commuter", reports "UPI"/"CONFIRMED"/`BK-` codes, conductor name "Conductor Terminal", seat map capacity 40 / teacher seats 2, gate console capacity 50 / "Current Stop", login default stop "Laldant", combine-buses invented merge-stop names, map stop coordinates 29.28/79.50 and depot capacities.
-  - Missing UI: "Add merge stop" dialog never renders; campus locations Add/Edit form never renders; create-corridor Cancel does nothing.
-  - Other: "Merge all" has no confirm; security banner auto-plays a siren every 12 s; `/admin/users` upserts users on every page view; driver Checklist and HUD both active; teacher commute tab never active; self-scanner frame loop may stop (stale `isActive`); map controller callbacks use mount-time state; `CommuteHome.refreshLive` stale deps; fee policy "full term only" vs zones with instalments.
+- ✅ R8 logic bugs found by the redesign (Dec 2026 sweep):
+  - Saves that only changed the screen: Suspend/Restore and Add user already saved; corridor emergency override removed; chat attach menu is polls only (label fixed).
+  - Silent failures: bulk bonus, departure alert, DispatchBoard save already checked; DispatchBoard load and Face ID metrics now show errors (no endless spinner); "Alert driver" is a real notification + push to the bus's driver today (`POST /api/transport-manager/incidents/:id/alert-driver`) and says when no driver is assigned.
+  - Wrong data: corridor detail no longer falls back to the first corridor; trips list endpoints come from the route's campuses (no "GEHU Campus" / "City Corridor" / "Bhimtal → Dehradun"); new-run form no longer pre-picks route, bus, shift or crew; payslip of a past payout shows that payout's amounts; role pay total labelled per pay cycle; "1st/2nd/3rd Year"; teacher attendance filters on `timestamp`.
+  - Fake values removed: salary ₹20,000 / "State Bank of India" / IFSC / invented account / "verified" (payouts are skipped when a person's own details are missing), payslip university name, zone fee ₹12,000 / ZONE_A / 3 instalments, class course defaults, "Commuter" names, `BK-` codes, seat map 40 / 2 teacher seats, gate console 50 / "Current Stop", merge-stop names, map stops at 29.28/79.50, the built-in GEHU Bhimtal campus, three arbitrary stops in a new corridor.
+  - Missing UI: "Add merge stop" dialog (POST now checks the session, the route's campus and that the stop is on the route); create-corridor Cancel goes back to the list; header SOS button and the student's "Call crew" button now render.
+  - Other: "Merge all" asks first; security siren plays once per new critical incident and mute is remembered; `/admin/users` no longer writes accounts on page view; `CommuteHome.refreshLive` deps; self-scanner keeps scanning (ref instead of stale state); maintenance status is admin-portal only (no transport admin 403 path left).
+  - Left: campus locations Add/Edit form in Routes → Locations is dead code (no button opens it; campuses are edited in the admin portal); the campus form stays there until Phase 5 cleanup.
 - ⬜ R7 guard rails: `eslint-plugin-jsx-a11y` recommended rules as errors; lint rule or test that fails on `alert(`/`confirm(`/`text-[8-10px]`; axe checks on key pages in CI (Playwright); remove unused v1 tokens (`navy`, `transit`, slate/gray aliases) once nothing uses them.
 
 ### Phase G: guides and practice mode
 - ✅ Help page per portal (7 roles), one-time welcome, account-menu entry, practice scenarios on demo data (student 6, teacher 4, driver 4, conductor 4, manager 5, transport admin 6, admin 3), feedback to audit log, consistency test.
 - ✅ Sign-in: resend + expiry countdown, auto-verify, no overlay, no default stop, profile save checked and validated.
-- ⬜ Apply migration `20261206_user_guides.sql` (until then the welcome is remembered per browser only).
+- ✅ Applied migration `20261206_user_guides.sql` (until then the welcome is remembered per browser only).
 - ⬜ Found while writing guides (not fixed): `/api/admin/update-role` lets transport admins/managers grant Administrator and change their own role; transport admins get 403 changing repair status on `/admin/maintenance`; add-bus failures are silent; security "Alert driver" always says sent; student SOS has no button; new OTP students may have no `students` row, so the chosen stop may not save; login campus filter shows stops without `campusId` for every campus; teacher welcome may show for admins opening teacher pages.
 
 ### Phase O: owner, transport engineer, developer roles and campus separation (Dec 2026)
@@ -250,7 +251,7 @@ Each role opens only its own portal and the APIs that portal calls; no role pass
 - ✅ B4 "Bus pass": live time, colour changing every second, same for everyone; conductor Scan / Start camera buttons match.
 ### Fares: per-trip price + prepaid wallet (Dec 2026)
 Owner answers: wallet + pay a single trip; road distance along the route; hold at booking, charge on boarding; student picks pass or per trip when both are on; a no-show pays; wallet refunds go back to the original payment after admin approval. Details in `docs/CODEMAP.md` §5 "Per-trip fares".
-- 🔄 F1 Migration `20261220_fares_wallet.sql` (tables, triggers, rpcs) + fare formula + stop distances on route save. **Owner action:** apply it in the Supabase SQL Editor (`zdjooiztjzmbiwaknfir`).
+- ✅ F1 Migration `20261220_fares_wallet.sql` (applied) (tables, triggers, rpcs) + fare formula + stop distances on route save. **Owner action:** apply it in the Supabase SQL Editor (`zdjooiztjzmbiwaknfir`).
 - ✅ F2 Fares and plans on Transport Admin → Billing (rates per campus, pass / per trip switches, fare preview per stop, recalculate distances).
 - ✅ F3 Wallet (`/portal/wallet`): wallet balance, money kept for rides, unpaid rides, history, Razorpay top-up (`notes.purpose = WALLET_TOPUP`). Payment links only: the Razorpay webhook was removed; payments are confirmed on return (`verify-link`), by a quiet check when Plan / Wallet / Commute opens, and by pg_cron every 10 min.
 - ✅ F4 Onboarding collects details only; the student picks pass or per trip on `/portal/plan` (only what the campus offers); per-trip students get portal access.

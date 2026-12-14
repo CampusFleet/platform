@@ -373,6 +373,12 @@ export function PayslipSheet({
 }) {
   const staff = data?.staff;
   const tx = data?.transaction;
+  // A past payout shows what was paid then; without one, today's pay.
+  const pay = staff
+    ? tx
+      ? { freq: tx.payment_frequency, base: Number(tx.base_amount) || 0, bonus: Number(tx.bonus_amount) || 0, bonusReason: tx.bonus_reason ?? null, net: Number(tx.net_amount) || 0, method: tx.payout_method }
+      : { freq: staff.paymentFrequency, base: staff.baseSalary, bonus: staff.activeBonusAmount, bonusReason: staff.activeBonusReason ?? null, net: staff.netPayable, method: staff.payoutMethod }
+    : null;
   return (
     <Sheet
       open={!!data}
@@ -392,8 +398,8 @@ export function PayslipSheet({
       {staff && (
         <div className="space-y-5">
           <div>
-            <p className="text-base font-semibold text-foreground">Graphic Era Hill University</p>
-            <p className="text-xs text-muted-foreground">Campus Fleet transport department · Salary advice</p>
+            <p className="text-base font-semibold text-foreground">Transport department</p>
+            <p className="text-xs text-muted-foreground">Salary advice{tx?.cycle_period ? ` · ${tx.cycle_period}` : " · current pay"}</p>
           </div>
 
           <dl className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-subtle text-sm">
@@ -411,23 +417,23 @@ export function PayslipSheet({
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Paid by</dt>
-              <dd>{staff.payoutMethod === "UPI" ? "UPI" : "Bank transfer (IMPS)"}</dd>
+              <dd>{pay!.method === "UPI" ? "UPI" : "Bank transfer (IMPS)"}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Pay cycle</dt>
-              <dd>{freqLabel(staff.paymentFrequency)}</dd>
+              <dd>{freqLabel(pay!.freq as any)}</dd>
             </div>
           </dl>
 
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-2 py-1.5 border-b border-border">
               <dt className="text-muted-foreground">Base pay</dt>
-              <dd className="font-semibold tabular-nums">{inr(staff.baseSalary)}</dd>
+              <dd className="font-semibold tabular-nums">{inr(pay!.base)}</dd>
             </div>
-            {staff.activeBonusAmount > 0 && (
+            {pay!.bonus > 0 && (
               <div className="flex justify-between gap-2 py-1.5 border-b border-border text-success">
-                <dt>Bonus{staff.activeBonusReason ? ` (${staff.activeBonusReason})` : ""}</dt>
-                <dd className="font-semibold tabular-nums">+{inr(staff.activeBonusAmount)}</dd>
+                <dt>Bonus{pay!.bonusReason ? ` (${pay!.bonusReason})` : ""}</dt>
+                <dd className="font-semibold tabular-nums">+{inr(pay!.bonus)}</dd>
               </div>
             )}
             <div className="flex justify-between gap-2 py-1.5 border-b border-border">
@@ -436,7 +442,7 @@ export function PayslipSheet({
             </div>
             <div className="flex justify-between gap-2 pt-1 text-base">
               <dt className="font-semibold">Net amount</dt>
-              <dd className="font-bold tabular-nums text-primary">{inr(staff.netPayable)}</dd>
+              <dd className="font-bold tabular-nums text-primary">{inr(pay!.net)}</dd>
             </div>
           </dl>
 

@@ -306,7 +306,7 @@ export function TransportAdminTripsBusExplorer({
                           const tripBookings = bookings.filter((b) => b.tripId === trip.id);
                           const confirmedCount = tripBookings.filter((b) => b.status === "CONFIRMED" || b.status === "BOARDED").length;
                           const departureTime = shift?.startTime || "07:30";
-                          const endpoints = ctx.getCorridorEndpoints(route?.name || "University Corridor", dir, route);
+                          const endpoints = ctx.getCorridorEndpoints(route?.name || "Route not set", dir, route);
                           const isCutoff = isTripCutoffPassed(trip, shift);
                           return (
                             <li key={trip.id} className="p-3 rounded-xl border border-border space-y-2">

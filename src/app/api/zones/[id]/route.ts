@@ -100,7 +100,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       name: data.name,
       corridorDescription: data.corridor_description || "",
       semesterFee: Number(data.semester_fee) || 0,
-      installmentsAllowed: Number(data.installments_allowed) || 3,
+      installmentsAllowed: Number(data.installments_allowed) || 1,
       isActive: data.is_active,
       createdAt: data.created_at,
       updatedAt: data.updated_at,

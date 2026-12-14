@@ -122,20 +122,7 @@ export default function TransportAdminTripsView({
   }, []);
 
   // Pre-fill route, bus, shift if modal opens
-  useEffect(() => {
-    if (routes.length > 0 && !newTrip.routeId) {
-      const activeBus = buses.find((b) => b.status === "ACTIVE") || buses[0];
-      setNewTrip((prev) => ({
-        ...prev,
-        routeId: routes[0]?.id || "",
-        busId: prev.busId > 0 ? prev.busId : (activeBus?.id || -1),
-        shiftId: prev.shiftId || shifts[0]?.id || "",
-        driverId: staff.find((s) => s.role === "driver")?.id || "",
-        conductorId: staff.find((s) => s.role === "conductor")?.id || "",
-      }));
-    }
-  }, [routes, buses, shifts, staff, newTrip.routeId]);
-
+  // The new-run form starts empty: route, bus, shift and crew are chosen, never pre-picked.
   // If redirected with ?shiftId=..., open modal with prefilled shift
   useEffect(() => {
     if (queryShiftId && shifts.some((s) => s.id === queryShiftId)) {
@@ -187,33 +174,29 @@ export default function TransportAdminTripsView({
   };
 
   // Resolve Human-friendly Origin and Destination for a Trip
+  /** Where a run starts and ends: the route's own campuses, and the far end from the route name ("X to Y"). */
   const getCorridorEndpoints = (
     routeName: string,
     dir: TripDirection,
     routeObj?: Route
   ): { origin: string; destination: string } => {
-    const campusName =
-      store.getCampuses().find((c) => c.id === routeObj?.destinationCampusId || c.id === routeObj?.campusId)?.name ||
-      store.getDefaultCampus()?.name ||
-      "GEHU Campus";
-
-    let cityStop = "City Corridor";
+    const campusName = (id?: string) => (id ? store.getCampuses().find((c) => c.id === id)?.name : undefined);
+    if (dir === "CAMPUS_TO_CAMPUS") {
+      return {
+        origin: campusName(routeObj?.originCampusId) || "Campus not set",
+        destination: campusName(routeObj?.destinationCampusId) || "Campus not set",
+      };
+    }
+    const campus = campusName(routeObj?.destinationCampusId) || campusName(routeObj?.campusId) || "Campus not set";
+    let farEnd = routeName || "Route not set";
     if (routeName.includes(" to ")) {
-      const parts = routeName.split(" to ");
-      const rawOrigin = parts[0].replace(/^[A-Za-z0-9\s]+:\s*/, "").trim();
-      const rawDest = parts[1].trim();
-      cityStop = rawOrigin.toLowerCase().includes("gehu") || rawOrigin.toLowerCase().includes("campus")
-        ? rawDest
-        : rawOrigin;
+      const [rawOrigin, rawDest] = routeName.split(" to ");
+      const origin = rawOrigin.replace(/^[A-Za-z0-9\s]+:\s*/, "").trim();
+      const dest = rawDest.trim();
+      const isCampus = (t: string) => t.toLowerCase().includes("campus") || t.toLowerCase() === campus.toLowerCase();
+      farEnd = isCampus(origin) ? dest : origin;
     }
-
-    if (dir === "HOME_TO_CAMPUS") {
-      return { origin: cityStop, destination: campusName };
-    }
-    if (dir === "CAMPUS_TO_HOME") {
-      return { origin: campusName, destination: cityStop };
-    }
-    return { origin: "Bhimtal Campus", destination: "Dehradun Campus" };
+    return dir === "CAMPUS_TO_HOME" ? { origin: campus, destination: farEnd } : { origin: farEnd, destination: campus };
   };
 
   // Scoped Trips for active selected date
@@ -365,15 +348,15 @@ export default function TransportAdminTripsView({
   // Create Trip Handler
   const handleCreateTrip = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTrip.routeId || newTrip.busId <= 0) {
-      toast("Choose a route and a bus", { tone: "error" });
+    if (!newTrip.routeId || newTrip.busId <= 0 || !newTrip.shiftId) {
+      toast("Choose a route, a bus and a shift", { tone: "error" });
       return;
     }
     setIsSubmitting(true);
     try {
       const busObj = buses.find((b) => b.id === newTrip.busId);
       const routeObj = routes.find((r) => r.id === newTrip.routeId);
-      const shiftObj = shifts.find((s) => s.id === newTrip.shiftId) || shifts[0];
+      const shiftObj = shifts.find((s) => s.id === newTrip.shiftId);
 
       const busLabel = busObj ? `BUS${busObj.busNumber}` : "BUS";
       const cleanTime = (shiftObj?.startTime || "07:30").replace(":", "");

@@ -303,8 +303,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const senderName = senderStudent?.full_name || "Commuter";
-      const receiverName = receiverStudent?.full_name || "Commuter";
+      const senderName = senderStudent?.full_name || "A classmate";
+      const receiverName = receiverStudent?.full_name || "A classmate";
 
       const { data: inserted, error: insErr } = await supabaseAdmin
         .from("seat_partner_requests")

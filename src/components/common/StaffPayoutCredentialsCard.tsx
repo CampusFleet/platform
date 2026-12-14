@@ -37,7 +37,7 @@ function PayoutCard({ currentUser }: { currentUser: any }) {
   // Form State
   const [payoutMethod, setPayoutMethod] = useState<"BANK_ACCOUNT" | "UPI">("BANK_ACCOUNT");
   const [accountHolderName, setAccountHolderName] = useState("");
-  const [bankName, setBankName] = useState("State Bank of India");
+  const [bankName, setBankName] = useState("");
   const [bankIfsc, setBankIfsc] = useState("");
   const [bankAccount, setBankAccount] = useState("");
   const [confirmBankAccount, setConfirmBankAccount] = useState("");
@@ -56,7 +56,7 @@ function PayoutCard({ currentUser }: { currentUser: any }) {
         setPayouts(data.payouts || []);
         setPayoutMethod(data.profile.payoutMethod || "BANK_ACCOUNT");
         setAccountHolderName(data.profile.accountHolderName || data.profile.fullName || currentUser?.fullName || "");
-        setBankName(data.profile.bankName || "State Bank of India");
+        setBankName(data.profile.bankName || "");
         setBankIfsc(data.profile.bankIfsc || "");
       }
     } catch (err) {

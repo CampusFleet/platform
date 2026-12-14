@@ -1,9 +1,6 @@
 import { getSession } from "@/lib/jwt";
 import { redirect } from "next/navigation";
-import { supabaseAdmin } from "@/lib/supabaseClient";
 import AdminStaffView from "@/components/admin/AdminStaffView";
-import type { UserAccount } from "@/lib/types";
-import { createUserId } from "@/lib/id";
 import { currentRoleOf, listDirectoryUsers } from "@/lib/admin/user-directory";
 
 
@@ -20,51 +17,8 @@ export async function AccountsServerPage({ portal }: { portal: "owner" | "admin"
   // Stored role, not the cookie's (a role changed since sign-in, e.g. made owner, applies at once).
   const role = await currentRoleOf(session.userId, session.role);
   if (role !== portal) redirect("/");
-  const [userList, { data: dbStudents }, { data: allUsers }] = await Promise.all([
-    listDirectoryUsers({ userId: session.userId, role }),
-    supabaseAdmin
-      .from("students_full")
-      .select("id, user_id, full_name, email, phone, campus, campus_id, created_at")
-      .order("created_at", { ascending: false }),
-    // Every account (not only this admin's campuses), so the heal below never overwrites an existing one.
-    supabaseAdmin.from("users").select("id, email"),
-  ]);
-  // Auto-heal / cross-reference any student who has a profile in students table
-  // but might be missing from users table
-  const userEmails = new Set((allUsers || []).map(u => (u.email || "").toLowerCase().trim()).filter(Boolean));
-  const userIds = new Set((allUsers || []).map(u => u.id));
-
-  for (const s of (allUsers ? dbStudents || [] : [])) {
-    const sEmail = (s.email || "").toLowerCase().trim();
-    if (!userIds.has(s.user_id) && (!sEmail || !userEmails.has(sEmail))) {
-      const fallbackId = s.user_id || s.id || createUserId();
-      const healedUser: UserAccount = {
-        id: fallbackId,
-        fullName: s.full_name || "Student",
-        email: s.email || "",
-        role: "student",
-        phone: s.phone || undefined,
-        campusId: s.campus_id || undefined,
-        campus: s.campus || undefined,
-        provider: "NONE",
-        createdAt: s.created_at || new Date().toISOString(),
-      };
-      userList.unshift(healedUser);
-      userIds.add(fallbackId);
-      if (sEmail) userEmails.add(sEmail);
-
-      // Auto-heal into users table
-      supabaseAdmin.from("users").upsert({
-        id: fallbackId,
-        email: s.email || "",
-        full_name: s.full_name || "Student",
-        phone: s.phone || null,
-        campus_id: s.campus_id || null,
-        role: "student",
-        provider: "NONE",
-      }, { onConflict: "id" }).then(() => {});
-    }
-  }
+  // Accounts from the users table, scoped to the caller's campuses. (A page view never writes accounts.)
+  const userList = await listDirectoryUsers({ userId: session.userId, role });
 
   return (
     <AdminStaffView

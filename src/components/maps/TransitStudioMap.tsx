@@ -150,9 +150,8 @@ export default function TransitStudioMap({
     if (initialStops && initialStops.length > 0) {
       return initialStops.map((s, idx) => ({ ...s, order: s.order ?? idx + 1 }));
     }
-    // Pick 3 initial nearby stops if available
-    const initialCandidates = stops.slice(0, 3);
-    return initialCandidates.map((s, idx) => ({
+    // A new corridor starts empty: stops are added by the admin (never three arbitrary stops).
+    return ([] as Stop[]).map((s, idx) => ({
       id: s.id,
       name: s.name,
       code: s.code,
@@ -444,24 +443,19 @@ export default function TransitStudioMap({
 
     if (foundRoute.stops && foundRoute.stops.length > 0) {
       // Map stops to StudioStop format
-      const mapped = foundRoute.stops.map((rs: any, idx: number) => {
-        const stopObj = rs.stop || stops.find(s => s.id === rs.stopId) || {
-          id: rs.stopId,
-          name: `Stop ${idx + 1}`,
-          code: `ST-${idx + 1}`,
-          latitude: rs.latitude || 29.28,
-          longitude: rs.longitude || 79.50,
-          landmark: "Corridor Station",
-          zoneCode: "ZONE_A",
-        };
+      // Stops without a known position are left out (never placed at made-up coordinates).
+      const known = foundRoute.stops
+        .map((rs: any) => ({ rs, stopObj: rs.stop || stops.find(s => s.id === rs.stopId) || (Number.isFinite(Number(rs.latitude)) && Number.isFinite(Number(rs.longitude)) && rs.latitude ? { id: rs.stopId, name: rs.name || "Stop", code: rs.code || "", latitude: Number(rs.latitude), longitude: Number(rs.longitude), landmark: "", zoneCode: "" } : null) }))
+        .filter((x: any) => x.stopObj);
+      const mapped = known.map(({ rs, stopObj }: any, idx: number) => {
         return {
           id: stopObj.id,
           name: stopObj.name,
           code: stopObj.code,
           latitude: stopObj.latitude,
           longitude: stopObj.longitude,
-          landmark: stopObj.landmark || "Corridor Station",
-          zoneCode: stopObj.zoneCode || "ZONE_A",
+          landmark: stopObj.landmark || "",
+          zoneCode: stopObj.zoneCode || "",
           isBusMergeStop: Boolean(stopObj.isBusMergeStop || rs.isBusMergeStop),
           dwellMinutes: 2,
           order: idx + 1,

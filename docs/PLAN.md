@@ -243,6 +243,11 @@ Each role opens only its own portal and the APIs that portal calls; no role pass
 - ✅ P3 Campus edits: owner adds / deletes; admins edit own campuses; no primary campus any more (owner decision); no bus moves between campuses by the owner; fee zones checked against the admin's campuses (and zone ids pass `isSafeId`).
 - ✅ P4 Transport admin Live fleet; manager portal without transport admin links; crew pages for crew only.
 - ✅ P5 Team page gaps warning (no administrator / no transport admin).
+### Boarding without the driver + Bus pass colour check (Dec 2026)
+- ✅ B1 Runs start / end from the Lagaam recorder (engine on) — migration `20261221_auto_runs.sql`. **Owner action:** apply it.
+- ✅ B2 Face scan works whenever the bus is on during the student's shift; marks the booking's run and starts it.
+- ✅ B3 Scan screen: focus ring, steps, countdown, retry always possible.
+- ✅ B4 "Bus pass": live time, colour changing every second, same for everyone; conductor Scan / Start camera buttons match.
 ### Fares: per-trip price + prepaid wallet (Dec 2026)
 Owner answers: wallet + pay a single trip; road distance along the route; hold at booking, charge on boarding; student picks pass or per trip when both are on; a no-show pays; wallet refunds go back to the original payment after admin approval. Details in `docs/CODEMAP.md` §5 "Per-trip fares".
 - 🔄 F1 Migration `20261220_fares_wallet.sql` (tables, triggers, rpcs) + fare formula + stop distances on route save. **Owner action:** apply it in the Supabase SQL Editor (`zdjooiztjzmbiwaknfir`).

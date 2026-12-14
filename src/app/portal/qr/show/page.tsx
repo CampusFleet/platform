@@ -9,13 +9,16 @@ import { Alert, Badge, Card, Skeleton } from "@/components/ui";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_PASS_TOUR_ID, studentPassTourSteps } from "@/lib/tours/student";
+import { usePassColour } from "@/lib/boarding/use-pass-colour";
+import { PASS_TEXT } from "@/lib/boarding/pass-colour-shared";
 
 type SignedPass = { type: "DYNAMIC_PASS"; studentId: string; window: number; sig: string; refreshInMs: number };
 
 /**
- * Backup boarding pass, always available (not a switchable boarding method). The QR payload is signed
- * by the server (GET /api/students/pass-token) and scanned by the conductor or a transport manager,
- * so it cannot be forged or replayed after ~2 minutes.
+ * Bus pass, always available (not a switchable boarding method). The QR payload is signed by the server
+ * (GET /api/students/pass-token) and scanned by the conductor or a transport manager, so it cannot be forged
+ * or replayed after ~2 minutes. For a quick look check, the card colour changes every second and is the same
+ * on every student's pass and on the conductor's Scan button; the live clock shows it is not a screenshot.
  */
 export default function ShowQRPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -25,6 +28,7 @@ export default function ShowQRPage() {
   const [passError, setPassError] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const { colour, serverNowMs, accept } = usePassColour();
 
   const resolveStudent = useCallback(() => {
     const user = store.getCurrentUser();
@@ -48,10 +52,12 @@ export default function ShowQRPage() {
     let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
       try {
+        const sentAt = Date.now();
         const res = await fetch("/api/students/pass-token", { cache: "no-store" });
         const data = await res.json();
         if (cancelled) return;
         if (!res.ok || !data.success) throw new Error(data.error || "Could not load your pass.");
+        accept(data.colours, sentAt, Date.now());
         setPass(data.pass);
         setPassError(null);
         setExpiresAt(Date.now() + data.pass.refreshInMs);
@@ -67,7 +73,7 @@ export default function ShowQRPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [accept]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -85,6 +91,14 @@ export default function ShowQRPage() {
     [pass]
   );
   const secondsRemaining = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const live = Boolean(pass && colour);
+  // "08:12:45 · Fri 12 Dec" in IST, on the server clock.
+  const clock = useMemo(() => {
+    const d = new Date(serverNowMs);
+    const time = d.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    const day = d.toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+    return `${time} · ${day}`;
+  }, [serverNowMs]);
   useAutoTour(STUDENT_PASS_TOUR_ID, studentPassTourSteps, Boolean(pass));
 
   return (
@@ -96,13 +110,20 @@ export default function ShowQRPage() {
         <ArrowLeft aria-hidden className="w-4 h-4" /> How to board
       </Link>
 
-      <Card className="flex flex-col items-center text-center gap-4">
+      {/* Card colour = the colour of this second, the same on every student's pass and the conductor's button. */}
+      <Card
+        className="flex flex-col items-center text-center gap-4 transition-colors duration-300 motion-reduce:transition-none"
+        style={live ? { backgroundColor: colour!, color: PASS_TEXT, borderColor: "transparent" } : undefined}
+      >
         <div className="flex items-center justify-between w-full gap-2">
-          <h1 className="text-base font-semibold text-foreground">Your backup pass</h1>
-          {pass ? (
-            <Badge tone="green" dot>
-              Valid now
-            </Badge>
+          <h1 className={live ? "text-base font-semibold" : "text-base font-semibold text-foreground"}>Bus pass</h1>
+          {live ? (
+            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/70 text-xs font-semibold tabular-nums" style={{ color: PASS_TEXT }}>
+              <span aria-hidden className="w-2 h-2 rounded-full bg-success motion-safe:animate-pulse" />
+              Valid · {clock}
+            </span>
+          ) : pass ? (
+            <Badge tone="amber">Reconnecting…</Badge>
           ) : passError ? (
             <Badge tone="red">Not loaded</Badge>
           ) : (
@@ -137,24 +158,26 @@ export default function ShowQRPage() {
 
         {pass && (
           <div data-tour="student-pass-timer" className="w-full space-y-1.5">
-            <p className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <RefreshCw aria-hidden className="w-4 h-4 text-primary" />
+            <p className={live ? "flex items-center justify-center gap-1.5 text-xs font-medium" : "flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground"}>
+              <RefreshCw aria-hidden className="w-4 h-4" />
               <span>
-                New code in <strong className="tabular-nums text-foreground">{secondsRemaining}s</strong>
+                New code in <strong className="tabular-nums">{secondsRemaining}s</strong>
               </span>
             </p>
-            <div aria-hidden className="w-full h-1 bg-subtle rounded-full overflow-hidden">
-              <div className="h-full bg-primary transition-all duration-1000 ease-linear rounded-full" style={{ width: `${Math.min(100, (secondsRemaining / 60) * 100)}%` }} />
+            <div aria-hidden className="w-full h-1 bg-black/10 rounded-full overflow-hidden">
+              <div className="h-full bg-black/60 transition-all duration-1000 ease-linear rounded-full" style={{ width: `${Math.min(100, (secondsRemaining / 60) * 100)}%` }} />
             </div>
           </div>
         )}
 
         <div data-tour="student-pass-name" className="space-y-0.5 min-w-0 w-full">
-          <p className="text-xl font-bold text-foreground truncate">{studentName || "Name not set"}</p>
-          <p className="text-sm text-muted-foreground truncate">Student ID: {studentIdCode}</p>
+          <p className={live ? "text-xl font-bold truncate" : "text-xl font-bold text-foreground truncate"}>{studentName || "Name not set"}</p>
+          <p className={live ? "text-sm truncate" : "text-sm text-muted-foreground truncate"}>Student ID: {studentIdCode}</p>
         </div>
 
-        <p className="text-sm text-muted-foreground max-w-[260px]">Show this to the conductor or a transport manager. The code changes every minute, so screenshots stop working.</p>
+        <p className={live ? "text-sm max-w-[260px]" : "text-sm text-muted-foreground max-w-[260px]"}>
+          Show this to the conductor. The colour changes every second and matches the conductor&apos;s Scan button; a screenshot does not.
+        </p>
       </Card>
     </div>
   );

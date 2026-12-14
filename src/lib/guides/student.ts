@@ -117,23 +117,23 @@ export const studentGuide: Guide = {
         if (ctx.locks.faceId) s.push("Face ID: look at the camera above the door as you get on.");
         if (ctx.locks.staticQr) s.push("Bus QR: open Boarding, tap “Open scanner” and scan the QR on the door or your seat.");
         if (ctx.locks.rfid) s.push("RFID: tap your campus card on the reader at the bus door.");
-        s.push("If that does not work, tap “Show my backup pass” and show it to the conductor or a transport manager.");
+        s.push("If that does not work, tap “Show my bus pass” and show it to the conductor or a transport manager.");
         s.push("My Commute then shows “On board” and your seat.");
         return s;
       },
     },
     {
       id: "show-pass",
-      title: "Show your backup pass",
+      title: "Show your bus pass",
       summary: "A QR code the conductor or a transport manager can scan when nothing else works.",
       tryHref: "/portal/qr/show",
-      tryLabel: "Open my backup pass",
+      tryLabel: "Open my bus pass",
       tourId: STUDENT_PASS_TOUR_ID,
       steps: [
-        "On My Commute, tap “How to board”, then “Show my backup pass”.",
+        "On My Commute, tap “How to board”, then “Show my bus pass”.",
         "Hold the screen up for the conductor or a transport manager to scan.",
-        "The code changes every minute, so a screenshot does not work.",
-        "If it says “Not loaded”, wait a few seconds. It tries again by itself.",
+        "The colour changes every second and matches the conductor's Scan button, so a screenshot does not work.",
+        "If it says “Reconnecting…” or “Not loaded”, wait a few seconds. It tries again by itself.",
       ],
     },
     {
@@ -237,10 +237,10 @@ export const studentGuide: Guide = {
     {
       q: "Boarding did not work at the door.",
       a: (ctx) =>
-        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, open “Show my backup pass” for the conductor or a transport manager, or the conductor can check you in from the passenger list.`,
+        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, open “Show my bus pass” for the conductor or a transport manager, or the conductor can check you in from the passenger list.`,
     },
     {
-      q: "What is the backup pass?",
+      q: "What is the bus pass?",
       a: "A QR code on your phone that changes every minute. Only staff scan it: the conductor or a transport manager. It always works, whatever boarding method your bus uses.",
     },
     {

@@ -8,13 +8,16 @@ import { isCmsv6Error } from "./cmsv6";
 import { captureCameraPart, FrameError } from "./frame";
 import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunctions } from "./camera-functions";
 import { COOLDOWN_S, MOVING_KMH, STREAK, isOver, nextStreak, roundCount } from "./headcount";
+import { minutesOf, pickScanBooking, shiftEndMin } from "@/lib/trips/auto-run";
+import { autoRunTrip } from "@/lib/trips/auto-run-server";
 
 /**
  * Recorder cameras doing work (server-only):
  * - `runHeadcount`: called by the minute poller for each online bus; counts people on the cameras set to
  *   "Head count" while the bus has a trip in progress and is moving; alerts manager + that trip's conductor.
  * - `scanStudentOnBus`: "Scan my face on the bus" from the student portal; 1:1 match of the signed-in student
- *   against faces in the bus camera picture; marks boarded and returns the seat.
+ *   against faces in the bus camera picture; marks boarded on the run of the shift happening now (the bus
+ *   must be on, i.e. its recorder online; the driver does not have to tap Start) and returns the seat.
  * Pictures are never stored. Identity always comes from the caller (session), never the request body.
  */
 const db = supabaseAdmin as any; // MDVR/headcount columns are not in database.types yet
@@ -184,26 +187,50 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   if (await cacheGet(rateKey)) return fail("WAIT", "Wait a few seconds before trying again.");
   await cacheSet(rateKey, 1, 15, false);
 
-  // Today's booking on a trip that is in progress.
+  // The booking of the shift happening now (60 min before its start until its end), whatever the run's
+  // status: the bus being on (recorder online) is what matters, not whether the driver tapped Start.
   const { data: bookings } = await supabaseAdmin
     .from("bus_reservations")
-    .select("id, bus_id, trip_id, shift_id, chosen_seat, status")
+    .select("id, bus_id, trip_id, shift_id, chosen_seat, status, shifts(start_time, end_time)")
     .eq("student_id", studentId)
-    .eq("reservation_date", todayIst())
-    .not("status", "in", "(CANCELLED,ABSENT,SWITCHED)");
-  let booking: any = null;
-  let trip: { id: string; shift_id: string | null } | null = null;
-  for (const b of bookings || []) {
-    if (b.bus_id == null) continue;
-    const t = await tripInProgress(Number(b.bus_id));
-    if (t && (b.trip_id === t.id || (!b.trip_id && (!b.shift_id || b.shift_id === t.shift_id)))) {
-      booking = b;
-      trip = t;
-      break;
-    }
-  }
-  if (!booking || !trip) return fail("NO_TRIP", "Your bus is not running right now. Try again once the trip has started.", false);
+    .eq("reservation_date", todayIst());
+  const nowMin = (() => {
+    const d = new Date(Date.now() + 5.5 * 3600_000);
+    return d.getUTCHours() * 60 + d.getUTCMinutes();
+  })();
+  const pick = pickScanBooking(
+    ((bookings || []) as any[]).map((b) => {
+      const startMin = minutesOf(b.shifts?.start_time);
+      return {
+        id: String(b.id),
+        busId: b.bus_id == null ? null : Number(b.bus_id),
+        tripId: b.trip_id ?? null,
+        shiftId: b.shift_id ?? null,
+        status: String(b.status),
+        startMin,
+        endMin: startMin == null ? null : shiftEndMin(startMin, b.shifts?.end_time),
+      };
+    }),
+    nowMin
+  );
+  if (!pick) return fail("NO_TRIP", "No ride booked right now.", false);
+  const booking: any = (bookings || []).find((b: any) => String(b.id) === pick.id);
   const busId = Number(booking.bus_id);
+  // The run: the booking's own, else today's run of that bus for that shift.
+  let tripId: string | null = booking.trip_id ?? null;
+  if (!tripId && booking.shift_id) {
+    const { data: t } = await supabaseAdmin
+      .from("trips")
+      .select("id")
+      .eq("bus_id", busId)
+      .eq("shift_id", booking.shift_id)
+      .eq("trip_date", todayIst())
+      .neq("status", "CANCELLED")
+      .limit(1)
+      .maybeSingle();
+    tripId = (t as any)?.id ?? null;
+  }
+  if (!tripId) return fail("NO_TRIP", "Your bus has no run for this shift today. Ask the conductor.", false);
   const { data: busRow } = await supabaseAdmin.from("buses").select("bus_number").eq("id", busId).maybeSingle();
   const busNumber = (busRow as any)?.bus_number ?? null;
   if (booking.status === "BOARDED") return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: "", alreadyBoarded: true };
@@ -211,14 +238,15 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   const rec = await recorderFor(busId);
   const faceChannels = rec ? Object.entries(rec.fns).filter(([, f]) => f.face).map(([ch]) => ch) : [];
   if (!rec || !faceChannels.length) return fail("NO_CAMERA", "This bus has no face camera. Use another way to board.", false);
-  if (rec.row.online === false) return fail("RECORDER_OFFLINE", "The bus camera is offline. Show your pass to the conductor.", false);
+  // Lagaam only has the recorder online while the engine is on.
+  if (rec.row.online !== true) return fail("RECORDER_OFFLINE", "Your bus is off. Try again when it starts.", true);
 
   // Presence: the phone must be near the bus when the bus position is fresh.
   const busFresh = rec.row.last_gps_at && Date.now() - new Date(rec.row.last_gps_at).getTime() < BUS_GPS_FRESH_MS && rec.row.last_latitude != null;
   if (busFresh) {
     if (phone.latitude == null || phone.longitude == null) return fail("LOCATION_NEEDED", "Allow location so we can check you are at the bus.");
     const km = calculateDistanceKm(phone.latitude, phone.longitude, Number(rec.row.last_latitude), Number(rec.row.last_longitude));
-    if (km > MAX_PHONE_TO_BUS_KM) return fail("TOO_FAR", "You need to be on the bus to scan your face.", false);
+    if (km > MAX_PHONE_TO_BUS_KM) return fail("TOO_FAR", "Get on the bus first.", true);
   }
 
   const { count: enrolled } = await supabaseAdmin.from("face_templates").select("id", { count: "exact", head: true }).eq("student_id", studentId).is("revoked_at", null);
@@ -256,7 +284,9 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
       } as never);
       if (error) return fail("SERVICE_ERROR", "Face check is busy. Try again in a moment.");
       if ((m as any[])?.[0]?.student_id === studentId) {
-        await markBoarded(studentId, busId, trip.id, booking, ch, Number((m as any[])[0].distance));
+        // A run nobody started yet starts now (same rule as the recorder-based start).
+        await autoRunTrip(tripId, "START", "AUTO_BOARDING", "First student boarded by face scan").catch(() => null);
+        await markBoarded(studentId, busId, tripId, booking, ch, Number((m as any[])[0].distance));
         return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: ch, alreadyBoarded: false };
       }
     }

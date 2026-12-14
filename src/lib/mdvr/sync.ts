@@ -3,6 +3,7 @@ import { recordBusLocation } from "@/lib/telematics/location";
 import { newlyLostChannels, type ChannelHealth } from "./channels";
 import { runHeadcount } from "./bus-camera";
 import { runSeatCheck } from "./seat-check";
+import { autoRunTick } from "@/lib/trips/auto-run-server";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { redis } from "@/lib/redis";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
@@ -28,11 +29,14 @@ export interface PollResult {
   alarms: number;
   headcounts: number;
   seatChecks: number;
+  /** Runs started / ended by themselves from the recorder (src/lib/trips/auto-run-server.ts). */
+  autoStarted: number;
+  autoEnded: number;
   errors: string[];
 }
 
 export async function pollMdvr(): Promise<PollResult> {
-  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, headcounts: 0, seatChecks: 0, errors: [] };
+  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, headcounts: 0, seatChecks: 0, autoStarted: 0, autoEnded: 0, errors: [] };
   if (!out.configured) return out;
 
   const { data: links, error } = await db
@@ -63,6 +67,22 @@ export async function pollMdvr(): Promise<PollResult> {
     return out;
   }
 
+  // Runs start / end by themselves from the recorder (engine on = online) before the head count and seat
+  // check below look for a run in progress.
+  try {
+    const seen = new Set(statuses.map((st) => st.deviceId));
+    const signals = [
+      ...statuses.filter((st) => byDevice.has(st.deviceId)).map((st) => ({ busId: byDevice.get(st.deviceId)!.busId, online: Boolean(st.online) })),
+      // A recorder Lagaam did not report at all is offline.
+      ...Array.from(byDevice.entries()).filter(([d]) => !seen.has(d)).map(([, b]) => ({ busId: b.busId, online: false })),
+    ];
+    const r = await autoRunTick(signals);
+    out.autoStarted = r.started;
+    out.autoEnded = r.ended;
+    out.errors.push(...r.errors);
+  } catch (e) {
+    out.errors.push(`auto-run: ${(e as Error).message}`);
+  }
   const now = new Date().toISOString();
   // Head counts run in parallel after the loop (each takes a Lagaam picture + a face-service call).
   const counting: Promise<void>[] = [];

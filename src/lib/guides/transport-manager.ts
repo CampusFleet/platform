@@ -134,11 +134,11 @@ export const transportManagerGuide: Guide = {
     },
     {
       id: "scan-pass",
-      title: "Scan a student's backup pass",
+      title: "Scan a student's bus pass",
       summary: "Board any student on their own bus today, without picking a bus.",
       steps: [
         "Open Scan a pass from the hub.",
-        "Ask the student to open “Show my backup pass” on their phone.",
+        "Ask the student to open “Show my bus pass” on their phone.",
         "Tap “Start camera” and point it at the pass, or choose “Type code” and enter the student ID.",
         "Check the photo, the fee status, and the bus and seat shown for today.",
         "Tap “Matches, board”. The student is boarded on that bus.",
@@ -237,7 +237,7 @@ export const transportManagerGuide: Guide = {
       a: "Their own booking today: the run under way, else the next scheduled one. Conductors can only board students booked on their own bus.",
     },
     {
-      q: "The student has no phone for the backup pass.",
+      q: "The student has no phone for the bus pass.",
       a: "Choose “Type code” on Scan a pass and enter their student ID, then check the face against the photo.",
     },
     {

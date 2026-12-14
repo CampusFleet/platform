@@ -25,13 +25,14 @@ export function selfBoardingWays(locks: ValidationLocksConfig): string {
  */
 export const scanButtonLabel = (_locks?: ValidationLocksConfig) => "Scan a pass (backup)";
 
-/** Steps of "Scan a pass": the student's backup QR pass, or a typed student ID / name. */
+/** Steps of "Scan a pass": the student's bus pass, or a typed student ID / name. */
 export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
   const self = selfBoardingWays(locks);
   return [
     ...(self ? [`Students board by themselves with ${self}. Use the scanner only as a backup.`] : []),
     `Tap “${scanButtonLabel(locks)}” at the bottom of the hub, or “Scanner” at the top.`,
-    "Tap “Start camera” and point it at the student's backup QR pass (“Show my backup pass” on their phone).",
+    "Tap “Start camera” and point it at the student's bus pass (“Show my bus pass” on their phone).",
+    "Quick check: the pass colour changes every second and must match your Scan button.",
     "No phone? Choose “Type code”, enter the student ID or name and tap “Check pass”.",
     "You can only board students booked on your bus. Others are told which bus they are on.",
     "Check the face against the photo, then tap “Matches, board”.",
@@ -58,7 +59,7 @@ export const conductorGuide: Guide = {
     {
       title: "Check passes at the door",
       body: (ctx) =>
-        `${selfBoardingWays(ctx.locks) ? "Students mark themselves on board. " : ""}Use “Scan a pass (backup)” to scan a student's backup QR pass or check them by ID or name.`,
+        `${selfBoardingWays(ctx.locks) ? "Students mark themselves on board. " : ""}Use “Scan a pass (backup)” to scan a student's bus pass or check them by ID or name.`,
       href: "/conductor/scanner",
       icon: "scan",
     },
@@ -228,7 +229,7 @@ export const conductorGuide: Guide = {
     },
     {
       q: "The scan says “Not allowed”.",
-      a: "Do not let the student board on that pass. Ask them to open their backup pass again and scan the new code. If it still fails, check Manifest or call the transport office.",
+      a: "Do not let the student board on that pass. Ask them to open their bus pass again and scan the new code. If it still fails, check Manifest or call the transport office.",
     },
     {
       q: "The scan says the student is booked on another bus.",

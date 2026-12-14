@@ -71,7 +71,7 @@ export default function QRConnectPage() {
               <p className="text-sm text-muted-foreground mt-0.5">The conductor can check you in from the passenger list using your pass photo.</p>
               <p className="text-sm text-muted-foreground mt-2">Show this to the conductor or a transport manager.</p>
               <LinkButton data-tour="student-board-pass" href="/portal/qr/show" className="mt-3 w-full sm:w-auto">
-                <QrCode aria-hidden className="w-4 h-4" /> Show my backup pass
+                <QrCode aria-hidden className="w-4 h-4" /> Show my bus pass
               </LinkButton>
             </div>
           </Card>

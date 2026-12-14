@@ -73,22 +73,22 @@ export const studentBoardTourSteps: TourStep[] = [
   {
     anchor: "student-board-pass",
     title: "If that does not work",
-    description: "Tap “Show my backup pass” for the conductor or a transport manager. They can also check you in from the list.",
+    description: "Tap “Show my bus pass” for the conductor or a transport manager. They can also check you in from the list.",
   },
 ];
-/** Backup QR pass (/portal/qr/show). Always available; staff scan it. */
+/** Bus pass (/portal/qr/show). Always available; staff scan it. */
 export const STUDENT_PASS_TOUR_ID = "student-pass-v2";
 
 export const studentPassTourSteps: TourStep[] = [
   {
     anchor: "student-pass-qr",
-    title: "Your backup pass",
+    title: "Your bus pass",
     description: "Hold this code up for the conductor or a transport manager. Turn your brightness up if it fails.",
   },
   {
     anchor: "student-pass-timer",
-    title: "The code changes",
-    description: "A new code appears every minute, so a screenshot will not work. Show the live screen.",
+    title: "Live pass",
+    description: "The colour changes every second and matches the conductor's Scan button. A screenshot will not work.",
   },
   {
     anchor: "student-pass-photo",

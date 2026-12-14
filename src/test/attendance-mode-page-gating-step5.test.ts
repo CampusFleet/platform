@@ -6,10 +6,10 @@ describe("Step 5: Attendance Mode Feature & Page Activation Matrix", () => {
   describe("Mode: FACE_ID (Default Institutional Standard)", () => {
     const rules = getModalityPageRules("FACE_ID");
 
-    it("activates Face ID badge on student pass and keeps the backup QR pass available", () => {
+    it("activates Face ID badge on student pass and keeps the bus pass available", () => {
       expect(rules.studentPassBadge).toBe("FACE_ID");
       expect(rules.isStudentShowQrActive).toBe(true);
-      expect(rules.studentQrConnectLabel).toBe("Backup Pass");
+      expect(rules.studentQrConnectLabel).toBe("Bus Pass");
     });
 
     it("deactivates student bus door scanner since gate camera is autonomous", () => {
@@ -35,11 +35,11 @@ describe("Step 5: Attendance Mode Feature & Page Activation Matrix", () => {
 
   describe("Mode: DYNAMIC_QR (retired: the QR pass is a staff-scanned backup)", () => {
     const rules = getModalityPageRules("DYNAMIC_QR");
-    it("no longer makes the QR pass a boarding method, but the backup pass stays available", () => {
+    it("no longer makes the QR pass a boarding method, but the bus pass stays available", () => {
       expect(rules.studentPassBadge).not.toBe("DYNAMIC_QR");
       expect(rules.locks.dynamicQr).toBe(false);
       expect(rules.isStudentShowQrActive).toBe(true);
-      expect(rules.studentQrConnectLabel).toBe("Backup Pass");
+      expect(rules.studentQrConnectLabel).toBe("Bus Pass");
     });
     it("keeps the conductor scanner as the backup tool", () => {
       expect(rules.conductorScannerRole).toBe("BACKUP_EXCEPTION");

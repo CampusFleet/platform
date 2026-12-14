@@ -101,7 +101,7 @@ export function getModalityPageRules(
     else if (locks.staticQr) badge = "STATIC_QR";
   }
 
-  let studentQrConnectLabel = "Backup Pass";
+  let studentQrConnectLabel = "Bus Pass";
   if (locks.dynamicQr && locks.staticQr) {
     studentQrConnectLabel = "QR & Passes";
   } else if (locks.dynamicQr) {
@@ -153,7 +153,7 @@ export function getModalityPageRules(
     modeDescription: description,
     studentPassBadge: badge,
     isStudentDoorScannerActive: locks.staticQr,
-    // The backup QR pass is always available to an active student (shown to staff).
+    // The bus pass is always available to an active student (shown to staff).
     isStudentShowQrActive: true,
     studentQrConnectLabel,
     isConductorBusQrActive: locks.staticQr,

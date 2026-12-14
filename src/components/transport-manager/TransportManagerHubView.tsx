@@ -47,7 +47,7 @@ export default function TransportManagerHubView() {
     const list: Module[] = [
       {
         title: "Scan a pass",
-        description: "Scan a student's backup QR pass and board them on their own bus today.",
+        description: "Scan a student's bus pass and board them on their own bus today.",
         icon: QrCode,
         href: "/transport-manager/scan",
       },

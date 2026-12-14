@@ -11,7 +11,7 @@ export const tmHubTourSteps: TourStep[] = [
   {
     anchor: "tm-hub-module",
     title: "Scan a pass",
-    description: "Scan a student's backup QR pass and board them on their own bus today.",
+    description: "Scan a student's bus pass and board them on their own bus today.",
     side: "bottom",
   },
   {
@@ -217,7 +217,7 @@ export const tmScanTourSteps: TourStep[] = [
   {
     anchor: "tm-scan-intro",
     title: "Scan any student",
-    description: "Board a student on their own bus today from their backup QR pass. No bus to pick.",
+    description: "Board a student on their own bus today from their bus pass. No bus to pick.",
     side: "bottom",
   },
   {

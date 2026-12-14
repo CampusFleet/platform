@@ -8,7 +8,7 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_SCAN_TOUR_ID, tmScanTourSteps } from "@/lib/tours/transport-manager";
 
 /**
- * /transport-manager/scan: a manager scans a student's backup QR pass (or types a student ID) without
+ * /transport-manager/scan: a manager scans a student's bus pass (or types a student ID) without
  * picking a bus. POST /api/boarding/scan is called without a trip; the server finds the student's own
  * booking today (run in progress, else the next scheduled one), shows photo, fee status, bus and seat,
  * and boards them on that run after the face check.
@@ -26,7 +26,7 @@ export function ManagerPassScanView() {
 
   return (
     <div className="max-w-screen-sm mx-auto space-y-4 pb-4">
-      <PageHeader title="Scan a pass" description="Check a student's backup QR pass and board them on their bus today." />
+      <PageHeader title="Scan a pass" description="Check a student's bus pass and board them on their bus today." />
 
       <Card data-tour="tm-scan-intro">
         <CardHeader

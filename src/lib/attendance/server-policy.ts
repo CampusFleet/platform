@@ -58,7 +58,7 @@ export type BoardingMethod = keyof ValidationLocksConfig;
 
 export const BOARDING_METHOD_LABEL: Record<BoardingMethod, string> = {
   faceId: "Face ID",
-  dynamicQr: "Backup QR pass",
+  dynamicQr: "Bus pass",
   rfid: "RFID card",
   staticQr: "Bus / seat QR",
 };

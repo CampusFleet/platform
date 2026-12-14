@@ -405,7 +405,7 @@ export async function POST(req: NextRequest) {
       verified_by: conductorName,
       signature_token: `SIG-${Date.now().toString(36).toUpperCase()}`,
       notes: isDynamicPass
-        ? `Backup QR pass · verified by ${conductorName} at ${new Date().toLocaleTimeString()}${isRoaming ? " (Roaming)" : ""}`
+        ? `Bus pass · verified by ${conductorName} at ${new Date().toLocaleTimeString()}${isRoaming ? " (Roaming)" : ""}`
         : `Verified by ${conductorName} at ${new Date().toLocaleTimeString()} ${isRoaming ? "(Roaming)" : ""}`,
       timestamp,
       lock_status: "UNLOCKED",
@@ -458,7 +458,7 @@ export async function POST(req: NextRequest) {
         entity: "AttendanceRecord",
         entityId: attendanceId,
         reason: isDynamicPass
-          ? `Backup QR pass verified by ${session.role} ${conductorName}.`
+          ? `Bus pass verified by ${session.role} ${conductorName}.`
           : `QR scan verified by ${session.role} ${conductorName}.`,
         oldValue: { status: "PENDING" },
         newValue: { status: "BOARDED", tripId: tripId, isRoaming, studentId: student.id, studentName: student.full_name ?? null },

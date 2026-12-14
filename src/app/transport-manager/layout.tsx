@@ -36,7 +36,7 @@ export default function TransportManagerLayout({ children }: { children: React.R
   const subPortals = {
     scan: {
       title: "Scan a pass",
-      subtitle: "Board a student from their backup pass",
+      subtitle: "Board a student from their bus pass",
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-manager/scan", label: "Scan a pass", shortLabel: "Scan", icon: QrCode },

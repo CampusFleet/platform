@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { useStaffPassColour } from "@/lib/boarding/use-pass-colour";
+import { ColourCheckNote, passColourStyle } from "@/components/scanner/PassColourMatch";
 import Link from "next/link";
 import { ArrowLeft, Camera, CameraOff, QrCode, RefreshCw, UserCheck, Volume2, VolumeX } from "lucide-react";
 import { store } from "@/lib/client-store";
@@ -43,6 +45,8 @@ export function QRPassScanner({
   backHref = "/conductor",
   headerSlot,
 }: QRPassScannerProps) {
+  // Same colour as every student's bus pass this second (quick look check before scanning).
+  const passColour = useStaffPassColour();
   const {
     activeTab,
     setActiveTab,
@@ -205,9 +209,10 @@ export function QRPassScanner({
                     Start the camera and point it at the student&apos;s QR pass.
                   </p>
                 </div>
-                <Button size="lg" block className="max-w-xs" onClick={() => startCamera(cameraFacing)} data-tour="conductor-scan-start">
+                <Button size="lg" block className="max-w-xs" style={passColourStyle(passColour)} onClick={() => startCamera(cameraFacing)} data-tour="conductor-scan-start">
                   <Camera aria-hidden className="w-5 h-5" /> Start camera
                 </Button>
+                <ColourCheckNote colour={passColour} className={cn("text-xs", fullScreenMode ? "text-white/80" : "text-muted-foreground")} />
               </div>
             )}
 

@@ -10,6 +10,8 @@ import { useAttendancePolicy } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { CONDUCTOR_HUB_TOUR_ID, conductorHubTourSteps } from "@/lib/tours/conductor";
 import { RollCallCard } from "@/components/conductor/RollCallCard";
+import { useStaffPassColour } from "@/lib/boarding/use-pass-colour";
+import { ColourCheckNote, passColourStyle } from "@/components/scanner/PassColourMatch";
 import { EnablePushCard } from "@/components/common/EnablePushCard";
 
 /** Conductor hub: today's run at a glance, then the tools. "Scan a pass" sits in thumb reach. */
@@ -17,6 +19,7 @@ export default function ConductorHubPage() {
   const { duty, bus, route, shift, activeTrip, tripBookings, boardedCount, outsideCount, unseatedCount, absentCount, pendingHaltRequests, activeDepartureAlert } =
     useConductorContext();
   const { rules } = useAttendancePolicy();
+  const passColour = useStaffPassColour();
   const trip = duty?.trip;
   useAutoTour(CONDUCTOR_HUB_TOUR_ID, conductorHubTourSteps, Boolean(activeTrip));
 
@@ -124,10 +127,11 @@ export default function ConductorHubPage() {
       <div className={THUMB_BAR_SPACER} />
       <div className={THUMB_BAR}>
         <div className={THUMB_BAR_INNER}>
-          <Link href="/conductor/scanner" className={linkButton({ size: "lg", block: true })} data-tour="conductor-hub-scan">
+          <Link href="/conductor/scanner" className={linkButton({ size: "lg", block: true })} style={passColourStyle(passColour)} data-tour="conductor-hub-scan">
             <QrCode aria-hidden className="w-5 h-5" />
             {rules.conductorScannerRole === "PRIMARY" ? "Scan a pass" : "Scan a pass (backup)"}
           </Link>
+          <ColourCheckNote colour={passColour} className="mt-1 text-xs text-center text-muted-foreground" />
         </div>
       </div>
     </div>

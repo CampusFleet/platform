@@ -36,7 +36,7 @@ export const conductorHubTourSteps: TourStep[] = [
   {
     anchor: "conductor-hub-scan",
     title: "Scan a pass",
-    description: "Opens the backup scanner. Scan a student's backup QR pass, or check them by ID or name.",
+    description: "Opens the backup scanner. Scan a student's bus pass, or check them by ID or name.",
     side: "top",
   },
 ];
@@ -45,13 +45,13 @@ export const conductorScannerTourSteps: TourStep[] = [
   {
     anchor: "conductor-scan-mode",
     title: "Camera or Type code",
-    description: "“Camera” scans a student's backup QR pass. “Type code” checks a student ID or name instead.",
+    description: "“Camera” scans a student's bus pass. “Type code” checks a student ID or name instead.",
     side: "bottom",
   },
   {
     anchor: "conductor-scan-start",
     title: "Start camera",
-    description: "Turns the camera on. Point it at the backup QR pass on the student's phone.",
+    description: "Turns the camera on. Point it at the bus pass on the student's phone.",
     side: "top",
   },
   {

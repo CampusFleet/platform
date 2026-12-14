@@ -7,7 +7,7 @@ import { ManagerPassScanView } from "@/components/transport-manager/ManagerPassS
 export const metadata: Metadata = { title: "Scan a pass | Transport Manager" };
 export const dynamic = "force-dynamic";
 
-/** Manager pass scanner: board any student on their own bus today from their backup QR pass. */
+/** Manager pass scanner: board any student on their own bus today from their bus pass. */
 export default async function TransportManagerScanPage() {
   const session = await getSession();
   if (!session || !isManageRole(session.role)) redirect("/login?redirect=/transport-manager/scan");

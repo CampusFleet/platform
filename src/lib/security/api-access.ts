@@ -100,6 +100,8 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/dispatch", roles: STAFF },
   { prefix: "/api/boarding/scan", roles: STAFF },
   { prefix: "/api/boarding/rolling-token", roles: STAFF },
+  // Bus pass colour of each second (conductor Scan button matches the students' passes).
+  { prefix: "/api/boarding/pass-colours", roles: STAFF },
   { prefix: "/api/conductor", roles: STAFF },
   { prefix: "/api/students/roll-call", roles: ["student"] }, // own row only (session → students.id)
   { prefix: "/api/crew", roles: STAFF },

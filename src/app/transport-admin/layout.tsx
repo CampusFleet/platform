@@ -11,7 +11,6 @@ import {
   Wrench, 
   Shield, 
   Home, 
-  ShieldCheck, 
   QrCode, 
   CalendarCheck, 
   BookOpen, 

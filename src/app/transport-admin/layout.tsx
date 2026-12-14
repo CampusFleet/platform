@@ -150,7 +150,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/transport-admin/rfid") || pathname.startsWith("/transport-admin/esp32") || pathname.startsWith("/transport-admin/data-sources")) {
     currentNavLinks = subPortals.rfid.items;
     currentTitle = subPortals.rfid.title;
-  } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes") || pathname.startsWith("/transport-admin/demand")) {
+  } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes") || pathname.startsWith("/transport-admin/demand") || pathname.startsWith("/transport-admin/live")) {
     currentNavLinks = subPortals.buses.items;
     currentTitle = subPortals.buses.title;
   } else if (pathname.startsWith("/transport-admin/routes")) {

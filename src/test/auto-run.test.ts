@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endStopIndex, minutesOf, pickRunToStart, pickScanBooking, shiftEndMin, shouldEndRun } from "@/lib/trips/auto-run";
+import { endStopIndex, minutesOf, pickPassBooking, pickRunToStart, pickScanBooking, shiftEndMin, shouldEndRun } from "@/lib/trips/auto-run";
 
 const t = (hhmm: string) => minutesOf(hhmm)!;
 const morning = { id: "am", status: "SCHEDULED", startMin: t("07:45"), endMin: t("09:00") };
@@ -71,5 +71,16 @@ describe("endStopIndex", () => {
     expect(endStopIndex(5, "CAMPUS_TO_HOME", "HOME_TO_CAMPUS")).toBe(0);
     expect(endStopIndex(5, "CAMPUS_TO_HOME", "CAMPUS_TO_HOME")).toBe(4);
     expect(endStopIndex(0, "HOME_TO_CAMPUS", null)).toBe(-1);
+  });
+});
+
+describe("pickPassBooking", () => {
+  const am = { id: "b1", busId: 4, tripId: "t1", shiftId: "s1", status: "ASSIGNED", startMin: t("07:45"), endMin: t("09:00") };
+  const pm = { id: "b2", busId: 9, tripId: null, shiftId: "s2", status: "ASSIGNED", startMin: t("16:30"), endMin: t("18:00") };
+  it("shows the bus of the shift now, else the next one, else the last one", () => {
+    expect(pickPassBooking([am, pm], t("07:20"))?.busId).toBe(4);
+    expect(pickPassBooking([am, pm], t("11:00"))?.busId).toBe(9);
+    expect(pickPassBooking([am, pm], t("20:00"))?.busId).toBe(9);
+    expect(pickPassBooking([{ ...am, status: "CANCELLED" }], t("07:20"))).toBeNull();
   });
 });

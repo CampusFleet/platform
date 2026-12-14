@@ -29,6 +29,8 @@ export default function ShowQRPage() {
   const [expiresAt, setExpiresAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const { colour, serverNowMs, accept } = usePassColour();
+  /** Today's assigned bus (bus number + shift name); null = nothing booked today; undefined = not loaded yet. */
+  const [bus, setBus] = useState<{ busNumber: number | null; shiftName: string | null } | null | undefined>(undefined);
 
   const resolveStudent = useCallback(() => {
     const user = store.getCurrentUser();
@@ -58,6 +60,7 @@ export default function ShowQRPage() {
         if (cancelled) return;
         if (!res.ok || !data.success) throw new Error(data.error || "Could not load your pass.");
         accept(data.colours, sentAt, Date.now());
+        setBus(data.bus ?? null);
         setPass(data.pass);
         setPassError(null);
         setExpiresAt(Date.now() + data.pass.refreshInMs);
@@ -174,6 +177,24 @@ export default function ShowQRPage() {
           <p className={live ? "text-xl font-bold truncate" : "text-xl font-bold text-foreground truncate"}>{studentName || "Name not set"}</p>
           <p className={live ? "text-sm truncate" : "text-sm text-muted-foreground truncate"}>Student ID: {studentIdCode}</p>
         </div>
+
+        {bus !== undefined && (
+          <div
+            data-tour="student-pass-bus"
+            className={live ? "w-full rounded-xl bg-white/70 px-3 py-2" : "w-full rounded-xl bg-subtle px-3 py-2"}
+            style={live ? { color: PASS_TEXT } : undefined}
+          >
+            {bus?.busNumber != null ? (
+              <>
+                <p className="text-xs font-medium">Assigned bus</p>
+                <p className="text-3xl font-bold tabular-nums leading-tight">Bus {bus.busNumber}</p>
+                {bus.shiftName && <p className="text-sm truncate">{bus.shiftName}</p>}
+              </>
+            ) : (
+              <p className="text-sm font-medium">No bus booked today</p>
+            )}
+          </div>
+        )}
 
         <p className={live ? "text-sm max-w-[260px]" : "text-sm text-muted-foreground max-w-[260px]"}>
           Show this to the conductor. The colour changes every second and matches the conductor&apos;s Scan button; a screenshot does not.

@@ -110,3 +110,14 @@ export function endStopIndex(stopCount: number, shiftDirection: string | null | 
   const reversed = shiftDirection === "CAMPUS_TO_HOME" && routeDirection !== "CAMPUS_TO_HOME";
   return reversed ? 0 : stopCount - 1;
 }
+
+/**
+ * The bus to show on the student's pass: the booking of the shift happening now, else today's next one,
+ * else the last one of the day. Null when nothing is booked today.
+ */
+export function pickPassBooking<T extends ScanBooking>(bookings: T[], nowMin: number): T | null {
+  const now = pickScanBooking(bookings, nowMin) as T | null;
+  if (now) return now;
+  const open = bookings.filter((b) => !SKIP.has(b.status) && b.busId != null && b.startMin != null).sort((a, b) => a.startMin! - b.startMin!);
+  return open.find((b) => b.startMin! >= nowMin) ?? open[open.length - 1] ?? null;
+}

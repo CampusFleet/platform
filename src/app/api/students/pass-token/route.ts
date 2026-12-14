@@ -3,6 +3,35 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { issueStudentPass } from "@/lib/security/student-pass";
 import { passColourFeed } from "@/lib/boarding/pass-colour";
+import { minutesOf, pickPassBooking, shiftEndMin } from "@/lib/trips/auto-run";
+
+/** Today's assigned bus for the pass: bus number and shift name only (never the run id). */
+async function assignedBus(studentId: string): Promise<{ busNumber: number | null; shiftName: string | null } | null> {
+  const ist = new Date(Date.now() + 5.5 * 3600_000);
+  const today = ist.toISOString().slice(0, 10);
+  const nowMin = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const { data } = await supabaseAdmin
+    .from("bus_reservations")
+    .select("id, bus_id, trip_id, shift_id, status, shifts(name, start_time, end_time), buses(bus_number)")
+    .eq("student_id", studentId)
+    .eq("reservation_date", today);
+  const rows = ((data || []) as any[]).map((b) => {
+    const startMin = minutesOf(b.shifts?.start_time);
+    return {
+      id: String(b.id),
+      busId: b.bus_id == null ? null : Number(b.bus_id),
+      tripId: null,
+      shiftId: b.shift_id ?? null,
+      status: String(b.status),
+      startMin,
+      endMin: startMin == null ? null : shiftEndMin(startMin, b.shifts?.end_time),
+      busNumber: b.buses?.bus_number ?? null,
+      shiftName: b.shifts?.name ?? null,
+    };
+  });
+  const pick = pickPassBooking(rows, nowMin);
+  return pick ? { busNumber: pick.busNumber, shiftName: pick.shiftName } : null;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +59,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { success: true, pass: issueStudentPass(student.id), colours: passColourFeed() },
+    { success: true, pass: issueStudentPass(student.id), colours: passColourFeed(), bus: await assignedBus(student.id).catch(() => null) },
     { headers: { "Cache-Control": "no-store, max-age=0" } }
   );
 }

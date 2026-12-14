@@ -115,6 +115,18 @@ export async function middleware(req: NextRequest) {
     redirectUrl.pathname = "/engineer/transit";
     return NextResponse.redirect(redirectUrl, { status: 308 });
   }
+  // Bus crew, teachers on the bus and the audit log moved to the transport admin portal.
+  const movedToAdmin: Record<string, string> = {
+    "/transport-manager/crew": "/transport-admin/crew",
+    "/transport-manager/drivers": "/transport-admin/crew",
+    "/transport-manager/teachers": "/transport-admin/teachers",
+    "/transport-manager/audit": "/transport-admin/audit",
+  };
+  if (movedToAdmin[pathname]) {
+    const redirectUrl = req.nextUrl.clone();
+    redirectUrl.pathname = movedToAdmin[pathname];
+    return NextResponse.redirect(redirectUrl, { status: 308 });
+  }
   // Passenger demand moved to the transport admin portal.
   if (pathname === "/transport-manager/demand") {
     const redirectUrl = req.nextUrl.clone();

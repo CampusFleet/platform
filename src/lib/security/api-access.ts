@@ -62,7 +62,7 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/admin/users", roles: [...OWNER, ...ADMIN, "transport_admin"] },
   { prefix: "/api/admin/update-role", roles: [...OWNER, ...ADMIN, "transport_admin"] },
   { prefix: "/api/transport-admin/users", roles: [...OWNER, ...ADMIN, "transport_admin"] },
-  { prefix: "/api/audit-logs", roles: [...OWNER, ...ADMIN, "transport_manager"] },
+  { prefix: "/api/audit-logs", roles: [...OWNER, ...ADMIN, "transport_admin"] },
   { prefix: "/api/developer", roles: ["developer"] },
   // Payroll is on the admin and transport admin portals.
   { prefix: "/api/staff/salary/admin", roles: [...ADMIN, "transport_admin"] },

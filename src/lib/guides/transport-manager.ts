@@ -4,7 +4,6 @@ import {
   TM_BUS_LIVE_TOUR_ID,
   TM_BUS_OVERVIEW_TOUR_ID,
   TM_BUS_RECORDINGS_TOUR_ID,
-  TM_CREW_TOUR_ID,
   TM_FLEET_TOUR_ID,
   TM_SCAN_TOUR_ID,
   TM_SECURITY_TOUR_ID,
@@ -36,12 +35,6 @@ export const transportManagerGuide: Guide = {
       href: "/transport-manager/security",
       icon: "alert",
       when: (c) => c.locks.faceId,
-    },
-    {
-      title: "Bus crew",
-      body: "Set the regular driver and conductor of each bus. Every run of that bus uses them.",
-      href: "/transport-manager/crew",
-      icon: "users",
     },
   ],
   tasks: [
@@ -115,22 +108,6 @@ export const transportManagerGuide: Guide = {
       tryHref: "/transport-manager/security",
       tryLabel: "Open Security",
       tourId: TM_SECURITY_TOUR_ID,
-    },
-    {
-      id: "assign-crew",
-      title: "Assign a driver and conductor to a bus",
-      summary: "The regular crew of a bus is used for all its runs.",
-      steps: [
-        "Open Bus crew. Use “Missing crew” to see buses that need people.",
-        "Tap the bus.",
-        "Choose the “Driver” and the “Conductor”.",
-        "Tick “Also change today's runs” if the change should start today.",
-        "Read “What else changes” if a person moves from another bus.",
-        "Tap “Save crew”.",
-      ],
-      tryHref: "/transport-manager/crew",
-      tryLabel: "Open Bus crew",
-      tourId: TM_CREW_TOUR_ID,
     },
     {
       id: "scan-pass",

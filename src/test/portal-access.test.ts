@@ -65,7 +65,8 @@ describe("API rules follow the portals", () => {
   it("transport roles, engineers and developers keep their APIs", () => {
     expect(apiAllowed("transport_admin", "/api/transport-manager/fleet-live")).toBe(true); // Live fleet in the TA portal
     expect(apiAllowed("transport_admin", "/api/admin/users")).toBe(true);
-    expect(apiAllowed("transport_manager", "/api/audit-logs")).toBe(true);
+    expect(apiAllowed("transport_admin", "/api/audit-logs")).toBe(true);
+    expect(apiAllowed("transport_manager", "/api/audit-logs")).toBe(false);
     expect(apiAllowed("transport_manager", "/api/admin/users")).toBe(false);
     expect(apiAllowed("transport_engineer", "/api/telematics/devices", "POST")).toBe(true);
     expect(apiAllowed("transport_engineer", "/api/transport-admin/routes")).toBe(false);

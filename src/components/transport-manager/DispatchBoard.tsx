@@ -4,7 +4,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import { AlertTriangle, CalendarDays, Plus, RefreshCw, X } from "lucide-react";
 import type { FleetRun } from "@/lib/manager/fleet-live";
 import type { getDispatchBoard } from "@/lib/manager/dispatch";
-import Link from "next/link";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select, Sheet } from "@/components/ui";
 const statusLabel = (s: string) => (s === "IN_PROGRESS" ? "Running" : s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " "));
 
@@ -134,9 +133,8 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
         </div>
       )}
       <p className="text-sm text-muted-foreground">
-        Changes here apply to this run only. For a bus&apos;s regular driver and conductor, use{" "}
-        <Link href="/transport-manager/crew" className="text-primary font-medium underline-offset-2 hover:underline">Bus crew</Link>. A bus&apos;s
-        regular route is set by the transport admin on Bus routes.
+        Changes here apply to this run only. A bus&apos;s regular driver and conductor (Bus crew) and its regular route
+        (Bus routes) are set by the transport admin.
       </p>
       {visible.map(({ shift, runs }) => (
         <Card key={shift.id}>

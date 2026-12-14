@@ -351,12 +351,6 @@ export function MobileBottomNav({
             icon: Navigation,
           },
           {
-            id: "drivers",
-            href: "/transport-manager/drivers",
-            label: "Crew",
-            icon: Users,
-          },
-          {
             id: "combine",
             href: "/transport-manager/combine-buses",
             label: "Combine",

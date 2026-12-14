@@ -3,11 +3,11 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { AuditQuerySchema, listAuditLogs } from "@/lib/audit/query";
 
 export const dynamic = "force-dynamic";
-const AUDIT_READERS = ["owner", "admin", "transport_manager"];
+const AUDIT_READERS = ["owner", "admin", "transport_admin"];
 
 /**
  * GET /api/audit-logs?q=&role=&action=&entity=&from=YYYY-MM-DD&to=YYYY-MM-DD&cursor=&limit=
- * Who changed what, newest first. The portals with an audit page: owner, admin, transport manager. All rows.
+ * Who changed what, newest first. The portals with an audit page: owner, admin, transport admin. All rows.
  * Dates are IST calendar days. `cursor` is the `nextCursor` of the previous page.
  */
 export async function GET(req: NextRequest) {

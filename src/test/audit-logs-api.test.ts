@@ -81,16 +81,16 @@ describe("GET /api/audit-logs access", () => {
 
   it("refuses roles without an audit page before touching the database", async () => {
     const { GET } = await import("@/app/api/audit-logs/route");
-    for (const role of ["student", "teacher", "conductor", "driver", "transport_admin", "developer"]) {
+    for (const role of ["student", "teacher", "conductor", "driver", "transport_manager", "developer"]) {
       session.current = { userId: "u9", role };
       expect((await GET(get())).status).toBe(403);
     }
     expect(state.calls).toHaveLength(0);
   });
 
-  it("lets the portals with an audit page read: owner, admin, transport manager", async () => {
+  it("lets the portals with an audit page read: owner, admin, transport admin", async () => {
     const { GET } = await import("@/app/api/audit-logs/route");
-    for (const role of ["owner", "admin", "transport_manager"]) {
+    for (const role of ["owner", "admin", "transport_admin"]) {
       session.current = { userId: "u1", role };
       expect((await GET(get())).status).toBe(200);
     }
@@ -123,7 +123,7 @@ describe("search filter", () => {
   });
 
   it("applies role, action and IST date range as plain filters", async () => {
-    session.current = { userId: "u1", role: "transport_manager" };
+    session.current = { userId: "u1", role: "transport_admin" };
     const { GET } = await import("@/app/api/audit-logs/route");
     await GET(get("?role=conductor&action=PASSENGER_BOARDED_SUCCESS&from=2026-12-10&to=2026-12-10"));
     const audit = auditCalls()[0];

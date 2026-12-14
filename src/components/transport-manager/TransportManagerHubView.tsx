@@ -3,7 +3,6 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Users,
   Navigation,
   GitMerge,
   Radio,
@@ -13,7 +12,6 @@ import {
   ScanLine,
   Layers,
   Video,
-  History,
 } from "lucide-react";
 import type { HubModule } from "@/components/common/HubDashboardView";
 import { Badge, PageHeader } from "@/components/ui";
@@ -76,18 +74,6 @@ export default function TransportManagerHubView() {
         badgeTone: "red",
       });
     }
-    list.push({
-      title: "Bus crew",
-      description: "Assign drivers and conductors to buses and shifts.",
-      icon: Users,
-      href: "/transport-manager/drivers",
-    });
-    list.push({
-      title: "Teachers on the bus",
-      description: "See which bus each teacher rides and change a teacher's route, stop or shifts.",
-      icon: Users,
-      href: "/transport-manager/teachers",
-    });
     list.push(
       {
         title: "Today's trips",
@@ -100,12 +86,6 @@ export default function TransportManagerHubView() {
         description: "Merge lightly used buses at a stop, or join two routes, using today's attendance.",
         icon: GitMerge,
         href: "/transport-manager/combine-buses",
-      },
-      {
-        title: "Audit log",
-        description: "Every change, with the name and role of the person who made it.",
-        icon: History,
-        href: "/transport-manager/audit",
       }
     );
     return list;

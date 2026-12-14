@@ -1,5 +1,6 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
+import { TM_CREW_TOUR_ID } from "@/lib/tours/transport-manager";
 import { boardingWays, joinWays } from "@/lib/attendance";
 import {
   TA_BUSES_TOUR_ID,
@@ -53,6 +54,22 @@ export const transportAdminGuide: Guide = {
     },
   ],
   tasks: [
+    {
+      id: "assign-crew",
+      title: "Assign a driver and conductor to a bus",
+      summary: "The regular crew of a bus is used for all its runs.",
+      steps: [
+        "Open Bus crew. Use “Missing crew” to see buses that need people.",
+        "Tap the bus.",
+        "Choose the “Driver” and the “Conductor”.",
+        "Tick “Also change today's runs” if the change should start today.",
+        "Read “What else changes” if a person moves from another bus.",
+        "Tap “Save crew”.",
+      ],
+      tryHref: "/transport-admin/crew",
+      tryLabel: "Open Bus crew",
+      tourId: TM_CREW_TOUR_ID,
+    },
     {
       id: "bus-cameras",
       title: "Set what each bus camera does",

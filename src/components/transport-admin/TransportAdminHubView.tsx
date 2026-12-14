@@ -3,6 +3,8 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { 
+  History,
+  Users,
   BarChart3,
   Compass,
   CreditCard, 
@@ -59,6 +61,24 @@ export default function TransportAdminHubView() {
         description: "Where every bus of your campuses is now, with its run and riders.",
         icon: Compass,
         href: "/transport-admin/live",
+      },
+      {
+        title: "Bus crew",
+        description: "Assign drivers and conductors to buses and shifts.",
+        icon: Users,
+        href: "/transport-admin/crew",
+      },
+      {
+        title: "Teachers on the bus",
+        description: "See which bus each teacher rides and change a teacher's route, stop or shifts.",
+        icon: Users,
+        href: "/transport-admin/teachers",
+      },
+      {
+        title: "Audit log",
+        description: "Every change, with the name and role of the person who made it.",
+        icon: History,
+        href: "/transport-admin/audit",
       },
     ];
 

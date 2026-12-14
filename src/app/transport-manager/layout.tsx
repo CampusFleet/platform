@@ -11,13 +11,11 @@ import {
   BarChart3,
   GitMerge,
   Home,
-  Users,
   GitBranch,
   Radio,
   ShieldAlert,
   Video,
   QrCode,
-  History,
 } from "lucide-react";
 import { SecurityThreatAlertBanner } from "@/components/transport-manager/SecurityThreatAlertBanner";
 
@@ -70,16 +68,6 @@ export default function TransportManagerLayout({ children }: { children: React.R
       items: [
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-manager/trips", label: "Today's trips", shortLabel: "Trips", icon: Navigation },
-        { href: "/transport-manager/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
-      ],
-    },
-    drivers: {
-      title: "Bus crew",
-      subtitle: "Who drives and checks each bus",
-      items: [
-        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
-        { href: "/transport-manager/teachers", label: "Teachers on the bus", shortLabel: "Teachers", icon: Users },
       ],
     },
     combine: {
@@ -98,16 +86,6 @@ export default function TransportManagerLayout({ children }: { children: React.R
         { href: "/transport-manager/security", label: "Security", shortLabel: "Security", icon: ShieldAlert },
         { href: "/transport-manager/face-metrics", label: "Face ID metrics", shortLabel: "Metrics", icon: BarChart3 },
         { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
-      ],
-    },
-    audit: {
-      title: "Audit log",
-      subtitle: "Who changed what, by name and role",
-      items: [
-        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-manager/audit", label: "Audit log", shortLabel: "Audit", icon: History },
-        { href: "/transport-manager/trips", label: "Today's trips", shortLabel: "Trips", icon: Navigation },
-        { href: "/transport-manager/security", label: "Security", shortLabel: "Security", icon: ShieldAlert },
       ],
     },
   };
@@ -137,14 +115,6 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.trips.items;
     currentTitle = subPortals.trips.title;
     currentSubtitle = subPortals.trips.subtitle;
-  } else if (pathname.startsWith("/transport-manager/drivers") || pathname.startsWith("/transport-manager/crew") || pathname.startsWith("/transport-manager/teachers")) {
-    currentNavLinks = subPortals.drivers.items;
-    currentTitle = subPortals.drivers.title;
-    currentSubtitle = subPortals.drivers.subtitle;
-  } else if (pathname.startsWith("/transport-manager/audit")) {
-    currentNavLinks = subPortals.audit.items;
-    currentTitle = subPortals.audit.title;
-    currentSubtitle = subPortals.audit.subtitle;
   } else if (pathname.startsWith("/transport-manager/combine-buses")) {
     currentNavLinks = subPortals.combine.items;
     currentTitle = subPortals.combine.title;

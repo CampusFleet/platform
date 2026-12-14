@@ -9,7 +9,7 @@ import { getPastStopAlertsForTrip } from "@/lib/gate/cibo";
 /**
  * Crew duty: which trip a driver / conductor works today and who is on it.
  * Server-only. Crew never choose a bus: trips.driver_id / conductor_id (staff ids) are set by the
- * transport manager (/transport-manager/drivers) or the daily rollover.
+ * transport manager (/transport-admin/crew) or the daily rollover.
  */
 
 export type CrewRole = "driver" | "conductor";

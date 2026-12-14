@@ -21,6 +21,7 @@ import {
   BusFront,
   Route,
   TrendingUp,
+  History,
   MapPin,
   Navigation,
   Settings2,
@@ -84,6 +85,23 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin/data-sources", label: "Bus Data Sources", shortLabel: "Sources", icon: Cable },
         { href: "/transport-admin/bus-routes", label: "Bus routes", shortLabel: "Routes", icon: Route },
         { href: "/transport-admin/demand", label: "Passenger demand", shortLabel: "Demand", icon: TrendingUp },
+        { href: "/transport-admin/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
+      ]
+    },
+    crew: {
+      title: "Bus crew",
+      items: [
+        { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-admin/crew", label: "Bus crew", shortLabel: "Crew", icon: Users },
+        { href: "/transport-admin/teachers", label: "Teachers on the bus", shortLabel: "Teachers", icon: Users },
+        { href: "/transport-admin/buses", label: "Bus Fleet", shortLabel: "Buses", icon: BusFront },
+      ]
+    },
+    audit: {
+      title: "Audit log",
+      items: [
+        { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-admin/audit", label: "Audit log", shortLabel: "Audit", icon: History },
       ]
     },
     routes: {
@@ -153,6 +171,12 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes") || pathname.startsWith("/transport-admin/demand") || pathname.startsWith("/transport-admin/live")) {
     currentNavLinks = subPortals.buses.items;
     currentTitle = subPortals.buses.title;
+  } else if (pathname.startsWith("/transport-admin/crew") || pathname.startsWith("/transport-admin/teachers")) {
+    currentNavLinks = subPortals.crew.items;
+    currentTitle = subPortals.crew.title;
+  } else if (pathname.startsWith("/transport-admin/audit")) {
+    currentNavLinks = subPortals.audit.items;
+    currentTitle = subPortals.audit.title;
   } else if (pathname.startsWith("/transport-admin/routes")) {
     currentNavLinks = subPortals.routes.items;
     currentTitle = subPortals.routes.title;

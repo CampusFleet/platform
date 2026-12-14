@@ -16,6 +16,8 @@ import {
   EMPTY_FORM,
   formProblems,
   semesterOf,
+  realPhone,
+  realText,
   type AcademicData,
   type CampusOption,
   type CaptureMode,
@@ -166,21 +168,22 @@ export default function StudentOnboardingPage() {
         const cls = ac.classes.find((c) => c.id === classId);
         const lat = s?.homeLatitude ?? draft?.homeLat;
         const lng = s?.homeLongitude ?? draft?.homeLng;
-        const address = s?.homeAddress || draft?.homeAddress || "";
+        const address = realText(s?.homeAddress) || realText(draft?.homeAddress);
         // Pre-selected only when there is one campus; otherwise the student picks (no default campus).
         const onlyCampus = camps.length === 1 ? camps[0] : undefined;
         setForm({
-          fullName: s?.fullName || draft?.fullName || user.fullName || "",
-          phone: s?.phone || draft?.phone || "",
-          studentIdCode: s?.studentIdCode || draft?.studentIdCode || emailStudentId(user.email),
+          // Saved values only when real: old sample data ("+91 0000000000", "Campus Desk") is never put in a field.
+          fullName: realText(s?.fullName) || realText(draft?.fullName) || realText(user.fullName),
+          phone: realPhone(s?.phone) || realPhone(draft?.phone),
+          studentIdCode: realText(s?.studentIdCode) || realText(draft?.studentIdCode) || emailStudentId(user.email),
           campusId: s?.campusId || draft?.campusId || cls?.campus_id || onlyCampus?.id || "",
           courseId: cls?.course_id || draft?.selectedCourseId || "",
           branchId: cls?.branch_id || draft?.selectedBranchId || "",
           specializationId: cls?.specialization_id || draft?.selectedSpecializationId || "",
           semester: cls ? String(semesterOf(cls) ?? "") : draft?.selectedYear || "",
           classId: cls ? cls.id : "",
-          emergencyName: (s?.emergencyContact?.name !== "Campus Desk" && s?.emergencyContact?.name) || draft?.emergencyName || "",
-          emergencyPhone: s?.emergencyContact?.phone || draft?.emergencyPhone || "",
+          emergencyName: realText(s?.emergencyContact?.name) || realText(draft?.emergencyName),
+          emergencyPhone: realPhone(s?.emergencyContact?.phone) || realPhone(draft?.emergencyPhone),
           home: lat != null && lng != null && Number.isFinite(Number(lat)) ? { latitude: Number(lat), longitude: Number(lng), address } : null,
           stopId: s?.primaryStopId || draft?.primaryStopId || "",
         });

@@ -87,7 +87,26 @@ const PHONE = /^\+?[0-9][0-9\s-]{8,14}$/;
 
 export function phoneError(v: string): string | null {
   if (!v.trim()) return "Required";
+  if (isFakePhone(v)) return "Enter a real phone number";
   return PHONE.test(v.trim()) ? null : "Enter a valid phone number";
+}
+
+/** A phone made of only zeros (after the country code), e.g. "+91 0000000000" from old sample data. */
+export function isFakePhone(v: string | null | undefined): boolean {
+  const digits = String(v || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+  return digits.length > 0 && /^0+$/.test(digits);
+}
+
+/** Sample / placeholder values that must never be shown as the student's own data. */
+const FAKE_TEXT = /^(not set|n\/?a|none|null|undefined|campus desk|parent \/ guardian|parent|guardian|student|user|test|-+|0+)$/i;
+/** The saved value when it is real, else "" (the form then shows an empty field with a placeholder). */
+export function realText(v: string | null | undefined): string {
+  const t = String(v ?? "").trim();
+  return !t || FAKE_TEXT.test(t) ? "" : t;
+}
+export function realPhone(v: string | null | undefined): string {
+  const t = realText(v);
+  return t && !isFakePhone(t) ? t : "";
 }
 
 export function semesterOf(c: { semester_num: number | null; semester: string | null }): number | null {

@@ -7,6 +7,7 @@ import { Student } from "@/lib/types";
 import { AlertTriangle, BookOpen, Camera, Lock, Pencil, Radio, Search, Upload, User, Users } from "lucide-react";
 import type { Stop, Route, Guardian } from "@/lib/types";
 import { getSafePhotoUrl } from "@/lib/image-utils";
+import { useAttendancePolicy } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_STUDENTS_TOUR_ID, taStudentsTourSteps } from "@/lib/tours/transport-admin";
 import {
@@ -103,7 +104,7 @@ export default function StaffStudentsView({
       suspend &&
       !(await confirm({
         title: `Suspend ${student.fullName}'s transport access?`,
-        message: "Their pass, QR and RFID card stop working at the bus door until you restore access.",
+        message: "Their bus pass and boarding checks stop working at the bus door until you restore access.",
         confirmLabel: "Suspend access",
         destructive: true,
       }))
@@ -515,18 +516,21 @@ function PhotoTile({ student, onUpload }: { student: Student; onUpload: () => vo
 }
 
 function StatusBadges({ student }: { student: Student }) {
+  // RFID card status only when RFID boarding is switched on (Transit settings).
+  const { locks } = useAttendancePolicy();
   const hasValidPhoto = Boolean(student.photoUrl && student.photoUrl.trim() !== "");
   return (
     <div className="flex flex-wrap gap-1 pt-1">
       {student.transportAccessSuspended ? <Badge tone="red">Suspended</Badge> : <Badge tone="green">Active</Badge>}
-      {student.rfidCardId ? (
-        <Badge tone="blue" className="font-mono">
-          <Radio aria-hidden className="w-3 h-3" />
-          {student.rfidCardId}
-        </Badge>
-      ) : (
-        <Badge>No RFID card</Badge>
-      )}
+      {locks.rfid &&
+        (student.rfidCardId ? (
+          <Badge tone="blue" className="font-mono">
+            <Radio aria-hidden className="w-3 h-3" />
+            {student.rfidCardId}
+          </Badge>
+        ) : (
+          <Badge>No RFID card</Badge>
+        ))}
       {!hasValidPhoto && (
         <Badge tone="red">
           <AlertTriangle aria-hidden className="w-3 h-3" />
@@ -569,6 +573,7 @@ function RowActions({
 }) {
   const hasValidPhoto = Boolean(student.photoUrl && student.photoUrl.trim() !== "");
   const size = dense ? "sm" : "md";
+  const { locks } = useAttendancePolicy();
   return (
     <div className={dense ? "flex items-center justify-end gap-2" : "flex flex-wrap gap-2"}>
       {!dense && (
@@ -577,6 +582,7 @@ function RowActions({
           Class
         </Button>
       )}
+      {locks.rfid && (
       <Link
         href="/transport-admin/rfid"
         className={`inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${dense ? "h-9 px-3 text-xs" : "h-11 px-4 text-sm"}`}
@@ -584,6 +590,7 @@ function RowActions({
         <Radio aria-hidden className="w-4 h-4" />
         RFID
       </Link>
+      )}
       <Button size={size} variant={hasValidPhoto ? "secondary" : "primary"} onClick={onPhoto}>
         <Camera aria-hidden className="w-4 h-4" />
         {hasValidPhoto ? "Photo" : "Upload photo"}

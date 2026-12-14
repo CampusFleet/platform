@@ -4,7 +4,13 @@ import React from "react";
 import { Printer, FileText } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
-import { money } from "./BillingApprovals";
+import { formatCurrency } from "@/lib/utils";
+
+/** "₹12,000", or "Not set" when the amount is missing. */
+export function money(amount: unknown) {
+  const n = Number(amount);
+  return amount === null || amount === undefined || amount === "" || Number.isNaN(n) ? "Not set" : formatCurrency(n);
+}
 
 function ledgerStatus(status?: string) {
   if (status === "APPROVED") return <Badge tone="green">Approved</Badge>;

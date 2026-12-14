@@ -77,18 +77,9 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * POST /api/payments/approvals
- * Approve or reject a payment submission.
- * Requires staff/admin authentication.
- *
- * On APPROVE:
- * - Updates student's total_fee_paid by receipt amount
- * - If fully paid (SUM approved >= total_fee_due), activates subscription
- * - If partially paid, sets PARTIALLY_PAID status
- *
- * On REJECT:
- * - Marks submission rejected with reason
- * - Recalculates student payment status
+ * POST /api/payments/approvals { submissionId, action: "REVERIFY_RAZORPAY" }
+ * Staff re-check of a Razorpay payment that did not activate (the Ledger's "Needs attention" list).
+ * Manual approve / reject was removed: students pay through Razorpay only (no receipt uploads).
  */
 export async function POST(request: NextRequest) {
   // ── Auth Guard — Staff/Admin Only ───────────────────────────────────
@@ -102,14 +93,14 @@ export async function POST(request: NextRequest) {
 
   if (!isManageRole(session.role)) {
     return NextResponse.json(
-      { success: false, error: "Only transport staff and administrators can approve payments." },
+      { success: false, error: "Only transport staff can check payments." },
       { status: 403 }
     );
   }
 
   try {
     const body = await request.json();
-    const { submissionId, action, rejectionReason, verifiedAmount } = body;
+    const { submissionId, action } = body;
 
     if (!submissionId || !action) {
       return NextResponse.json(
@@ -118,9 +109,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!["APPROVE", "REJECT", "REVERIFY_RAZORPAY"].includes(action)) {
+    // Payments are approved by Razorpay (webhook, verify-link, reconcile cron); staff can only re-check one.
+    if (action !== "REVERIFY_RAZORPAY") {
       return NextResponse.json(
-        { success: false, error: "Invalid action. Must be APPROVE, REJECT, or REVERIFY_RAZORPAY." },
+        { success: false, error: "Payments are approved by Razorpay. Only “Check with Razorpay” is available." },
         { status: 400 }
       );
     }
@@ -183,17 +175,21 @@ export async function POST(request: NextRequest) {
                   auto_detected: true,
                 })
                 .eq("id", submissionId);
-
+              const activated = await activateIfFullyPaid(submission.student_id);
+              await writeAudit(actorFromSession(session), {
+                action: "PAYMENT_REVERIFIED",
+                entity: "PaymentSubmission",
+                entityId: submissionId,
+                newValue: { studentId: submission.student_id, paymentId: txnId, paidAmount, activated, checkedBy: reviewerName },
+              }).catch(() => {});
               return NextResponse.json({
                 success: true,
-                message: `Verified & Approved! Razorpay confirmed capture of ₹${paidAmount.toLocaleString("en-IN")} via ${rzpData.method?.toUpperCase() || "GATEWAY"}.`,
-                gatewayDetails: rzpData,
+                message: `Razorpay confirmed ₹${paidAmount.toLocaleString("en-IN")}.${activated ? " The student's pass is active." : ""}`,
               });
             } else {
               return NextResponse.json({
                 success: false,
-                error: `Razorpay status for ${txnId} is '${rzpData.status}'. Payment not captured.`,
-                gatewayDetails: rzpData,
+                error: `Razorpay says this payment is “${rzpData.status}”, not paid. Nothing was changed.`,
               });
             }
           }
@@ -202,236 +198,11 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      await supabaseAdmin
-        .from("payment_submissions")
-        .update({
-          status: "APPROVED",
-          reviewed_by: "Razorpay Signature Validated",
-          reviewed_at: now,
-          auto_detected: true,
-        })
-        .eq("id", submissionId);
-
-      return NextResponse.json({
-        success: true,
-        message: "Razorpay Payment ID verified successfully!",
-      });
+      // Without a confirmed capture from Razorpay nothing is approved.
+      return NextResponse.json({ success: false, error: "Could not reach Razorpay. Try again in a minute." }, { status: 502 });
     }
 
-    // Prevent double-processing for standard APPROVE / REJECT
-    if (submission.status !== "PENDING_APPROVAL") {
-      return NextResponse.json(
-        { success: false, error: `This submission has already been ${submission.status.toLowerCase()}.` },
-        { status: 409 }
-      );
-    }
-
-    if (action === "APPROVE") {
-      // Use verified amount if staff corrected it, otherwise use submitted amount
-      const approvedAmount = verifiedAmount ? Number(verifiedAmount) : Number(submission.amount);
-
-      // ── Mark Submission APPROVED ──────────────────────────────────────
-      await supabaseAdmin
-        .from("payment_submissions")
-        .update({
-          status: "APPROVED",
-          verified_amount: approvedAmount,
-          reviewed_by: reviewerName,
-          reviewed_at: now,
-        })
-        .eq("id", submissionId);
-
-      // ── Calculate Total Approved Payments for Student ──────────────────
-      const { data: approvedSubmissions } = await supabaseAdmin
-        .from("payment_submissions")
-        .select("amount, verified_amount")
-        .eq("student_id", submission.student_id)
-        .eq("status", "APPROVED");
-
-      const totalApproved = (approvedSubmissions || []).reduce(
-        (sum: number, s: any) => sum + Number(s.verified_amount || s.amount || 0),
-        0
-      );
-
-      // ── Fetch Student Record from students_full view ──────────────────
-      const { data: student } = await supabaseAdmin
-        .from("students_full")
-        .select("total_fee_due, total_fee_paid")
-        .eq("id", submission.student_id)
-        .maybeSingle();
-
-      const totalFeeDue = Number(student?.total_fee_due || 0);
-      const isFullyPaid = totalFeeDue > 0 && totalApproved >= totalFeeDue;
-
-      // ── Activate Subscription if Fully Paid ───────────────────────────
-      if (isFullyPaid) {
-        const { data: defaultPlan } = await supabaseAdmin
-          .from("subscription_plans")
-          .select("id")
-          .limit(1)
-          .maybeSingle();
-
-        const now_date = new Date();
-        const expiryYear = now_date.getMonth() >= 6 ? now_date.getFullYear() + 1 : now_date.getFullYear();
-        const expiryMonth = now_date.getMonth() >= 6 ? "06-30" : "12-31";
-        const expiryDate = `${expiryYear}-${expiryMonth}`;
-
-        await supabaseAdmin.from("subscriptions").insert({
-          student_id: submission.student_id,
-          plan_id: defaultPlan?.id || "plan-standard",
-          start_date: new Date().toISOString().split("T")[0],
-          end_date: expiryDate,
-          status: "ACTIVE",
-        });
-
-        // Ensure transport access is active
-        await supabaseAdmin
-          .from("students")
-          .update({ transport_access_suspended: false })
-          .eq("id", submission.student_id);
-      }
-
-      // The approved payment_submissions row is the financial ledger entry
-      // (the legacy payment_transactions table no longer exists).
-
-      // ── Send Notification ─────────────────────────────────────────────
-      try {
-        const amountLeft = Math.max(0, totalFeeDue - totalApproved);
-        const notificationMessage = isFullyPaid
-          ? `Your transport fee is fully paid (₹${totalApproved.toLocaleString()}). Digital pass and full portal access are now active!`
-          : `Payment of ₹${approvedAmount.toLocaleString()} (Txn: ${submission.transaction_id}) approved. ₹${amountLeft.toLocaleString()} remaining.`;
-
-        await supabaseAdmin.from("notifications").insert({
-          user_id: submission.student_id,
-          title: isFullyPaid
-            ? "Payment Complete ✓ Pass Activated!"
-            : "Transport Fee Payment Verified ✓",
-          message: notificationMessage,
-          type: "BILLING",
-        });
-      } catch {
-        // Non-fatal
-      }
-
-      // ── Sync Redis Subscription Cache ────────────────────────────────
-      try {
-        const { markStudentSubscriptionActiveInCache } = await import("@/lib/redis");
-        await markStudentSubscriptionActiveInCache({
-          studentId: submission.student_id,
-        });
-      } catch (err) {
-        console.warn("Redis approval sync error:", err);
-      }
-
-      // ── Audit Log ─────────────────────────────────────────────────────
-      try {
-        await writeAudit(actorFromSession(session), {
-          action: "PAYMENT_APPROVED",
-          entity: "PaymentSubmission",
-          entityId: submissionId,
-          newValue: {
-            submissionId,
-            studentId: submission.student_id,
-            approvedAmount,
-            totalApproved,
-            totalFeeDue,
-            isFullyPaid,
-            reviewedBy: reviewerName,
-          },
-        });
-      } catch {
-        // Non-fatal
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: isFullyPaid
-          ? "Payment approved! Student pass is now fully active."
-          : `Payment approved. Student has paid ₹${totalApproved.toLocaleString()} of ₹${totalFeeDue.toLocaleString()}.`,
-        isFullyPaid,
-        totalApproved,
-        totalFeeDue,
-        amountLeft: Math.max(0, totalFeeDue - totalApproved),
-      });
-    } else if (action === "REJECT") {
-      // ── Mark Submission REJECTED ──────────────────────────────────────
-      await supabaseAdmin
-        .from("payment_submissions")
-        .update({
-          status: "REJECTED",
-          rejection_reason: rejectionReason || "Transaction ID / Screenshot could not be verified by finance staff.",
-          reviewed_by: reviewerName,
-          reviewed_at: now,
-        })
-        .eq("id", submissionId);
-
-      // ── Recalculate Subscriptions ─────────────────────────────────────
-      // Check if student has any other approved submissions
-      const { data: remainingApproved } = await supabaseAdmin
-        .from("payment_submissions")
-        .select("id")
-        .eq("student_id", submission.student_id)
-        .eq("status", "APPROVED")
-        .limit(1);
-
-      if (!remainingApproved || remainingApproved.length === 0) {
-        await supabaseAdmin
-          .from("subscriptions")
-          .update({ status: "CANCELLED" })
-          .eq("student_id", submission.student_id)
-          .eq("status", "ACTIVE");
-      }
-
-      // ── Send Rejection Notification ───────────────────────────────────
-      try {
-        await supabaseAdmin.from("notifications").insert({
-          user_id: submission.student_id,
-          title: "Payment Verification Rejected ❌",
-          message: `Payment of ₹${submission.amount.toLocaleString()} rejected: ${rejectionReason || "Invalid transaction details"}. Please re-upload a valid receipt.`,
-          type: "ALERT",
-        });
-      } catch {
-        // Non-fatal
-      }
-
-      // ── Sync Redis Subscription Cache ────────────────────────────────
-      try {
-        const { markStudentSubscriptionActiveInCache } = await import("@/lib/redis");
-        await markStudentSubscriptionActiveInCache({
-          studentId: submission.student_id,
-        });
-      } catch (err) {
-        console.warn("Redis approval sync error:", err);
-      }
-
-      // ── Audit Log ─────────────────────────────────────────────────────
-      try {
-        await writeAudit(actorFromSession(session), {
-          action: "PAYMENT_REJECTED",
-          entity: "PaymentSubmission",
-          entityId: submissionId,
-          newValue: {
-            submissionId,
-            studentId: submission.student_id,
-            rejectedAmount: submission.amount,
-            rejectionReason,
-            reviewedBy: reviewerName,
-          },
-        });
-      } catch {
-        // Non-fatal
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: "Payment rejected.",
-      });
-    }
-
-    return NextResponse.json(
-      { success: false, error: "Invalid action" },
-      { status: 400 }
-    );
+    return NextResponse.json({ success: false, error: "Invalid action" }, { status: 400 });
   } catch (err: any) {
     console.error("Payment approvals API error:", err);
     return NextResponse.json(
@@ -439,4 +210,32 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/** After a confirmed payment: activate the semester pass when the approved total covers the fee. */
+async function activateIfFullyPaid(studentId: string): Promise<boolean> {
+  const [{ data: approved }, { data: student }, { data: active }] = await Promise.all([
+    supabaseAdmin.from("payment_submissions").select("amount, verified_amount").eq("student_id", studentId).eq("status", "APPROVED"),
+    supabaseAdmin.from("students_full").select("total_fee_due").eq("id", studentId).maybeSingle(),
+    supabaseAdmin.from("subscriptions").select("id").eq("student_id", studentId).eq("status", "ACTIVE").limit(1),
+  ]);
+  const paid = (approved || []).reduce((sum: number, r: any) => sum + Number(r.verified_amount || r.amount || 0), 0);
+  const due = Number(student?.total_fee_due || 0);
+  if (!(due > 0 && paid >= due)) return false;
+  if (!active?.length) {
+    const { data: plan } = await supabaseAdmin.from("subscription_plans").select("id").limit(1).maybeSingle();
+    await supabaseAdmin.from("subscriptions").insert({
+      student_id: studentId,
+      plan_id: plan?.id || "plan-standard",
+      start_date: new Date().toISOString().split("T")[0],
+      end_date: new Date(Date.now() + 180 * 86400000).toISOString().split("T")[0],
+      status: "ACTIVE",
+    });
+  }
+  await supabaseAdmin.from("students").update({ transport_access_suspended: false }).eq("id", studentId);
+  try {
+    const { markStudentSubscriptionActiveInCache } = await import("@/lib/redis");
+    await markStudentSubscriptionActiveInCache({ studentId });
+  } catch {}
+  return true;
 }

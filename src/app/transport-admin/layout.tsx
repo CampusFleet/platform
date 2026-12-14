@@ -49,8 +49,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       title: "Bus Fees",
       items: [
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-admin/billing/approvals", label: "Payment Approvals & Reconciliation", shortLabel: "Approvals", icon: ShieldCheck },
-        { href: "/transport-admin/billing", label: "Fee Ledger & History", shortLabel: "Ledger", icon: CreditCard },
+        { href: "/transport-admin/billing", label: "Fees and payments", shortLabel: "Fees", icon: CreditCard },
       ]
     },
     academics: {

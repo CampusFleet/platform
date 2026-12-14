@@ -4,11 +4,9 @@ import React, { useEffect, useState } from "react";
 import { store } from "@/lib/client-store";
 import { formatCurrency } from "@/lib/utils";
 import { Campus, TransitZone, Stop } from "@/lib/types";
-import { getSafePhotoUrl } from "@/lib/image-utils";
-import { CheckCircle2, Clock, X } from "lucide-react";
-import { Button, Field, PageHeader, Segmented, Sheet, Stat, Textarea, useConfirm, useToast } from "@/components/ui";
-import { BillingApprovals, money } from "./billing/BillingApprovals";
-import { BillingLedger } from "./billing/BillingLedger";
+import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { Alert, Button, PageHeader, Segmented, Stat, useConfirm, useToast } from "@/components/ui";
+import { BillingLedger, money } from "./billing/BillingLedger";
 import { BillingZones } from "./billing/BillingZones";
 import { ZoneFormSheet } from "./billing/ZoneFormSheet";
 
@@ -27,15 +25,12 @@ export function StaffBillingView({
   const confirm = useConfirm();
   const [payments, setPayments] = useState(initialPayments?.length ? initialPayments : store.getPayments());
   const [plans, setPlans] = useState(store.getPlans());
-  const [activeTab, setActiveTab] = useState<"APPROVALS" | "LEDGER" | "ZONES">("APPROVALS");
+  const [activeTab, setActiveTab] = useState<"LEDGER" | "ZONES">("LEDGER");
 
   // Submissions State
   const [submissions, setSubmissions] = useState<any[]>(initialSubmissions || []);
   const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
-  const [rejectModalId, setRejectModalId] = useState<string | null>(null);
-  const [rejectionReason, setRejectionReason] = useState("");
 
   // Campus & Transit Zones State
   const [campuses, setCampuses] = useState<Campus[]>(() => store.getCampuses());
@@ -91,7 +86,6 @@ export function StaffBillingView({
     }
   }, [campuses, selectedCampusId]);
 
-  const pendingCount = submissions.filter((s) => s.status === "PENDING_APPROVAL").length;
   const approvedCount = submissions.filter((s) => s.status === "APPROVED").length;
   
   // Calculate revenue from both old payments table and new payment_submissions table (Razorpay)
@@ -99,61 +93,27 @@ export function StaffBillingView({
   const submissionsRevenue = submissions.reduce((acc: number, s: any) => acc + (s.status === "APPROVED" ? Number(s.amount) || 0 : 0), 0);
   const totalRevenue = legacyRevenue + submissionsRevenue;
 
-  const handleApprove = async (submissionId: string) => {
-    setActionLoadingId(submissionId);
-    const reviewerName = user?.fullName || store.getCurrentUser()?.fullName || "Transport Admin";
-    try {
-      const res = await fetch("/api/payments/approvals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          submissionId,
-          action: "APPROVE",
-          reviewedBy: reviewerName,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast("Payment approved. The student's pass is now active.", { tone: "success" });
-        fetchSubmissions();
-        store.syncFromSupabase();
-      } else {
-        toast(data.error || "Approval failed.", { tone: "error" });
-      }
-    } catch (err: any) {
-      toast("Could not approve the payment: " + err.message, { tone: "error" });
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
+  // Payments Razorpay received that did not activate (webhook missed); the reconcile cron normally fixes these.
+  const needsAttention = submissions.filter((s) => s.status !== "APPROVED" && s.status !== "REJECTED" && String(s.transaction_id || "").startsWith("pay_"));
 
-  const handleReject = async () => {
-    if (!rejectModalId) return;
-    setActionLoadingId(rejectModalId);
-    const reviewerName = user?.fullName || store.getCurrentUser()?.fullName || "Transport Admin";
+  const recheck = async (sub: any) => {
+    setActionLoadingId(sub.id);
     try {
       const res = await fetch("/api/payments/approvals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          submissionId: rejectModalId,
-          action: "REJECT",
-          rejectionReason: rejectionReason.trim() || "Transaction ID / Screenshot could not be verified.",
-          reviewedBy: reviewerName,
-        }),
+        body: JSON.stringify({ submissionId: sub.id, action: "REVERIFY_RAZORPAY" }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (data.success) {
-        toast("Payment rejected.", { tone: "success" });
-        setRejectModalId(null);
-        setRejectionReason("");
+        toast(data.message || "Razorpay confirmed the payment.", { tone: "success" });
         fetchSubmissions();
         store.syncFromSupabase();
       } else {
-        toast(data.error || "Rejection failed.", { tone: "error" });
+        toast(data.error || "Could not check the payment.", { tone: "error" });
       }
-    } catch (err: any) {
-      toast("Could not reject the payment: " + err.message, { tone: "error" });
+    } catch {
+      toast("No connection. Try again.", { tone: "error" });
     } finally {
       setActionLoadingId(null);
     }
@@ -299,23 +259,12 @@ export function StaffBillingView({
   };
 
 
-  const approveWithConfirm = async (sub: any) => {
-    const name = sub.student_name || sub.students?.full_name || "this student";
-    const ok = await confirm({
-      title: `Approve ${money(sub.amount)} from ${name}?`,
-      message: `Reference ${sub.transaction_ref || sub.transaction_id || "not set"}. Their transport pass unlocks straight away.`,
-      confirmLabel: "Approve payment",
-    });
-    if (ok) await handleApprove(sub.id);
-  };
-
-  const rejectingSub = rejectModalId ? submissions.find((s: any) => s.id === rejectModalId) : null;
 
   return (
     <div className="space-y-6 pb-12">
       <PageHeader
         title="Fees and payments"
-        description="Review student payments, see the fee ledger and set zone fees per campus."
+        description="Students pay by Razorpay and their pass activates by itself. See every payment and set zone fees per campus."
       />
 
       <Segmented
@@ -323,7 +272,6 @@ export function StaffBillingView({
         value={activeTab}
         onChange={setActiveTab}
         options={[
-          { value: "APPROVALS", label: `To review (${pendingCount})` },
           { value: "LEDGER", label: "Ledger" },
           { value: "ZONES", label: `Zones and fees (${transitZones.length})` },
         ]}
@@ -331,32 +279,33 @@ export function StaffBillingView({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Stat
-          label="Waiting for review"
-          value={pendingCount}
-          hint={<span className="inline-flex items-center gap-1"><Clock aria-hidden className="w-3 h-3" />Receipts to check</span>}
+          label="Needs attention"
+          value={needsAttention.length}
+          hint={<span className="inline-flex items-center gap-1"><AlertTriangle aria-hidden className="w-3 h-3" />Paid, pass not active</span>}
         />
         <Stat
-          label="Approved"
+          label="Paid"
           value={approvedCount}
-          hint={<span className="inline-flex items-center gap-1"><CheckCircle2 aria-hidden className="w-3 h-3" />Passes unlocked</span>}
+          hint={<span className="inline-flex items-center gap-1"><CheckCircle2 aria-hidden className="w-3 h-3" />Razorpay payments</span>}
         />
-        <Stat label="Approved revenue" value={formatCurrency(totalRevenue)} hint="All approved semester fees" />
+        <Stat label="Collected" value={formatCurrency(totalRevenue)} hint="All semester fees paid" />
       </div>
 
-      {activeTab === "APPROVALS" && (
-        <BillingApprovals
-          submissions={submissions}
-          pendingCount={pendingCount}
-          isLoading={isLoadingSubmissions}
-          actionLoadingId={actionLoadingId}
-          onRefresh={fetchSubmissions}
-          onPreview={setPreviewImageUrl}
-          onApprove={approveWithConfirm}
-          onReject={(sub) => {
-            setRejectionReason("");
-            setRejectModalId(sub.id);
-          }}
-        />
+      {activeTab === "LEDGER" && needsAttention.length > 0 && (
+        <Alert tone="danger" title={`${needsAttention.length} paid ${needsAttention.length === 1 ? "payment has" : "payments have"} not activated a pass`}>
+          <ul className="mt-2 space-y-2">
+            {needsAttention.map((sub) => (
+              <li key={sub.id} className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between min-w-0">
+                <span className="min-w-0 truncate">
+                  {sub.student_name || "Name not set"} · {money(sub.amount)} · <span className="font-mono text-xs">{sub.transaction_id}</span>
+                </span>
+                <Button size="sm" variant="secondary" loading={actionLoadingId === sub.id} onClick={() => void recheck(sub)}>
+                  <RefreshCw aria-hidden className="w-4 h-4" /> Check with Razorpay
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Alert>
       )}
 
       {activeTab === "LEDGER" && <BillingLedger payments={payments} submissions={submissions} />}
@@ -377,55 +326,6 @@ export function StaffBillingView({
         />
       )}
 
-      {/* Receipt preview */}
-      <Sheet open={!!previewImageUrl} onClose={() => setPreviewImageUrl(null)} title="Payment receipt" className="sm:max-w-2xl">
-        {previewImageUrl && (
-          <div className="flex items-center justify-center">
-            <img
-              src={getSafePhotoUrl(previewImageUrl)}
-              alt="Payment receipt uploaded by the student"
-              className="rounded-xl object-contain max-h-[70dvh]"
-            />
-          </div>
-        )}
-      </Sheet>
-
-      {/* Reject with a reason. The sheet is the confirmation step; its main button is destructive. */}
-      <Sheet
-        open={!!rejectModalId}
-        onClose={() => setRejectModalId(null)}
-        title="Reject payment"
-        role="alertdialog"
-        footer={
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRejectModalId(null)}>Cancel</Button>
-            <Button variant="danger" loading={actionLoadingId === rejectModalId} onClick={handleReject}>
-              <X aria-hidden className="w-4 h-4" />
-              Reject payment
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          {rejectingSub && (
-            <p className="text-sm text-muted-foreground">
-              {money(rejectingSub.amount)} from{" "}
-              <span className="font-medium text-foreground">
-                {rejectingSub.student_name || rejectingSub.students?.full_name || "name not set"}
-              </span>
-              . The student sees this reason and can pay again.
-            </p>
-          )}
-          <Field label="Reason" hint="For example: wrong bank reference, blurred screenshot or amount does not match.">
-            <Textarea
-              rows={3}
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-              autoFocus
-            />
-          </Field>
-        </div>
-      </Sheet>
 
       <ZoneFormSheet
         open={zoneModalOpen}

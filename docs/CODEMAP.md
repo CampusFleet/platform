@@ -317,12 +317,11 @@ Handler helpers in `src/lib/security/actor.ts`:
 
 ## 5. Payments (Razorpay links, approvals, receipts)
 
-**Purpose:** semester fee payment through Razorpay payment links or an uploaded receipt that staff approve; this activates the subscription.
+**Purpose:** semester fee payment through Razorpay payment links; the webhook / verify-link / reconcile cron approve it and activate the subscription. No manual approval (Dec 2026): `/transport-admin/billing` has Ledger (with a "Needs attention" list of Razorpay payments not approved, each with "Check with Razorpay") and Zones and fees; `/transport-admin/billing/approvals` redirects there.
 
 **Pages:**
 - `src/app/portal/payments/page.tsx` (`PortalPaymentsView`)
 - `src/app/transport-admin/billing/page.tsx` (`StaffBillingView`)
-- `src/app/transport-admin/billing/approvals/page.tsx` (`StaffFeeApprovalsView`)
 
 **API routes:**
 
@@ -331,7 +330,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /api/payments/razorpay/create-link | POST | Creates a Razorpay payment link (`api.razorpay.com/v1/payment_links`, L110) | H | students_full, transit_zones |
 | /api/payments/razorpay/verify-link | POST | Fetches the link status (L50), activates the subscription, `markStudentSubscriptionActiveInCache` (L134) | H | payment_submissions, students, students_full, subscription_plans, subscriptions |
 | /api/payments/razorpay/webhook | POST | HMAC-verified webhook (RAZORPAY_WEBHOOK_SECRET) activates the subscription (L108) | public + signature | same plus audit_logs |
-| /api/payments/approvals | GET, POST | GET returns own rows (scoped in handler); POST approve/reject, also queries `v1/payments` (L157), cache L310/L390 | MW write MANAGE | payment_submissions, payment_submissions_full, students, students_full, subscription_plans, subscriptions, notifications, audit_logs |
+| /api/payments/approvals | GET, POST | GET returns own rows (scoped in handler); POST `REVERIFY_RAZORPAY` only (manual approve / reject removed, Dec 2026): asks `v1/payments/{id}`, on capture marks APPROVED, activates the pass when fully paid (`activateIfFullyPaid`), audit `PAYMENT_REVERIFIED`; nothing is approved without Razorpay confirming | MW write MANAGE | payment_submissions, payment_submissions_full, students, students_full, subscription_plans, subscriptions, notifications, audit_logs |
 | /api/cron/reconcile-payments | GET | Reconciles pending payments | CRON_SECRET | payment_submissions, students, students_full, subscriptions, subscription_plans, audit_logs |
 
 **Lib:**

@@ -103,6 +103,12 @@ export async function middleware(req: NextRequest) {
     redirectUrl.pathname = newPath;
     return NextResponse.redirect(redirectUrl, { status: 301 });
   }
+  // Manual payment approval was removed (Razorpay only).
+  if (pathname === "/transport-admin/billing/approvals") {
+    const redirectUrl = req.nextUrl.clone();
+    redirectUrl.pathname = "/transport-admin/billing";
+    return NextResponse.redirect(redirectUrl, { status: 308 });
+  }
   // Transit settings moved to the transport engineer portal.
   if (pathname === "/transport-admin/transit") {
     const redirectUrl = req.nextUrl.clone();

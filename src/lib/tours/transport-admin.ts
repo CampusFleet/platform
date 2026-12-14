@@ -153,36 +153,6 @@ export const taShiftsTourSteps: TourStep[] = [
   },
 ];
 
-export const TA_FEES_TOUR_ID = "transport-admin-fees-v1";
-export const taFeesTourSteps: TourStep[] = [
-  {
-    anchor: "transport-admin-fee-stats",
-    title: "Payments at a glance",
-    description: "“Waiting for review” counts payments you need to check before a pass is issued.",
-  },
-  {
-    anchor: "transport-admin-fee-filters",
-    title: "The review queue",
-    description: "Tap “To review” for waiting payments, or search by name, roll number, pay_ ID or UTR.",
-  },
-  {
-    anchor: "transport-admin-fee-item",
-    title: "A student's payments",
-    description: "Tap a student to see each payment with its amount, reference and receipt.",
-  },
-  {
-    anchor: "transport-admin-fee-approve",
-    title: "Approve",
-    description: "“Approve”, then “Approve payment”, issues the student's pass straight away.",
-    side: "top",
-  },
-  {
-    anchor: "transport-admin-fee-reject",
-    title: "Reject",
-    description: "“Reject” asks you for a reason, and the student is asked to pay again.",
-    side: "top",
-  },
-];
 
 export const TA_STUDENTS_TOUR_ID = "transport-admin-students-v1";
 /** Phone cards below 1024 px, table from 1024 px (StaffStudentsView). */

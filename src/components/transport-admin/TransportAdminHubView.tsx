@@ -111,10 +111,10 @@ export default function TransportAdminHubView() {
         href: "/transport-admin/trips",
       },
       {
-        title: "Bus Fees & Reconciliation",
-        description: "Reconcile Razorpay automated payments, verify student fee clearances, and manage the transport pass ledger.",
+        title: "Fees and payments",
+        description: "Every Razorpay payment, passes that need a check, and the semester fee of each zone.",
         icon: CreditCard,
-        href: "/transport-admin/billing/approvals",
+        href: "/transport-admin/billing",
       },
       {
         title: mode === "FACE_ID" ? "Student Biometrics & Passes" : "Students & Passes",

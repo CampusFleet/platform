@@ -174,7 +174,8 @@ export type BusScanCode =
   | "NO_MATCH"
   | "SPOOF"
   | "CAMERA_ERROR"
-  | "SERVICE_ERROR";
+  | "SERVICE_ERROR"
+  | "SAVE_ERROR";
 
 const fail = (code: BusScanCode, message: string, retry = true): BusScanResult => ({ ok: false, code, message, retry });
 /** Max distance between the student's phone and the bus GPS when the bus position is fresh. */
@@ -249,21 +250,38 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
     if (km > MAX_PHONE_TO_BUS_KM) return fail("TOO_FAR", "Get on the bus first.", true);
   }
 
-  const { count: enrolled } = await supabaseAdmin.from("face_templates").select("id", { count: "exact", head: true }).eq("student_id", studentId).is("revoked_at", null);
-  if (!enrolled) return fail("NOT_ENROLLED", "Set up Face ID in your profile first.", false);
+  // Same rule as match_face_v2: a template counts only with consent that was not withdrawn.
+  const { data: templates } = await db
+    .from("face_templates")
+    .select("id, biometric_consents!inner(withdrawn_at)")
+    .eq("student_id", studentId)
+    .is("revoked_at", null)
+    .is("biometric_consents.withdrawn_at", null)
+    .limit(1);
+  if (!templates?.length) return fail("NOT_ENROLLED", "Set up Face ID in your profile first.", false);
 
   let sawFace = false;
   let sawSmall = false;
   let sawSpoof = false;
-  for (const ch of faceChannels.slice(0, 2)) {
+  let cameraErrors = 0;
+  let serviceErrors = 0;
+  const tried = faceChannels.slice(0, 2);
+  for (const ch of tried) {
     let a;
     try {
       // Main stream (1080p): faces on the sub-stream are too small to match (about 530 KB per picture).
       const part = await captureCameraPart(rec.row.device_id_no, Number(ch.slice(2)) - 1, "main");
       a = await analyzeImage(part, { people: false, faces: true, pad: true, maxFaces: 20, contentType: "video/mp2t", requestId: `scan-${studentId}-${ch}`, timeoutMs: 25_000 });
     } catch (e) {
-      if (isCmsv6Error(e) || e instanceof FrameError) return fail("CAMERA_ERROR", "Could not get a picture from the bus camera. Try again.");
-      if (e instanceof FaceServiceError) return fail("SERVICE_ERROR", "Face check is busy. Try again in a moment.");
+      // One camera failing must not stop the next face camera from being tried.
+      if (isCmsv6Error(e) || e instanceof FrameError) {
+        cameraErrors++;
+        continue;
+      }
+      if (e instanceof FaceServiceError) {
+        serviceErrors++;
+        continue;
+      }
       throw e;
     }
     if (a.faces.length) sawFace = true;
@@ -286,10 +304,16 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
       if ((m as any[])?.[0]?.student_id === studentId) {
         // A run nobody started yet starts now (same rule as the recorder-based start).
         await autoRunTrip(tripId, "START", "AUTO_BOARDING", "First student boarded by face scan").catch(() => null);
-        await markBoarded(studentId, busId, tripId, booking, ch, Number((m as any[])[0].distance));
+        const saved = await markBoarded(studentId, busId, tripId, booking, ch, Number((m as any[])[0].distance));
+        if (!saved) return fail("SAVE_ERROR", "Your face matched, but boarding could not be saved. Try again.");
         return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: ch, alreadyBoarded: false };
       }
     }
+  }
+  if (!sawFace && cameraErrors + serviceErrors === tried.length) {
+    return serviceErrors
+      ? fail("SERVICE_ERROR", "Face check is busy. Try again in a moment.")
+      : fail("CAMERA_ERROR", "Could not get a picture from the bus camera. Try again.");
   }
   if (sawSpoof) return fail("SPOOF", "We could not confirm a live face. Look at the camera without a phone or photo in front.");
   if (!sawFace) return fail("NO_FACE", "No face seen. Stand on the marked spot and look up at the camera.");
@@ -297,9 +321,10 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   return fail("NO_MATCH", "We could not match your face. Look straight at the camera and try again.");
 }
 
-async function markBoarded(studentId: string, busId: number, tripId: string, booking: any, channel: string, distance: number) {
+/** Saves the boarding (attendance row + booking BOARDED). False when either write failed. */
+async function markBoarded(studentId: string, busId: number, tripId: string, booking: any, channel: string, distance: number): Promise<boolean> {
   const at = new Date().toISOString();
-  await supabaseAdmin.from("attendance_records").upsert(
+  const att = await supabaseAdmin.from("attendance_records").upsert(
     {
       id: `att-buscam-${tripId}-${studentId}`,
       student_id: studentId,
@@ -317,9 +342,18 @@ async function markBoarded(studentId: string, busId: number, tripId: string, boo
     } as any,
     { onConflict: "id", ignoreDuplicates: true }
   );
-  await supabaseAdmin
+  if (att.error) {
+    console.error("[bus-scan] attendance save failed:", att.error.message);
+    return false;
+  }
+  const res = await supabaseAdmin
     .from("bus_reservations")
     .update({ status: "BOARDED", boarded_at: at, lock_status: "UNLOCKED", unlocked_by: "FACE_ID", unlock_timestamp: at, roaming_status: null, ...(booking.trip_id ? {} : { trip_id: tripId }) } as any)
     .eq("id", booking.id)
     .neq("status", "BOARDED");
+  if (res.error) {
+    console.error("[bus-scan] booking update failed:", res.error.message);
+    return false;
+  }
+  return true;
 }

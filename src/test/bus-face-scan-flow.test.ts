@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * End-to-end path of "Scan my face on the bus" on the server, with fakes for Lagaam (captureCameraPart), the face
+ * service (analyzeImage) and the database: booking of the shift now → recorder online → picture → face match →
+ * attendance row + booking BOARDED.
+ */
+const st = vi.hoisted(() => ({
+  tables: {} as Record<string, any[]>,
+  writes: [] as { table: string; op: string; values: any }[],
+  writeError: null as any,
+  match: true,
+  captureFails: [] as string[],
+  faces: 1,
+}));
+
+vi.mock("@/lib/supabaseClient", () => {
+  const q = (table: string) => {
+    const self: any = {
+      select: () => self, eq: () => self, neq: () => self, is: () => self, in: () => self, not: () => self, order: () => self, limit: () => self,
+      maybeSingle: async () => ({ data: (st.tables[table] || [])[0] ?? null, error: null }),
+      upsert: async (values: any) => (st.writes.push({ table, op: "upsert", values }), { error: st.writeError }),
+      update: (values: any) => (st.writes.push({ table, op: "update", values }), { eq: () => ({ neq: async () => ({ error: st.writeError }) }) }),
+      then: (r: any) => r({ data: st.tables[table] || [], error: null }),
+    };
+    return self;
+  };
+  const client = {
+    from: q,
+    rpc: async (fn: string) =>
+      fn === "match_face_v2" ? { data: st.match ? [{ student_id: "s1", distance: 0.3 }] : [], error: null } : { data: { ok: true, changed: false }, error: null },
+  };
+  return { supabaseAdmin: client, db: client };
+});
+vi.mock("@/lib/redis", () => ({ cacheGet: async () => null, cacheSet: async () => {}, cacheDel: async () => {} }));
+vi.mock("@/lib/notifications/notify", () => ({ notifyUsers: async () => {} }));
+vi.mock("@/lib/mdvr/frame", () => {
+  class FrameError extends Error {}
+  return {
+    FrameError,
+    captureCameraPart: async (_d: string, ch: number) => {
+      if (st.captureFails.includes(`CH${ch + 1}`)) throw new FrameError("no video");
+      return Buffer.alloc(20_000, 0x47);
+    },
+  };
+});
+vi.mock("@/lib/face/client", () => {
+  class FaceServiceError extends Error {}
+  return {
+    FaceServiceError,
+    toVectorLiteral: () => "[0]",
+    analyzeImage: async () => ({
+      model_version: "m1",
+      faces: Array.from({ length: st.faces }, () => ({ template: [0.1], quality: { reasons: [] }, pad: { passed: true } })),
+    }),
+  };
+});
+vi.mock("@/lib/gate/processor", () => ({ getMatchThreshold: async () => 0.55 }));
+
+import { scanStudentOnBus } from "@/lib/mdvr/bus-camera";
+
+const nowIst = new Date(Date.now() + 5.5 * 3600_000);
+const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
+const nowMin = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
+
+beforeEach(() => {
+  st.writes = [];
+  st.writeError = null;
+  st.match = true;
+  st.captureFails = [];
+  st.faces = 1;
+  st.tables = {
+    // Shift started 10 minutes ago and runs another hour: "happening now".
+    bus_reservations: [{ id: "r1", bus_id: 4, trip_id: "t1", shift_id: "sh1", chosen_seat: "B3", status: "ASSIGNED", shifts: { start_time: hhmm(Math.max(0, nowMin - 10)), end_time: hhmm(Math.min(1439, nowMin + 60)) } }],
+    buses: [{ bus_number: 4 }],
+    mdvr_device_config: [
+      {
+        bus_id: 4,
+        device_id_no: "118202502855",
+        channel_names: ["CH1", "CH2"],
+        camera_functions: { CH1: { face: true, headcount: false, seats: false, intervalS: 60, crewAllowance: 2 }, CH2: { face: true, headcount: false, seats: false, intervalS: 60, crewAllowance: 2 } },
+        online: true,
+        last_latitude: null,
+        last_longitude: null,
+        last_gps_at: null,
+      },
+    ],
+    face_templates: [{ id: "f1" }],
+  };
+});
+
+describe("face scan on the bus, end to end", () => {
+  it("marks the student boarded on the booking's run", async () => {
+    const r = await scanStudentOnBus("s1", {});
+    expect(r).toMatchObject({ ok: true, busNumber: 4, seatNumber: "B3", channel: "CH1" });
+    const att = st.writes.find((w) => w.table === "attendance_records");
+    expect(att?.values).toMatchObject({ student_id: "s1", trip_id: "t1", reservation_id: "r1", status: "BOARDED", method: "BIOMETRIC_FACE_ID" });
+    expect(st.writes.find((w) => w.table === "bus_reservations")?.values.status).toBe("BOARDED");
+  });
+  it("tries the second face camera when the first gives no picture", async () => {
+    st.captureFails = ["CH1"];
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ ok: true, channel: "CH2" });
+  });
+  it("says so when both cameras give no picture", async () => {
+    st.captureFails = ["CH1", "CH2"];
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ ok: false, code: "CAMERA_ERROR", retry: true });
+  });
+  it("does not claim success when the attendance could not be saved", async () => {
+    st.writeError = { message: "db down" };
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ ok: false, code: "SAVE_ERROR" });
+  });
+  it("refuses with the bus off, no Face ID, or no match", async () => {
+    st.tables.mdvr_device_config[0].online = false;
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "RECORDER_OFFLINE", retry: true });
+    st.tables.mdvr_device_config[0].online = true;
+    st.tables.face_templates = [];
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "NOT_ENROLLED" });
+    st.tables.face_templates = [{ id: "f1" }];
+    st.match = false;
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "NO_MATCH" });
+    st.faces = 0;
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "NO_FACE" });
+  });
+  it("refuses outside the shift", async () => {
+    st.tables.bus_reservations[0].shifts = { start_time: hhmm((nowMin + 300) % 1440), end_time: hhmm((nowMin + 360) % 1440) };
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "NO_TRIP" });
+  });
+});

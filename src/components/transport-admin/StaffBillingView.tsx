@@ -9,6 +9,7 @@ import { Alert, Button, PageHeader, Segmented, Stat, useConfirm, useToast } from
 import { BillingLedger, money } from "./billing/BillingLedger";
 import { BillingZones } from "./billing/BillingZones";
 import { BillingFares } from "./billing/BillingFares";
+import { BillingWallet } from "./billing/BillingWallet";
 import { ZoneFormSheet } from "./billing/ZoneFormSheet";
 
 interface StaffBillingViewProps {
@@ -26,7 +27,7 @@ export function StaffBillingView({
   const confirm = useConfirm();
   const [payments, setPayments] = useState(initialPayments?.length ? initialPayments : store.getPayments());
   const [plans, setPlans] = useState(store.getPlans());
-  const [activeTab, setActiveTab] = useState<"LEDGER" | "ZONES" | "FARES">("LEDGER");
+  const [activeTab, setActiveTab] = useState<"LEDGER" | "ZONES" | "FARES" | "WALLET">("LEDGER");
 
   // Submissions State
   const [submissions, setSubmissions] = useState<any[]>(initialSubmissions || []);
@@ -276,6 +277,7 @@ export function StaffBillingView({
           { value: "LEDGER", label: "Ledger" },
           { value: "ZONES", label: `Zones and fees (${transitZones.length})` },
           { value: "FARES", label: "Fares and plans" },
+          { value: "WALLET", label: "Wallet and refunds" },
         ]}
       />
 
@@ -313,6 +315,7 @@ export function StaffBillingView({
       {activeTab === "LEDGER" && <BillingLedger payments={payments} submissions={submissions} />}
 
       {activeTab === "FARES" && <BillingFares />}
+      {activeTab === "WALLET" && <BillingWallet />}
 
       {activeTab === "ZONES" && (
         <BillingZones

@@ -255,9 +255,9 @@ Owner answers: wallet + pay a single trip; road distance along the route; hold a
 - ✅ F3 Wallet (`/portal/wallet`): wallet balance, money kept for rides, unpaid rides, history, Razorpay top-up (`notes.purpose = WALLET_TOPUP`). Payment links only: the Razorpay webhook was removed; payments are confirmed on return (`verify-link`), by a quiet check when Plan / Wallet / Commute opens, and by pg_cron every 10 min.
 - ✅ F4 Onboarding collects details only; the student picks pass or per trip on `/portal/plan` (only what the campus offers); per-trip students get portal access.
 - ✅ F5 Per-trip students are auto-assigned (owner decision: no "Book" button). Wallet covers the fare → kept aside; otherwise payment pending: shift and time only, "Pay ₹X for this ride" or "Add money"; unpaid at the cutoff → released, nothing charged (owner decision). Migration `20261222_per_trip_auto_assign.sql`. **Owner action:** apply it after 20261220 and 20261221; remove any webhook URL in the Razorpay Dashboard.
-- ⬜ F6 "Book my timetable rides" (`auto_book_paid_rides` from the boarding chart cron).
-- ⬜ F7 Refund requests + admin queue (Razorpay refunds, newest top-up first).
-- ⬜ F8 Reports / CSV, guides and tour.
+- ✅ F6 Superseded by F5: per-trip riders are auto-assigned from the timetable like everyone else, so there is no separate "book my timetable rides" switch. `auto_book_paid_rides` / `students.auto_book_rides` stay in the database unused.
+- ✅ F7 Refund requests: student "Get money back" on the wallet (amount kept aside); transport admin queue on Fees and payments → Wallet and refunds (approve = Razorpay refunds newest payment first; reject with a reason = money back to the wallet); notifications.
+- ✅ F8 Wallet report with CSV (date range, students on own campuses), student and transport admin guides, wallet tour.
 ### Phase E: error inbox (every error any user hits, stored for review)
 Today: `error.tsx` / `global-error.tsx` / `MapBoundary` post to `/api/client-errors`, which only writes to Vercel logs (kept a short time, not searchable by issue). Next.js is 14.2, which has no `onRequestError` hook (that arrived in 15), so server errors need a small wrapper.
 Design (follows how Sentry-style tools work, kept in our own Postgres):

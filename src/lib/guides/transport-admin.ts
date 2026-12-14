@@ -15,7 +15,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 6,
+  version: 7,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, see bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,
@@ -95,6 +95,33 @@ export const transportAdminGuide: Guide = {
         "Open Fees and payments.",
         "Under “Needs attention”, find the student's payment.",
         "Tap “Check with Razorpay”. If Razorpay confirms it, the pass activates.",
+      ],
+      tryHref: "/transport-admin/billing",
+      tryLabel: "Open Fees and payments",
+    },
+    {
+      id: "fares",
+      title: "Offer pay per trip",
+      summary: "Let students pay for each ride from a wallet instead of a semester pass.",
+      steps: [
+        "Open Fees and payments → Fares and plans and pick the campus.",
+        "Turn on “Pay per trip” (keep the semester pass on if both should be offered).",
+        "Set the base fare, the fare per km, the minimum and the rounding. Check the fare from each stop.",
+        "If a stop shows no distance, tap “Work out distances”.",
+        "Students choose on their Plan page. A ride not paid by the booking cutoff is released, with no charge.",
+      ],
+      tryHref: "/transport-admin/billing",
+      tryLabel: "Open Fees and payments",
+    },
+    {
+      id: "refunds",
+      title: "Refund wallet money",
+      summary: "Approve or reject students' requests to get wallet money back.",
+      steps: [
+        "Open Fees and payments → Wallet and refunds.",
+        "Approve: Razorpay sends the money back to the student's own payments, newest first. It cannot be undone.",
+        "Reject: give a reason. The money goes back into the student's wallet.",
+        "Wallet report: pick the days and tap “Download CSV” for every top-up, ride charge and refund.",
       ],
       tryHref: "/transport-admin/billing",
       tryLabel: "Open Fees and payments",
@@ -241,16 +268,16 @@ export const transportAdminGuide: Guide = {
       a: "No. It starts from the shift time for every scheduled run. Cameras only add the head-count check.",
     },
     {
-      q: "The payment reference is not on our bank statement.",
-      a: "Reject it with the reason “Transaction reference / UTR not found on institution bank account”. The student is asked to pay again.",
+      q: "Do I approve Razorpay payments?",
+      a: "No. The app asks Razorpay itself when the student comes back, when they open the app, and every 10 minutes. Use “Check with Razorpay” only for a payment under “Needs attention”.",
     },
     {
-      q: "I approved a payment. When does the student's pass work?",
-      a: "Straight away. Approving issues their transport pass.",
+      q: "A refund was only partly done.",
+      a: "Razorpay refused part of it (for example an old payment). That part is back in the student's wallet; they can ask again.",
     },
     {
-      q: "A student paid only part of the fee.",
-      a: "Only full-term payments are approved. Reject it with the reason “Partial amount submitted”.",
+      q: "A per-trip student says they paid but the bus is not shown.",
+      a: "The ride shows once its fare is paid. Ask them to open the app again; the payment is checked with Razorpay then and every 10 minutes.",
     },
     {
       q: "The seat count is wrong after picking a preset.",

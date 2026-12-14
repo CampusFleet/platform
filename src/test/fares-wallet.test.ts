@@ -110,3 +110,45 @@ describe("payment purposes", () => {
     expect(paymentMessage({ purpose: "PASS", activated: true })).toMatch(/pass is active/);
   });
 });
+
+import { refundParts } from "@/lib/fares/refunds";
+import { reportRange, walletReportCsv } from "@/lib/fares/wallet-report";
+
+describe("refunds (F7)", () => {
+  it("splits a refund over payments, newest first", () => {
+    const pays = [
+      { paymentId: "pay_new", leftPaise: 5000 },
+      { paymentId: "pay_old", leftPaise: 20000 },
+    ];
+    expect(refundParts(3000, pays)).toEqual([{ paymentId: "pay_new", amountPaise: 3000 }]);
+    expect(refundParts(8000, pays)).toEqual([
+      { paymentId: "pay_new", amountPaise: 5000 },
+      { paymentId: "pay_old", amountPaise: 3000 },
+    ]);
+  });
+  it("skips fully refunded payments and refuses when payments do not cover it", () => {
+    expect(refundParts(1000, [{ paymentId: "a", leftPaise: 0 }, { paymentId: "b", leftPaise: 1000 }])).toEqual([{ paymentId: "b", amountPaise: 1000 }]);
+    expect(refundParts(5000, [{ paymentId: "a", leftPaise: 1000 }])).toEqual([]);
+  });
+});
+
+describe("wallet report (F8)", () => {
+  const now = Date.parse("2026-12-14T10:00:00Z"); // 15:30 IST
+  it("defaults to the last 30 IST days and swaps a reversed range", () => {
+    expect(reportRange(null, null, now)).toMatchObject({ from: "2026-11-15", to: "2026-12-14" });
+    const r = reportRange("2026-12-10", "2026-12-01", now);
+    expect(r).toMatchObject({ from: "2026-12-01", to: "2026-12-10" });
+    expect(r.fromIso).toBe("2026-11-30T18:30:00.000Z");
+    expect(r.toIso).toBe("2026-12-10T18:30:00.000Z");
+    expect(reportRange("bad", "2026-12-14; drop", now)).toMatchObject({ from: "2026-11-15", to: "2026-12-14" });
+  });
+  it("writes CSV that spreadsheets cannot run as formulas", () => {
+    const csv = walletReportCsv({
+      rows: [{ createdAt: "2026-12-14T02:00:00Z", studentId: "s1", studentName: "=HYPERLINK(\"x\")", studentCode: "21CS01", kind: "TOPUP", amountPaise: 10050, note: "Top-up", paymentId: "pay_1" }],
+    });
+    const [head, line] = csv.trim().split("\n");
+    expect(head).toMatch(/^Time \(IST\),Student ID,Student,Type/);
+    expect(line).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(line).toContain(",Money in,100.50,Top-up,pay_1");
+  });
+});

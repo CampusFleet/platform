@@ -103,6 +103,15 @@ export const studentPassTourSteps: TourStep[] = [
 ];
 
 /** Pass and payments (PortalPaymentsView, /portal/payments). */
+export const STUDENT_WALLET_TOUR_ID = "student-wallet-v1";
+
+/** Wallet (fares plan F3, /portal/wallet): anchors in PortalWalletView. */
+export const studentWalletTourSteps: TourStep[] = [
+  { anchor: "student-wallet-balance", title: "Wallet balance", description: "Money you can use for new rides. Fares kept aside for assigned rides are listed under it." },
+  { anchor: "student-wallet-add", title: "Add money", description: "Enter ₹50 to ₹5,000 and pay with Razorpay. The money shows when you come back." },
+  { anchor: "student-wallet-history", title: "History", description: "Every top-up, ride charge and refund, newest first." },
+];
+
 export const STUDENT_PAYMENTS_TOUR_ID = "student-payments-v1";
 
 export const studentPaymentsTourSteps: TourStep[] = [

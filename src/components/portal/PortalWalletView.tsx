@@ -6,6 +6,9 @@ import { formatDate } from "@/lib/utils";
 import { MAX_TOPUP_RUPEES, MIN_TOPUP_RUPEES, checkTopupRupees, formatRupees, ledgerLabel, ledgerSign, topupPrefillRupees } from "@/lib/fares/wallet-shared";
 import { startPayment, usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
 import PendingRideCard, { type PendingRideView } from "@/components/portal/PendingRideCard";
+import { useAutoTour } from "@/components/tour/TourProvider";
+import { STUDENT_WALLET_TOUR_ID, studentWalletTourSteps } from "@/lib/tours/student";
+import WalletRefundCard, { type RefundView } from "@/components/portal/WalletRefundCard";
 
 interface WalletData {
   ready: boolean;
@@ -30,6 +33,7 @@ function keptLabel(k: WalletData["kept"][number]): string {
 export default function PortalWalletView() {
   const [data, setData] = useState<WalletData | null>(null);
   const [pending, setPending] = useState<PendingRideView | null>(null);
+  const [refunds, setRefunds] = useState<{ requests: RefundView[]; refundablePaise: number }>({ requests: [], refundablePaise: 0 });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -42,6 +46,7 @@ export default function PortalWalletView() {
       if (!res.ok || !d.success) throw new Error(d.error || "Could not load your wallet.");
       setData(d.wallet);
       setPending(d.pendingRide ?? null);
+      if (d.refunds) setRefunds(d.refunds);
       setLoadError(null);
     } catch (e) {
       setLoadError((e as Error).message);
@@ -55,6 +60,7 @@ export default function PortalWalletView() {
   }, [load]);
 
   const { verifying } = useRazorpayReturn(() => load());
+  useAutoTour(STUDENT_WALLET_TOUR_ID, studentWalletTourSteps, Boolean(data?.ready) && !verifying);
   usePaymentSync(() => load());
 
   const addMoney = async () => {
@@ -121,7 +127,7 @@ export default function PortalWalletView() {
         />
       )}
 
-      <Card>
+      <Card data-tour="student-wallet-balance">
         <CardHeader icon={<Wallet className="w-5 h-5" />} title="Wallet balance" subtitle="Money you can use for new rides" />
         <p className="text-4xl font-bold text-foreground tabular-nums">{formatRupees(data.walletBalancePaise)}</p>
         {(data.kept.length > 0 || data.duesPaise > 0) && (
@@ -142,7 +148,7 @@ export default function PortalWalletView() {
         )}
       </Card>
 
-      <Card id="add-money">
+      <Card id="add-money" data-tour="student-wallet-add">
         <CardHeader icon={<Plus className="w-5 h-5" />} title="Add money" subtitle={`₹${MIN_TOPUP_RUPEES} to ₹${MAX_TOPUP_RUPEES.toLocaleString("en-IN")} at a time`} />
         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
           <Field label="Amount in rupees" error={amountError} className="flex-1">
@@ -167,7 +173,9 @@ export default function PortalWalletView() {
         </div>
       </Card>
 
-      <Card>
+      <WalletRefundCard walletBalancePaise={data.walletBalancePaise} refundablePaise={refunds.refundablePaise} requests={refunds.requests} onChange={load} />
+
+      <Card data-tour="student-wallet-history">
         <CardHeader icon={<History className="w-5 h-5" />} title="History" />
         {data.ledger.length === 0 ? (
           <p className="text-sm text-muted-foreground">No wallet activity yet.</p>

@@ -6,6 +6,7 @@ import {
   STUDENT_HOME_TOUR_ID,
   STUDENT_PASS_TOUR_ID,
   STUDENT_PAYMENTS_TOUR_ID,
+  STUDENT_WALLET_TOUR_ID,
   STUDENT_RADAR_TOUR_ID,
   STUDENT_ROLL_CALL_TOUR_ID,
   STUDENT_SETTINGS_TOUR_ID,
@@ -21,14 +22,14 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 5,
+  version: 6,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
   welcome: [
     {
-      title: "Activate your bus pass",
-      body: "Fill in your details, pick your pickup stop, take your pass photo and pay the fee.",
+      title: "Get ready to ride",
+      body: "Fill in your details, pick your pickup stop and take your pass photo. Then choose the semester pass or pay per trip.",
       href: "/portal/onboarding",
       icon: "pay",
     },
@@ -75,17 +76,47 @@ export const studentGuide: Guide = {
     },
     {
       id: "activate",
-      title: "Activate your pass",
-      summary: "One-time setup before you can ride.",
+      title: "Set up your account",
+      summary: "One-time setup before you can ride. No payment on this page.",
       tryHref: "/portal/onboarding",
-      tryLabel: "Open pass activation",
+      tryLabel: "Open your details",
       steps: [
-        "Open Pass activation. Fill in your name, phone, class and emergency contact.",
+        "Open Your details. Fill in your name, phone, class and emergency contact.",
         "Search your home address or tap “Use my location”. Drag the pin to your gate if it is off.",
-        "Pick a pickup stop from the list. The fee for that stop shows next to it.",
+        "Pick a pickup stop from the list.",
         "Tap “Take pass photo” and follow the camera prompts. Conductors check this photo.",
         { text: "Set up Face ID: tick the consent box, then follow the head-turn prompt.", when: (c) => c.locks.faceId },
-        "Tap “Pay and activate” and finish the payment. You come back to the app when it is done.",
+        "Tap “Save and continue”. Next you choose how to pay.",
+      ],
+    },
+    {
+      id: "plan",
+      title: "Choose how to pay",
+      summary: "Semester pass or pay per trip, whichever your campus offers.",
+      tryHref: "/portal/plan",
+      tryLabel: "Open Plan",
+      steps: [
+        "Open Plan. You see only the options your transport office has switched on.",
+        "Semester pass: one payment for the semester. Tap “Pay” and pay; the pass is active when you come back.",
+        "Pay per trip: tap “Pay per trip”, then add money to your wallet. Each ride's fare is shown before you choose.",
+        "With a semester pass you can switch to pay per trip when the pass ends.",
+      ],
+    },
+    {
+      id: "wallet",
+      title: "Pay per trip with your wallet",
+      summary: "Add money, see what each ride cost, get money back.",
+      tryHref: "/portal/wallet",
+      tryLabel: "Open Wallet",
+      tourId: STUDENT_WALLET_TOUR_ID,
+      steps: [
+        "Your rides are assigned as usual. When a ride is assigned, its fare is kept aside from your wallet balance.",
+        "The fare is charged when you board. If you do not board, the fare is still charged.",
+        "Not enough money? My Commute shows “Pay to get your bus details”.",
+        "Tap “Pay ₹… for this ride” or “Add money to wallet” before the time shown.",
+        "Not paid by then? The ride is released and nothing is charged.",
+        "Add money: enter ₹50 to ₹5,000 and pay. The money shows when you come back.",
+        "Get money back: enter the amount under “Get money back”. Once approved, it returns to the account you paid from.",
       ],
     },
     {
@@ -212,11 +243,19 @@ export const studentGuide: Guide = {
     },
     {
       q: "My pass is not active. What do I do?",
-      a: "Open Pass & Fees and pay what is due. If the fee says “Not set”, contact the transport office.",
+      a: "Open Plan and choose the semester pass or pay per trip. If the fee says “Not set”, contact the transport office.",
+    },
+    {
+      q: "My Commute says “Pay to get your bus details”.",
+      a: "You pay per trip and your wallet does not cover this ride. Pay for the ride or add money before the time shown. The bus number and seat appear once it is paid.",
+    },
+    {
+      q: "I paid but my wallet did not change.",
+      a: "Open Wallet again. The app checks your payment with Razorpay each time it opens, and every 10 minutes by itself. Check before paying twice.",
     },
     {
       q: "Money was taken but my pass is not active.",
-      a: "Wait a few minutes and open Pass & Fees again. The payment shows there once it is confirmed. Check before paying twice.",
+      a: "Open Plan or Pass & Fees again. The app checks your payment with Razorpay each time, and every 10 minutes by itself. Check before paying twice.",
     },
     {
       q: "It says “No bus assigned yet”.",

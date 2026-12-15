@@ -336,6 +336,54 @@ export function ChatPortalView() {
     }
   };
 
+  // Share the current position as a map (like WhatsApp), after asking. The phone asks for permission once.
+  const [sharingLocation, setSharingLocation] = useState(false);
+  const handleShareLocation = async () => {
+    if (!activeConvId || sharingLocation) return;
+    if (!("geolocation" in navigator)) {
+      toast("This browser cannot share a location.", { tone: "error" });
+      return;
+    }
+    const ok = await confirm({
+      title: "Share your current location?",
+      message: `Everyone in ${activeConversation?.name || "this chat"} will see where you are now on a map.`,
+      confirmLabel: "Share location",
+    });
+    if (!ok) return;
+    const convId = activeConvId;
+    setSharingLocation(true);
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 })
+      );
+      const location = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracyM: Math.round(pos.coords.accuracy || 0) || undefined };
+      const res = await fetch("/api/chat/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId: convId, location }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.message) throw new Error(data.error || "Could not share your location.");
+      if (convId === activeConvId) {
+        isUserScrolledUpRef.current = false;
+        setShowScrollBottomBtn(false);
+        setMessages((prev) => [...prev, data.message]);
+        setTimeout(() => scrollToBottom(true), 40);
+      }
+      loadConversations();
+    } catch (e) {
+      const geo = e as GeolocationPositionError;
+      const msg =
+        geo && typeof geo.code === "number"
+          ? geo.code === 1
+            ? "Location is blocked. Allow location for this site in your browser settings."
+            : "Could not find your location. Try again outside or with GPS on."
+          : (e as Error).message;
+      toast(msg, { tone: "error" });
+    } finally {
+      setSharingLocation(false);
+    }
+  };
   const {
     isCreatePollOpen,
     setIsCreatePollOpen,
@@ -694,6 +742,8 @@ export function ChatPortalView() {
                 mentionQuery={mentionQuery}
                 onInsertMention={insertMention}
                 onStartMention={startMention}
+                onShareLocation={handleShareLocation}
+                sharingLocation={sharingLocation}
                 isTemplatesOpen={isTemplatesOpen}
                 onToggleTemplates={() => setIsTemplatesOpen(!isTemplatesOpen)}
                 onCloseTemplates={() => setIsTemplatesOpen(false)}

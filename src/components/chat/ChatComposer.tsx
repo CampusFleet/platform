@@ -20,6 +20,8 @@ export function ChatComposer({
   onCancelReply,
   isMentionOpen,
   onStartMention,
+  onShareLocation,
+  sharingLocation,
   mentionQuery,
   onInsertMention,
   isTemplatesOpen,
@@ -44,6 +46,9 @@ export function ChatComposer({
   isMentionOpen: boolean;
   /** The @ button: types "@" and opens the role list. */
   onStartMention: () => void;
+  /** Share the current position as a map message. */
+  onShareLocation: () => void;
+  sharingLocation: boolean;
   mentionQuery: string;
   onInsertMention: (tag: string) => void;
   isTemplatesOpen: boolean;
@@ -223,10 +228,12 @@ export function ChatComposer({
           <IconButton label="Send message" variant="primary" icon={<Send className="w-5 h-5" />} onClick={() => onSend()} className="rounded-full" />
         ) : (
           <IconButton
-            label="Send check-in: arrived at stop"
+            label={sharingLocation ? "Sharing your location…" : "Share your location"}
             variant="secondary"
-            icon={<MapPin className="w-5 h-5" />}
-            onClick={() => onSend("Check-in: Arrived at stop")}
+            icon={<MapPin className={cn("w-5 h-5", sharingLocation && "animate-pulse")} />}
+            onClick={onShareLocation}
+            disabled={sharingLocation}
+            aria-busy={sharingLocation}
             className="rounded-full"
           />
         )}

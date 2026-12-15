@@ -59,10 +59,14 @@ export interface ChatMessage {
     label: string;
   }[];
   attachments?: {
-    type: "image" | "file" | "voice";
+    type: "image" | "file" | "voice" | "location";
     url: string;
     name?: string;
     size?: number;
+    /** type "location" (src/lib/chat/location.ts). */
+    latitude?: number;
+    longitude?: number;
+    accuracyM?: number;
   }[];
   reactions?: {
     emoji: string;

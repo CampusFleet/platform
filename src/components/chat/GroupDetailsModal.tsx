@@ -91,7 +91,8 @@ export function GroupDetailsModal({
       messages.forEach((m) => {
         if (m && m.attachments && Array.isArray(m.attachments)) {
           m.attachments.forEach((a, i) => {
-            if (a && a.url) {
+            // Shared locations are not media (they would show as a broken image).
+            if (a && a.url && a.type !== "location") {
               list.push({
                 id: `${m.id}-${i}`,
                 url: a.url,

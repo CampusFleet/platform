@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getConversationMessages, sendChatMessage, updateChatMessage, deleteChatMessage } from "@/lib/chat/store";
 import { chatSession, displayName, requireConversation, requireMessageAccess } from "@/lib/chat/access";
+import { cleanLocation, mapsUrl } from "@/lib/chat/location";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ const SendInput = z.object({
   conversationId: z.string().min(1).max(128),
   text: z.string().max(4000).optional(),
   poll: PollInput.optional(),
+  /** Share a place (the sender's current position), shown as a map that opens in Maps. */
+  location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), accuracyM: z.number().min(0).max(100000).optional() }).optional(),
   replyTo: z.object({ id: z.string().max(128), senderName: z.string().max(100), text: z.string().max(300) }).optional(),
 });
 
@@ -35,9 +38,11 @@ export async function POST(req: NextRequest) {
   const auth = await chatSession(req);
   if ("error" in auth) return auth.error;
   const parsed = SendInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success || (!parsed.data.text?.trim() && !parsed.data.poll)) {
+  if (!parsed.success || (!parsed.data.text?.trim() && !parsed.data.poll && !parsed.data.location)) {
     return NextResponse.json({ success: false, error: "Write a message or create a poll." }, { status: 400 });
   }
+  const location = parsed.data.location ? cleanLocation(parsed.data.location) : null;
+  if (parsed.data.location && !location) return NextResponse.json({ success: false, error: "That location is not valid." }, { status: 400 });
   const denied = await requireConversation(auth.session, parsed.data.conversationId);
   if (denied) return denied;
   const { conversationId, text, poll, replyTo } = parsed.data;
@@ -46,7 +51,8 @@ export async function POST(req: NextRequest) {
     senderId: auth.session.userId,
     senderName: displayName(auth.session),
     senderRole: auth.session.role,
-    text: text?.trim() || (poll ? `📊 ${poll.question}` : ""),
+    text: location ? "📍 Location" : text?.trim() || (poll ? `📊 ${poll.question}` : ""),
+    attachments: location ? [{ type: "location", url: mapsUrl(location), name: "Location", ...location }] : undefined,
     poll: poll ? { ...poll, options: poll.options.map((o) => ({ id: o.id, text: o.text, votes: 0, voterIds: [] })), totalVotes: 0, closed: false } as any : undefined,
     replyTo,
   });

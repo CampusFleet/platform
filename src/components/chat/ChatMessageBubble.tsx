@@ -5,6 +5,8 @@ import { BarChart2, CheckCircle2, Circle, MoreVertical, Pencil } from "lucide-re
 import type { ChatMessage } from "@/types/chat";
 import { Button, IconButton, Textarea, cn } from "@/components/ui";
 import { MessageActionsMenu } from "./MessageActionsMenu";
+import { ChatLocationCard } from "./ChatLocationCard";
+import { cleanLocation } from "@/lib/chat/location";
 import { QUICK_REACTIONS, formatChatTime, renderFormattedText, renderReactionBadgeIcon } from "./chatFormat";
 
 /** One message in the thread: text bubble or poll, reactions, and its actions menu. State lives in ChatPortalView. */
@@ -46,6 +48,8 @@ export function ChatMessageBubble({
   onDelete: () => void;
 }) {
   const time = formatChatTime(msg.createdAt);
+  const loc = msg.attachments?.find((a) => a.type === "location");
+  const sharedLocation = loc ? cleanLocation(loc) : null;
 
   return (
     <li className={cn("flex flex-col group min-w-0", isMe ? "items-end" : "items-start")}>
@@ -74,6 +78,8 @@ export function ChatMessageBubble({
               </Button>
             </div>
           </div>
+        ) : sharedLocation ? (
+          <ChatLocationCard location={sharedLocation} isMe={isMe} senderName={msg.senderName} time={<time dateTime={msg.createdAt}>{time}</time>} />
         ) : msg.poll ? (
           <div className="w-full max-w-[calc(100%-3rem)] sm:max-w-md rounded-2xl p-4 shadow-sm border bg-card border-border space-y-3 min-w-0">
             <div className="flex items-start gap-3">

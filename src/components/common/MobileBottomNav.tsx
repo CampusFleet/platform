@@ -1,5 +1,6 @@
 "use client";
 
+import { useStudentNav } from "@/components/common/StudentNavContext";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -50,8 +51,9 @@ export interface MobileBottomNavItem {
 
 export interface MobileBottomNavProps {
   isPaymentApproved?: boolean;
-  /** Student pays per trip: "Wallet" instead of "Pass & Fees". */
-  paysPerTrip?: boolean;
+  /** Student's campus offers pay per trip: "Wallet" next to "Pass & Fees". Pages outside the portal layout
+   *  (chat) leave it out and it comes from StudentNavProvider. */
+  walletEnabled?: boolean;
   navItems?: MobileBottomNavItem[];
   unreadCount?: number;
   onOpenSettings?: () => void;
@@ -68,13 +70,15 @@ export interface MobileBottomNavProps {
  */
 export function MobileBottomNav({
   isPaymentApproved = true,
-  paysPerTrip = false,
+  walletEnabled: walletProp,
   navItems,
   unreadCount = 0,
   onOpenSettings,
   role: propRole,
 }: MobileBottomNavProps) {
   const pathname = usePathname();
+  const studentNav = useStudentNav();
+  const walletEnabled = walletProp ?? studentNav?.walletEnabled ?? false;
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(store.getCurrentUser());
   const { rules: policyRules, locks: policyLocks } = useAttendancePolicy();
@@ -496,9 +500,8 @@ export function MobileBottomNav({
             icon: MessageSquare,
             badge: unreadCount > 0 ? unreadCount : undefined,
           },
-          paysPerTrip
-            ? { id: "payments", href: "/portal/wallet", label: "Wallet", icon: Wallet }
-            : { id: "payments", href: "/portal/payments", label: "Pass & Fees", icon: CreditCard },
+          { id: "payments", href: "/portal/payments", label: "Pass & Fees", icon: CreditCard },
+          ...(walletEnabled ? [{ id: "wallet", href: "/portal/wallet", label: "Wallet", icon: Wallet }] : []),
           {
             id: "settings",
             href: "/portal/settings",

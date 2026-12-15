@@ -17,6 +17,7 @@ import { helpHrefFor } from "@/lib/guides/help-href";
 import { homeForRoleName } from "@/lib/security/roles";
 import { ProfileMenu } from "./header/ProfileMenu";
 import { NavDrawer } from "./header/NavDrawer";
+import { useStudentNav } from "./StudentNavContext";
 import { Avatar } from "./header/Avatar";
 import { focusRing } from "./header/menu-styles";
 import {
@@ -195,6 +196,7 @@ export function UnifiedAppHeader({
   userPhotoUrl,
 }: UnifiedAppHeaderProps) {
   const pathname = usePathname();
+  const walletEnabled = useStudentNav()?.walletEnabled ?? false;
   const { theme, setTheme } = useTheme();
   const { promptInstall, canInstallNative, isIOS, isAndroid } = usePWAInstall();
 
@@ -385,6 +387,7 @@ export function UnifiedAppHeader({
           { href: "/portal/radar", label: "Radar" },
           { href: "/chat", label: "Chat" },
           { href: "/portal/payments", label: "Pass & Fees" },
+          ...(walletEnabled ? [{ href: "/portal/wallet", label: "Wallet" }] : []),
           { href: "/portal/settings", label: "Settings" },
         ]
       : [];
@@ -547,7 +550,7 @@ export function UnifiedAppHeader({
         </div>
       </header>
 
-      <NavDrawer open={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} settingsHref={getSettingsHref()} pathname={pathname} />
+      <NavDrawer open={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} settingsHref={getSettingsHref()} pathname={pathname} walletEnabled={walletEnabled} />
 
       {isInstallModalOpen && (
         <InstallAppModal

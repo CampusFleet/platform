@@ -22,7 +22,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 6,
+  version: 7,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -117,6 +117,8 @@ export const studentGuide: Guide = {
         "Not paid by then? The ride is released and nothing is charged.",
         "Add money: enter ₹50 to ₹5,000 and pay. The money shows when you come back.",
         "Get money back: enter the amount under “Get money back”. Once approved, it returns to the account you paid from.",
+        "Semester pass: open Pass & Fees and pay from your wallet (plus Razorpay for any rest).",
+        "When the pass ends, you are back on pay per trip with your wallet.",
       ],
     },
     {

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef } from "react";
 import Link from "next/link";
-import { BusFront, CreditCard, MessageSquare, QrCode, Radio, Settings as SettingsIcon, X } from "lucide-react";
+import { BusFront, CreditCard, MessageSquare, QrCode, Radio, Settings as SettingsIcon, Wallet, X } from "lucide-react";
 import { IconButton, cn } from "@/components/ui";
 import { menuIcon, menuRow } from "./menu-styles";
 
@@ -13,6 +13,7 @@ const DRAWER_LINKS = [
   { href: "/chat", label: "Chat", icon: MessageSquare },
   { href: "/portal/payments", label: "Pass & Fees", icon: CreditCard },
 ];
+const WALLET_LINK = { href: "/portal/wallet", label: "Wallet", icon: Wallet };
 
 /** Side navigation (when "Side Nav" is chosen in Settings → Appearance). Modal dialog: Escape closes, Tab stays inside, focus returns. */
 export function NavDrawer({
@@ -20,11 +21,14 @@ export function NavDrawer({
   onClose,
   settingsHref,
   pathname,
+  walletEnabled = false,
 }: {
   open: boolean;
   onClose: () => void;
   settingsHref: string;
   pathname: string;
+  /** The campus offers pay per trip: "Wallet" next to "Pass & Fees". */
+  walletEnabled?: boolean;
 }) {
   const panel = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -89,7 +93,7 @@ export function NavDrawer({
         <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
           <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">General transit</p>
           <ul className="space-y-1">
-            {DRAWER_LINKS.map(({ href, label, icon: Icon }) => {
+            {(walletEnabled ? [...DRAWER_LINKS, WALLET_LINK] : DRAWER_LINKS).map(({ href, label, icon: Icon }) => {
               const active = isActive(href);
               return (
                 <li key={href}>

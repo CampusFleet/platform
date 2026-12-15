@@ -24,7 +24,7 @@ export default function ClientPortalLayout({
   initialIsSubscribed,
   initialPhotoUrl,
   initialProfileDone = false,
-  initialPaysPerTrip = false,
+  initialWalletEnabled = false,
 }: {
   children: React.ReactNode;
   initialIsSubscribed: boolean;
@@ -32,7 +32,8 @@ export default function ClientPortalLayout({
   /** Onboarding details saved (server, getStudentAccess). */
   initialProfileDone?: boolean;
   /** Rides are paid from the wallet (pay per trip). */
-  initialPaysPerTrip?: boolean;
+  /** The campus offers pay per trip: "Wallet" in the menu next to "Pass & Fees". */
+  initialWalletEnabled?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -216,9 +217,8 @@ export default function ClientPortalLayout({
         { href: "/portal/qr", label: "Boarding", icon: QrCode, requiresPayment: false },
         { href: "/portal/radar", label: "Radar", icon: Radio, requiresPayment: false },
         { href: "/chat", label: "Chat", icon: MessageSquare, requiresPayment: false },
-        initialPaysPerTrip
-          ? { href: "/portal/wallet", label: "Wallet", icon: Wallet, requiresPayment: false }
-          : { href: "/portal/payments", label: "Pass & Fees", icon: CreditCard, requiresPayment: false },
+        { href: "/portal/payments", label: "Pass & Fees", icon: CreditCard, requiresPayment: false },
+        ...(initialWalletEnabled ? [{ href: "/portal/wallet", label: "Wallet", icon: Wallet, requiresPayment: false }] : []),
         { href: "/portal/plan", label: "Plan", icon: ListChecks, requiresPayment: false },
         { href: "/portal/settings", label: "Settings", icon: SettingsIcon, requiresPayment: false },
       ]
@@ -293,7 +293,7 @@ export default function ClientPortalLayout({
       </main>
 
       {/* Modern Floating Bottom Navigation Bar for Mobile Commuters */}
-      <MobileBottomNav isPaymentApproved={isSubscriptionActive} paysPerTrip={initialPaysPerTrip} />
+      <MobileBottomNav isPaymentApproved={isSubscriptionActive} walletEnabled={initialWalletEnabled} />
 
       {/* SOS Modal */}
       <SOSModal

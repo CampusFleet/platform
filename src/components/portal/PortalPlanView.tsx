@@ -64,7 +64,7 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
     const covered = w.coveredHeldPaise > 0 ? ` ${formatRupees(w.coveredHeldPaise)} kept for rides you have not taken yet comes back first, because the pass covers those rides.` : "";
     const ok = await confirm({
       title: w.payNowPaise > 0 ? `Use ${formatRupees(w.fromWalletPaise)} from your wallet and pay ${formatRupees(w.payNowPaise)}?` : `Pay ${formatRupees(w.feeDuePaise)} from your wallet?`,
-      message: `Your semester pass starts today.${covered} Rides you already took stay charged.`,
+      message: `Your semester pass starts today.${covered} Rides you already took stay charged. When the pass ends you go back to pay per trip with your wallet.`,
       confirmLabel: w.payNowPaise > 0 ? `Pay ${formatRupees(w.payNowPaise)}` : "Buy the pass",
     });
     if (!ok) return;
@@ -220,7 +220,11 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
             <li className="flex gap-2"><CheckCircle2 aria-hidden className="w-4 h-4 mt-0.5 shrink-0 text-success" />Not paid by the booking cutoff? The ride is released and nothing is charged.</li>
           </ul>
           {plan.passActive ? (
-            <p className="mt-4 text-sm text-muted-foreground">You have a semester pass. You can switch to pay per trip when it ends.</p>
+            <p className="mt-4 text-sm text-muted-foreground">
+              {plan.billingMode === "PER_TRIP"
+                ? "You have a semester pass, so your rides are free until it ends. Then you go back to pay per trip with your wallet."
+                : "You have a semester pass. You can switch to pay per trip when it ends."}
+            </p>
           ) : onPerTrip ? (
             <LinkButton href="/portal/wallet" block size="lg" className="mt-4">
               <Wallet aria-hidden className="w-4 h-4" /> Open wallet

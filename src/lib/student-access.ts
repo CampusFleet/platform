@@ -16,6 +16,8 @@ export interface StudentAccess {
   profileDone: boolean;
   /** Rides are paid from the wallet (pay per trip, no valid pass). */
   paysPerTrip: boolean;
+  /** The campus offers pay per trip, so the student has a wallet (shown in the menu next to Pass & Fees). */
+  walletEnabled: boolean;
 }
 
 export function isSubscriptionRowActive(row: {
@@ -41,20 +43,22 @@ export async function getStudentAccess(userId: string): Promise<StudentAccess> {
     .eq("user_id", userId)
     .limit(1)
     .maybeSingle();
-  if (!data) return { studentId: null, isSubscribed: false, photoUrl: null, profileDone: false, paysPerTrip: false };
+  if (!data) return { studentId: null, isSubscribed: false, photoUrl: null, profileDone: false, paysPerTrip: false, walletEnabled: false };
   const profileDone = Boolean(data.primary_stop_id && data.photo_url && data.phone);
   const pass = isSubscriptionRowActive(data);
   // Pay per trip (fares plan F4): active without a pass when chosen and the campus offers it.
-  const perTrip = !pass && !data.transport_access_suspended && data.campus_id ? await paysPerTrip(data.id, data.campus_id) : false;
-  return { studentId: data.id, isSubscribed: pass || perTrip, photoUrl: data.photo_url || null, profileDone, paysPerTrip: perTrip };
+  // A per-trip student who buys the pass keeps billing_mode PER_TRIP, so when the pass ends they are back on pay per trip.
+  const billing = data.campus_id ? await billingOf(data.id, data.campus_id) : { perTripChosen: false, perTripEnabled: false };
+  const perTrip = !pass && !data.transport_access_suspended && billing.perTripChosen && billing.perTripEnabled;
+  return { studentId: data.id, isSubscribed: pass || perTrip, photoUrl: data.photo_url || null, profileDone, paysPerTrip: perTrip, walletEnabled: billing.perTripEnabled };
 }
 
-async function paysPerTrip(studentId: string, campusId: string): Promise<boolean> {
+async function billingOf(studentId: string, campusId: string): Promise<{ perTripChosen: boolean; perTripEnabled: boolean }> {
   const db = supabaseAdmin as any; // billing_mode / fare_settings arrive with migration 20261220
   const [mode, fs] = await Promise.all([
     db.from("students").select("billing_mode").eq("id", studentId).maybeSingle(),
     db.from("fare_settings").select("per_trip_enabled").eq("campus_id", campusId).maybeSingle(),
   ]);
-  if (mode.error || fs.error) return false;
-  return mode.data?.billing_mode === "PER_TRIP" && Boolean(fs.data?.per_trip_enabled);
+  if (mode.error || fs.error) return { perTripChosen: false, perTripEnabled: false };
+  return { perTripChosen: mode.data?.billing_mode === "PER_TRIP", perTripEnabled: Boolean(fs.data?.per_trip_enabled) };
 }

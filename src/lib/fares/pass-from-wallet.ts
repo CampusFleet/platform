@@ -84,7 +84,7 @@ export async function buyPassFromWallet(studentId: string, source: string): Prom
         : "";
     await notifyUsers([due.userId], {
       title: "Semester pass active",
-      message: `You paid ${formatRupees(due.duePaise)} from your wallet. Your pass starts today.${covered}`,
+      message: `You paid ${formatRupees(due.duePaise)} from your wallet. Your pass starts today.${covered} When it ends you go back to pay per trip.`,
       url: "/portal/plan",
       type: "PAYMENT",
     });

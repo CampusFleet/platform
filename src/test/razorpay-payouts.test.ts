@@ -47,7 +47,7 @@ describe("RazorpayX Automated Salary Payouts Service", () => {
     expect(upiFa).toBeDefined();
   });
 
-  it("executes salary disbursement returning verified status and transaction ID", async () => {
+  it("without live RazorpayX nothing is paid (no simulated PAID)", async () => {
     const result = await executeSalaryPayout({
       staffId: "staff-drv-02",
       staffName: "Narayan Singh Chhilwal",
@@ -64,10 +64,11 @@ describe("RazorpayX Automated Salary Payouts Service", () => {
       },
     });
 
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
     expect(result.payoutRef).toBeDefined();
     expect(result.netAmount).toBe(23500);
-    expect(result.status).toBe("PAID");
-    expect(result.gatewayPayoutId).toBeDefined();
+    expect(result.status).toBe("FAILED");
+    expect(result.gatewayPayoutId).toBeUndefined();
+    expect(result.failureReason).toMatch(/No money was sent/);
   });
 });

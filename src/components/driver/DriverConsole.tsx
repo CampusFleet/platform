@@ -51,6 +51,16 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
   const autoAdvancedRef = useRef<string | null>(null);
   const nextStop = stops[idx];
   const running = trip?.status === "IN_PROGRESS";
+  // While the run is in progress this phone may be the bus's GPS: warn before the tab is closed or reloaded.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [running]);
   const onboardCount = duty?.manifest.filter((p) => p.status === "BOARDED").length ?? 0;
   const alightedCount = duty?.manifest.filter((p) => p.status === "ALIGHTED").length ?? 0;
   const pastStopAlerts = duty?.pastStopAlerts ?? [];

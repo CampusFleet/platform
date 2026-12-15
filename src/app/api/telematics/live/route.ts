@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cacheGet, cacheSet } from "@/lib/redis";
+import { cacheGet } from "@/lib/redis";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isManageRole, isStaffRole } from "@/lib/security/actor";
 import { safeEqual } from "@/lib/security/api-access";
@@ -7,20 +7,14 @@ import { authenticateDevice, hasDeviceSignature } from "@/lib/gate/device-auth";
 import { crewsBusToday } from "@/lib/gate/ingest";
 import { recordBusLocation } from "@/lib/telematics/location";
 import type { LocationKind } from "@/lib/telematics/sources";
-import {
-  getLiveLocationFromMongo,
-  getAllLiveLocationsFromMongo,
-  getBusBreadcrumbsFromMongo,
-  getMongoTelemetryStats,
-} from "@/lib/mongodb";
+import { lastLocationKey } from "@/lib/telematics/last-location";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/telematics/live
  * Fetches live GPS tracking data for a specific bus or all active buses.
- * Tier 1: Redis In-Memory Cache (ultra-low latency <5ms for high-frequency student polling).
- * Tier 2: MongoDB (persistent geospatial document store & historical breadcrumb trail).
+ * ?busId= → the bus's live fix from Redis (120 s), else its last fix (kept 7 days). Live location is Redis only.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -30,40 +24,8 @@ export async function GET(req: NextRequest) {
     const isCrewOrStaff = isStaffRole(session.role);
     const { searchParams } = new URL(req.url);
     const busId = searchParams.get("busId");
-    const history = searchParams.get("history") === "true";
-    const all = searchParams.get("all") === "true";
-    const stats = searchParams.get("stats") === "true";
-
-    // 0. Fetch MongoDB cluster telemetry sync stats (for Driver & Fleet Ops Cockpit)
-    if (stats && !isCrewOrStaff) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
-    if (stats) {
-      const telemetryStats = await getMongoTelemetryStats(busId || undefined);
-      return NextResponse.json({ success: true, stats: telemetryStats });
-    }
-
-    // 1. Fetch historical GPS breadcrumbs for polyline map rendering
-    if (history && busId && !isCrewOrStaff) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
-    if (history && busId) {
-      const breadcrumbs = await getBusBreadcrumbsFromMongo(busId, 50);
-      return NextResponse.json({ success: true, breadcrumbs });
-    }
-
-    // 2. Fetch all active buses
-    if (all || !busId) {
-      if (!isCrewOrStaff) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
-      const allLocations = await getAllLiveLocationsFromMongo();
-      return NextResponse.json(
-        { success: true, locations: allLocations },
-        {
-          status: 200,
-          headers: {
-            "Cache-Control": "private, max-age=3, stale-while-revalidate=5",
-          },
-        }
-      );
-    }
-
-    // 3. Fetch specific bus location: Redis first, MongoDB fallback
+    if (!busId) return NextResponse.json({ success: false, error: "busId is required." }, { status: 400 });
+    // Specific bus: live fix first, then the last known fix
     const strBusId = String(busId).trim();
     const cleanNum = strBusId.replace(/[^0-9]/g, "");
     const candidateKeys = [
@@ -87,28 +49,8 @@ export async function GET(req: NextRequest) {
     }
 
     if (!liveLocation) {
-      // Fallback to MongoDB (search by strBusId or cleanNum)
-      let mongoDoc = await getLiveLocationFromMongo(strBusId);
-      if (!mongoDoc && cleanNum && cleanNum !== strBusId) {
-        mongoDoc = await getLiveLocationFromMongo(cleanNum);
-      }
-      if (mongoDoc) {
-        liveLocation = {
-          ...mongoDoc,
-          timestamp: mongoDoc.updatedAt ? new Date(mongoDoc.updatedAt).toISOString() : new Date().toISOString(),
-        };
-        // Warm Redis cache for 60 seconds across primary keys
-        const warmPromises = [
-          cacheSet(`telematics:bus:${strBusId}`, liveLocation, 60),
-          cacheSet(`telematics:bus:${strBusId.toLowerCase()}`, liveLocation, 60),
-        ];
-        if (cleanNum) {
-          warmPromises.push(cacheSet(`telematics:bus:${cleanNum}`, liveLocation, 60));
-        }
-        await Promise.all(warmPromises).catch(() => {});
-      }
+      liveLocation = (await cacheGet(lastLocationKey(strBusId)).catch(() => null)) || (cleanNum ? await cacheGet(lastLocationKey(cleanNum)).catch(() => null) : null);
     }
-
     let isStale = false;
     let ageSeconds = 0;
     if (liveLocation) {
@@ -151,7 +93,6 @@ export async function GET(req: NextRequest) {
  * POST /api/telematics/live
  * Driver's smartphone / AIS-140 GPS telematics hardware pushes coordinates here.
  * - Caches in Redis for high-concurrency student reads (<5ms).
- * - Persists to MongoDB Atlas for 24-hour auto-expiring breadcrumbs and multi-database isolation.
  * - Records driver identity, bus details, GPS accuracy, and movement telemetry.
  * - Zero impact on Supabase PostgreSQL tables or Supabase Realtime WebSocket message limits!
  */

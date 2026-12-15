@@ -143,7 +143,7 @@ export function useChatPolls({
       })
     );
 
-    // 2. Persist to MongoDB
+    // 2. Save on the server
     try {
       const res = await fetch("/api/chat/polls", {
         method: "POST",

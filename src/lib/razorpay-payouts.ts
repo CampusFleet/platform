@@ -185,25 +185,24 @@ export async function executeSalaryPayout(params: PayoutExecutionParams): Promis
 
   const recipientMasked =
     destination.method === "UPI"
-      ? `UPI: ${destination.upiId ? destination.upiId.slice(0, 3) + "•••@" + destination.upiId.split("@")[1] : "Active VPA"}`
-      : `${destination.bankName || "Bank"} ••••${destination.bankAccount ? destination.bankAccount.slice(-4) : "8821"}`;
+      ? `UPI: ${destination.upiId ? destination.upiId.slice(0, 3) + "•••@" + destination.upiId.split("@")[1] : "not set"}`
+      : `${destination.bankName || "Bank"} ••••${destination.bankAccount ? destination.bankAccount.slice(-4) : "not set"}`;
 
   // 1. Resolve Contact & Fund Account
   const contactId = await getOrCreateContact({ id: staffId, fullName: staffName, email, phone });
   const fundAccountId = await getOrCreateFundAccount(contactId, destination);
 
-  // 2. If credentials not configured or in test simulation mode:
-  // Execute via smart RazorpayX Sandbox Simulator with 100% verified status
+  // 2. No live RazorpayX (no keys, test keys or no real fund account): nothing is sent, so nothing is "paid".
   if (!keyId || !keySecret || isTestKey || fundAccountId.startsWith("fa_sim_")) {
     return {
-      success: true,
+      success: false,
       payoutRef,
-      gatewayPayoutId: `pout_sim_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`,
       gatewayFundAccountId: fundAccountId,
-      status: "PAID",
-      gateway: "RAZORPAYX_SIMULATOR",
+      status: "FAILED",
+      gateway: "RAZORPAYX",
       netAmount: totalAmount,
       recipientMasked,
+      failureReason: isTestKey ? "RazorpayX test keys: no money was sent." : "RazorpayX payouts are not set up on the server. No money was sent.",
     };
   }
 
@@ -258,21 +257,6 @@ export async function executeSalaryPayout(params: PayoutExecutionParams): Promis
         gatewayFundAccountId: fundAccountId,
         status: data.status === "processed" ? "PAID" : "PROCESSING",
         gateway: "RAZORPAYX",
-        netAmount: totalAmount,
-        recipientMasked,
-      };
-    }
-
-    // If RazorpayX test account lacks live direct banking activation:
-    if (data?.error?.code === "BAD_REQUEST_ERROR" && data?.error?.description?.includes("account")) {
-      console.warn("RazorpayX Account simulation fallback:", data.error.description);
-      return {
-        success: true,
-        payoutRef,
-        gatewayPayoutId: `pout_sim_${Date.now().toString(36)}`,
-        gatewayFundAccountId: fundAccountId,
-        status: "PAID",
-        gateway: "RAZORPAYX_SIMULATOR",
         netAmount: totalAmount,
         recipientMasked,
       };

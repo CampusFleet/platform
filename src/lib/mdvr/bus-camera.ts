@@ -7,7 +7,7 @@ import { notifyUsers } from "@/lib/notifications/notify";
 import { isCmsv6Error } from "./cmsv6";
 import { captureCameraPart, FrameError } from "./frame";
 import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunctions } from "./camera-functions";
-import { COOLDOWN_S, MOVING_KMH, STREAK, isOver, nextStreak, roundCount } from "./headcount";
+import { COOLDOWN_S, EMPTY_STREAK, MOVING_KMH, STREAK, inEmptyCheckWindow, isOver, nextStreak, roundCount } from "./headcount";
 import { minutesOf, pickScanBooking, shiftEndMin } from "@/lib/trips/auto-run";
 import { autoRunTrip } from "@/lib/trips/auto-run-server";
 
@@ -15,6 +15,8 @@ import { autoRunTrip } from "@/lib/trips/auto-run-server";
  * Recorder cameras doing work (server-only):
  * - `runHeadcount`: called by the minute poller for each online bus; counts people on the cameras set to
  *   "Head count" while the bus has a trip in progress and is moving; alerts manager + that trip's conductor.
+ * - `runEmptyBusCheck`: after a run ends and the bus is standing, the same cameras look for anyone left on board
+ *   (a sleeping child, a forgotten rider); two pictures in a row with someone → alert managers + conductor once.
  * - `scanStudentOnBus`: "Scan my face on the bus" from the student portal; 1:1 match of the signed-in student
  *   against faces in the bus camera picture; marks boarded on the run of the shift happening now (the bus
  *   must be on, i.e. its recorder online; the driver does not have to tap Start) and returns the seat.
@@ -153,6 +155,68 @@ export async function runHeadcount(bus: { busId: number; busNumber: number | nul
     channels: Object.fromEntries(perChannel.map((c) => [c.ch, c.people])),
   });
   return { ran: true, people, boarded: boarded ?? 0, alerted };
+}
+
+// ── empty bus after the run ───────────────────────────────────────────────
+export async function runEmptyBusCheck(bus: { busId: number; busNumber: number | null }, status: { online: boolean; speedKmh: number }, nowMs = Date.now()): Promise<HeadcountRun> {
+  if (!status.online) return { ran: false, reason: "offline" };
+  if (status.speedKmh >= MOVING_KMH) return { ran: false, reason: "moving" };
+  const { data: ended } = await db
+    .from("trips")
+    .select("id, conductor_id, completed_at")
+    .eq("bus_id", bus.busId)
+    .eq("trip_date", todayIst())
+    .eq("status", "COMPLETED")
+    .not("completed_at", "is", null)
+    .order("completed_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!ended || !inEmptyCheckWindow(new Date(ended.completed_at).getTime(), nowMs)) return { ran: false, reason: "no run just ended" };
+  // Another run of this bus already going: people on board are its riders.
+  if (await tripInProgress(bus.busId)) return { ran: false, reason: "next run started" };
+  const doneKey = `emptycheck:done:${ended.id}`;
+  if (await cacheGet(doneKey)) return { ran: false, reason: "already checked" };
+  const rec = await recorderFor(bus.busId);
+  if (!rec) return { ran: false, reason: "no recorder or settings" };
+  const channels = Object.entries(rec.fns).filter(([, f]) => f.headcount);
+  if (!channels.length) return { ran: false, reason: "no head-count camera" };
+  if (!(await due(`emptycheck:due:${bus.busId}`, 60))) return { ran: false, reason: "not due" };
+  const results = await Promise.all(
+    channels.map(async ([ch, f]) => {
+      try {
+        const part = await captureCameraPart(rec.row.device_id_no, Number(ch.slice(2)) - 1, "sub", 20_000);
+        const a = await analyzeImage(part, { people: true, faces: false, contentType: "video/mp2t", requestId: `empty-${bus.busId}-${ch}`, timeoutMs: 20_000 });
+        return { people: a.people?.count ?? 0, crewAllowance: f.crewAllowance };
+      } catch {
+        return null;
+      }
+    })
+  );
+  const seen = results.filter((r): r is { people: number; crewAllowance: number } => r !== null);
+  if (!seen.length) return { ran: false, reason: "no picture" };
+  const people = roundCount(seen);
+  const streakKey = `emptycheck:streak:${ended.id}`;
+  const streak = nextStreak((await cacheGet<number>(streakKey)) ?? 0, people > 0);
+  if (streak === 0) await cacheDel(streakKey);
+  else await cacheSet(streakKey, streak, 30 * 60, false);
+  let alerted = false;
+  if (streak >= EMPTY_STREAK) {
+    await cacheSet(doneKey, 1, 6 * 3600, false);
+    alerted = true;
+    const label = bus.busNumber != null ? `Bus ${bus.busNumber}` : "A bus";
+    const [{ data: managers }, { data: conductor }] = await Promise.all([
+      supabaseAdmin.from("users").select("id").in("role", ["transport_admin", "transport_manager"]),
+      ended.conductor_id ? supabaseAdmin.from("staff").select("user_id").eq("id", ended.conductor_id).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    await notify(
+      [...(managers || []).map((m) => m.id), (conductor as any)?.user_id],
+      `${label}: someone may still be on board`,
+      `The run has ended but the cameras still see ${people} ${people === 1 ? "person" : "people"} on the bus. Check the bus before it is locked.`,
+      `/transport-manager/buses/${bus.busId}`,
+      bus.busId,
+    );
+  }
+  return { ran: true, people, alerted };
 }
 
 // ── "Scan my face on the bus" ─────────────────────────────────────────────

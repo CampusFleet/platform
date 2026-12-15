@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getChatUserSettings, updateChatUserSettings } from "@/lib/chat-mongodb";
+import { getChatUserSettings, updateChatUserSettings } from "@/lib/chat/store";
 import { chatSession, displayName } from "@/lib/chat/access";
 
 export const dynamic = "force-dynamic";

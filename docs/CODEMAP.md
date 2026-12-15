@@ -23,7 +23,7 @@ which tables / Redis keys / services each feature touches, and the known traps.
 - Keep Supabase + `supabase-js` (no Prisma). Add generated types; multi-write operations go in Postgres functions (`.rpc`).
 - Keep all four boarding methods (Face ID, conductor scans signed QR pass, student scans bus/seat QR, RFID) behind one server-side policy (`transport_settings.validation_locks`). Screens must read the policy; never hard-code instructions for one method.
 - **Owner decision (Dec 2026): the rotating QR pass is a permanent backup, not a switchable method.** Students can always open it (`/portal/qr/show`, "Show my backup pass" on `/portal/qr`); only staff scan it (`/api/boarding/scan`). `validation_locks.dynamicQr` is retired: `resolveValidationLocks` always returns `false` (stored values and legacy "ALL"/"DYNAMIC_QR" modes ignored), the Transit settings screen has no toggle for it (3 switchable checks: Face ID, RFID, Bus QR (ESP32 display or poster) = `staticQr`), `boardingWays` never lists it, and `pass-token` / `boarding/scan` / `/portal/qr/show` no longer check it. The type keeps the field for compatibility.
-- Chat moves from MongoDB to Postgres + Supabase Realtime (Phase 4).
+- Chat is on Postgres (migration 20261223); MongoDB is removed. Chat polls (no Realtime: our auth is custom).
 - Live photo + Face ID are captured together on one screen; no photo upload.
 - Rebuild in place, one portal at a time; folders move to `src/features/<domain>` as each portal is rebuilt.
 - Code style: plain typed functions and React components, not classes. Route handlers stay thin: session → zod validate → service function → response.
@@ -600,8 +600,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /api/transport-manager/incidents/[id] | PATCH | Update incident status | MW MANAGE | via lib |
 | /api/transport-manager/buses | GET | Fleet directory with GPS, MDVR, alerts & captures | MW MANAGE + H | buses, mdvr_device_config, trips, gate_captures |
 | /api/transport-manager/buses/[busId]/mdvr-status | GET, PUT, POST | Per-bus monitor detail; upsert MDVR config; POST = "Check now" (`checkRecorderNow`: online status + camera health from Lagaam right away) | MW MANAGE + H | mdvr_device_config, bus_reservations, gate_captures |
-| /api/transport-manager/buses/[busId]/clips | POST | Queue SD card clip download (no worker yet; UI hidden) | MW MANAGE + H | mdvr_video_clips, buses |
-| /api/transport-manager/buses/[busId]/live-url | GET | `?channel=CHn[&probe=1|&all=1]` → probe=1: `{ probe }` only, no link; all=1: `{ hlsUrls }` for every camera (warm-up, not audited); otherwise 409 `offline` when the recorder is offline, else `hlsUrl` (HTTPS HLS :16604, sub-stream) for CampusFleet's own player; no-store; audit `MDVR_LIVE_VIEW`. Imports only `recorder-channel.ts` + `cmsv6.ts` (no MongoDB) | MW MANAGE + H | mdvr_device_config, audit_logs |
+| /api/transport-manager/buses/[busId]/live-url | GET | `?channel=CHn[&probe=1|&all=1]` → probe=1: `{ probe }` only, no link; all=1: `{ hlsUrls }` for every camera (warm-up, not audited); otherwise 409 `offline` when the recorder is offline, else `hlsUrl` (HTTPS HLS :16604, sub-stream) for CampusFleet's own player; no-store; audit `MDVR_LIVE_VIEW`. Imports only `recorder-channel.ts` + `cmsv6.ts` | MW MANAGE + H | mdvr_device_config, audit_logs |
 | /api/transport-manager/buses/[busId]/recordings | GET | `?date=YYYY-MM-DD` → recorded segments per channel from the recorder disk (`listRecordings`, LOC=1); times only; audit `MDVR_RECORDINGS_LIST` | MW MANAGE + H | mdvr_device_config, audit_logs |
 | /api/transport-manager/mdvr/devices | GET, POST | GET: Lagaam recorders + link/suggestion from plate; POST `{deviceId, busId}`: link (plate and channel names taken from Lagaam) | MW MANAGE + H | mdvr_device_config, buses, audit_logs |
 | /api/cron/mdvr-poll | GET | `pollMdvr` every minute via pg_cron + pg_net (migration `20261201`) | CRON_SECRET | mdvr_device_config, mdvr_alarms, notifications |
@@ -676,7 +675,7 @@ Runs on Vercel; no bridge VM. API reference: `docs/cmsv6-web-api.html`. Env: `CM
 
 ## 10. Telematics / live location
 
-**Purpose:** GPS from ESP32 devices or the driver console, stored in Redis (hot) and MongoDB (live location and breadcrumbs), polled by clients.
+**Purpose:** GPS from ESP32 devices, the recorder poller or the driver console, stored in Redis only (live fix 120 s, last fix 7 days), polled by clients.
 
 **Pages:**
 - `src/app/driver/*` (`DriverConsoleView`, `DriverLiveRadarView`)
@@ -687,14 +686,13 @@ Runs on Vercel; no bridge VM. API reference: `docs/cmsv6-web-api.html`. Env: `CM
 
 | Route | Methods | What it does | Auth |
 |---|---|---|---|
-| /api/telematics/live | GET, POST | GET reads `telematics:bus:*`, falling back to Mongo, plus `telematics:rfid:latest:{bus}`. POST writes up to 10 alias keys (L190-213) and Mongo | device (GET any session, write STAFF) |
+| /api/telematics/live | GET, POST | GET `?busId=` reads `telematics:bus:*`, else `telematics:last:{bus}`, plus `telematics:rfid:latest:{bus}` for staff (the `all` / `history` / `stats` modes were removed with MongoDB). POST writes the alias keys and the last fix | device (GET any session, write STAFF) |
 | /api/telematics/devices | GET, POST | Map a GPS device to a bus; maintains device_bus_map, device_bus_number, device_status, unmapped list, latest_esp32_status | MW MANAGE |
 
 Tables for `/api/telematics/devices`: buses, audit_logs.
 
 **Lib:**
 - `src/lib/redis.ts` `cacheSet`: skips values over `MAX_CACHE_VALUE_BYTES` (900 KB) and logs only the error message (Upstash errors echo the whole command, i.e. the cached data).
-- `src/lib/mongodb.ts` (connects on first use, never at import; a failed connect is logged and retried after 60 s, so an unreachable MongoDB no longer crashes functions with an unhandled rejection): `getMongoDb`, `saveLiveLocationToMongo`, `getMongoTelemetryStats`, `getLiveLocationFromMongo`, `getAllLiveLocationsFromMongo`, `getBusBreadcrumbsFromMongo`. Collections: `bus_live_locations`, `gps_breadcrumbs`. Env: MONGODB_URI, MONGODB_DB_NAME.
 - `src/lib/telematicsService.ts`: `telematicsService` with `startPolling(busId, 2500)`, which hits `/api/telematics/live?busId=` (L150-190), and `subscribe`.
 
 **Camera seat check** (`src/lib/mdvr/seat-check.ts`, rules `seat-check-rules.ts`, face-service `POST /v1/seats` + `POST /v1/frame`; migration `20261213_camera_seat_check.sql`): per camera with the "Seat check" camera function (`camera_functions.CHn.seats`). Seats are marked once on an empty-bus picture (Bus Fleet → Cameras → "Mark seats", `SeatMarkingSheet`: live sub-stream picture → drag one box per seat backrest + a "Cabin" box; `GET|PUT /api/transport-admin/buses/[busId]/cameras/seats?channel=CHn`, PUT admin + transport admin, audit `SEAT_CHECK_MARKED`, RPC `save_seat_calibration` stores `camera_seat_calibrations` and the picture as the first `camera_seat_references` row, clearing old references). Runner `runSeatCheck` from `pollMdvr` (parallel with head count): trip IN_PROGRESS → every 2 min one sub-stream part → `/v1/seats` with up to 12 references → `bus_seat_checks` row (occupied, unmarked, hidden, far, camera_moved) → seats taken (score ≥ 0.7, not hidden, not far) with no BOARDED student/teacher on that seat, 2 checks in a row (Redis `seatcheck:streak:<trip>`), 15 min quiet per seat (`seatcheck:quiet:<trip>:<seat>`) → `SEAT_CHECK` notification to the trip conductor (link `/conductor/seat-map`) and managers. Camera moved → managers once a day (`seatcheck:moved-told:<bus>:<ch>`), check paused. No trip + parked → `/v1/frame`; 0 people → new `auto` reference at most every 3 h (`seatcheck:ref-due:<bus>:<ch>`), newest 11 auto + the calibration picture kept. Manager view: `SeatCheckCard` on the Live camera tab (`GET /api/transport-manager/buses/[busId]/seat-check`). Score per seat (face service `app/seats.py`): head of a detected person matched to the seat (0.7 + change) or change from the empty-seat references alone (max 0.6, never warns); "far" = seat box under 13 % of the picture height (rows 4+ on Bus 4 CH1, never warns); "hidden" = covered by someone in a nearer row. Tested on Bus 4 CH1 frames (Dec 2026, 720×576 like the sub-stream): rows 1-3 11/13 taken seats found, 0/4 empty seats flagged; 0/341 seats flagged on 11 empty-bus pictures; turned camera found on 3/3.
@@ -761,7 +759,7 @@ Tables for `/api/telematics/devices`: buses, audit_logs.
 
 **Migration:** `20261102_staff_payroll_and_salary_automation.sql`.
 
-## 14. Chat (MongoDB)
+## 14. Chat (Postgres, migration `20261223_chat_postgres.sql`)
 
 **Pages:**
 - `src/app/chat/*`
@@ -779,15 +777,10 @@ Tables for `/api/telematics/devices`: buses, audit_logs.
 | /api/chat/settings | GET, PUT |
 
 **Lib:**
-- `src/lib/chat-mongodb.ts`:
-  - helpers: `PASTEL_AVATARS`, `getInitials`;
-  - conversations: `syncConversationsFromDatabase` (builds conversations from Supabase relations), `getUserConversations`, `createConversation`, `updateConversation`, `deleteConversation`;
-  - messages: `getConversationMessages`, `sendChatMessage`, `voteChatMessagePoll`, `updateChatMessage`, `deleteChatMessage`, `toggleMessageReaction`;
-  - settings: `getChatUserSettings`, `updateChatUserSettings`.
-  - Collections: `chat_conversations`, `chat_messages`, `chat_user_settings`.
+- `src/lib/chat/store.ts` (server; MongoDB removed Dec 2026): `syncConversationsFromDatabase` (rpc `chat_sync_channels`: operations, emergency, maintenance, every campus, bus `bus-<number>`, class `class-<id>`; every 10 min, Redis `chat:sync:channels_last_run`), `getUserConversations` (same who-sees-what rules; rpc `chat_enroll`; several `.in()` / `.contains()` queries, no `.or()` with user values; Redis `chat:user:channels:<user>:<role>` 30 s), `getConversationMessages` (Redis `chat:msgs:<conv>` 60 s), `sendChatMessage` (rpc `chat_send_message`: message + last line together), `voteChatMessagePoll` (rpc `chat_vote_poll`, row lock), `toggleMessageReaction` (rpc `chat_toggle_reaction`, row lock), `updateChatMessage` / `deleteChatMessage` (own messages only), `getChatUserSettings` / `updateChatUserSettings` (`chat_user_settings.settings` JSONB, allow-listed fields), `canAccessConversation`, `getMessageConversationId`. Avatars / `getInitials` live in `src/types/chat.ts`.
+- Tables: `chat_conversations` (`member_ids` TEXT[] + GIN index), `chat_messages` (FK, cascade), `chat_user_settings`. RLS on, service role only. Old MongoDB history was not copied.
 - `src/lib/chat-audio.ts`: `NOTIFICATION_TONES`, `playNotificationTone`.
 
-**Gotcha:** `CACHE_TTL.CHAT_MESSAGES` and `CACHE_TTL.CHAT_CONVERSATIONS` are defined, but no chat Redis keys turned up in the grep.
 
 ## 15. Notifications
 - **Tables:** `notifications` rows are written by bookings, bookings/cancel, boarding/scan, boarding/roaming, payments/approvals and seat-partner-requests.
@@ -972,7 +965,6 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **rolling-bus-crypto.ts:** BUS_ROLLING_SECRET_KEY.
 - **Supabase:** NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (supabaseClient.ts, payroll-crypto; the anon key is no longer read by app code).
 - **Redis:** KV_REST_API_URL, KV_REST_API_TOKEN, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, REDIS_URL, REDIS_TOKEN (redis.ts).
-- **MongoDB:** MONGODB_URI, MONGODB_DB_NAME (mongodb.ts).
 - **Blob:** BLOB_READ_WRITE_TOKEN (maintenance/upload, delete-account); EVIDENCE_READ_WRITE_TOKEN (gate/evidence.ts).
 - **Razorpay:** RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, NEXT_PUBLIC_RAZORPAY_KEY_ID (approvals, create-link, verify-link, razorpay-payouts); RAZORPAYX_ACCOUNT_NUMBER (payouts).
 - **Function region:** `vercel.json` `regions: ["sin1"]` (Singapore), next to the Supabase database (AWS ap-southeast-1). face-service runs in `bom1`.
@@ -1097,3 +1089,13 @@ Everyone signs up as a student, so staff accounts kept a `students` row that the
 - `getCampusStopFromDatabase` (`components/maps/CampusFleetMap.tsx`) returns null when there is no campus (no built-in campus).
 - Salary disburse skips staff without their own salary / bank / UPI details (`status: SKIPPED`, reason) instead of paying invented values.
 - Header "Transit services" menu (`components/common/header/AppsMenu.tsx`): no quick links any more (the bottom nav has every page). It holds actions (`ServiceAction`: SOS from `showSOS`/`onOpenSOS`, plus `serviceActions`, e.g. the student's "Call crew") and, for staff, a link to their own portal. SOS and Call crew are no longer buttons in the header bar.
+
+### Dec 2026 close-out
+- **MongoDB removed** (package, `lib/mongodb.ts`, `lib/chat-mongodb.ts`). Chat: `lib/chat/store.ts` on Postgres (migration `20261223_chat_postgres.sql`). Live location: Redis only (`telematics:bus:*` 120 s, `telematics:last:*` 7 days); `/api/telematics/live` GET needs `?busId=`.
+- **Teacher re-homing:** `rehome_cancelled_teachers()` (migration `20261224_teacher_rehome.sql`), also run by `_rehome_after_trip_change` and pg_cron `rehome-cancelled-teachers` every 5 min.
+- **Empty-bus check:** `runEmptyBusCheck` (`lib/mdvr/bus-camera.ts`, minute poller in `lib/mdvr/sync.ts`; window `inEmptyCheckWindow` 3–20 min after `trips.completed_at`, `EMPTY_STREAK` 2; Redis `emptycheck:due|streak|done:*`; notification `HEADCOUNT_ALERT`).
+- **Video clips queue removed** (`/api/transport-manager/buses/[busId]/clips`, `BusClipsTab`, `requestVideoClip`); recordings play through `recordings/play`.
+- **Salary payouts:** `lib/razorpay-payouts.ts` never returns PAID without a live RazorpayX payout (no simulator).
+- **Driver console:** "leave site?" warning while the run is IN_PROGRESS.
+- **Guard rails:** `src/test/ui-guard-rails.test.ts`.
+

@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { recordBusLocation } from "@/lib/telematics/location";
 import { newlyLostChannels, type ChannelHealth } from "./channels";
-import { runHeadcount } from "./bus-camera";
+import { runHeadcount, runEmptyBusCheck } from "./bus-camera";
 import { runSeatCheck } from "./seat-check";
 import { autoRunTick } from "@/lib/trips/auto-run-server";
 import { notifyUsers } from "@/lib/notifications/notify";
@@ -130,6 +130,13 @@ export async function pollMdvr(): Promise<PollResult> {
           })
           .catch((e) => {
             out.errors.push(`headcount ${bus.busId}: ${(e as Error).message}`);
+          }),
+        runEmptyBusCheck({ busId: bus.busId, busNumber: bus.busNumber }, { online: s.online, speedKmh: s.speedKmh })
+          .then((r) => {
+            if (r.ran) out.headcounts++;
+          })
+          .catch((e) => {
+            out.errors.push(`emptycheck ${bus.busId}: ${(e as Error).message}`);
           }),
         runSeatCheck({ busId: bus.busId, busNumber: bus.busNumber }, { online: s.online, speedKmh: s.speedKmh })
           .then((r) => {

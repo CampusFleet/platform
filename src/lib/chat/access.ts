@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest, type SessionPayload } from "@/lib/jwt";
-import { canAccessConversation, getMessageConversationId } from "@/lib/chat-mongodb";
+import { canAccessConversation, getMessageConversationId } from "@/lib/chat/store";
 
 /**
  * Chat route guards. Identity always comes from the session (never from the request body), and every

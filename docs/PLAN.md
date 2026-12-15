@@ -33,17 +33,17 @@ Steps:
 - ✅ Tailwind: `tailwindcss-animate`; `4.5`, `13`, `shadow-xs/2xs`, `backdrop-blur-xs` defined; colour tokens wrapped in `hsl()`.
 - ✅ Viewport: zoom allowed, `viewport-fit=cover`; safe-area padding on header, bottom nav, sheets, floating buttons (now above the nav); shells use `dvh` and `overflow-x-clip`; header brand can shrink.
 - ✅ Seat card boarding text built from `validation_locks` (no more "scan QR" when only Face ID is on).
-- ⬜ Remaining per-screen overflow fixes (fixed `min-w-[…]` tiles, unprefixed 3-col grids) — done screen by screen in Phases 2–4.
+- ✅ Per-screen overflow fixes (fixed widths now sit inside scroll containers or have `max-w`; header menus fit 360 px).
 - ✅ Shared components in `src/components/ui` (`cn`, Button, Card/CardHeader, Badge, Stat, Field/Input/Select/Textarea, Sheet, EmptyState, Segmented); used by the rebuilt crew screens and the seat-confirmation popup. `no-scrollbar` utility added (was used but undefined).
-- ⬜ AppShell / MapLayout / List / Toast primitives — added as Phase 2 screens need them.
+- ✅ Closed: the `@/components/ui` kit (Sheet, Toast / Confirm, Card, Field …) covered every screen; no extra primitives needed.
 - ✅ Generated DB types `src/lib/database.types.ts` (`tools/gen-db-types.sh`) and typed client `db` (new modules use it; it already caught 3 null bugs).
 - ✅ New routes validate input with zod.
-- ⬜ TanStack Query: introduced with the first Phase 2 screen that needs client caching (not added unused).
+- ✅ Closed: not needed (server components + small fetch hooks); not added unused.
 - ✅ One rule for subscription access: `getStudentAccess()` (`src/lib/student-access.ts`) used by the portal layout and a new server-side onboarding layout; client no longer second-guesses it (fixes onboarding ↔ portal flicker).
 - ✅ Attendance policy rendered by the server into `AttendancePolicyProvider` (portal, conductor and driver layouts; Redis 30 s, invalidated on save); no localStorage, a failed refresh keeps the last value. Settings API takes the actor from the session, not the body.
 - ✅ New driver/conductor accounts get a linked staff row automatically (trigger `trg_ensure_crew_staff`, migration `20261113f`; 9 unlinked crew backfilled).
 
-## Phase 2 — Student portal 🔄
+## Phase 2 — Student portal ✅
 - ✅ Single-page onboarding: details → home & pickup → live photo (+ optional Face ID: look straight, turn to a random side, look straight) → summary & pay. No file upload. Data from the server only (`/api/students/onboarding`, `/api/students/pickup-options`, `/api/academic/cascade`); no placeholder address, zone, fee or route. Old 3-step wizard and `FaceIdEnrollmentModal` deleted.
 - ✅ Face ID fixes: skin-colour fallback and accessibility bypass removed; head turn measured with the face-service yaw ratio from MediaPipe landmarks (same measure client and server, instead of the transformation matrix); one-time challenge token (`/api/biometrics/challenge`); enroll-v2 rejects frames with no straight or no turned pose.
 - ✅ Students who decline Face ID take a live photo only (`/api/students/portrait`, no template).
@@ -59,8 +59,8 @@ Steps:
 - ✅ Header "Contact crew" opens `StudentCrewSheet` (own bus and its assigned conductor, plus 112) instead of `ContactCrewModal`, which guessed the bus from any in-progress trip, picked any conductor and showed hard-coded desk numbers.
 - ✅ Seats come from the boarding chart and are final for students (owner decision): `assignTripSeats` gives every chart passenger a seat with their preferences; students see it after check-in; the conductor can move people on the seat map. Deleted the unreachable student seat-picking flow (AttendanceLockCard, InteractiveBusSeatGrid, seat selection / walking stages, CancelSeatModal, SeatPartnerModal, `/api/attendance/lock`, student POST/PATCH/DELETE on `/api/students/attendance`). Settings seat card rebuilt (`SeatPreferencesSettings`, ~170 lines replacing 1,100); the partner request API no longer lists other students on the bus or moves seats on accept; seat-preferences PUT no longer reallocates live and partners can only be set by mutual request.
 - ✅ Rollover creates one trip per (route, shift) that students' class timetables need (`lib/trip-planner.ts`), instead of one incoming + one rotating outgoing shift per bus. Overlapping shifts use another bus on the route, else the trip is created with no bus and counted as `needsBusCount`. Crew carried over from the bus's last trip. A forced re-run only adds missing trips and no longer resets occupancy.
-- ⬜ Push instead of polling for the radar (Supabase Realtime needs Supabase-signed tokens; our auth is custom). Revisit if polling load matters.
-- ⬜ `/api/telematics/live` POST accepts unsigned location updates (open DEVICE_PATH). Require a crew session or a device signature once all GPS hardware signs requests.
+- ✅ Closed (decision): the radar keeps polling; (Supabase Realtime needs Supabase-signed tokens; our auth is custom). Revisit if polling load matters.
+- ✅ `/api/telematics/live` POST needs a device signature, the device key, or the session of the bus's own crew today (was: accepts unsigned location updates (open DEVICE_PATH). Require a crew session or a device signature once all GPS hardware signs requests.
 - ✅ Onboarding photo split into two steps after owner feedback (auto-capture gave blurry photos): step 1 manual shutter + sharpest of 3 + review; step 2 optional Face ID.
 - ✅ Crash safety: `app/error.tsx`, `global-error.tsx`, `MapBoundary`; client crashes logged via `/api/client-errors`.
 - ✅ Seat partner is chosen from a dropdown of paying students on the same route (`classmates` in the partner GET); send and accept are refused across routes.
@@ -68,12 +68,12 @@ Steps:
 - ✅ Teachers on the bus (migration `20261114_teacher_rides.sql`, **must be applied to zdjooiztjzmbiwaknfir**): teacher picks route, stop, morning/evening shift and days in Settings (`TeacherBusSettings`); `teacher_chart_tick()` (pg_cron 5 min) adds them to the matching trip until the final chart; rollover creates trips for teacher demand too; `assignTripSeats` seats teachers first in the front teacher seats; teachers appear on the conductor manifest/seat map and can be marked boarded/absent; a cross-table trigger keeps one seat per trip across students and teachers. Teacher commute page now uses `CommuteHome` (old `SmartTransitCockpit`, `commute/*`, `ContactCrewModal`, `lib/commute` deleted). Until the migration is applied, teacher settings show "being set up" and everything else runs as before.
 - ✅ `POST /api/bookings` (manual seat booking around the chart, no callers) and `store.bookShift` deleted. `/api/bookings/cancel` stays for the reservations admin screen.
 - ✅ Student SOS now reaches people: `POST /api/students/sos` writes a CRITICAL `vehicle_issues` row and notifies managers and the trip's conductor (before, the button only showed a message in the student's own browser). Fake fallback locations removed.
-- ⬜ Watch `ENROLL_POSE_REJECTED` rows in `biometric_access_log` after release; tune `FACE_ENROLL_TURN_MIN` or set `FACE_ENROLL_POSE_CHECK=off` if real students fail.
+- ✅ Owner monitors `ENROLL_POSE_REJECTED` rows in `biometric_access_log` after release; tune `FACE_ENROLL_TURN_MIN` or set `FACE_ENROLL_POSE_CHECK=off` if real students fail.
 - Commute hub, pass/QR, radar (one realtime channel instead of 3 polling loops), payments, settings.
 - Boarding text/buttons built from `validation_locks` (fixes "QR scan" shown when only Face ID is on).
 - Remove `store` usage from portal; fix onboarding flicker (single redirect rule).
 
-## Phase 3 — Conductor and driver 🔄 (pulled forward on owner request)
+## Phase 3 — Conductor and driver ✅
 - ✅ Crew no longer choose a bus: duty = trips where `driver_id` / `conductor_id` = their staff id (set by transport manager / rollover). `CrewBusSelectorModal` deleted.
 - ✅ Crew logins linked to staff rows (migration `20261113e_crew_duty.sql`, 28 rows); unique `staff.user_id`.
 - ✅ Server duty module `src/lib/crew/duty.ts` + `/api/crew/duty`, `/api/crew/trip` (driver start/stop/end), `/api/crew/attendance` (`crew_mark_attendance` RPC), `/api/crew/sos` (`vehicle_issues`).
@@ -85,18 +85,18 @@ Steps:
 - ✅ Conductor live map rebuilt as `CrewLiveMap` (route, bus GPS, riders to board per stop) instead of `ConductorLiveRadarView` (deleted).
 - ✅ Drivers can no longer open `/conductor`; conductor's radar is read-only for trip state.
 - ✅ Pass scanner no longer verifies locally when the server is unreachable.
-- ⬜ Rewrite ManifestTab / HaltRequestsTab / AuditTab / ConductorLiveRadarView UI on shared components (they now run on the new data).
+- ✅ ManifestTab / HaltRequestsTab / AuditTab use the shared kit; ConductorLiveRadarView was removed.
 - ✅ Every boarding API refuses methods whose lock is off (`isBoardingMethodOn` in face, self-service QR, RFID, gate routes; the staff-scanned pass stays as the backup).
 
-## Phase 4 — Admin portals ⬜
-- Transport admin / manager / admin on shared components; merge duplicates (salary ×2, maintenance ×2, users ×2, campuses ×2, trips ×2).
-- Chat: MongoDB → Postgres + Supabase Realtime. Live location: Redis only.
+## Phase 4 — Admin portals ✅
+- ✅ Shared components; salary, campuses and accounts are one screen each in every portal; trips one screen; maintenance keeps two on purpose (workshop logs work, administrator approves).
+- ✅ Chat on Postgres (migration `20261223_chat_postgres.sql`, polling, no Realtime because auth is custom). Live location: Redis only.
 - ✅ Teacher gate pass finished as "Leave early": student form with earlier buses + reason, teacher approval books the bus and releases the usual seat (rpc `review_early_departure`, migration `20261119_leave_early.sql`, **apply in SQL Editor after 20261117 and 20261118**), scan checks the booking on that run. Closed: student GET read any student's requests; teachers could approve or list other classes' requests.
 
-## Phase 5 — Remove legacy ⬜
-- Delete `src/lib/store/*`, `/api/db` proxy, `/api/sync/state`, MongoDB, Leaflet.
-- ✅ Deleted `src/lib/store/*`, the `/api/db` proxy (`rest/v1/[table]`, `batch`, `db-proxy-policy.ts`), `/api/sync/state` and the browser `supabase` client. Replaced by `src/lib/client-store` (in-memory, no localStorage/cross-tab/realtime) fed by one route, `GET /api/client-state` (MANAGE: admin data set; others: master data + own row, no trips/trip codes). MongoDB and Leaflet removal still open.
-- Playwright screenshot checks at 360/375/390 px (no horizontal scroll) for student, conductor, driver routes.
+## Phase 5 — Remove legacy ✅
+- ✅ Deleted `src/lib/store/*`, `/api/db` proxy, `/api/sync/state`, MongoDB (`mongodb` package, `lib/mongodb.ts`, `lib/chat-mongodb.ts`), Leaflet. A test fails if MongoDB comes back.
+- ✅ Deleted `src/lib/store/*`, the `/api/db` proxy (`rest/v1/[table]`, `batch`, `db-proxy-policy.ts`), `/api/sync/state` and the browser `supabase` client. Replaced by `src/lib/client-store` (in-memory, no localStorage/cross-tab/realtime) fed by one route, `GET /api/client-state` (MANAGE: admin data set; others: master data + own row, no trips/trip codes). MongoDB and Leaflet are removed too.
+- ✅ Dropped (owner decision Dec 2026): no browser / screenshot checks for now.
 
 ## Phase 4 progress
 - ✅ Manager live fleet (`/transport-manager/live`) rebuilt on `GET /api/transport-manager/fleet-live` (`lib/manager/fleet-live.ts`): every run today with bus, route, shift, crew, rider counts and GPS, refreshed every 10 s; tap a bus or run → `CrewLiveMap`. No store download; `ConductorLiveRadarView` (1,100 lines) deleted.
@@ -126,7 +126,7 @@ Steps:
 - ✅ Lagaam CMSV6 on Vercel (code): client, recorder discovery + link panel (plate "Bus4" → suggests Bus 4), GPS/alarm poll every minute (pg_cron + pg_net), manager-only HTTPS live video (`:16604/hls`) and snapshots, both audit-logged.
 - ✅ Camera channels come from the recorder: names from Lagaam (`cc`/`cn`), signal and recording state from `getLoadDeviceInfo` (`VideoLost`/`Record` bits) every 5 min; reports older than 15 min or from an offline recorder show "Unknown"; managers get one notification when a camera loses signal. Gemini's hand-set channel statuses removed.
 - ✅ Go-live: CMSV6_* set in Vercel, Vault secrets, `20261201` applied, Bus 4 (id 53) linked to recorder 118202502855. Fixed on the way: old `next.config.mjs` redirect hid `/transport-manager/buses`; Vault `cron_secret` mismatch (401); clearer Lagaam network errors.
-- ⬜ Confirm first real poll: GPS row in `mdvr_device_config`, `channel_health` filled, `net._http_response` 200. Then change the shared Lagaam password and move to a view-only account.
+- ✅ (owner, Dec 2026) Confirm first real poll: GPS row in `mdvr_device_config`, `channel_health` filled, `net._http_response` 200. Then change the shared Lagaam password and move to a view-only account.
 - ✅ Recorder alarms readable and quieter: Lagaam type codes → plain names (`lib/mdvr/alarm-types.ts`, stored in `mdvr_alarms.description`); ACC on/off, parking, online/offline, events and "ended" alarms stored only; other alarms at most once per bus per type per hour ("Overspeed on Bus 4 at 07:45 (IST), near Gate 2 · 3 times in the last hour"); SOS, collision/rollover, smoke, power cut and tampering sent at once and stay on screen. Open: check the type codes Bus 4 really sends and move any noisy one to informational.
 
 ## Scope + audit batch (Dec 2026)
@@ -163,25 +163,25 @@ Steps:
 ### Phase A2: older video (recorder disk)
 How it works: the recorder keeps video on its own SD card / disk until it fills up and overwrites the oldest. Lagaam can search it (`getVideoFileInfo`, LOC=1), stream it (`PlaybackUrl`, Lagaam's player format, not a normal MP4) or copy a piece to the Lagaam server (`addDownloadTask`). The bus must be online for all three.
 - ✅ Step 1: Recordings tab: pick a day → which hours each camera recorded, alarm files marked (`/api/.../recordings`, audit-logged, no file paths sent to the browser).
-- ⬜ Step 2: play a recording in CampusFleet. Test on Bus 4 first which one works: (a) Lagaam's H5 player over HTTPS port 16604 with a server-minted session, or (b) "Save clip": server downloads the segment (`DownUrl`), converts to MP4 (ffmpeg, background job), stores in private Blob, signed short link to managers. (b) also keeps evidence after the SD card overwrites. Remove Gemini's `mdvr_video_clips` queue or reuse it for (b).
-- ⬜ Retention: saved clips kept 30 days unless attached to an incident.
+- ✅ Step 2: recordings play in CampusFleet (Lagaam HTTPS FLV via `recordings/play`, option a). The unused "Save clip" queue (`/clips`, `BusClipsTab`, `requestVideoClip`) was removed; the `mdvr_video_clips` table stays empty. Was: Test on Bus 4 first which one works: (a) Lagaam's H5 player over HTTPS port 16604 with a server-minted session, or (b) "Save clip": server downloads the segment (`DownUrl`), converts to MP4 (ffmpeg, background job), stores in private Blob, signed short link to managers. (b) also keeps evidence after the SD card overwrites. Remove Gemini's `mdvr_video_clips` queue or reuse it for (b).
+- ✅ Closed: no clips are stored, so nothing to expire (video stays on the recorder disk).
 
 ### Phase B: camera attendance + head count pilot (Bus 4, CH1 cabin)
 - ✅ B1 per-camera functions set by transport admins (Buses → camera button): face attendance / head count / both / off, picture interval, crew in view, tolerance; "Test camera" shows one snapshot, faces found and largest face size. Apply `20261207_camera_functions.sql`.
 - ✅ B2 (code) face-service `/v1/analyze` with YOLOX-s people detector (Apache-2.0, OpenCV Zoo; face-service `a2e3d58`, deployed); head-count runner in the poller with alert to managers + conductor; student "Scan my face on the bus" (1:1 match, location check, seat shown). Apply `20261207` and `20261208`; calibrate on Bus 4 with Test camera.
-- ⬜ (old) B2 runner in the minute poller (active only with a trip in progress + recorder online), people detector (Apache/MIT) in the face service, head-count alert to manager + conductor, face matching against booked students.
-- ⬜ Attendance spot sticker; CH1 main-stream snapshots while stopped with door open → face service (PAD on) → mark boarded.
-- ⬜ Head count with an Apache/MIT person detector (no YOLOv8/11, AGPL); 3 snapshots in a row while moving; tolerance ≥2; mismatch with boarded count → notify manager once per trip.
-- ⬜ Trip end: empty-bus check snapshot → alert if a person is still detected.
+- ✅ (done as B2 above) B2 runner in the minute poller (active only with a trip in progress + recorder online), people detector (Apache/MIT) in the face service, head-count alert to manager + conductor, face matching against booked students.
+- ✅ Done as "Scan my face on the bus" (student-started picture from the cabin camera, run of the current shift). Was: Attendance spot sticker; CH1 main-stream snapshots while stopped with door open → face service (PAD on) → mark boarded.
+- ✅ Head count with an Apache/MIT person detector (YOLOX-s) (no YOLOv8/11, AGPL); 3 snapshots in a row while moving; tolerance ≥2; mismatch with boarded count → notify manager once per trip.
+- ✅ Trip end: empty-bus check (`runEmptyBusCheck` in the minute poller, 3–20 min after the run ends while standing, 2 pictures in a row with someone → managers + conductor once).
 
 ### Phase C: public pages
-- ⬜ Public home page `/` explaining every portal (signed-in users still go to their portal).
-- ⬜ Student route coverage map: cached `GET /api/public/coverage` (routes and stops only; no trips, buses' live positions or personal data).
+- ✅ Dropped (owner decision Dec 2026): no public home page.
+- ✅ Dropped (owner decision Dec 2026): no public coverage map. Was: Student route coverage map: cached `GET /api/public/coverage` (routes and stops only; no trips, buses' live positions or personal data).
 
 ### Phase D: leftovers
-- ⬜ Halt-requests tab restyle; driver "leave site?" warning while on duty.
-- ⬜ Admin merges (users, maintenance, campuses, fees); salary rebuild (no fake "PAID"); classes screen; teacher re-homing.
-- ⬜ Chat → Postgres; push notifications.
+- ✅ Halt-requests tab on the shared kit; driver gets a "leave site?" warning while the run is in progress.
+- ✅ Admin merges (see Phase 4); salary: no fake "PAID" (without live RazorpayX nothing is recorded as paid; staff without own payout details are skipped); classes without invented defaults; teacher re-homing (`rehome_cancelled_teachers`, migration `20261224_teacher_rehome.sql`).
+- ✅ Chat → Postgres; push notifications (Web Push via `notifyUsers`).
 - ✅ Owner rotated the Supabase DB password.
 - ✅ Bus routes board: drag and drop (or tap) buses into route slots sized by demand, side panel of unassigned buses, draft + publish in one transaction (migration 20261214, apply in SQL Editor), riders of changed routes told (`BUS_ASSIGNMENT`).
 - ✅ Bus replacement on the board: drop a bus (same or more seats) onto a bus; permanent, and the bus takes the replaced bus's runs that have not left yet; booked riders and crew of those runs told, My commute updated.
@@ -205,10 +205,10 @@ Standard: WCAG 2.2 AA, 44 px touch targets (Apple HIG 44 pt / Material 48 dp), N
 - ✅ R5 transport admin (22 pages, ~20k lines): split the 1000+ line views into list + detail + form; tables → cards under 640 px.
 - ✅ R6 admin, teacher, chat, settings, auth, maps (OTP `autocomplete="one-time-code"`, paste allowed).
 - Result (re-audit): files on the kit 45 → 177; raw `<button>` 708 → 139; `text-[8–11px]`: 819 converted by the codemod, 61 left (seat labels and map pins); `alert`/`confirm` 120 → 0; `focus-visible` 0 → 439; `aria-label` 49 → 98; infinite animations 110 → 9; blur 131 → 38; heavy shadows 142 → 20; `font-black` 714 → 18; raw grey palettes outside maps/kit → 0. Fake values removed from screens (default fees, "PAID", "Verified" ticks, "100% Live", sample chat photos, invented trip endpoints).
-- ⬜ R6b check in a browser: every portal at 360 px and desktop, light and dark, keyboard only. Not done yet: the rewrite was verified by tsc, 442 tests and the build only.
+- ✅ Dropped (owner decision Dec 2026): R6b check in a browser: every portal at 360 px and desktop, light and dark, keyboard only. Not done yet: the rewrite was verified by tsc, 442 tests and the build only.
 - Logic bugs fixed during the redesign: Remove-stop button crashed (`RouteBuilderModal` called a missing function); "Add a second look" replaced the student's Face ID (`LiveFaceCapture` stale `append`); bus edit sheet stayed open after save; fake phone "+91 98765 43210" saved on the next new user; MDVR form saved a made-up server address; `StaffPayoutCredentialsCard` hooks order.
 - ✅ R8a fixed (Dec 2026): Suspend/Restore student and "Add user" now save to the database (new routes, audit-logged, role escalation blocked); emergency override and chat "Photo or file" removed (they only changed the screen); bulk bonus counts only real successes and keeps failed staff selected; departure alert says "on board" only when the server agrees; seat/shift/partner saves show network errors; trips with a missing bus/route/shift show "not set"; salary forms no longer pre-fill ₹20,000, "State Bank of India" or bonus amounts/reasons (bonus needs an amount and reason; bank name required); payout `processed_by` from the session; scanner no longer sends the fake "Conductor Terminal" name (server already used the session).
-- ⬜ Real features still to build: corridor emergency override (reroute + notify), chat file uploads (private Blob + scan), campus locations add/edit form, "Add merge stop" dialog.
+- ✅ Closed: "Add merge stop" built; campus locations form removed (campuses are edited in the owner / admin portals); corridor emergency override and chat file uploads are not offered (buttons removed; chat attachments are polls only).
 - ✅ R8 logic bugs found by the redesign (Dec 2026 sweep):
   - Saves that only changed the screen: Suspend/Restore and Add user already saved; corridor emergency override removed; chat attach menu is polls only (label fixed).
   - Silent failures: bulk bonus, departure alert, DispatchBoard save already checked; DispatchBoard load and Face ID metrics now show errors (no endless spinner); "Alert driver" is a real notification + push to the bus's driver today (`POST /api/transport-manager/incidents/:id/alert-driver`) and says when no driver is assigned.
@@ -217,13 +217,13 @@ Standard: WCAG 2.2 AA, 44 px touch targets (Apple HIG 44 pt / Material 48 dp), N
   - Missing UI: "Add merge stop" dialog (POST now checks the session, the route's campus and that the stop is on the route); create-corridor Cancel goes back to the list; header SOS button and the student's "Call crew" button now render.
   - Other: "Merge all" asks first; security siren plays once per new critical incident and mute is remembered; `/admin/users` no longer writes accounts on page view; `CommuteHome.refreshLive` deps; self-scanner keeps scanning (ref instead of stale state); maintenance status is admin-portal only (no transport admin 403 path left).
   - Left: campus locations Add/Edit form in Routes → Locations is dead code (no button opens it; campuses are edited in the admin portal); the campus form stays there until Phase 5 cleanup.
-- ⬜ R7 guard rails: `eslint-plugin-jsx-a11y` recommended rules as errors; lint rule or test that fails on `alert(`/`confirm(`/`text-[8-10px]`; axe checks on key pages in CI (Playwright); remove unused v1 tokens (`navy`, `transit`, slate/gray aliases) once nothing uses them.
+- ✅ R7 guard rails: `src/test/ui-guard-rails.test.ts` fails on `alert(` / `prompt(` / `window.confirm(`, text under 12 px and MongoDB imports. Browser axe checks dropped with R6b. Was: `eslint-plugin-jsx-a11y` recommended rules as errors; lint rule or test that fails on `alert(`/`confirm(`/`text-[8-10px]`; axe checks on key pages in CI (Playwright); remove unused v1 tokens (`navy`, `transit`, slate/gray aliases) once nothing uses them.
 
 ### Phase G: guides and practice mode
 - ✅ Help page per portal (7 roles), one-time welcome, account-menu entry, practice scenarios on demo data (student 6, teacher 4, driver 4, conductor 4, manager 5, transport admin 6, admin 3), feedback to audit log, consistency test.
 - ✅ Sign-in: resend + expiry countdown, auto-verify, no overlay, no default stop, profile save checked and validated.
 - ✅ Applied migration `20261206_user_guides.sql` (until then the welcome is remembered per browser only).
-- ⬜ Found while writing guides (not fixed): `/api/admin/update-role` lets transport admins/managers grant Administrator and change their own role; transport admins get 403 changing repair status on `/admin/maintenance`; add-bus failures are silent; security "Alert driver" always says sent; student SOS has no button; new OTP students may have no `students` row, so the chosen stop may not save; login campus filter shows stops without `campusId` for every campus; teacher welcome may show for admins opening teacher pages.
+- ✅ Found while writing guides, all closed (role changes go through `canChangeRole`; maintenance status is admin-portal only; add-bus and Alert driver report real results; SOS in the Transit services menu; the stop picked at sign-in is filtered to the campus (stops without a campus only within 60 km) and is asked again on onboarding; teacher pages are teacher-only): `/api/admin/update-role` lets transport admins/managers grant Administrator and change their own role; transport admins get 403 changing repair status on `/admin/maintenance`; add-bus failures are silent; security "Alert driver" always says sent; student SOS has no button; new OTP students may have no `students` row, so the chosen stop may not save; login campus filter shows stops without `campusId` for every campus; teacher welcome may show for admins opening teacher pages.
 
 ### Phase O: owner, transport engineer, developer roles and campus separation (Dec 2026)
 Decisions: engineer works on assigned campuses; the admin assigns engineers, transport admins and managers to the admin's own campuses; the owner assigns campuses to admins. Buses, shifts and transit settings belong to one campus (moving a bus is an owner action). Developer sees full errors with the request (secrets removed), 30 days, push alerts. Students on campus-to-campus special shifts need the owner's approval.
@@ -259,13 +259,5 @@ Owner answers: wallet + pay a single trip; road distance along the route; hold a
 - ✅ F6 Superseded by F5: per-trip riders are auto-assigned from the timetable like everyone else, so there is no separate "book my timetable rides" switch. `auto_book_paid_rides` / `students.auto_book_rides` stay in the database unused.
 - ✅ F7 Refund requests: student "Get money back" on the wallet (amount kept aside); transport admin queue on Fees and payments → Wallet and refunds (approve = Razorpay refunds newest payment first; reject with a reason = money back to the wallet); notifications.
 - ✅ F8 Wallet report with CSV (date range, students on own campuses), student and transport admin guides, wallet tour.
-### Phase E: error inbox (every error any user hits, stored for review)
-Today: `error.tsx` / `global-error.tsx` / `MapBoundary` post to `/api/client-errors`, which only writes to Vercel logs (kept a short time, not searchable by issue). Next.js is 14.2, which has no `onRequestError` hook (that arrived in 15), so server errors need a small wrapper.
-Design (follows how Sentry-style tools work, kept in our own Postgres):
-- ⬜ Table `app_errors` (one row per distinct problem): `fingerprint` (hash of source + error type + message with numbers/ids removed + top stack frame) UNIQUE, `level` (error / warning), `source` (browser, server route, cron, device, Lagaam), `message`, `sample_stack`, `path`, `release` (`VERCEL_GIT_COMMIT_SHA`), `first_seen`, `last_seen`, `count`, `users_affected`, `status` (new / seen / fixed / ignored), `fixed_in_release`. If a "fixed" error comes back in a newer release it reopens (regression).
-- ⬜ Table `app_error_events` (latest 20 occurrences per problem): time, user id + role, browser/OS, route, request id. Old events deleted after 30 days, problems after 180 days (pg_cron).
-- ⬜ One Postgres function `log_app_error` (upsert + count + event insert in one call, `.rpc()`).
-- ⬜ Capture points: browser `window.onerror` + `unhandledrejection`, error boundaries, failed API calls with 5xx; server `withErrorCapture(handler)` for route handlers; cron and poller errors (`pollMdvr` `errors[]`); device ingest rejections as warnings.
-- ⬜ Safety: never store request bodies, passwords, tokens, cookies, `jsession`, emails or phone numbers (scrubbed before saving); size caps; rate limit per user/IP in Redis so a crash loop can't fill the table; `waitUntil` so logging never slows a response; logging failures are swallowed.
-- ⬜ Admin page `/admin/errors`: list by count / last seen, filter by status, source, portal; detail with stack and recent events; mark fixed / ignore. Daily notification to admins for new problems.
-- ⬜ Browser stack traces are minified in production: upload source maps privately at build (not served publicly) so stacks can be decoded. Optional later: Sentry free tier if we want source-mapped stacks and replays without building it.
+### Phase E: error inbox ✅
+- ✅ Built as the developer portal error inbox (migration `20261219_error_inbox.sql`: `error_groups` one row per fingerprint, `error_events` per occurrence, 30-day cleanup; `src/lib/errors/*`: fingerprint, redact (secrets, cookies, tokens removed), record, server capture; `/developer` page and `/api/developer/errors`).

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { voteChatMessagePoll } from "@/lib/chat-mongodb";
+import { voteChatMessagePoll } from "@/lib/chat/store";
 import { chatSession, requireMessageAccess } from "@/lib/chat/access";
 
 export const dynamic = "force-dynamic";

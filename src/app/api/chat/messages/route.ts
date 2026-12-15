@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getConversationMessages, sendChatMessage, updateChatMessage, deleteChatMessage } from "@/lib/chat-mongodb";
+import { getConversationMessages, sendChatMessage, updateChatMessage, deleteChatMessage } from "@/lib/chat/store";
 import { chatSession, displayName, requireConversation, requireMessageAccess } from "@/lib/chat/access";
 
 export const dynamic = "force-dynamic";

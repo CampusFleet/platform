@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
-import { getUserConversations } from "@/lib/chat-mongodb";
+import { getUserConversations } from "@/lib/chat/store";
 
 export const dynamic = "force-dynamic";
 

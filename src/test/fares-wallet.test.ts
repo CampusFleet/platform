@@ -152,3 +152,14 @@ describe("wallet report (F8)", () => {
     expect(line).toContain(",Money in,100.50,Top-up,pay_1");
   });
 });
+
+import { inEmptyCheckWindow } from "@/lib/mdvr/headcount";
+describe("empty-bus check window", () => {
+  it("looks from 3 to 20 minutes after the run ended", () => {
+    const end = Date.parse("2026-12-14T10:00:00Z");
+    expect(inEmptyCheckWindow(end, end + 2 * 60_000)).toBe(false);
+    expect(inEmptyCheckWindow(end, end + 3 * 60_000)).toBe(true);
+    expect(inEmptyCheckWindow(end, end + 20 * 60_000)).toBe(true);
+    expect(inEmptyCheckWindow(end, end + 21 * 60_000)).toBe(false);
+  });
+});

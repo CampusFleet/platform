@@ -1,5 +1,5 @@
 export interface ChatConversation {
-  id: string; // Mongo ObjectId or unique string
+  id: string; // conversation id
   type: "GROUP" | "DIRECT" | "BROADCAST" | "ANNOUNCEMENT";
   name: string;
   description?: string;

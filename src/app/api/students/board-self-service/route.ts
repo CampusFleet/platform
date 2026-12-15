@@ -5,7 +5,6 @@ import { getSession } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { calculateDistanceKm, isStartingSeat, getTeacherStartingSeats, generateSeatLayout } from "@/lib/utils";
 import { cacheGet, cacheSet } from "@/lib/redis";
-import { getLiveLocationFromMongo } from "@/lib/mongodb";
 import { verifyRollingBusToken } from "@/lib/rolling-bus-crypto";
 import { createBookingId } from "@/lib/id";
 import crypto from "crypto";
@@ -127,15 +126,9 @@ export async function POST(req: NextRequest) {
         }, { status: 400 });
       }
 
-      // Fetch bus telematics from Redis / MongoDB fallback
+      // Live bus position from Redis only (a fix older than 120 s is not used for the distance check).
       const CACHE_KEY = `telematics:bus:${resolvedBusId || resolvedBusNumber}`;
-      let liveTelematics = await cacheGet<{ latitude: number; longitude: number }>(CACHE_KEY);
-      if (!liveTelematics && resolvedBusId) {
-        const mongoDoc = await getLiveLocationFromMongo(String(resolvedBusId));
-        if (mongoDoc && mongoDoc.latitude && mongoDoc.longitude) {
-          liveTelematics = { latitude: mongoDoc.latitude, longitude: mongoDoc.longitude };
-        }
-      }
+      const liveTelematics = await cacheGet<{ latitude: number; longitude: number }>(CACHE_KEY);
 
       // NOTE: client-supplied busLatitude/busLongitude are ignored — the bus position
       // must come from the bus GPS unit, otherwise the geofence can be spoofed.

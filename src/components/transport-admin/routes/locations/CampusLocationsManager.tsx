@@ -45,111 +45,11 @@ export default function CampusLocationsManager() {
   const confirmDialog = useConfirm();
 
 
-  const handleOpenCreateCampusLocation = () => {
-    setEditingCampus(null);
-    setCampusLocationInputMode("MAP_PIN");
-    const firstCampus = campuses[0];
-    setCampusLocationFormData({
-      name: "",
-      code: "",
-      address: "",
-      landmark: "",
-      latitude: firstCampus?.latitude || 29.375015,
-      longitude: firstCampus?.longitude || 79.529479,
-      geofenceRadiusMeters: 100,
-      fleetCapacity: 50,
-      parkingBays: 20,
-      contactPhone: "",
-      contactEmail: "",
-      isActive: true,
-    });
-    setIsCampusModalOpen(true);
-  };
-
-  const handleOpenEditCampusLocation = (campus: Campus) => {
-    setEditingCampus(campus);
-    setCampusLocationInputMode("MAP_PIN");
-    setCampusLocationFormData({
-      name: campus.name,
-      code: campus.code,
-      address: campus.address || "",
-      landmark: campus.landmark || "",
-      latitude: campus.latitude,
-      longitude: campus.longitude,
-      geofenceRadiusMeters: campus.geofenceRadiusMeters || 100,
-      fleetCapacity: campus.fleetCapacity || 50,
-      parkingBays: campus.parkingBays || 20,
-      contactPhone: campus.contactPhone || "",
-      contactEmail: campus.contactEmail || "",
-      isActive: campus.isActive !== false,
-    });
-    setIsCampusModalOpen(true);
-  };
-
-  const handleSaveCampusLocation = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!campusLocationFormData.name.trim() || !campusLocationFormData.code.trim()) {
-      toast("Enter a campus name and code", { tone: "error" });
-      return;
-    }
-    setIsSavingCampusLocation(true);
-    try {
-      if (editingCampus) {
-        await store.updateCampus(editingCampus.id, campusLocationFormData);
-      } else {
-        await store.createCampus(campusLocationFormData);
-      }
-      setIsCampusModalOpen(false);
-      setEditingCampus(null);
-    } catch (err: any) {
-      toast("Could not save the campus: " + (err?.message || "Unknown error"), { tone: "error" });
-    } finally {
-      setIsSavingCampusLocation(false);
-    }
-  };
-
-  const handleDeleteCampusLocation = async (campus: Campus) => {
-    if (campuses.length <= 1) {
-      toast("You cannot delete the only campus", { tone: "error" });
-      return;
-    }
-    const ok = await confirmDialog({
-      title: `Delete ${campus.name}?`,
-      message: "This cannot be undone.",
-      confirmLabel: "Delete campus",
-      destructive: true,
-    });
-    if (!ok) return;
-    try {
-      await store.deleteCampus(campus.id);
-      toast(`${campus.name} deleted`);
-    } catch (err: any) {
-      toast("Could not delete the campus: " + (err?.message || "Unknown error"), { tone: "error" });
-    }
-  };
+  // Campuses are added and edited in the owner / admin portals; this page lists them and their stops.
 
 
-  // Campus Location Modal States
-  const [isCampusModalOpen, setIsCampusModalOpen] = useState(false);
-  const [editingCampus, setEditingCampus] = useState<Campus | null>(null);
-  const [campusLocationInputMode, setCampusLocationInputMode] = useState<"MAP_PIN" | "MANUAL">("MAP_PIN");
-  const [isSavingCampusLocation, setIsSavingCampusLocation] = useState(false);
-  const [campusLocationFormData, setCampusLocationFormData] = useState({
-    name: "",
-    code: "",
-    address: "",
-    landmark: "",
-    latitude: 29.375015,
-    longitude: 79.529479,
-    geofenceRadiusMeters: 100,
-    fleetCapacity: 50,
-    parkingBays: 20,
-    contactPhone: "",
-    contactEmail: "",
-    isActive: true,
-  });
+
   const [selectedStopId, setSelectedStopId] = useState<string | undefined>(undefined);
-  const [isOverrideActive, setIsOverrideActive] = useState(false);
 
   // Stop Modal States
   const [isAddStopModalOpen, setIsAddStopModalOpen] = useState(false);

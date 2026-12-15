@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { toggleMessageReaction } from "@/lib/chat-mongodb";
+import { toggleMessageReaction } from "@/lib/chat/store";
 import { chatSession, requireMessageAccess } from "@/lib/chat/access";
 
 export const dynamic = "force-dynamic";

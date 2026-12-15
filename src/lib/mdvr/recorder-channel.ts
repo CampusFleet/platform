@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 /**
  * Bus + "CH<n>" → the linked Lagaam recorder and channel index (server-only).
  * Kept apart from sync.ts so the live, snapshot and recordings routes load only Supabase and the
- * Lagaam client, not the poller and its MongoDB / notification imports.
+ * Lagaam client, not the poller and its notification imports.
  */
 const db = supabaseAdmin as any;
 export type RecorderChannel = { ok: true; deviceId: string; index: number; name: string } | { ok: false; status: number; error: string };

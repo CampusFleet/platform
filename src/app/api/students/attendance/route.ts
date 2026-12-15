@@ -4,7 +4,6 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isStartingSeat, getTeacherStartingSeats, generateSeatLayout, calculateDistanceKm } from "@/lib/utils";
 import { allocateSeatWithPreferences } from "@/lib/seat-allocation-engine";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
-import { getLiveLocationFromMongo } from "@/lib/mongodb";
 import { createTripId, createBookingId, createAttendanceId } from "@/lib/id";
 
 import { getOwnStudentId, isStaffRole } from "@/lib/security/actor";

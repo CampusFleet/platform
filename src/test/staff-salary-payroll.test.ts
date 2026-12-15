@@ -75,10 +75,11 @@ describe("Staff Salary Automation & RazorpayX Payroll Engine", () => {
         },
       });
 
-      expect(payoutResult.success).toBe(true);
+      // No live RazorpayX in tests: nothing is sent, so it is never recorded as paid.
+      expect(payoutResult.success).toBe(false);
       expect(payoutResult.payoutRef).toBeDefined();
       expect(payoutResult.netAmount).toBe(23500);
-      expect(payoutResult.status).toBe("PAID");
+      expect(payoutResult.status).toBe("FAILED");
       expect(payoutResult.recipientMasked).toContain("••••7263");
     });
 
@@ -99,11 +100,11 @@ describe("Staff Salary Automation & RazorpayX Payroll Engine", () => {
         },
       });
 
-      expect(payoutResult.success).toBe(true);
+      expect(payoutResult.success).toBe(false);
       expect(payoutResult.netAmount).toBe(18500);
       expect(payoutResult.recipientMasked).toContain("UPI:");
       expect(payoutResult.recipientMasked).toContain("@okaxis");
-      expect(payoutResult.status).toBe("PAID");
+      expect(payoutResult.status).toBe("FAILED");
     });
   });
 });

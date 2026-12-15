@@ -53,7 +53,6 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
   const [routeViewMode, setRouteViewMode] = useState<"FLOWCHART" | "MAP">("FLOWCHART");
   const [selectedBusToAllocate, setSelectedBusToAllocate] = useState("");
   const [isAllocateBusModalOpen, setIsAllocateBusModalOpen] = useState(false);
-  const [isOverrideActive, setIsOverrideActive] = useState(false);
   const [isRouteBuilderOpen, setIsRouteBuilderOpen] = useState(false);
   const toast = useToast();
   const confirmDialog = useConfirm();

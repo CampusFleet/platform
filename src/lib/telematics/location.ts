@@ -1,10 +1,9 @@
 import { cacheSet } from "@/lib/redis";
-import { saveLiveLocationToMongo } from "@/lib/mongodb";
 import { acceptLocation, type LocationKind } from "./sources";
 import { LAST_LOCATION_TTL_S, lastLocationKey } from "./last-location";
 
 /**
- * Store one bus position: Redis (120 s, read by students and managers) + MongoDB breadcrumbs.
+ * Store one bus position in Redis: live fix 120 s (read by students and managers) and the last fix 7 days.
  * Used by POST /api/telematics/live (phones, GPS hardware) and the MDVR poller (lib/mdvr).
  */
 export interface BusLocationInput {
@@ -81,24 +80,6 @@ export async function recordBusLocation(input: BusLocationInput) {
     }
   }
   await Promise.all(redisPromises).catch(() => {});
-
-  // 2. Persist to MongoDB (both latest position and 24h breadcrumb trail)
-  saveLiveLocationToMongo({
-    busId: String(locationData.busId),
-    tripId: locationData.tripId,
-    driverId: locationData.driverId,
-    driverName: locationData.driverName,
-    busNumber: locationData.busNumber != null ? String(locationData.busNumber) : undefined,
-    accuracy: locationData.accuracy,
-    latitude: locationData.latitude,
-    longitude: locationData.longitude,
-    speedKmh: locationData.speedKmh,
-    headingDeg: locationData.headingDeg,
-    currentStopId: locationData.currentStopId,
-    delayMinutes: locationData.delayMinutes,
-  }).catch((err) => {
-    console.warn("Async MongoDB telematics write warning:", err);
-  });
 
   return locationData;
 }

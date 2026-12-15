@@ -54,7 +54,7 @@ vi.mock("@/lib/supabaseClient", () => {
 });
 
 import { processCapture } from "@/lib/gate/processor";
-import { ClipRequestInputSchema, MdvrConfigInputSchema } from "@/lib/manager/bus-monitor";
+import { MdvrConfigInputSchema } from "@/lib/manager/bus-monitor";
 
 const sampleCapture: any = {
   id: "cap-mdvr-1",
@@ -101,36 +101,5 @@ describe("MDVR processor & Bus Monitor schemas", () => {
 
     expect(MdvrConfigInputSchema.safeParse({ deviceIdNo: "", snapshotIntervalS: 300 }).success).toBe(false);
     expect(MdvrConfigInputSchema.safeParse({ deviceIdNo: "1001", snapshotIntervalS: 5 }).success).toBe(false);
-  });
-
-  it("validates 1080p clip requests (end > start and <= 30 minutes)", () => {
-    expect(
-      ClipRequestInputSchema.safeParse({
-        channel: "CH2",
-        resolution: "1080P",
-        startedAt: "2026-11-30T07:20:00+05:30",
-        endedAt: "2026-11-30T07:30:00+05:30",
-      }).success
-    ).toBe(true);
-
-    // Inverted range rejected
-    expect(
-      ClipRequestInputSchema.safeParse({
-        channel: "CH2",
-        resolution: "1080P",
-        startedAt: "2026-11-30T07:30:00+05:30",
-        endedAt: "2026-11-30T07:20:00+05:30",
-      }).success
-    ).toBe(false);
-
-    // > 30 minutes rejected
-    expect(
-      ClipRequestInputSchema.safeParse({
-        channel: "CH2",
-        resolution: "1080P",
-        startedAt: "2026-11-30T07:00:00+05:30",
-        endedAt: "2026-11-30T07:45:00+05:30",
-      }).success
-    ).toBe(false);
   });
 });

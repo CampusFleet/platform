@@ -7,7 +7,7 @@ export type TelematicsListener = (location: LiveBusLocation) => void;
  * 
  * 100% Decoupled from Supabase Realtime WebSockets:
  * - 0 Supabase Realtime messages used (prevents account restriction/limits).
- * - Multi-device synchronization powered by Redis (<5ms) and MongoDB Atlas.
+ * - Multi-device synchronization powered by Redis.
  * - Same-device / cross-tab synchronization powered by zero-cost HTML5 BroadcastChannel.
  */
 class TelematicsService {
@@ -17,7 +17,7 @@ class TelematicsService {
 
   // Throttling timer to prevent flood
   private lastApiPostTime = 0;
-  private readonly API_POST_THROTTLE_MS = 2500; // 1 sync per 2.5 seconds to Redis/Mongo
+  private readonly API_POST_THROTTLE_MS = 2500; // 1 sync per 2.5 seconds to Redis
 
   // Polling mechanism for cross-device live tracking
   private pollingTimer: NodeJS.Timeout | null = null;
@@ -49,7 +49,7 @@ class TelematicsService {
   }
 
   /**
-   * Immediately pushes live coordinates to Redis & MongoDB without throttle.
+   * Immediately pushes live coordinates to Redis without throttle.
    * Used for initial lock, manual broadcast toggle, or trip start.
    */
   public async pushLiveLocationNow(location: LiveBusLocation): Promise<boolean> {
@@ -96,7 +96,7 @@ class TelematicsService {
    * Architecture:
    * 1. In-tab listeners: 0 latency, in-memory (<1ms).
    * 2. Local HTML5 BroadcastChannel: cross-tab in-memory, 0 cloud cost.
-   * 3. Redis & MongoDB Telematics API: Persists coordinates and allows other devices to fetch.
+   * 3. Telematics API (Redis): Persists coordinates and allows other devices to fetch.
    * 4. Zero Supabase Realtime messages (100% quota protection).
    */
   public async broadcastLiveLocation(location: LiveBusLocation): Promise<void> {
@@ -114,7 +114,7 @@ class TelematicsService {
 
     const now = Date.now();
 
-    // C. Persist to Redis (<5ms cache) & MongoDB (24h breadcrumbs)
+    // C. Persist to Redis
     if (now - this.lastApiPostTime >= this.API_POST_THROTTLE_MS && location.busId) {
       this.lastApiPostTime = now;
       try {
@@ -144,8 +144,8 @@ class TelematicsService {
   }
 
   /**
-   * Start polling MongoDB & Redis for a specific bus location.
-   * Consumes directly from Redis (<5ms read latency) or MongoDB.
+   * Start polling the server for a specific bus location.
+   * Consumes directly from Redis (<5ms read latency).
    */
   public startPolling(busId: number | string, intervalMs = 2500): void {
     if (this.pollingTimer && String(this.activePollingBusId) === String(busId)) return;

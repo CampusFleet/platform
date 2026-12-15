@@ -12,6 +12,7 @@ import { Alert, Button, Field, Input, SearchableDropdown, Select, useToast } fro
 import { GoogleMark } from "@/components/auth/OtpInput";
 import { OtpCodeStep } from "@/components/auth/OtpCodeStep";
 import { authService } from "@/lib/auth-service";
+import { calculateDistanceKm } from "@/lib/utils";
 
 type Step = "LOGIN_FORM" | "EMAIL_OTP" | "ONBOARDING" | "SUCCESS";
 
@@ -84,12 +85,11 @@ export default function LoginPage() {
   const campusStops = React.useMemo(() => {
     if (!onboardingCampusId) return stops;
     const campus = campuses.find(c => c.id === onboardingCampusId);
+    // A stop without a campus belongs to a campus within 60 km (same rule as onboarding, lib/students/pickup.ts).
     return stops.filter(st => {
       if (st.campusId) return st.campusId === onboardingCampusId;
-      if (campus && (st.code?.toLowerCase().includes(campus.code.toLowerCase()) || st.name.toLowerCase().includes(campus.name.toLowerCase()))) {
-        return true;
-      }
-      return true;
+      if (!campus || !Number.isFinite(campus.latitude) || !Number.isFinite(st.latitude)) return false;
+      return calculateDistanceKm(campus.latitude, campus.longitude, st.latitude, st.longitude) <= 60;
     });
   }, [stops, onboardingCampusId, campuses]);
 

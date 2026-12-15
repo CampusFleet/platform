@@ -46,6 +46,8 @@ export async function computeRouteStopDistances(routeId: string): Promise<StopDi
   if (legs.length !== list.length) return { ok: false, error: "The road map service gave an incomplete route." };
 
   const meters = stopDistancesToCampus(legs, list.length, campusAtEnd);
+  // Never save a broken number (it would be stored as null and look like success).
+  if (meters.some((m) => !Number.isFinite(m) || m < 0)) return { ok: false, error: "The road map service gave an incomplete route." };
   // One statement, so the route's stops are updated together.
   const { error } = await anyDb
     .from("route_stops")

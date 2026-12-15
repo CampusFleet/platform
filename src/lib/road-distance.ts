@@ -237,7 +237,7 @@ async function osrmRoute(waypoints: Coordinate[]): Promise<RouteResult> {
     return {
       totalDistanceKm: Math.round((route.distance / 1000) * 100) / 100,
       totalDurationMins: Math.round((route.duration / 60) * 10) / 10,
-      legDistancesKm: legs.map((l: any) => Math.round((l.distance / 1000) * 100) / 100),
+      legDistancesKm: legs.map((l: any) => Math.round(((Number(l.distance) || 0) / 1000) * 100) / 100),
       legDurationsMins: legs.map((l: any) => Math.round((l.duration / 60) * 10) / 10),
       polyline: route.geometry,
       provider: "osrm",
@@ -344,7 +344,7 @@ async function googleDistance(from: Coordinate, to: Coordinate): Promise<RoadDis
 
     return {
       straightLineKm: straightLine,
-      roadDistanceKm: Math.round((route.distanceMeters / 1000) * 100) / 100,
+      roadDistanceKm: Math.round(((Number(route.distanceMeters) || 0) / 1000) * 100) / 100,
       durationMins: Math.round((durationSec / 60) * 10) / 10,
       provider: "google",
       isRoadData: true,
@@ -407,9 +407,10 @@ async function googleRoute(waypoints: Coordinate[]): Promise<RouteResult> {
     const legs = route.legs || [];
 
     return {
-      totalDistanceKm: Math.round((route.distanceMeters / 1000) * 100) / 100,
+      // Google leaves distanceMeters out when it is 0 (e.g. the last stop is the campus itself).
+      totalDistanceKm: Math.round(((Number(route.distanceMeters) || 0) / 1000) * 100) / 100,
       totalDurationMins: Math.round((totalDurSec / 60) * 10) / 10,
-      legDistancesKm: legs.map((l: any) => Math.round((l.distanceMeters / 1000) * 100) / 100),
+      legDistancesKm: legs.map((l: any) => Math.round(((Number(l.distanceMeters) || 0) / 1000) * 100) / 100),
       legDurationsMins: legs.map((l: any) => Math.round((parseInt(l.duration?.replace("s", "") || "0", 10) / 60) * 10) / 10),
       polyline: route.polyline?.encodedPolyline,
       provider: "google",

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { BarChart2, CheckCircle2, Circle, MoreVertical, Pencil } from "lucide-react";
 import type { ChatMessage } from "@/types/chat";
 import { Button, IconButton, Textarea, cn } from "@/components/ui";
@@ -63,11 +63,7 @@ export function ChatMessageBubble({
     <li className={cn("flex group min-w-0 gap-2", firstInRun ? "mt-3" : "mt-0.5", isMe ? "justify-end" : "justify-start")}>
       {!isMe && groupChat && (
         <span aria-hidden className="w-8 shrink-0">
-          {firstInRun && (
-            <span className={cn("w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold bg-subtle", senderColor(msg.senderId))}>
-              {getInitials(msg.senderName || "?")}
-            </span>
-          )}
+          {firstInRun && <SenderAvatar msg={msg} />}
         </span>
       )}
       <div className={cn("flex flex-col min-w-0 flex-1", isMe ? "items-end" : "items-start")}>
@@ -260,3 +256,24 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "Admin",
 };
 const roleLabel = (r: string) => ROLE_LABELS[r] || r.replace(/_/g, " ");
+
+/** Sender's profile photo (GET /api/chat/avatar, only for people in this chat), else their initials. */
+function SenderAvatar({ msg }: { msg: ChatMessage }) {
+  const [failed, setFailed] = useState(false);
+  const canLoad = !failed && msg.senderId && msg.senderId !== "system" && msg.senderId !== "usr_guest" && msg.conversationId;
+  return (
+    <span className={cn("relative w-8 h-8 rounded-full overflow-hidden flex items-center justify-center text-xs font-semibold bg-subtle", senderColor(msg.senderId))}>
+      {getInitials(msg.senderName || "?")}
+      {canLoad && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/chat/avatar/${encodeURIComponent(msg.senderId)}?c=${encodeURIComponent(msg.conversationId)}`}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      )}
+    </span>
+  );
+}

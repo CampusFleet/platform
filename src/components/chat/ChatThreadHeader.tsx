@@ -27,7 +27,8 @@ export function ChatThreadHeader({
 }) {
   return (
     <>
-              <header className="shrink-0 h-16 px-1 sm:px-4 border-b border-border flex items-center justify-between bg-card gap-1">
+              {/* On a phone this is the only bar (the app header is hidden), so it clears the notch. */}
+              <header className="shrink-0 h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:h-16 md:pt-0 px-1 sm:px-4 border-b border-border flex items-center justify-between bg-card gap-1">
                 <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
                   <IconButton
                     label="Back to chats"

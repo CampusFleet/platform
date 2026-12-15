@@ -105,6 +105,20 @@ export function ChatPortalView() {
     setShowScrollBottomBtn(isUp);
   };
 
+  // Keyboard opens / closes (the message list gets shorter or taller): stay on the latest message, as in
+  // any chat app, unless the person scrolled up to read older ones.
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let last = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const h = el.clientHeight;
+      if (h !== last && !isUserScrolledUpRef.current) el.scrollTop = el.scrollHeight;
+      last = h;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeConvId]);
   // Sync user state
   useEffect(() => {
     const unsub = store.subscribe(() => {

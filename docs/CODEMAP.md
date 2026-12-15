@@ -763,6 +763,8 @@ Tables for `/api/telematics/devices`: buses, audit_logs.
 **Migration:** `20261102_staff_payroll_and_salary_automation.sql`.
 
 ## 14. Chat (Postgres, migration `20261223_chat_postgres.sql`)
+- **Groups (fix Dec 2026, migration `20261230_chat_channels_fix.sql`):** campus / class / bus groups were never created: 20261225 made `chat_conversations.bus_id` BIGINT and `class_id` UUID but `chat_sync_channels` inserted text, so every sync failed (only a `[chat] channel sync failed` warning) and only the Main group existed. The function now casts, and saves each row on its own (a bad row is skipped with a warning). Sync runs on the chat list load at most every 10 min (`chat:sync:channels_last_run`, set only on success).
+- **Phone layout (Dec 2026):** `src/app/chat/layout.tsx` exports `viewport.interactiveWidget = "resizes-content"` (Android: keyboard shrinks dvh); `ChatLayoutShell` locks page scroll and follows `visualViewport` (iOS), hides the app header on a phone while a chat is open (`?c=`; `ChatThreadHeader` then clears the notch); `ChatPortalView` keeps the latest message in view when the list resizes (ResizeObserver) unless scrolled up.
 
 **Pages:**
 - `src/app/chat/*`

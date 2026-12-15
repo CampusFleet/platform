@@ -63,7 +63,8 @@ export function ChatComposer({
       {isMentionOpen && (
         <div className={cn(popover, "left-3 sm:left-4 w-72 overflow-hidden")} role="listbox" aria-label="Mention a role">
           <p className="px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border">Mention a role</p>
-          <div className="max-h-56 overflow-y-auto">
+          {/* Short when the keyboard is open, so it never covers the chat header. */}
+          <div className="max-h-[min(14rem,35dvh)] overflow-y-auto">
             {MENTION_ROLES.filter((r) => r.tag.toLowerCase().includes(mentionQuery)).map((role) => (
               <button
                 key={role.tag}

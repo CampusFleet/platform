@@ -11,12 +11,9 @@ import { COMMUTER_ROLES, filterRecipientsByRole } from "@/lib/notifications/reci
  * Trips point at the shift, so a new time or cutoff applies to today's runs at once. The rules:
  *   time / cutoff  saved at once while no run of the shift has left or had its final chart locked today;
  *                  riders already booked are told the new time, and buses whose next run now overlaps
- *                  are reported to the manager. Once a run has left or its chart is out, the admin
- *                  chooses (code RUNS_TODAY_STARTED):
- *                    "tomorrow" (default)  kept in shifts.pending_change and applied by the next daily
- *                                          rollover (applyPendingShiftChanges); riders are told then;
- *                    "now"                 saved anyway: runs that already left keep going, riders on the
- *                                          runs still to leave are told (audit SHIFT_TIME_OVERRIDDEN).
+ *                  are reported to the manager. Once a run has left or its chart is out (code
+ *                  RUNS_TODAY_STARTED), the new times always wait in shifts.pending_change and the next
+ *                  daily rollover applies them (applyPendingShiftChanges); riders are told then.
  *   direction      refused while the shift has runs today or later (riders are booked by direction).
  *   deactivate     refused while a run of the shift today has not finished (cancel it on the dispatch
  *                  board first: that moves or notifies its riders).
@@ -58,12 +55,7 @@ export function splitTimeChange<T extends Record<string, unknown>>(updates: T, o
 
 export type ShiftChangeBlock =
   | { code: "DIRECTION" | "DEACTIVATE"; error: string }
-  | {
-      code: "RUNS_TODAY_STARTED";
-      error: string;
-      /** Today's runs of this shift: left (or chart out) and still to leave; riders booked on those still to leave. */
-      counts: { started: number; waiting: number; riders: number };
-    };
+  | { code: "RUNS_TODAY_STARTED"; error: string };
 
 type Run = { id: string; bus_id: number | null; status: string | null; manifest_locked: boolean | null; started_at: string | null };
 
@@ -98,8 +90,8 @@ async function ridersOn(runIds: string[]): Promise<string[]> {
 }
 
 /**
- * Returns why the change cannot be saved as asked, or null. RUNS_TODAY_STARTED is the one the admin may get
- * past (from tomorrow, or change today too); DIRECTION and DEACTIVATE always stop the change.
+ * Returns why the change cannot be saved now, or null. RUNS_TODAY_STARTED: the time change waits for tomorrow
+ * (PUT /api/shifts does that); DIRECTION and DEACTIVATE stop the change.
  */
 export async function checkShiftChange(old: ShiftRow, next: ShiftUpdate): Promise<ShiftChangeBlock | null> {
   const timeChanged =
@@ -121,13 +113,7 @@ export async function checkShiftChange(old: ShiftRow, next: ShiftUpdate): Promis
     return { code: "DEACTIVATE", error: "This shift still has runs today. Cancel them on the dispatch board first (their riders are moved or told), then switch the shift off." };
   }
   if (timeChanged && today.some(departedOrFinal)) {
-    const waiting = today.filter((r) => !left(r));
-    const riders = await ridersOn(waiting.map((r) => r.id));
-    return {
-      code: "RUNS_TODAY_STARTED",
-      error: "A run of this shift has already left or its final boarding chart is out today. Apply the new time from tomorrow, or change today's runs too.",
-      counts: { started: today.filter(departedOrFinal).length, waiting: waiting.length, riders: riders.length },
-    };
+    return { code: "RUNS_TODAY_STARTED", error: "A run of this shift has already left or its final boarding chart is out today, so the new time applies from tomorrow." };
   }
   return null;
 }
@@ -143,8 +129,7 @@ export interface ShiftChangeEffects {
 export async function applyShiftChangeEffects(
   old: ShiftRow,
   saved: ShiftRow,
-  actor: AuditActor,
-  opts: { overridden?: boolean; scheduled?: boolean } = {}
+  actor: AuditActor
 ): Promise<ShiftChangeEffects> {
   const effects: ShiftChangeEffects = { ridersTold: 0, tripsAdded: 0, overlappingBuses: [] };
 
@@ -158,7 +143,7 @@ export async function applyShiftChangeEffects(
 
   // Runs that already left keep going as they are; riders on the runs still to leave today are told.
   const runs = (await runsOf(saved.id, "today")).filter((r) => !left(r));
-  const auditAction = opts.overridden ? "SHIFT_TIME_OVERRIDDEN" : opts.scheduled ? "SHIFT_CHANGE_APPLIED" : "SHIFT_TIME_CHANGED";
+  const auditAction = "SHIFT_TIME_CHANGED";
   if (runs.length === 0) {
     await writeAudit(actor, {
       action: auditAction,

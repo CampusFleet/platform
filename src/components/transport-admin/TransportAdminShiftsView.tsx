@@ -8,7 +8,6 @@ import { formatDate, formatTime } from "@/lib/utils";
 import { Building2, Clock, Edit2, Home, Layers, Navigation, Plus, Search, Shuffle, Trash2, GraduationCap } from "lucide-react";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Stat, useConfirm, useToast } from "@/components/ui";
 import { TransportAdminShiftForm } from "./TransportAdminShiftForm";
-import { ShiftChangeTimingSheet, type StartedCounts } from "./ShiftChangeTimingSheet";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_SHIFTS_TOUR_ID, taShiftsTourSteps } from "@/lib/tours/transport-admin";
 import type { Shift, Trip, Route, Bus, Staff, TripDirection, ShiftType } from "@/lib/types";
@@ -41,8 +40,6 @@ export default function TransportAdminShiftsView({
   const [isEditingFormOpen, setIsEditingFormOpen] = useState(false);
   const [editingShift, setEditingShift] = useState<Partial<Shift> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  /** Set when today's runs already started: ask "from tomorrow" or "change today too". */
-  const [timing, setTiming] = useState<StartedCounts | null>(null);
   const toast = useToast();
   const confirmDialog = useConfirm();
   useAutoTour(TA_SHIFTS_TOUR_ID, taShiftsTourSteps);
@@ -124,8 +121,13 @@ export default function TransportAdminShiftsView({
     setIsSaving(true);
     try {
       if (editingShift.id) {
-        await store.updateShift(editingShift.id, editingShift);
-        showToast(`Shift "${editingShift.name}" updated`);
+        const d = await store.updateShift(editingShift.id, editingShift);
+        // A run already left or its chart is out today: the new time waits for tomorrow (PUT /api/shifts).
+        showToast(
+          d?.scheduledFrom
+            ? `Today's runs of "${editingShift.name}" have already started, so the new time applies from tomorrow (${formatDate(d.scheduledFrom)}).`
+            : `Shift "${editingShift.name}" updated`
+        );
       } else {
         await store.createShift({
           name: editingShift.name.trim(),
@@ -139,34 +141,6 @@ export default function TransportAdminShiftsView({
         showToast(`Shift "${editingShift.name}" created`);
       }
       setShifts([...store.getShifts()]);
-      setIsEditingFormOpen(false);
-      setEditingShift(null);
-    } catch (err: any) {
-      if (err?.code === "RUNS_TODAY_STARTED" && editingShift.id) {
-        setTiming((err.data?.counts as StartedCounts) ?? { started: 1, waiting: 0, riders: 0 });
-        return;
-      }
-      toast("Could not save the shift: " + (err.message || "Unknown error"), { tone: "error" });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  /** Second step of a save refused with RUNS_TODAY_STARTED. */
-  const saveWithTiming = async (applyFrom: "tomorrow" | "now") => {
-    if (!editingShift?.id) return;
-    setIsSaving(true);
-    try {
-      const d = await store.updateShift(editingShift.id, { ...editingShift, applyFrom });
-      if (applyFrom === "tomorrow") {
-        toast(`New time for "${editingShift.name}" saved. It applies from tomorrow; today's runs keep the current time.`);
-      } else {
-        const told = Number(d?.effects?.ridersTold) || 0;
-        toast(`Shift "${editingShift.name}" changed for today too.${told ? ` ${told} rider${told === 1 ? "" : "s"} told.` : ""}`);
-        if (d?.warning) toast(d.warning, { tone: "error" });
-      }
-      setShifts([...store.getShifts()]);
-      setTiming(null);
       setIsEditingFormOpen(false);
       setEditingShift(null);
     } catch (err: any) {
@@ -396,14 +370,7 @@ export default function TransportAdminShiftsView({
           setEditingShift(null);
         }}
       />
-      <ShiftChangeTimingSheet
-        open={timing != null}
-        shiftName={editingShift?.name || ""}
-        counts={timing}
-        saving={isSaving}
-        onChoose={saveWithTiming}
-        onClose={() => setTiming(null)}
-      />
+
     </div>
   );
 }

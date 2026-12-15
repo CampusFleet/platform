@@ -410,8 +410,8 @@ export const store = {
     await serverWrite("POST", "/api/shifts", newShift);
     return state.shifts.find((s) => s.id === newShift.id) || newShift;
   },
-  /** applyFrom: answer to RUNS_TODAY_STARTED (see PUT /api/shifts). Returns the server's reply. */
-  async updateShift(shiftId: string, updates: Partial<Shift> & { applyFrom?: "tomorrow" | "now"; cancelPending?: boolean }): Promise<any> {
+  /** Returns the server's reply (scheduledFrom: the new time applies from that day). */
+  async updateShift(shiftId: string, updates: Partial<Shift> & { cancelPending?: boolean }): Promise<any> {
     if (!state.shifts.some((s) => s.id === shiftId)) return null;
     const { pendingChange: _p, ...rest } = updates;
     return serverWrite("PUT", "/api/shifts", { id: shiftId, ...rest });

@@ -22,7 +22,7 @@ describe("checkShiftChange", () => {
     tripsToday = [run({ status: "IN_PROGRESS" })];
     expect(await checkShiftChange(old, { start_time: "07:45:00" })).toMatchObject({ code: "RUNS_TODAY_STARTED", error: expect.stringMatching(/already left/) });
     tripsToday = [run({ manifest_locked: true })];
-    expect(await checkShiftChange(old, { booking_cutoff_minutes: 15 })).toMatchObject({ code: "RUNS_TODAY_STARTED", counts: { started: 1, waiting: 1 } });
+    expect(await checkShiftChange(old, { booking_cutoff_minutes: 15 })).toMatchObject({ code: "RUNS_TODAY_STARTED" });
   });
   it("refuses switching off a shift with unfinished runs today", async () => {
     tripsToday = [run()];

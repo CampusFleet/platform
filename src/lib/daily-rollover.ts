@@ -324,10 +324,20 @@ async function loadRouteShiftDemand(date: string): Promise<Map<string, Set<strin
   const routeOfStop = new Map<string, string>();
   for (const r of rs || []) if (r.stop_id && r.route_id && !routeOfStop.has(r.stop_id)) routeOfStop.set(r.stop_id, r.route_id);
 
+  // Pay-per-trip students (fares F5) ride too: PER_TRIP chosen on a campus with pay per trip on (same rule
+  // as student_pays_per_trip). Before migration 20261220 these queries fail and nobody is added.
+  const perTrip = new Set<string>();
+  const [{ data: ptRows }, { data: ptCampuses }] = await Promise.all([
+    supabaseAdmin.from("students").select("id, campus_id").eq("billing_mode", "PER_TRIP"),
+    supabaseAdmin.from("fare_settings").select("campus_id").eq("per_trip_enabled", true),
+  ]);
+  const ptOn = new Set(((ptCampuses || []) as { campus_id: string }[]).map((c) => c.campus_id));
+  for (const r of (ptRows || []) as { id: string; campus_id: string | null }[]) if (r.campus_id && ptOn.has(r.campus_id)) perTrip.add(r.id);
+
   const demand = new Map<string, Set<string>>();
   for (const s of students || []) {
     if (s.transport_access_suspended) continue;
-    if (!(s.has_active_subscription || s.payment_status === "APPROVED" || s.payment_status === "COMPLETED")) continue;
+    if (!(s.has_active_subscription || s.payment_status === "APPROVED" || s.payment_status === "COMPLETED" || perTrip.has(s.id as string))) continue;
     const sched = byClass.get(s.class_id as string);
     if (!sched || sched.is_today_off) continue;
     const stop = s.auto_assigned_stop_id || s.primary_stop_id;

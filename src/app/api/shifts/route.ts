@@ -167,10 +167,9 @@ export async function POST(req: NextRequest) {
 /**
  * PUT /api/shifts
  * Admin updates an existing shift. When a run of the shift has already left (or its chart is out) today, a
- * time change is answered 409 { code: "RUNS_TODAY_STARTED", counts } and the admin resends it with
- *   applyFrom: "tomorrow"  the new times wait in shifts.pending_change (the rest is saved now), or
- *   applyFrom: "now"       saved anyway; riders on runs still to leave are told.
- * cancelPending: true drops a change waiting for tomorrow. See src/lib/shifts/changes.ts.
+ * time change always applies from tomorrow: the new times wait in shifts.pending_change (the rest is saved
+ * now) and the reply has scheduledFrom. cancelPending: true drops a change waiting for tomorrow.
+ * See src/lib/shifts/changes.ts.
  */
 export async function PUT(req: NextRequest) {
   try {
@@ -184,7 +183,6 @@ export async function PUT(req: NextRequest) {
 
     const body = await req.json();
     const { id, name, shiftType, startTime, endTime, bookingCutoffMins, direction, isSpecial, isActive } = body;
-    const applyFrom: "tomorrow" | "now" | null = body.applyFrom === "tomorrow" || body.applyFrom === "now" ? body.applyFrom : null;
 
     if (!id || typeof id !== "string") {
       return NextResponse.json({ success: false, error: "Shift ID is required." }, { status: 400 });
@@ -215,9 +213,7 @@ export async function PUT(req: NextRequest) {
     if (!old) return NextResponse.json({ success: false, error: "Shift not found." }, { status: 404 });
     const blocked = await checkShiftChange(old as ShiftRow, updates);
     let scheduledFrom: string | null = null;
-    // "Change today too": runs that already left keep going; riders on the rest are told (audited as an override).
-    const overridden = blocked?.code === "RUNS_TODAY_STARTED" && applyFrom === "now";
-    if (blocked?.code === "RUNS_TODAY_STARTED" && applyFrom === "tomorrow") {
+    if (blocked?.code === "RUNS_TODAY_STARTED") {
       // New times wait for the next daily rollover; everything else is saved now.
       const { time, rest } = splitTimeChange(updates, old as ShiftRow);
       const sched = await scheduleShiftChange(old as ShiftRow, time, actorFromSession(session));
@@ -225,11 +221,8 @@ export async function PUT(req: NextRequest) {
       scheduledFrom = sched.from;
       for (const k of Object.keys(updates)) delete updates[k];
       Object.assign(updates, rest);
-    } else if (blocked && !overridden) {
-      return NextResponse.json(
-        { success: false, code: blocked.code, error: blocked.error, ...("counts" in blocked ? { counts: blocked.counts } : {}) },
-        { status: 409 }
-      );
+    } else if (blocked) {
+      return NextResponse.json({ success: false, code: blocked.code, error: blocked.error }, { status: 409 });
     }
     // A time saved now replaces any change waiting for tomorrow.
     if (!scheduledFrom && Object.keys(splitTimeChange(updates, old as ShiftRow).time).length > 0) {
@@ -257,7 +250,7 @@ export async function PUT(req: NextRequest) {
 
     // Invalidate cache
     await cacheDel("api:shifts:all");
-    const effects = await applyShiftChangeEffects(old as ShiftRow, data as ShiftRow, actorFromSession(session), { overridden }).catch((e) => {
+    const effects = await applyShiftChangeEffects(old as ShiftRow, data as ShiftRow, actorFromSession(session)).catch((e) => {
       console.error("[shifts] same-day effects:", e?.message);
       return null;
     });

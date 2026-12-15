@@ -1,7 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
-import { Bus, History, Plus, Wallet } from "lucide-react";
-import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Bus, History, Plus, ShieldCheck, Wallet } from "lucide-react";
+import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Skeleton } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
 import { MAX_TOPUP_RUPEES, MIN_TOPUP_RUPEES, checkTopupRupees, formatRupees, ledgerLabel, ledgerSign, topupPrefillRupees } from "@/lib/fares/wallet-shared";
 import { startPayment, usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
@@ -34,6 +34,7 @@ export default function PortalWalletView() {
   const [data, setData] = useState<WalletData | null>(null);
   const [pending, setPending] = useState<PendingRideView | null>(null);
   const [refunds, setRefunds] = useState<{ requests: RefundView[]; refundablePaise: number }>({ requests: [], refundablePaise: 0 });
+  const [pass, setPass] = useState<{ feeDuePaise: number; fromWalletPaise: number; payNowPaise: number } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -47,6 +48,7 @@ export default function PortalWalletView() {
       setData(d.wallet);
       setPending(d.pendingRide ?? null);
       if (d.refunds) setRefunds(d.refunds);
+      setPass(d.pass ?? null);
       setLoadError(null);
     } catch (e) {
       setLoadError((e as Error).message);
@@ -147,6 +149,23 @@ export default function PortalWalletView() {
           </ul>
         )}
       </Card>
+
+      {pass && (
+        <Card>
+          <CardHeader icon={<ShieldCheck className="w-5 h-5" />} title="Switch to the semester pass" subtitle={`${formatRupees(pass.feeDuePaise)} for the semester, starts as soon as you pay`} />
+          <p className="text-sm text-muted-foreground">
+            {pass.payNowPaise === 0
+              ? "Your wallet covers the whole pass."
+              : pass.fromWalletPaise > 0
+                ? `Use ${formatRupees(pass.fromWalletPaise)} from your wallet and pay ${formatRupees(pass.payNowPaise)} more.`
+                : "Pay with Razorpay, or add money to your wallet first."}
+            {" "}Rides you booked but have not taken are covered by the pass, and the fare kept for them comes back.
+          </p>
+          <LinkButton href="/portal/plan" variant="secondary" block className="mt-3">
+            See the semester pass
+          </LinkButton>
+        </Card>
+      )}
 
       <Card id="add-money" data-tour="student-wallet-add">
         <CardHeader icon={<Plus className="w-5 h-5" />} title="Add money" subtitle={`₹${MIN_TOPUP_RUPEES} to ₹${MAX_TOPUP_RUPEES.toLocaleString("en-IN")} at a time`} />

@@ -13,16 +13,23 @@ import { formatRupees } from "@/lib/fares/wallet-shared";
 
 export interface VerifyResult {
   success: boolean;
-  purpose?: "PASS" | "WALLET_TOPUP" | "RIDE_PAYMENT";
+  purpose?: "PASS" | "WALLET_TOPUP" | "RIDE_PAYMENT" | "PASS_TOPUP";
   amountPaise?: number;
   activated?: boolean;
   ride?: "PAID" | "PENDING" | "RELEASED" | null;
+  /** PASS_TOPUP: why the pass was not bought (the money stays in the wallet). */
+  passError?: string | null;
   error?: string;
 }
 
 /** Message for a confirmed payment (shared by the return and the sync). */
-export function paymentMessage(r: { purpose?: string; amountPaise?: number; activated?: boolean; ride?: string | null }): string {
+export function paymentMessage(r: { purpose?: string; amountPaise?: number; activated?: boolean; ride?: string | null; passError?: string | null }): string {
   const amount = formatRupees(r.amountPaise || 0);
+  if (r.purpose === "PASS_TOPUP") {
+    return r.activated
+      ? `Payment of ${amount} received. Your semester pass is active.`
+      : `${amount} is in your wallet, but the pass was not bought. ${r.passError || "Try again from Plan."}`;
+  }
   if (r.purpose === "WALLET_TOPUP") return `${amount} added to your wallet.`;
   if (r.purpose === "RIDE_PAYMENT") {
     if (r.ride === "PAID") return `Ride paid (${amount}). Your bus details are on My Commute.`;
@@ -92,7 +99,7 @@ export function usePaymentSync(onChange?: () => void) {
 }
 
 /** Create a Razorpay payment link and open it. Throws with the server's message. */
-export async function startPayment(body: { purpose?: "WALLET_TOPUP" | "RIDE_PAYMENT"; amountRupees?: number; callbackPath: string }): Promise<void> {
+export async function startPayment(body: { purpose?: "WALLET_TOPUP" | "RIDE_PAYMENT" | "PASS_TOPUP"; amountRupees?: number; callbackPath: string }): Promise<void> {
   const res = await fetch("/api/payments/razorpay/create-link", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

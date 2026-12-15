@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/jwt";
 import { getPlanOptions, hasTransportAccess } from "@/lib/fares/student-plan";
+import { getPassQuote } from "@/lib/fares/pass-from-wallet";
 import { Card, EmptyState } from "@/components/ui";
 import PortalPlanView from "@/components/portal/PortalPlanView";
 
@@ -25,6 +26,9 @@ export default async function PlanPage({ searchParams }: { searchParams?: Promis
   const isPaymentReturn = Boolean(params.razorpay_payment_id);
   const p = await getPlanOptions(session.userId);
   if (!isPaymentReturn && (!p.studentId || !p.profileDone)) redirect("/portal/onboarding");
+  // Wallet users can put their wallet money towards the pass (migration 20261227).
+  const quote = p.studentId && p.ready && p.perTripEnabled && p.passEnabled && !p.passActive ? await getPassQuote(p.studentId) : null;
+  const useWallet = quote && (p.billingMode === "PER_TRIP" || quote.fromWalletPaise > 0) ? quote : null;
   return (
     <PortalPlanView
       plan={{
@@ -38,6 +42,16 @@ export default async function PlanPage({ searchParams }: { searchParams?: Promis
         stopName: p.stopName,
         zoneName: p.zoneName,
         hasAccess: hasTransportAccess(p),
+        wallet: useWallet
+          ? {
+              feeDuePaise: useWallet.feeDuePaise,
+              walletBalancePaise: useWallet.walletBalancePaise,
+              coveredHeldPaise: useWallet.coveredHeldPaise,
+              duesPaise: useWallet.duesPaise,
+              fromWalletPaise: useWallet.fromWalletPaise,
+              payNowPaise: useWallet.payNowPaise,
+            }
+          : null,
       }}
     />
   );

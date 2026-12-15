@@ -83,6 +83,7 @@ export async function POST(request: NextRequest) {
       amountPaise,
       activated: results.some((r) => r.activated),
       ride: results.find((r) => r.ride)?.ride ?? null,
+      passError: results.find((r) => r.passError)?.passError ?? null,
       studentId,
       userId: session.userId,
     });

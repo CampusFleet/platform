@@ -128,7 +128,8 @@ async function serverWrite(method: string, url: string, body?: unknown): Promise
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.success === false) {
     void load(true);
-    throw new Error(data.error || data.message || "Could not save the change.");
+    // code / body kept so a caller can offer a choice (e.g. shifts RUNS_TODAY_STARTED).
+    throw Object.assign(new Error(data.error || data.message || "Could not save the change."), { code: data.code as string | undefined, data });
   }
   await load(true);
   return data;
@@ -409,10 +410,11 @@ export const store = {
     await serverWrite("POST", "/api/shifts", newShift);
     return state.shifts.find((s) => s.id === newShift.id) || newShift;
   },
-  async updateShift(shiftId: string, updates: Partial<Shift>): Promise<Shift | null> {
+  /** applyFrom: answer to RUNS_TODAY_STARTED (see PUT /api/shifts). Returns the server's reply. */
+  async updateShift(shiftId: string, updates: Partial<Shift> & { applyFrom?: "tomorrow" | "now"; cancelPending?: boolean }): Promise<any> {
     if (!state.shifts.some((s) => s.id === shiftId)) return null;
-    await serverWrite("PUT", "/api/shifts", { id: shiftId, ...updates });
-    return state.shifts.find((s) => s.id === shiftId) || null;
+    const { pendingChange: _p, ...rest } = updates;
+    return serverWrite("PUT", "/api/shifts", { id: shiftId, ...rest });
   },
   async deleteShift(shiftId: string): Promise<boolean> {
     await serverWrite("DELETE", `/api/shifts?id=${encodeURIComponent(shiftId)}`);

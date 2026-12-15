@@ -3,7 +3,8 @@ import { isSafeId } from "@/lib/security/safe-id";
 import { getSemesterFee } from "@/lib/students/fees";
 import { cacheDel } from "@/lib/redis";
 import { creditTopup } from "@/lib/fares/wallet";
-import { WALLET_TOPUP, RIDE_PAYMENT } from "@/lib/fares/wallet-shared";
+import { WALLET_TOPUP, RIDE_PAYMENT, PASS_TOPUP } from "@/lib/fares/wallet-shared";
+import { buyPassFromWallet } from "@/lib/fares/pass-from-wallet";
 import { reservationFareStatus } from "@/lib/fares/pending-ride";
 
 /**
@@ -17,11 +18,11 @@ import { reservationFareStatus } from "@/lib/fares/pending-ride";
  */
 const db = typedDb as any;
 
-export type LinkPurpose = "PASS" | typeof WALLET_TOPUP | typeof RIDE_PAYMENT;
+export type LinkPurpose = "PASS" | typeof WALLET_TOPUP | typeof RIDE_PAYMENT | typeof PASS_TOPUP;
 
 export function purposeOf(notes: Record<string, unknown> | null | undefined): LinkPurpose {
   const p = notes?.purpose;
-  return p === WALLET_TOPUP || p === RIDE_PAYMENT ? p : "PASS";
+  return p === WALLET_TOPUP || p === RIDE_PAYMENT || p === PASS_TOPUP ? p : "PASS";
 }
 
 export function razorpayKeys(): { keyId: string; keySecret: string } | null {
@@ -115,8 +116,10 @@ export interface ConfirmResult {
   /** false = already counted before (nothing changed now). */
   fresh: boolean;
   amountPaise: number;
-  /** PASS: the pass is active now. */
+  /** PASS / PASS_TOPUP: the pass is active now. */
   activated?: boolean;
+  /** PASS_TOPUP: the pass could not be bought (e.g. dues used the money); the money stays in the wallet. */
+  passError?: string;
   /** RIDE_PAYMENT: PAID = the ride's fare is kept aside; RELEASED = booking had closed, money stays in the wallet. */
   ride?: "PAID" | "PENDING" | "RELEASED" | null;
   /** The wallet migration is not applied yet. */
@@ -144,6 +147,12 @@ export async function confirmPayment(p: {
   if (s?.user_id) await cacheDel(`ride:v2:${s.user_id}`).catch(() => false);
   const reservationId = typeof p.notes?.reservationId === "string" && isSafeId(p.notes.reservationId) ? p.notes.reservationId : null;
   const ride = purpose === RIDE_PAYMENT && reservationId ? await reservationFareStatus(reservationId) : undefined;
+  if (purpose === PASS_TOPUP) {
+    // Wallet + this payment buy the pass. Repeating is safe (ALREADY once bought).
+    const bought = await buyPassFromWallet(p.studentId, p.source);
+    const activated = bought.ok || bought.code === "ALREADY";
+    return { purpose, fresh: !credited.duplicate, amountPaise, activated, ...(activated ? {} : { passError: bought.error }) };
+  }
   return { purpose, fresh: !credited.duplicate, amountPaise, ride };
 }
 

@@ -5,7 +5,8 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { faceIdRequiredButMissing } from "@/lib/face/status";
 import { isManageRole, resolveActingStudentId } from "@/lib/security/actor";
 import { getPlanOptions } from "@/lib/fares/student-plan";
-import { WALLET_TOPUP, RIDE_PAYMENT, MIN_TOPUP_RUPEES, MAX_TOPUP_RUPEES } from "@/lib/fares/wallet-shared";
+import { WALLET_TOPUP, RIDE_PAYMENT, PASS_TOPUP, MIN_TOPUP_RUPEES, MAX_TOPUP_RUPEES } from "@/lib/fares/wallet-shared";
+import { getPassQuote } from "@/lib/fares/pass-from-wallet";
 import { pendingRideFor } from "@/lib/fares/pending-ride";
 import { recordPaymentLink, type LinkPurpose } from "@/lib/payments/razorpay";
 
@@ -14,7 +15,9 @@ import { recordPaymentLink, type LinkPurpose } from "@/lib/payments/razorpay";
  * - the semester pass (default): the server-priced outstanding fee;
  * - purpose WALLET_TOPUP: the student's own wallet, amountRupees ₹50–₹5000;
  * - purpose RIDE_PAYMENT: exactly what the student's next payment-pending ride still needs (server computed),
- *   refused after the booking cutoff; the link expires at the cutoff.
+ *   refused after the booking cutoff; the link expires at the cutoff;
+ * - purpose PASS_TOPUP: the part of the semester pass the wallet cannot cover (server computed, getPassQuote);
+ *   when paid, the money goes to the wallet and the pass is bought from it (confirmPayment).
  * Payment links only (no webhook): see src/lib/payments/razorpay.ts.
  */
 export async function POST(request: NextRequest) {
@@ -45,11 +48,12 @@ export async function POST(request: NextRequest) {
     // Wallet payments (fares F3 / F5): the student's own wallet only.
     const isTopup = body.purpose === WALLET_TOPUP;
     const isRide = body.purpose === RIDE_PAYMENT;
-    const purpose: LinkPurpose = isTopup ? WALLET_TOPUP : isRide ? RIDE_PAYMENT : "PASS";
+    const isPassTopup = body.purpose === PASS_TOPUP;
+    const purpose: LinkPurpose = isTopup ? WALLET_TOPUP : isRide ? RIDE_PAYMENT : isPassTopup ? PASS_TOPUP : "PASS";
     let amountInPaise: number;
     let rideReservationId: string | null = null;
     let expireBy: number | null = null;
-    if ((isTopup || isRide) && studentRecord.user_id !== session.userId) {
+    if ((isTopup || isRide || isPassTopup) && studentRecord.user_id !== session.userId) {
       return NextResponse.json({ success: false, error: "You can only add money to your own wallet." }, { status: 403 });
     }
     if (isRide) {
@@ -69,6 +73,25 @@ export async function POST(request: NextRequest) {
       if (cutoffMs - Date.now() >= 16 * 60_000) expireBy = Math.floor(cutoffMs / 1000);
       amountInPaise = pending.shortPaise;
       rideReservationId = pending.reservationId;
+    } else if (isPassTopup) {
+      const plan = await getPlanOptions(session.userId);
+      if (!plan.passEnabled) {
+        return NextResponse.json({ success: false, error: "The semester pass is not offered on your campus." }, { status: 409 });
+      }
+      if (plan.passActive) {
+        return NextResponse.json({ success: false, code: "ALREADY", error: "Your semester pass is already active." }, { status: 409 });
+      }
+      const quote = await getPassQuote(studentId);
+      if (!quote) {
+        return NextResponse.json({ success: false, error: "Your semester fee is not set yet, or the wallet is not ready. Contact the transport office." }, { status: 409 });
+      }
+      if (quote.feeDuePaise <= 0) {
+        return NextResponse.json({ success: false, error: "No outstanding balance. Your fees are fully paid." }, { status: 400 });
+      }
+      if (quote.payNowPaise <= 0) {
+        return NextResponse.json({ success: false, code: "WALLET_COVERS", error: "Your wallet already covers the pass. Pay from the wallet instead." }, { status: 409 });
+      }
+      amountInPaise = quote.payNowPaise;
     } else if (isTopup) {
       const rupees = Number(body.amountRupees);
       if (!Number.isInteger(rupees) || rupees < MIN_TOPUP_RUPEES || rupees > MAX_TOPUP_RUPEES) {
@@ -112,7 +135,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Camera boarding is on: the student must set up Face ID before the pass is activated.
-    if (purpose === "PASS" && session.role === "student" && (await faceIdRequiredButMissing(studentId))) {
+    if ((purpose === "PASS" || purpose === PASS_TOPUP) && session.role === "student" && (await faceIdRequiredButMissing(studentId))) {
       return NextResponse.json(
         { success: false, code: "FACE_ID_REQUIRED", error: "Set up Face ID first. The bus door cameras use it to check you in." },
         { status: 409 }
@@ -140,7 +163,7 @@ export async function POST(request: NextRequest) {
       currency: "INR",
       accept_partial: false,
       reference_id: `ref_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 8)}`,
-      description: isTopup ? "CampusFleet wallet top-up" : isRide ? "CampusFleet ride fare" : "CampusFleet Transit Pass",
+      description: isTopup ? "CampusFleet wallet top-up" : isRide ? "CampusFleet ride fare" : isPassTopup ? "CampusFleet Transit Pass (rest after wallet)" : "CampusFleet Transit Pass",
       ...(expireBy ? { expire_by: expireBy } : {}),
       customer: {
         name: studentRecord?.full_name || session.fullName || "Student",

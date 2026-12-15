@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bus, CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, LinkButton, PageHeader, useConfirm, useToast } from "@/components/ui";
 import { formatRupees } from "@/lib/fares/wallet-shared";
 import { startPayment, usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
 
@@ -20,6 +20,15 @@ export interface PlanViewData {
   stopName: string | null;
   zoneName: string | null;
   hasAccess: boolean;
+  /** Wallet money towards the pass (wallet users only; paise). null = not offered. */
+  wallet: {
+    feeDuePaise: number;
+    walletBalancePaise: number;
+    coveredHeldPaise: number;
+    duesPaise: number;
+    fromWalletPaise: number;
+    payNowPaise: number;
+  } | null;
 }
 
 /**
@@ -28,7 +37,9 @@ export interface PlanViewData {
  */
 export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<"pass" | "trip" | null>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState<"pass" | "trip" | "wallet" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { verifying } = useRazorpayReturn((r) => {
     if (r.success && r.activated) setTimeout(() => (window.location.href = "/portal"), 1500);
@@ -40,6 +51,36 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
     setError(null);
     try {
       await startPayment({ callbackPath: "/portal/plan" });
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const w = plan.wallet;
+  /** All from the wallet, or the wallet + a Razorpay payment for the rest (PASS_TOPUP). */
+  const payWithWallet = async () => {
+    if (!w) return;
+    const covered = w.coveredHeldPaise > 0 ? ` ${formatRupees(w.coveredHeldPaise)} kept for rides you have not taken yet comes back first, because the pass covers those rides.` : "";
+    const ok = await confirm({
+      title: w.payNowPaise > 0 ? `Use ${formatRupees(w.fromWalletPaise)} from your wallet and pay ${formatRupees(w.payNowPaise)}?` : `Pay ${formatRupees(w.feeDuePaise)} from your wallet?`,
+      message: `Your semester pass starts today.${covered} Rides you already took stay charged.`,
+      confirmLabel: w.payNowPaise > 0 ? `Pay ${formatRupees(w.payNowPaise)}` : "Buy the pass",
+    });
+    if (!ok) return;
+    setBusy("wallet");
+    setError(null);
+    try {
+      if (w.payNowPaise > 0) {
+        await startPayment({ purpose: "PASS_TOPUP", callbackPath: "/portal/plan" });
+        return;
+      }
+      const res = await fetch("/api/students/plan/pass", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "WALLET" }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw new Error(d.error || "Could not buy the pass.");
+      toast(d.returnedPaise > 0 ? `Your semester pass is active. ${formatRupees(d.returnedPaise)} is back in your wallet.` : "Your semester pass is active.");
+      // Full load: the portal layout reads the new access on the server.
+      setTimeout(() => (window.location.href = "/portal"), 1200);
     } catch (e) {
       setError((e as Error).message);
       setBusy(null);
@@ -105,6 +146,43 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
             </LinkButton>
           ) : plan.fee == null ? (
             <p className="mt-4 text-sm text-muted-foreground">The fee for your zone is not set yet. Contact the transport office.</p>
+          ) : w && w.feeDuePaise > 0 ? (
+            <>
+              <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline border-t border-border pt-3">
+                {w.feeDuePaise !== Math.round(plan.fee * 100) && (
+                  <>
+                    <dt className="text-muted-foreground">Still to pay</dt>
+                    <dd className="font-semibold text-foreground text-right tabular-nums">{formatRupees(w.feeDuePaise)}</dd>
+                  </>
+                )}
+                <dt className="text-muted-foreground">Wallet balance</dt>
+                <dd className="font-semibold text-foreground text-right tabular-nums">{formatRupees(w.walletBalancePaise)}</dd>
+                {w.coveredHeldPaise > 0 && (
+                  <>
+                    <dt className="text-muted-foreground">Kept for rides not taken yet</dt>
+                    <dd className="font-semibold text-foreground text-right tabular-nums">{formatRupees(w.coveredHeldPaise)}</dd>
+                  </>
+                )}
+              </dl>
+              <p className="mt-2 text-sm text-muted-foreground">
+                The pass starts as soon as you pay.
+                {w.coveredHeldPaise > 0 ? " It covers the rides you booked but have not taken, so the fare kept for them comes back and counts towards the pass." : ""}
+                {w.duesPaise > 0 ? ` ${formatRupees(w.duesPaise)} for rides you took but did not pay stays due and is kept out of this.` : ""}
+              </p>
+              {w.fromWalletPaise > 0 ? (
+                <Button block size="lg" className="mt-4" onClick={payWithWallet} loading={busy === "wallet"} disabled={busy !== null || verifying}>
+                  <Wallet aria-hidden className="w-4 h-4" />
+                  {w.payNowPaise > 0
+                    ? `Use ${formatRupees(w.fromWalletPaise)} from wallet + pay ${formatRupees(w.payNowPaise)}`
+                    : `Pay ${formatRupees(w.feeDuePaise)} from wallet`}
+                </Button>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">Your wallet has no money to put towards the pass yet.</p>
+              )}
+              <Button block size="lg" variant={w.fromWalletPaise > 0 ? "secondary" : "primary"} className="mt-2" onClick={payPass} loading={busy === "pass"} disabled={busy !== null || verifying}>
+                Pay {formatRupees(w.feeDuePaise)} with Razorpay
+              </Button>
+            </>
           ) : (
             <Button block size="lg" className="mt-4" onClick={payPass} loading={busy === "pass"} disabled={busy !== null || verifying}>
               Pay ₹{plan.fee.toLocaleString("en-IN")} for the semester

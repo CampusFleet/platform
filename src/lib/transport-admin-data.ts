@@ -3,7 +3,7 @@ import { parseSeatMap } from "@/lib/seat-map";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getOrFetchWithCache, cacheDel } from "@/lib/redis";
-import type { Route, Bus, Stop, Student, Trip, Booking, Staff, UserAccount, Campus, ClassItem, Shift, TripDirection, RestZone } from "@/lib/types";
+import type { Route, Bus, Stop, Student, Trip, Booking, Staff, UserAccount, Campus, ClassItem, Shift, ShiftPendingChange, TripDirection, RestZone } from "@/lib/types";
 import { photoRef } from "@/lib/students/photo-ref";
 import { isAdminRole } from "@/lib/security/roles";
 import { campusesByUser, getCampusFleet, getCampusScope, studentIdsInScope } from "@/lib/security/campus-scope";
@@ -119,6 +119,18 @@ export function mapBusRow(b: any): Bus {
   };
 }
 
+/** shifts.pending_change + pending_from → the times waiting for the next daily rollover (null = none). */
+export function pendingChangeOf(sh: any): ShiftPendingChange | null {
+  const p = sh?.pending_change;
+  if (!p || typeof p !== "object" || !sh.pending_from) return null;
+  return {
+    from: String(sh.pending_from),
+    startTime: p.start_time ? String(p.start_time).slice(0, 5) : null,
+    endTime: p.end_time ? String(p.end_time).slice(0, 5) : null,
+    bookingCutoffMins: p.booking_cutoff_minutes != null ? Number(p.booking_cutoff_minutes) : null,
+  };
+}
+
 /** `isSpecial` also covers CUSTOM / placement / conclave shifts created before the `is_special` column was set. */
 export function mapShiftRow(sh: any): Shift {
   const name = String(sh.name || "").toLowerCase();
@@ -134,6 +146,7 @@ export function mapShiftRow(sh: any): Shift {
       sh.is_special || sh.type === "CUSTOM" || name.includes("placement") || name.includes("conclave") || name.includes("special")
     ),
     isPlacement: name.includes("placement"),
+    pendingChange: pendingChangeOf(sh),
   };
 }
 

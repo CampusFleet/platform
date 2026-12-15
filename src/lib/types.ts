@@ -171,6 +171,16 @@ export interface Shift {
   bookingCutoffMins: number; // Cutoff prior to departure (e.g. 45 mins)
   isSpecial?: boolean;
   isPlacement?: boolean;
+  /** New times saved "from tomorrow" (shifts.pending_change, migration 20261227); null fields keep the current value. */
+  pendingChange?: ShiftPendingChange | null;
+}
+
+export interface ShiftPendingChange {
+  /** YYYY-MM-DD the new times apply from. */
+  from: string;
+  startTime: string | null;
+  endTime: string | null;
+  bookingCutoffMins: number | null;
 }
 
 export interface SpecialShiftAllocation {

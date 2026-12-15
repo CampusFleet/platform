@@ -34,6 +34,17 @@ export async function executeDailyRollover(
   const targetDate = targetDateParam || getTodayIST();
 
   try {
+    // 0. Shift time changes saved "from tomorrow" take effect now, before today's runs are planned.
+    //    Never for a future date (a manual rollover ahead of time must not apply them early).
+    if (targetDate <= getTodayIST()) {
+      const { applyPendingShiftChanges } = await import("./shifts/changes");
+      const r = await applyPendingShiftChanges(targetDate, options.actor || SYSTEM_ACTOR).catch(() => ({ applied: 0 }));
+      if (r.applied > 0) {
+        const { cacheDel } = await import("./redis");
+        await cacheDel("api:shifts:all").catch(() => false);
+      }
+    }
+
     // 1. Check if trips already exist for targetDate
     const { data: existingTrips, error: checkErr } = await supabaseAdmin
       .from("trips")

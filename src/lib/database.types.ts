@@ -132,14 +132,14 @@ isOneToOne: false
                   ]
                 },"attendance_records": {
                   Row: {
-                    "booking_id": string | null,"bus_id": number | null,"distance_meters": number | null,"id": string,"lock_status": string | null,"method": string | null,"notes": string | null,"reservation_id": string | null,"rfid_card_id": string | null,"signature_token": string | null,"status": string | null,"student_id": string | null,"timestamp": string | null,"trip_id": string | null,"unlock_timestamp": string | null,"unlocked_by": string | null,"verified_by": string | null
+                    "bus_id": number | null,"distance_meters": number | null,"id": string,"lock_status": string | null,"method": string | null,"notes": string | null,"reservation_id": string | null,"rfid_card_id": string | null,"signature_token": string | null,"status": string | null,"student_id": string | null,"timestamp": string | null,"trip_id": string | null,"unlock_timestamp": string | null,"unlocked_by": string | null,"verified_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "booking_id"?: string | null,"bus_id"?: number | null,"distance_meters"?: number | null,"id": string,"lock_status"?: string | null,"method"?: string | null,"notes"?: string | null,"reservation_id"?: string | null,"rfid_card_id"?: string | null,"signature_token"?: string | null,"status"?: string | null,"student_id"?: string | null,"timestamp"?: string | null,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null,"verified_by"?: string | null
+                    "bus_id"?: number | null,"distance_meters"?: number | null,"id": string,"lock_status"?: string | null,"method"?: string | null,"notes"?: string | null,"reservation_id"?: string | null,"rfid_card_id"?: string | null,"signature_token"?: string | null,"status"?: string | null,"student_id"?: string | null,"timestamp"?: string | null,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null,"verified_by"?: string | null
                   }
                   Update: {
-                    "booking_id"?: string | null,"bus_id"?: number | null,"distance_meters"?: number | null,"id"?: string,"lock_status"?: string | null,"method"?: string | null,"notes"?: string | null,"reservation_id"?: string | null,"rfid_card_id"?: string | null,"signature_token"?: string | null,"status"?: string | null,"student_id"?: string | null,"timestamp"?: string | null,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null,"verified_by"?: string | null
+                    "bus_id"?: number | null,"distance_meters"?: number | null,"id"?: string,"lock_status"?: string | null,"method"?: string | null,"notes"?: string | null,"reservation_id"?: string | null,"rfid_card_id"?: string | null,"signature_token"?: string | null,"status"?: string | null,"student_id"?: string | null,"timestamp"?: string | null,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null,"verified_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -182,23 +182,17 @@ isOneToOne: false
                   ]
                 },"audit_logs": {
                   Row: {
-                    "action": string | null,"actor_email": string | null,"actor_name": string | null,"created_at": string | null,"entity": string | null,"entity_id": string | null,"id": string,"new_value": Json | null,"previous_value": Json | null,"reason": string | null,"user_email": string | null,"user_id": string | null,"user_role": string | null
+                    "action": string | null,"created_at": string | null,"entity": string | null,"entity_id": string | null,"id": string,"new_value": Json | null,"previous_value": Json | null,"reason": string | null,"user_email": string | null,"user_id": string | null,"user_role": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action"?: string | null,"actor_email"?: string | null,"actor_name"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
+                    "action"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
                   }
                   Update: {
-                    "action"?: string | null,"actor_email"?: string | null,"actor_name"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
+                    "action"?: string | null,"created_at"?: string | null,"entity"?: string | null,"entity_id"?: string | null,"id"?: string,"new_value"?: Json | null,"previous_value"?: Json | null,"reason"?: string | null,"user_email"?: string | null,"user_id"?: string | null,"user_role"?: string | null
                   }
                   Relationships: [
-                    {
-      foreignKeyName: "fk_audit_logs_users"
-      columns: ["user_id"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    }
+                    
                   ]
                 },"auth_otps": {
                   Row: {
@@ -304,6 +298,68 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"bus_crew_assignments": {
+                  Row: {
+                    "bus_id": number,"conductor_id": string | null,"driver_id": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bus_id": number,"conductor_id"?: string | null,"driver_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "bus_id"?: number,"conductor_id"?: string | null,"driver_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bus_crew_assignments_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: true
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_crew_assignments_conductor_id_fkey"
+      columns: ["conductor_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_crew_assignments_conductor_id_fkey"
+      columns: ["conductor_id"]
+isOneToOne: false
+      referencedRelation: "staff_full"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_crew_assignments_conductor_id_fkey"
+      columns: ["conductor_id"]
+isOneToOne: false
+      referencedRelation: "staff_payroll_full"
+      referencedColumns: ["staff_id"]
+    },{
+      foreignKeyName: "bus_crew_assignments_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_crew_assignments_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: false
+      referencedRelation: "staff_full"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_crew_assignments_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: false
+      referencedRelation: "staff_payroll_full"
+      referencedColumns: ["staff_id"]
+    },{
+      foreignKeyName: "fk_bus_crew_assignments_updated_by"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"bus_departure_alerts": {
                   Row: {
                     "alert_type": string | null,"bus_id": number | null,"created_at": string | null,"id": string,"message": string | null,"status": string | null,"triggered_at": string | null,"triggered_by": string | null,"trip_id": string | null
@@ -365,6 +421,58 @@ isOneToOne: false
       columns: ["trip_id"]
 isOneToOne: false
       referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bus_headcounts": {
+                  Row: {
+                    "alerted": boolean,"boarded": number,"bus_id": number,"channels": NonNullable<Json>,"created_at": string,"id": number,"over": boolean,"people": number,"speed_kmh": number | null,"tolerance": number,"trip_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alerted"?: boolean,"boarded": number,"bus_id": number,"channels"?: NonNullable<Json>,"created_at"?: string,"id"?: number,"over": boolean,"people": number,"speed_kmh"?: number | null,"tolerance": number,"trip_id"?: string | null
+                  }
+                  Update: {
+                    "alerted"?: boolean,"boarded"?: number,"bus_id"?: number,"channels"?: NonNullable<Json>,"created_at"?: string,"id"?: number,"over"?: boolean,"people"?: number,"speed_kmh"?: number | null,"tolerance"?: number,"trip_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bus_headcounts_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bus_incident_sightings": {
+                  Row: {
+                    "bus_id": number | null,"capture_id": string | null,"captured_at": string,"distance": number | null,"door": string | null,"evidence_blob_key": string | null,"id": string,"incident_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bus_id"?: number | null,"capture_id"?: string | null,"captured_at"?: string,"distance"?: number | null,"door"?: string | null,"evidence_blob_key"?: string | null,"id"?: string,"incident_id": string
+                  }
+                  Update: {
+                    "bus_id"?: number | null,"capture_id"?: string | null,"captured_at"?: string,"distance"?: number | null,"door"?: string | null,"evidence_blob_key"?: string | null,"id"?: string,"incident_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bus_incident_sightings_capture_id_fkey"
+      columns: ["capture_id"]
+isOneToOne: false
+      referencedRelation: "gate_captures"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_incident_sightings_incident_id_fkey"
+      columns: ["incident_id"]
+isOneToOne: false
+      referencedRelation: "bus_security_incidents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_bus_incident_sightings_bus_id"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
       referencedColumns: ["id"]
     }
                   ]
@@ -436,23 +544,47 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "buses"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_bus_merge_suggestions_secondary_route_id"
+      columns: ["secondary_route_id"]
+isOneToOne: false
+      referencedRelation: "routes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_bus_merge_suggestions_shift_id"
+      columns: ["shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_bus_merge_suggestions_stitched_route_id"
+      columns: ["stitched_route_id"]
+isOneToOne: false
+      referencedRelation: "routes"
+      referencedColumns: ["id"]
     }
                   ]
                 },"bus_reservations": {
                   Row: {
-                    "alighted_at": string | null,"alighted_stop_id": string | null,"assigned_by": string,"assignment_score": number | null,"auto_assigned_seat": string | null,"boarded_at": string | null,"boarding_stop_id": string,"booking_code": string | null,"bus_id": number,"cancel_reason": string | null,"cancelled_at": string | null,"chosen_seat": string | null,"created_at": string | null,"distance_meters": number | null,"id": string,"lock_status": string | null,"needs_confirmation": boolean,"reservation_date": string,"rider_confirmed_at": string | null,"roaming_status": string | null,"running_grace_until": string | null,"seat_chosen_at": string | null,"seat_partner_matched": boolean | null,"seat_preference_applied": boolean | null,"shift_id": string,"status": string,"student_id": string,"trip_id": string | null,"unlock_timestamp": string | null,"unlocked_by": string | null
+                    "alighted_at": string | null,"alighted_stop_id": string | null,"alighting_confidence": string | null,"assigned_by": string,"assignment_score": number | null,"auto_assigned_seat": string | null,"boarded_at": string | null,"boarding_stop_id": string,"booking_code": string | null,"bus_id": number,"cancel_reason": string | null,"cancelled_at": string | null,"chosen_seat": string | null,"created_at": string | null,"distance_meters": number | null,"id": string,"last_seen_at": string | null,"last_seen_stop_id": string | null,"lock_status": string | null,"needs_confirmation": boolean,"reservation_date": string,"rider_confirmed_at": string | null,"roaming_status": string | null,"running_grace_until": string | null,"seat_chosen_at": string | null,"seat_partner_matched": boolean | null,"seat_preference_applied": boolean | null,"shift_id": string,"status": string,"student_id": string,"trip_id": string | null,"unlock_timestamp": string | null,"unlocked_by": string | null,"_fare_open": undefined | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "_fare_open"
                   Insert: {
-                    "alighted_at"?: string | null,"alighted_stop_id"?: string | null,"assigned_by"?: string,"assignment_score"?: number | null,"auto_assigned_seat"?: string | null,"boarded_at"?: string | null,"boarding_stop_id": string,"booking_code"?: string | null,"bus_id": number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"chosen_seat"?: string | null,"created_at"?: string | null,"distance_meters"?: number | null,"id"?: string,"lock_status"?: string | null,"needs_confirmation"?: boolean,"reservation_date"?: string,"rider_confirmed_at"?: string | null,"roaming_status"?: string | null,"running_grace_until"?: string | null,"seat_chosen_at"?: string | null,"seat_partner_matched"?: boolean | null,"seat_preference_applied"?: boolean | null,"shift_id": string,"status"?: string,"student_id": string,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null
+                    "alighted_at"?: string | null,"alighted_stop_id"?: string | null,"alighting_confidence"?: string | null,"assigned_by"?: string,"assignment_score"?: number | null,"auto_assigned_seat"?: string | null,"boarded_at"?: string | null,"boarding_stop_id": string,"booking_code"?: string | null,"bus_id": number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"chosen_seat"?: string | null,"created_at"?: string | null,"distance_meters"?: number | null,"id"?: string,"last_seen_at"?: string | null,"last_seen_stop_id"?: string | null,"lock_status"?: string | null,"needs_confirmation"?: boolean,"reservation_date"?: string,"rider_confirmed_at"?: string | null,"roaming_status"?: string | null,"running_grace_until"?: string | null,"seat_chosen_at"?: string | null,"seat_partner_matched"?: boolean | null,"seat_preference_applied"?: boolean | null,"shift_id": string,"status"?: string,"student_id": string,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null
                   }
                   Update: {
-                    "alighted_at"?: string | null,"alighted_stop_id"?: string | null,"assigned_by"?: string,"assignment_score"?: number | null,"auto_assigned_seat"?: string | null,"boarded_at"?: string | null,"boarding_stop_id"?: string,"booking_code"?: string | null,"bus_id"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"chosen_seat"?: string | null,"created_at"?: string | null,"distance_meters"?: number | null,"id"?: string,"lock_status"?: string | null,"needs_confirmation"?: boolean,"reservation_date"?: string,"rider_confirmed_at"?: string | null,"roaming_status"?: string | null,"running_grace_until"?: string | null,"seat_chosen_at"?: string | null,"seat_partner_matched"?: boolean | null,"seat_preference_applied"?: boolean | null,"shift_id"?: string,"status"?: string,"student_id"?: string,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null
+                    "alighted_at"?: string | null,"alighted_stop_id"?: string | null,"alighting_confidence"?: string | null,"assigned_by"?: string,"assignment_score"?: number | null,"auto_assigned_seat"?: string | null,"boarded_at"?: string | null,"boarding_stop_id"?: string,"booking_code"?: string | null,"bus_id"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"chosen_seat"?: string | null,"created_at"?: string | null,"distance_meters"?: number | null,"id"?: string,"last_seen_at"?: string | null,"last_seen_stop_id"?: string | null,"lock_status"?: string | null,"needs_confirmation"?: boolean,"reservation_date"?: string,"rider_confirmed_at"?: string | null,"roaming_status"?: string | null,"running_grace_until"?: string | null,"seat_chosen_at"?: string | null,"seat_partner_matched"?: boolean | null,"seat_preference_applied"?: boolean | null,"shift_id"?: string,"status"?: string,"student_id"?: string,"trip_id"?: string | null,"unlock_timestamp"?: string | null,"unlocked_by"?: string | null
                   }
                   Relationships: [
                     {
       foreignKeyName: "bus_reservations_alighted_stop_id_fkey"
       columns: ["alighted_stop_id"]
+isOneToOne: false
+      referencedRelation: "stops"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_reservations_last_seen_stop_id_fkey"
+      columns: ["last_seen_stop_id"]
 isOneToOne: false
       referencedRelation: "stops"
       referencedColumns: ["id"]
@@ -494,16 +626,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"bus_security_incidents": {
+                },"bus_seat_checks": {
                   Row: {
-                    "bus_id": number,"capture_id": string | null,"created_at": string,"evidence_blob_key": string | null,"evidence_url": string | null,"face_embedding": string | null,"id": string,"incident_type": string,"latitude": number,"longitude": number,"matched_student_id": string | null,"metadata": Json | null,"resolution_notes": string | null,"resolved_at": string | null,"resolved_by": string | null,"severity": string,"status": string,"stop_name": string | null,"trip_id": string | null
+                    "bus_id": number,"camera_moved": boolean,"channel": string,"checked_at": string,"far": (string)[],"hidden": (string)[],"id": string,"not_on_seat": number | null,"occupied": (string)[],"people": number | null,"trip_id": string | null,"unmarked": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "bus_id": number,"capture_id"?: string | null,"created_at"?: string,"evidence_blob_key"?: string | null,"evidence_url"?: string | null,"face_embedding"?: string | null,"id"?: string,"incident_type": string,"latitude": number,"longitude": number,"matched_student_id"?: string | null,"metadata"?: Json | null,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"severity": string,"status"?: string,"stop_name"?: string | null,"trip_id"?: string | null
+                    "bus_id": number,"camera_moved"?: boolean,"channel": string,"checked_at"?: string,"far"?: (string)[],"hidden"?: (string)[],"id"?: string,"not_on_seat"?: number | null,"occupied"?: (string)[],"people"?: number | null,"trip_id"?: string | null,"unmarked"?: (string)[]
                   }
                   Update: {
-                    "bus_id"?: number,"capture_id"?: string | null,"created_at"?: string,"evidence_blob_key"?: string | null,"evidence_url"?: string | null,"face_embedding"?: string | null,"id"?: string,"incident_type"?: string,"latitude"?: number,"longitude"?: number,"matched_student_id"?: string | null,"metadata"?: Json | null,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"severity"?: string,"status"?: string,"stop_name"?: string | null,"trip_id"?: string | null
+                    "bus_id"?: number,"camera_moved"?: boolean,"channel"?: string,"checked_at"?: string,"far"?: (string)[],"hidden"?: (string)[],"id"?: string,"not_on_seat"?: number | null,"occupied"?: (string)[],"people"?: number | null,"trip_id"?: string | null,"unmarked"?: (string)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bus_seat_checks_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_bus_seat_checks_trip_id"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bus_security_incidents": {
+                  Row: {
+                    "bus_id": number,"capture_id": string | null,"created_at": string,"evidence_blob_key": string | null,"evidence_url": string | null,"face_embedding": string | null,"id": string,"incident_type": string,"last_seen_at": string | null,"latitude": number,"longitude": number,"matched_student_id": string | null,"metadata": Json | null,"resolution_notes": string | null,"resolved_at": string | null,"resolved_by": string | null,"severity": string,"sighting_count": number,"status": string,"stop_name": string | null,"trip_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bus_id": number,"capture_id"?: string | null,"created_at"?: string,"evidence_blob_key"?: string | null,"evidence_url"?: string | null,"face_embedding"?: string | null,"id"?: string,"incident_type": string,"last_seen_at"?: string | null,"latitude": number,"longitude": number,"matched_student_id"?: string | null,"metadata"?: Json | null,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"severity": string,"sighting_count"?: number,"status"?: string,"stop_name"?: string | null,"trip_id"?: string | null
+                  }
+                  Update: {
+                    "bus_id"?: number,"capture_id"?: string | null,"created_at"?: string,"evidence_blob_key"?: string | null,"evidence_url"?: string | null,"face_embedding"?: string | null,"id"?: string,"incident_type"?: string,"last_seen_at"?: string | null,"latitude"?: number,"longitude"?: number,"matched_student_id"?: string | null,"metadata"?: Json | null,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"severity"?: string,"sighting_count"?: number,"status"?: string,"stop_name"?: string | null,"trip_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -608,17 +766,23 @@ isOneToOne: false
                   ]
                 },"buses": {
                   Row: {
-                    "bus_number": number,"capacity": number | null,"created_at": string | null,"current_route_id": string | null,"gps_device_id": string | null,"id": number,"insurance_expiry": string | null,"maintenance_due_date": string | null,"model": string | null,"occupancy": number | null,"registration_no": string,"rfid_device_id": string | null,"seat_layout": string | null,"status": string | null,"teacher_seats_count": number | null,"total_rows": number | null
+                    "bus_number": number,"campus_id": string | null,"capacity": number | null,"created_at": string | null,"current_route_id": string | null,"gps_device_id": string | null,"id": number,"insurance_expiry": string | null,"location_source": string,"maintenance_due_date": string | null,"model": string | null,"registration_no": string,"rfid_device_id": string | null,"seat_layout": string | null,"seat_map": Json | null,"status": string | null,"teacher_seats_count": number | null,"total_rows": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bus_number": number,"capacity"?: number | null,"created_at"?: string | null,"current_route_id"?: string | null,"gps_device_id"?: string | null,"id"?: never,"insurance_expiry"?: string | null,"maintenance_due_date"?: string | null,"model"?: string | null,"occupancy"?: number | null,"registration_no": string,"rfid_device_id"?: string | null,"seat_layout"?: string | null,"status"?: string | null,"teacher_seats_count"?: number | null,"total_rows"?: number | null
+                    "bus_number": number,"campus_id"?: string | null,"capacity"?: number | null,"created_at"?: string | null,"current_route_id"?: string | null,"gps_device_id"?: string | null,"id"?: never,"insurance_expiry"?: string | null,"location_source"?: string,"maintenance_due_date"?: string | null,"model"?: string | null,"registration_no": string,"rfid_device_id"?: string | null,"seat_layout"?: string | null,"seat_map"?: Json | null,"status"?: string | null,"teacher_seats_count"?: number | null,"total_rows"?: number | null
                   }
                   Update: {
-                    "bus_number"?: number,"capacity"?: number | null,"created_at"?: string | null,"current_route_id"?: string | null,"gps_device_id"?: string | null,"id"?: never,"insurance_expiry"?: string | null,"maintenance_due_date"?: string | null,"model"?: string | null,"occupancy"?: number | null,"registration_no"?: string,"rfid_device_id"?: string | null,"seat_layout"?: string | null,"status"?: string | null,"teacher_seats_count"?: number | null,"total_rows"?: number | null
+                    "bus_number"?: number,"campus_id"?: string | null,"capacity"?: number | null,"created_at"?: string | null,"current_route_id"?: string | null,"gps_device_id"?: string | null,"id"?: never,"insurance_expiry"?: string | null,"location_source"?: string,"maintenance_due_date"?: string | null,"model"?: string | null,"registration_no"?: string,"rfid_device_id"?: string | null,"seat_layout"?: string | null,"seat_map"?: Json | null,"status"?: string | null,"teacher_seats_count"?: number | null,"total_rows"?: number | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "buses_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "fk_buses_current_route"
       columns: ["current_route_id"]
 isOneToOne: false
@@ -626,19 +790,143 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"campuses": {
+                },"camera_seat_calibrations": {
                   Row: {
-                    "address": string | null,"city": string | null,"code": string | null,"contact_email": string | null,"contact_phone": string | null,"created_at": string | null,"fleet_capacity": number | null,"geofence_radius": number | null,"id": string,"is_active": boolean | null,"is_primary": boolean | null,"landmark": string | null,"latitude": number | null,"longitude": number | null,"name": string | null,"parking_bays": number | null,"updated_at": string | null
+                    "bus_id": number,"cabin": Json | null,"channel": string,"height": number,"seats": NonNullable<Json>,"updated_at": string,"updated_by": string | null,"width": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"geofence_radius"?: number | null,"id": string,"is_active"?: boolean | null,"is_primary"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"updated_at"?: string | null
+                    "bus_id": number,"cabin"?: Json | null,"channel": string,"height": number,"seats": NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"width": number
                   }
                   Update: {
-                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"geofence_radius"?: number | null,"id"?: string,"is_active"?: boolean | null,"is_primary"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"updated_at"?: string | null
+                    "bus_id"?: number,"cabin"?: Json | null,"channel"?: string,"height"?: number,"seats"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "camera_seat_calibrations_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"camera_seat_references": {
+                  Row: {
+                    "bus_id": number,"channel": string,"id": string,"jpeg_b64": string,"source": string,"taken_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bus_id": number,"channel": string,"id"?: string,"jpeg_b64": string,"source"?: string,"taken_at"?: string
+                  }
+                  Update: {
+                    "bus_id"?: number,"channel"?: string,"id"?: string,"jpeg_b64"?: string,"source"?: string,"taken_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "camera_seat_references_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"campuses": {
+                  Row: {
+                    "address": string | null,"city": string | null,"code": string | null,"contact_email": string | null,"contact_phone": string | null,"created_at": string | null,"fleet_capacity": number | null,"geofence_radius": number | null,"id": string,"is_active": boolean | null,"landmark": string | null,"latitude": number | null,"longitude": number | null,"name": string | null,"parking_bays": number | null,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"geofence_radius"?: number | null,"id": string,"is_active"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"geofence_radius"?: number | null,"id"?: string,"is_active"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"updated_at"?: string | null
                   }
                   Relationships: [
                     
+                  ]
+                },"chat_conversations": {
+                  Row: {
+                    "admin_ids": (string)[],"avatar_bg": string | null,"avatar_initials": string | null,"bus_id": number | null,"bus_number": string | null,"campus_id": string | null,"category": string | null,"class_id": string | null,"created_at": string,"description": string | null,"id": string,"is_archived": boolean,"is_auto_assigned": boolean,"last_message": Json | null,"member_ids": (string)[],"name": string,"route_id": string | null,"type": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_ids"?: (string)[],"avatar_bg"?: string | null,"avatar_initials"?: string | null,"bus_id"?: number | null,"bus_number"?: string | null,"campus_id"?: string | null,"category"?: string | null,"class_id"?: string | null,"created_at"?: string,"description"?: string | null,"id": string,"is_archived"?: boolean,"is_auto_assigned"?: boolean,"last_message"?: Json | null,"member_ids"?: (string)[],"name": string,"route_id"?: string | null,"type"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "admin_ids"?: (string)[],"avatar_bg"?: string | null,"avatar_initials"?: string | null,"bus_id"?: number | null,"bus_number"?: string | null,"campus_id"?: string | null,"category"?: string | null,"class_id"?: string | null,"created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"is_auto_assigned"?: boolean,"last_message"?: Json | null,"member_ids"?: (string)[],"name"?: string,"route_id"?: string | null,"type"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_chat_conversations_bus_id"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_chat_conversations_campus_id"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_chat_conversations_class_id"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "classes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_chat_conversations_class_id"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "v_classes_expanded"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_chat_conversations_class_id"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "v_transport_shift_demands"
+      referencedColumns: ["class_id"]
+    }
+                  ]
+                },"chat_messages": {
+                  Row: {
+                    "attachments": Json | null,"conversation_id": string,"created_at": string,"id": string,"is_deleted": boolean,"is_edited": boolean,"mentions": Json | null,"poll": Json | null,"reactions": NonNullable<Json>,"reply_to": Json | null,"sender_avatar": string | null,"sender_id": string,"sender_name": string | null,"sender_role": string | null,"text": string,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attachments"?: Json | null,"conversation_id": string,"created_at"?: string,"id": string,"is_deleted"?: boolean,"is_edited"?: boolean,"mentions"?: Json | null,"poll"?: Json | null,"reactions"?: NonNullable<Json>,"reply_to"?: Json | null,"sender_avatar"?: string | null,"sender_id": string,"sender_name"?: string | null,"sender_role"?: string | null,"text"?: string,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "attachments"?: Json | null,"conversation_id"?: string,"created_at"?: string,"id"?: string,"is_deleted"?: boolean,"is_edited"?: boolean,"mentions"?: Json | null,"poll"?: Json | null,"reactions"?: NonNullable<Json>,"reply_to"?: Json | null,"sender_avatar"?: string | null,"sender_id"?: string,"sender_name"?: string | null,"sender_role"?: string | null,"text"?: string,"updated_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "chat_messages_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "chat_conversations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"chat_user_settings": {
+                  Row: {
+                    "settings": NonNullable<Json>,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "settings"?: NonNullable<Json>,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "settings"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_chat_user_settings_user_id"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"class_shift_schedules": {
                   Row: {
@@ -782,14 +1070,14 @@ isOneToOne: false
                   ]
                 },"dynamic_route_plans": {
                   Row: {
-                    "bus_id": number,"created_at": string | null,"current_reservations": number,"demand_per_stop": (number)[],"direction": string,"estimated_duration_mins": number | null,"id": string,"is_consolidated": boolean | null,"merged_from_routes": (string)[] | null,"plan_date": string,"shift_id": string,"status": string | null,"stop_sequence": (string)[],"total_demand": number,"total_distance_km": number | null
+                    "bus_id": number,"created_at": string | null,"current_reservations": number,"demand_per_stop": (number)[],"direction": string,"estimated_duration_mins": number | null,"id": string,"is_consolidated": boolean | null,"locked_at": string | null,"merged_from_routes": (string)[] | null,"plan_date": string,"route_id": string | null,"shift_id": string,"skipped_stop_ids": (string)[],"status": string | null,"stop_sequence": (string)[],"total_demand": number,"total_distance_km": number | null,"trip_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "bus_id": number,"created_at"?: string | null,"current_reservations"?: number,"demand_per_stop"?: (number)[],"direction": string,"estimated_duration_mins"?: number | null,"id"?: string,"is_consolidated"?: boolean | null,"merged_from_routes"?: (string)[] | null,"plan_date": string,"shift_id": string,"status"?: string | null,"stop_sequence"?: (string)[],"total_demand"?: number,"total_distance_km"?: number | null
+                    "bus_id": number,"created_at"?: string | null,"current_reservations"?: number,"demand_per_stop"?: (number)[],"direction": string,"estimated_duration_mins"?: number | null,"id"?: string,"is_consolidated"?: boolean | null,"locked_at"?: string | null,"merged_from_routes"?: (string)[] | null,"plan_date": string,"route_id"?: string | null,"shift_id": string,"skipped_stop_ids"?: (string)[],"status"?: string | null,"stop_sequence"?: (string)[],"total_demand"?: number,"total_distance_km"?: number | null,"trip_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "bus_id"?: number,"created_at"?: string | null,"current_reservations"?: number,"demand_per_stop"?: (number)[],"direction"?: string,"estimated_duration_mins"?: number | null,"id"?: string,"is_consolidated"?: boolean | null,"merged_from_routes"?: (string)[] | null,"plan_date"?: string,"shift_id"?: string,"status"?: string | null,"stop_sequence"?: (string)[],"total_demand"?: number,"total_distance_km"?: number | null
+                    "bus_id"?: number,"created_at"?: string | null,"current_reservations"?: number,"demand_per_stop"?: (number)[],"direction"?: string,"estimated_duration_mins"?: number | null,"id"?: string,"is_consolidated"?: boolean | null,"locked_at"?: string | null,"merged_from_routes"?: (string)[] | null,"plan_date"?: string,"route_id"?: string | null,"shift_id"?: string,"skipped_stop_ids"?: (string)[],"status"?: string | null,"stop_sequence"?: (string)[],"total_demand"?: number,"total_distance_km"?: number | null,"trip_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -804,18 +1092,30 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "shifts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_dynamic_route_plans_route"
+      columns: ["route_id"]
+isOneToOne: false
+      referencedRelation: "routes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_dynamic_route_plans_trip"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
     }
                   ]
                 },"early_departure_requests": {
                   Row: {
-                    "class_id": string | null,"created_at": string | null,"id": string,"reason": string | null,"request_date": string | null,"reviewed_at": string | null,"shift_id": string | null,"status": string | null,"student_id": string | null,"teacher_id": string | null,"teacher_remarks": string | null
+                    "booked_trip_id": string | null,"class_id": string | null,"created_at": string | null,"id": string,"reason": string | null,"request_date": string | null,"reviewed_at": string | null,"shift_id": string | null,"status": string | null,"student_id": string | null,"teacher_id": string | null,"teacher_remarks": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "class_id"?: string | null,"created_at"?: string | null,"id"?: string,"reason"?: string | null,"request_date"?: string | null,"reviewed_at"?: string | null,"shift_id"?: string | null,"status"?: string | null,"student_id"?: string | null,"teacher_id"?: string | null,"teacher_remarks"?: string | null
+                    "booked_trip_id"?: string | null,"class_id"?: string | null,"created_at"?: string | null,"id"?: string,"reason"?: string | null,"request_date"?: string | null,"reviewed_at"?: string | null,"shift_id"?: string | null,"status"?: string | null,"student_id"?: string | null,"teacher_id"?: string | null,"teacher_remarks"?: string | null
                   }
                   Update: {
-                    "class_id"?: string | null,"created_at"?: string | null,"id"?: string,"reason"?: string | null,"request_date"?: string | null,"reviewed_at"?: string | null,"shift_id"?: string | null,"status"?: string | null,"student_id"?: string | null,"teacher_id"?: string | null,"teacher_remarks"?: string | null
+                    "booked_trip_id"?: string | null,"class_id"?: string | null,"created_at"?: string | null,"id"?: string,"reason"?: string | null,"request_date"?: string | null,"reviewed_at"?: string | null,"shift_id"?: string | null,"status"?: string | null,"student_id"?: string | null,"teacher_id"?: string | null,"teacher_remarks"?: string | null
                   }
                   Relationships: [
                     {
@@ -861,6 +1161,40 @@ isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     }
+                  ]
+                },"error_events": {
+                  Row: {
+                    "campus_id": string | null,"created_at": string,"deployment": string | null,"extra": Json | null,"fingerprint": string,"id": string,"kind": string,"logs": Json | null,"message": string,"method": string | null,"path": string | null,"query": string | null,"region": string | null,"request_id": string | null,"role": string | null,"stack": string | null,"status": number | null,"user_agent": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "campus_id"?: string | null,"created_at"?: string,"deployment"?: string | null,"extra"?: Json | null,"fingerprint": string,"id"?: string,"kind": string,"logs"?: Json | null,"message": string,"method"?: string | null,"path"?: string | null,"query"?: string | null,"region"?: string | null,"request_id"?: string | null,"role"?: string | null,"stack"?: string | null,"status"?: number | null,"user_agent"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "campus_id"?: string | null,"created_at"?: string,"deployment"?: string | null,"extra"?: Json | null,"fingerprint"?: string,"id"?: string,"kind"?: string,"logs"?: Json | null,"message"?: string,"method"?: string | null,"path"?: string | null,"query"?: string | null,"region"?: string | null,"request_id"?: string | null,"role"?: string | null,"stack"?: string | null,"status"?: number | null,"user_agent"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "error_events_fingerprint_fkey"
+      columns: ["fingerprint"]
+isOneToOne: false
+      referencedRelation: "error_groups"
+      referencedColumns: ["fingerprint"]
+    }
+                  ]
+                },"error_groups": {
+                  Row: {
+                    "count": number,"fingerprint": string,"first_seen": string,"kind": string,"last_deployment": string | null,"last_seen": string,"message": string,"path": string | null,"status": string,"status_at": string | null,"status_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "count"?: number,"fingerprint": string,"first_seen"?: string,"kind": string,"last_deployment"?: string | null,"last_seen"?: string,"message": string,"path"?: string | null,"status"?: string,"status_at"?: string | null,"status_by"?: string | null
+                  }
+                  Update: {
+                    "count"?: number,"fingerprint"?: string,"first_seen"?: string,"kind"?: string,"last_deployment"?: string | null,"last_seen"?: string,"message"?: string,"path"?: string | null,"status"?: string,"status_at"?: string | null,"status_by"?: string | null
+                  }
+                  Relationships: [
+                    
                   ]
                 },"face_match_config": {
                   Row: {
@@ -908,16 +1242,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"gate_captures": {
+                },"fare_holds": {
                   Row: {
-                    "attempts": number,"bus_id": number,"captured_at": string,"decision": Json | null,"device_id": string,"door": string,"error": string | null,"evidence_blob_key": string,"evidence_purged_at": string | null,"gps_accuracy_m": number | null,"id": string,"idempotency_key": string,"latitude": number | null,"locked_until": string | null,"longitude": number | null,"match_distance": number | null,"match_scope": string | null,"matched_student_id": string | null,"model_version": string | null,"outcome": string | null,"pad": Json | null,"processed_at": string | null,"quality": Json | null,"received_at": string,"status": string,"track_id": string | null,"trip_id": string | null
+                    "amount_paise": number,"created_at": string,"cutoff_at": string | null,"distance_m": number | null,"owed": boolean,"reservation_id": string,"settle_reason": string | null,"settled_at": string | null,"status": string,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"bus_id": number,"captured_at": string,"decision"?: Json | null,"device_id": string,"door": string,"error"?: string | null,"evidence_blob_key": string,"evidence_purged_at"?: string | null,"gps_accuracy_m"?: number | null,"id"?: string,"idempotency_key": string,"latitude"?: number | null,"locked_until"?: string | null,"longitude"?: number | null,"match_distance"?: number | null,"match_scope"?: string | null,"matched_student_id"?: string | null,"model_version"?: string | null,"outcome"?: string | null,"pad"?: Json | null,"processed_at"?: string | null,"quality"?: Json | null,"received_at"?: string,"status"?: string,"track_id"?: string | null,"trip_id"?: string | null
+                    "amount_paise": number,"created_at"?: string,"cutoff_at"?: string | null,"distance_m"?: number | null,"owed"?: boolean,"reservation_id": string,"settle_reason"?: string | null,"settled_at"?: string | null,"status"?: string,"student_id": string
                   }
                   Update: {
-                    "attempts"?: number,"bus_id"?: number,"captured_at"?: string,"decision"?: Json | null,"device_id"?: string,"door"?: string,"error"?: string | null,"evidence_blob_key"?: string,"evidence_purged_at"?: string | null,"gps_accuracy_m"?: number | null,"id"?: string,"idempotency_key"?: string,"latitude"?: number | null,"locked_until"?: string | null,"longitude"?: number | null,"match_distance"?: number | null,"match_scope"?: string | null,"matched_student_id"?: string | null,"model_version"?: string | null,"outcome"?: string | null,"pad"?: Json | null,"processed_at"?: string | null,"quality"?: Json | null,"received_at"?: string,"status"?: string,"track_id"?: string | null,"trip_id"?: string | null
+                    "amount_paise"?: number,"created_at"?: string,"cutoff_at"?: string | null,"distance_m"?: number | null,"owed"?: boolean,"reservation_id"?: string,"settle_reason"?: string | null,"settled_at"?: string | null,"status"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fare_holds_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fare_holds_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fare_settings": {
+                  Row: {
+                    "base_fare_paise": number,"campus_id": string,"min_fare_paise": number,"per_km_paise": number,"per_trip_enabled": boolean,"round_to_paise": number,"subscription_enabled": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "base_fare_paise"?: number,"campus_id": string,"min_fare_paise"?: number,"per_km_paise"?: number,"per_trip_enabled"?: boolean,"round_to_paise"?: number,"subscription_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "base_fare_paise"?: number,"campus_id"?: string,"min_fare_paise"?: number,"per_km_paise"?: number,"per_trip_enabled"?: boolean,"round_to_paise"?: number,"subscription_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fare_settings_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: true
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gate_captures": {
+                  Row: {
+                    "attempts": number,"bus_id": number,"captured_at": string,"decision": Json | null,"device_id": string,"door": string,"error": string | null,"evidence_blob_key": string,"evidence_purged_at": string | null,"gps_accuracy_m": number | null,"id": string,"idempotency_key": string,"latitude": number | null,"locked_until": string | null,"longitude": number | null,"match_distance": number | null,"match_scope": string | null,"matched_student_id": string | null,"model_version": string | null,"motion_hint": string | null,"outcome": string | null,"pad": Json | null,"processed_at": string | null,"quality": Json | null,"received_at": string,"speed_kmh": number | null,"status": string,"track_id": string | null,"trip_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"bus_id": number,"captured_at": string,"decision"?: Json | null,"device_id": string,"door": string,"error"?: string | null,"evidence_blob_key": string,"evidence_purged_at"?: string | null,"gps_accuracy_m"?: number | null,"id"?: string,"idempotency_key": string,"latitude"?: number | null,"locked_until"?: string | null,"longitude"?: number | null,"match_distance"?: number | null,"match_scope"?: string | null,"matched_student_id"?: string | null,"model_version"?: string | null,"motion_hint"?: string | null,"outcome"?: string | null,"pad"?: Json | null,"processed_at"?: string | null,"quality"?: Json | null,"received_at"?: string,"speed_kmh"?: number | null,"status"?: string,"track_id"?: string | null,"trip_id"?: string | null
+                  }
+                  Update: {
+                    "attempts"?: number,"bus_id"?: number,"captured_at"?: string,"decision"?: Json | null,"device_id"?: string,"door"?: string,"error"?: string | null,"evidence_blob_key"?: string,"evidence_purged_at"?: string | null,"gps_accuracy_m"?: number | null,"id"?: string,"idempotency_key"?: string,"latitude"?: number | null,"locked_until"?: string | null,"longitude"?: number | null,"match_distance"?: number | null,"match_scope"?: string | null,"matched_student_id"?: string | null,"model_version"?: string | null,"motion_hint"?: string | null,"outcome"?: string | null,"pad"?: Json | null,"processed_at"?: string | null,"quality"?: Json | null,"received_at"?: string,"speed_kmh"?: number | null,"status"?: string,"track_id"?: string | null,"trip_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1038,14 +1418,14 @@ isOneToOne: false
                   ]
                 },"maintenance_requests": {
                   Row: {
-                    "amount": number | null,"approved_at": string | null,"approved_by": string | null,"bus_id": number | null,"completed_at": string | null,"created_at": string | null,"date": string | null,"defect_description": string | null,"defect_image_urls": (string)[] | null,"id": string,"item": string | null,"payment_receipt_url": string | null,"payment_transaction_id": string | null,"quantity": number | null,"rate": number | null,"remarks": string | null,"requested_by": string | null,"requested_by_name": string | null,"serial_no": number | null,"status": string | null,"updated_at": string | null,"vehicle_no": string | null,"work_done_description": string | null,"work_done_image_urls": (string)[] | null
+                    "amount": number | null,"approved_at": string | null,"approved_by": string | null,"bus_id": number | null,"completed_at": string | null,"created_at": string | null,"date": string | null,"defect_description": string | null,"defect_image_urls": (string)[] | null,"id": string,"item": string | null,"payment_receipt_url": string | null,"payment_transaction_id": string | null,"quantity": number | null,"rate": number | null,"remarks": string | null,"requested_by": string | null,"requested_by_name": string | null,"serial_no": number | null,"status": string | null,"updated_at": string | null,"work_done_description": string | null,"work_done_image_urls": (string)[] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount"?: number | null,"approved_at"?: string | null,"approved_by"?: string | null,"bus_id"?: number | null,"completed_at"?: string | null,"created_at"?: string | null,"date"?: string | null,"defect_description"?: string | null,"defect_image_urls"?: (string)[] | null,"id"?: string,"item"?: string | null,"payment_receipt_url"?: string | null,"payment_transaction_id"?: string | null,"quantity"?: number | null,"rate"?: number | null,"remarks"?: string | null,"requested_by"?: string | null,"requested_by_name"?: string | null,"serial_no"?: number | null,"status"?: string | null,"updated_at"?: string | null,"vehicle_no"?: string | null,"work_done_description"?: string | null,"work_done_image_urls"?: (string)[] | null
+                    "amount"?: number | null,"approved_at"?: string | null,"approved_by"?: string | null,"bus_id"?: number | null,"completed_at"?: string | null,"created_at"?: string | null,"date"?: string | null,"defect_description"?: string | null,"defect_image_urls"?: (string)[] | null,"id"?: string,"item"?: string | null,"payment_receipt_url"?: string | null,"payment_transaction_id"?: string | null,"quantity"?: number | null,"rate"?: number | null,"remarks"?: string | null,"requested_by"?: string | null,"requested_by_name"?: string | null,"serial_no"?: number | null,"status"?: string | null,"updated_at"?: string | null,"work_done_description"?: string | null,"work_done_image_urls"?: (string)[] | null
                   }
                   Update: {
-                    "amount"?: number | null,"approved_at"?: string | null,"approved_by"?: string | null,"bus_id"?: number | null,"completed_at"?: string | null,"created_at"?: string | null,"date"?: string | null,"defect_description"?: string | null,"defect_image_urls"?: (string)[] | null,"id"?: string,"item"?: string | null,"payment_receipt_url"?: string | null,"payment_transaction_id"?: string | null,"quantity"?: number | null,"rate"?: number | null,"remarks"?: string | null,"requested_by"?: string | null,"requested_by_name"?: string | null,"serial_no"?: number | null,"status"?: string | null,"updated_at"?: string | null,"vehicle_no"?: string | null,"work_done_description"?: string | null,"work_done_image_urls"?: (string)[] | null
+                    "amount"?: number | null,"approved_at"?: string | null,"approved_by"?: string | null,"bus_id"?: number | null,"completed_at"?: string | null,"created_at"?: string | null,"date"?: string | null,"defect_description"?: string | null,"defect_image_urls"?: (string)[] | null,"id"?: string,"item"?: string | null,"payment_receipt_url"?: string | null,"payment_transaction_id"?: string | null,"quantity"?: number | null,"rate"?: number | null,"remarks"?: string | null,"requested_by"?: string | null,"requested_by_name"?: string | null,"serial_no"?: number | null,"status"?: string | null,"updated_at"?: string | null,"work_done_description"?: string | null,"work_done_image_urls"?: (string)[] | null
                   }
                   Relationships: [
                     {
@@ -1068,16 +1448,94 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"notifications": {
+                },"mdvr_alarms": {
                   Row: {
-                    "created_at": string | null,"id": string,"is_read": boolean | null,"message": string | null,"title": string | null,"type": string | null,"user_id": string | null
+                    "alarm_at": string | null,"alarm_type": number | null,"bus_id": number | null,"created_at": string,"description": string | null,"device_id": string,"guid": string,"latitude": number | null,"longitude": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"id"?: string,"is_read"?: boolean | null,"message"?: string | null,"title"?: string | null,"type"?: string | null,"user_id"?: string | null
+                    "alarm_at"?: string | null,"alarm_type"?: number | null,"bus_id"?: number | null,"created_at"?: string,"description"?: string | null,"device_id": string,"guid": string,"latitude"?: number | null,"longitude"?: number | null
                   }
                   Update: {
-                    "created_at"?: string | null,"id"?: string,"is_read"?: boolean | null,"message"?: string | null,"title"?: string | null,"type"?: string | null,"user_id"?: string | null
+                    "alarm_at"?: string | null,"alarm_type"?: number | null,"bus_id"?: number | null,"created_at"?: string,"description"?: string | null,"device_id"?: string,"guid"?: string,"latitude"?: number | null,"longitude"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mdvr_alarms_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mdvr_device_config": {
+                  Row: {
+                    "bus_id": number,"camera_functions": NonNullable<Json>,"channel_health": Json | null,"channel_health_at": string | null,"channel_names": (string)[] | null,"channels": NonNullable<Json>,"cmsv6_base_url": string | null,"cmsv6_plate": string | null,"created_at": string,"device_id_no": string,"firmware_app": string | null,"firmware_mcu": string | null,"gps_satellites": number | null,"headcount_tolerance": number,"id": string,"last_gps_at": string | null,"last_heartbeat": string | null,"last_latitude": number | null,"last_longitude": number | null,"last_speed_kmh": number | null,"network": string | null,"offline_since": string | null,"online": boolean | null,"plate_no": string | null,"sd_total_gb": number | null,"sd_used_gb": number | null,"server1_host": string | null,"server2_host": string | null,"signal_dbm": number | null,"snapshot_interval_s": number,"stream_live_url": string | null,"updated_at": string,"voltage_v": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bus_id": number,"camera_functions"?: NonNullable<Json>,"channel_health"?: Json | null,"channel_health_at"?: string | null,"channel_names"?: (string)[] | null,"channels"?: NonNullable<Json>,"cmsv6_base_url"?: string | null,"cmsv6_plate"?: string | null,"created_at"?: string,"device_id_no": string,"firmware_app"?: string | null,"firmware_mcu"?: string | null,"gps_satellites"?: number | null,"headcount_tolerance"?: number,"id"?: string,"last_gps_at"?: string | null,"last_heartbeat"?: string | null,"last_latitude"?: number | null,"last_longitude"?: number | null,"last_speed_kmh"?: number | null,"network"?: string | null,"offline_since"?: string | null,"online"?: boolean | null,"plate_no"?: string | null,"sd_total_gb"?: number | null,"sd_used_gb"?: number | null,"server1_host"?: string | null,"server2_host"?: string | null,"signal_dbm"?: number | null,"snapshot_interval_s"?: number,"stream_live_url"?: string | null,"updated_at"?: string,"voltage_v"?: number | null
+                  }
+                  Update: {
+                    "bus_id"?: number,"camera_functions"?: NonNullable<Json>,"channel_health"?: Json | null,"channel_health_at"?: string | null,"channel_names"?: (string)[] | null,"channels"?: NonNullable<Json>,"cmsv6_base_url"?: string | null,"cmsv6_plate"?: string | null,"created_at"?: string,"device_id_no"?: string,"firmware_app"?: string | null,"firmware_mcu"?: string | null,"gps_satellites"?: number | null,"headcount_tolerance"?: number,"id"?: string,"last_gps_at"?: string | null,"last_heartbeat"?: string | null,"last_latitude"?: number | null,"last_longitude"?: number | null,"last_speed_kmh"?: number | null,"network"?: string | null,"offline_since"?: string | null,"online"?: boolean | null,"plate_no"?: string | null,"sd_total_gb"?: number | null,"sd_used_gb"?: number | null,"server1_host"?: string | null,"server2_host"?: string | null,"signal_dbm"?: number | null,"snapshot_interval_s"?: number,"stream_live_url"?: string | null,"updated_at"?: string,"voltage_v"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mdvr_device_config_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: true
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mdvr_video_clips": {
+                  Row: {
+                    "blob_url": string | null,"bus_id": number,"channel": string,"created_at": string,"ended_at": string,"error": string | null,"file_size_bytes": number | null,"id": string,"incident_id": string | null,"notes": string | null,"requested_by": string | null,"resolution": string,"started_at": string,"status": string,"trip_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blob_url"?: string | null,"bus_id": number,"channel"?: string,"created_at"?: string,"ended_at": string,"error"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"incident_id"?: string | null,"notes"?: string | null,"requested_by"?: string | null,"resolution"?: string,"started_at": string,"status"?: string,"trip_id"?: string | null
+                  }
+                  Update: {
+                    "blob_url"?: string | null,"bus_id"?: number,"channel"?: string,"created_at"?: string,"ended_at"?: string,"error"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"incident_id"?: string | null,"notes"?: string | null,"requested_by"?: string | null,"resolution"?: string,"started_at"?: string,"status"?: string,"trip_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mdvr_video_clips_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mdvr_video_clips_incident_id_fkey"
+      columns: ["incident_id"]
+isOneToOne: false
+      referencedRelation: "bus_security_incidents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mdvr_video_clips_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mdvr_video_clips_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "created_at": string | null,"id": string,"is_read": boolean | null,"message": string | null,"title": string | null,"type": string | null,"url": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string | null,"id"?: string,"is_read"?: boolean | null,"message"?: string | null,"title"?: string | null,"type"?: string | null,"url"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string | null,"id"?: string,"is_read"?: boolean | null,"message"?: string | null,"title"?: string | null,"type"?: string | null,"url"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1085,6 +1543,32 @@ isOneToOne: false
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payment_links": {
+                  Row: {
+                    "amount_paise": number,"created_at": string,"done_at": string | null,"link_id": string,"purpose": string,"reservation_id": string | null,"status": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"created_at"?: string,"done_at"?: string | null,"link_id": string,"purpose": string,"reservation_id"?: string | null,"status"?: string,"student_id": string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"created_at"?: string,"done_at"?: string | null,"link_id"?: string,"purpose"?: string,"reservation_id"?: string | null,"status"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payment_links_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payment_links_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
       referencedColumns: ["id"]
     }
                   ]
@@ -1134,6 +1618,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"last_error": string | null,"last_used_at": string | null,"p256dh": string,"user_agent": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"last_error"?: string | null,"last_used_at"?: string | null,"p256dh": string,"user_agent"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"last_error"?: string | null,"last_used_at"?: string | null,"p256dh"?: string,"user_agent"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rest_zones": {
                   Row: {
                     "campus_id": string | null,"code": string,"created_at": string | null,"fleet_capacity": number | null,"id": string,"is_active": boolean | null,"landmark": string | null,"latitude": number,"longitude": number,"name": string,"operating_hours": string | null,"updated_at": string | null
@@ -1168,16 +1672,74 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"route_stops": {
+                },"roll_call_answers": {
                   Row: {
-                    "arrival_offset_minutes": number | null,"buffer_time_minutes": number | null,"id": string,"route_id": string | null,"stop_id": string | null,"stop_order": number | null
+                    "answer": string,"answered_at": string | null,"distance_m": number | null,"eta_at": string | null,"latitude": number | null,"location_ok": boolean | null,"longitude": number | null,"prev_reservation_status": string | null,"roll_call_id": string,"source": string | null,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "arrival_offset_minutes"?: number | null,"buffer_time_minutes"?: number | null,"id"?: string,"route_id"?: string | null,"stop_id"?: string | null,"stop_order"?: number | null
+                    "answer"?: string,"answered_at"?: string | null,"distance_m"?: number | null,"eta_at"?: string | null,"latitude"?: number | null,"location_ok"?: boolean | null,"longitude"?: number | null,"prev_reservation_status"?: string | null,"roll_call_id": string,"source"?: string | null,"student_id": string
                   }
                   Update: {
-                    "arrival_offset_minutes"?: number | null,"buffer_time_minutes"?: number | null,"id"?: string,"route_id"?: string | null,"stop_id"?: string | null,"stop_order"?: number | null
+                    "answer"?: string,"answered_at"?: string | null,"distance_m"?: number | null,"eta_at"?: string | null,"latitude"?: number | null,"location_ok"?: boolean | null,"longitude"?: number | null,"prev_reservation_status"?: string | null,"roll_call_id"?: string,"source"?: string | null,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_roll_call_answers_student_id"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_roll_call_answers_student_id"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "roll_call_answers_roll_call_id_fkey"
+      columns: ["roll_call_id"]
+isOneToOne: false
+      referencedRelation: "roll_calls"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"roll_calls": {
+                  Row: {
+                    "bus_id": number | null,"closed_at": string | null,"closes_at": string | null,"id": string,"round": number,"started_at": string,"started_by": string | null,"status": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bus_id"?: number | null,"closed_at"?: string | null,"closes_at"?: string | null,"id": string,"round"?: number,"started_at"?: string,"started_by"?: string | null,"status"?: string,"trip_id": string
+                  }
+                  Update: {
+                    "bus_id"?: number | null,"closed_at"?: string | null,"closes_at"?: string | null,"id"?: string,"round"?: number,"started_at"?: string,"started_by"?: string | null,"status"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_roll_calls_bus_id"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_roll_calls_trip_id"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"route_stops": {
+                  Row: {
+                    "arrival_offset_minutes": number | null,"buffer_time_minutes": number | null,"distance_to_campus_m": number | null,"id": string,"route_id": string | null,"stop_id": string | null,"stop_order": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "arrival_offset_minutes"?: number | null,"buffer_time_minutes"?: number | null,"distance_to_campus_m"?: number | null,"id"?: string,"route_id"?: string | null,"stop_id"?: string | null,"stop_order"?: number | null
+                  }
+                  Update: {
+                    "arrival_offset_minutes"?: number | null,"buffer_time_minutes"?: number | null,"distance_to_campus_m"?: number | null,"id"?: string,"route_id"?: string | null,"stop_id"?: string | null,"stop_order"?: number | null
                   }
                   Relationships: [
                     {
@@ -1228,17 +1790,59 @@ isOneToOne: false
                   ]
                 },"seat_partner_requests": {
                   Row: {
-                    "allocated_pair": Json | null,"bus_id": string,"created_at": string | null,"expires_at": string | null,"id": string,"preferred_row_zone": string | null,"receiver_id": string,"receiver_name": string | null,"reservation_date": string,"responded_at": string | null,"sender_id": string,"sender_name": string | null,"shift_id": string | null,"status": string,"trip_id": string | null
+                    "allocated_pair": Json | null,"bus_id": number | null,"created_at": string | null,"expires_at": string | null,"id": string,"preferred_row_zone": string | null,"receiver_id": string,"receiver_name": string | null,"reservation_date": string,"responded_at": string | null,"sender_id": string,"sender_name": string | null,"shift_id": string | null,"status": string,"trip_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allocated_pair"?: Json | null,"bus_id": string,"created_at"?: string | null,"expires_at"?: string | null,"id"?: string,"preferred_row_zone"?: string | null,"receiver_id": string,"receiver_name"?: string | null,"reservation_date"?: string,"responded_at"?: string | null,"sender_id": string,"sender_name"?: string | null,"shift_id"?: string | null,"status"?: string,"trip_id"?: string | null
+                    "allocated_pair"?: Json | null,"bus_id"?: number | null,"created_at"?: string | null,"expires_at"?: string | null,"id"?: string,"preferred_row_zone"?: string | null,"receiver_id": string,"receiver_name"?: string | null,"reservation_date"?: string,"responded_at"?: string | null,"sender_id": string,"sender_name"?: string | null,"shift_id"?: string | null,"status"?: string,"trip_id"?: string | null
                   }
                   Update: {
-                    "allocated_pair"?: Json | null,"bus_id"?: string,"created_at"?: string | null,"expires_at"?: string | null,"id"?: string,"preferred_row_zone"?: string | null,"receiver_id"?: string,"receiver_name"?: string | null,"reservation_date"?: string,"responded_at"?: string | null,"sender_id"?: string,"sender_name"?: string | null,"shift_id"?: string | null,"status"?: string,"trip_id"?: string | null
+                    "allocated_pair"?: Json | null,"bus_id"?: number | null,"created_at"?: string | null,"expires_at"?: string | null,"id"?: string,"preferred_row_zone"?: string | null,"receiver_id"?: string,"receiver_name"?: string | null,"reservation_date"?: string,"responded_at"?: string | null,"sender_id"?: string,"sender_name"?: string | null,"shift_id"?: string | null,"status"?: string,"trip_id"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "fk_seat_partner_requests_bus_id"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_seat_partner_requests_receiver_id"
+      columns: ["receiver_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_seat_partner_requests_receiver_id"
+      columns: ["receiver_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_seat_partner_requests_sender_id"
+      columns: ["sender_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_seat_partner_requests_sender_id"
+      columns: ["sender_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_seat_partner_requests_shift_id"
+      columns: ["shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_seat_partner_requests_trip_id"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"shift_demands": {
                   Row: {
@@ -1292,31 +1896,49 @@ isOneToOne: false
                   ]
                 },"shifts": {
                   Row: {
-                    "booking_cutoff_minutes": number | null,"created_at": string | null,"direction": string | null,"end_time": string | null,"id": string,"is_active": boolean | null,"is_special": boolean | null,"name": string | null,"start_time": string | null,"type": string | null
+                    "booking_cutoff_minutes": number | null,"campus_id": string | null,"created_at": string | null,"direction": string | null,"end_time": string | null,"id": string,"is_active": boolean | null,"is_special": boolean | null,"name": string | null,"start_time": string | null,"type": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "booking_cutoff_minutes"?: number | null,"created_at"?: string | null,"direction"?: string | null,"end_time"?: string | null,"id": string,"is_active"?: boolean | null,"is_special"?: boolean | null,"name"?: string | null,"start_time"?: string | null,"type"?: string | null
+                    "booking_cutoff_minutes"?: number | null,"campus_id"?: string | null,"created_at"?: string | null,"direction"?: string | null,"end_time"?: string | null,"id": string,"is_active"?: boolean | null,"is_special"?: boolean | null,"name"?: string | null,"start_time"?: string | null,"type"?: string | null
                   }
                   Update: {
-                    "booking_cutoff_minutes"?: number | null,"created_at"?: string | null,"direction"?: string | null,"end_time"?: string | null,"id"?: string,"is_active"?: boolean | null,"is_special"?: boolean | null,"name"?: string | null,"start_time"?: string | null,"type"?: string | null
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"special_shift_allocations": {
-                  Row: {
-                    "allocated_by": string | null,"created_at": string | null,"id": string,"notes": string | null,"shift_id": string | null,"student_id": string | null,"trip_id": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "allocated_by"?: string | null,"created_at"?: string | null,"id"?: string,"notes"?: string | null,"shift_id"?: string | null,"student_id"?: string | null,"trip_id"?: string | null
-                  }
-                  Update: {
-                    "allocated_by"?: string | null,"created_at"?: string | null,"id"?: string,"notes"?: string | null,"shift_id"?: string | null,"student_id"?: string | null,"trip_id"?: string | null
+                    "booking_cutoff_minutes"?: number | null,"campus_id"?: string | null,"created_at"?: string | null,"direction"?: string | null,"end_time"?: string | null,"id"?: string,"is_active"?: boolean | null,"is_special"?: boolean | null,"name"?: string | null,"start_time"?: string | null,"type"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "shifts_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"special_shift_allocations": {
+                  Row: {
+                    "allocated_by": string | null,"created_at": string | null,"decided_at": string | null,"decided_by": string | null,"decision_reason": string | null,"id": string,"notes": string | null,"requested_by": string | null,"shift_id": string | null,"status": string,"student_id": string | null,"trip_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allocated_by"?: string | null,"created_at"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"decision_reason"?: string | null,"id"?: string,"notes"?: string | null,"requested_by"?: string | null,"shift_id"?: string | null,"status"?: string,"student_id"?: string | null,"trip_id"?: string | null
+                  }
+                  Update: {
+                    "allocated_by"?: string | null,"created_at"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"decision_reason"?: string | null,"id"?: string,"notes"?: string | null,"requested_by"?: string | null,"shift_id"?: string | null,"status"?: string,"student_id"?: string | null,"trip_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_special_shift_allocations_decided_by"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_special_shift_allocations_requested_by"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "fk_ssa_shifts"
       columns: ["shift_id"]
 isOneToOne: false
@@ -1498,14 +2120,14 @@ isOneToOne: true
                   ]
                 },"students": {
                   Row: {
-                    "auto_assigned_stop_id": string | null,"campus": string | null,"campus_id": string | null,"class_id": string | null,"created_at": string | null,"emergency_contact": Json | null,"full_name": string | null,"home_address": string | null,"home_latitude": number | null,"home_longitude": number | null,"id": string,"photo_locked": boolean | null,"preferred_partner_name": string | null,"preferred_partner_student_id": string | null,"primary_route_id": string | null,"primary_stop_id": string | null,"rfid_card_id": string | null,"seat_position_preference": string | null,"seat_row_preference": string | null,"semester": string | null,"student_id_code": string | null,"transport_access_suspended": boolean | null,"user_id": string | null,"zone_id": string | null
+                    "auto_assigned_stop_id": string | null,"auto_book_rides": boolean,"billing_mode": string | null,"campus": string | null,"campus_id": string | null,"class_id": string | null,"created_at": string | null,"emergency_contact": Json | null,"full_name": string | null,"home_address": string | null,"home_latitude": number | null,"home_longitude": number | null,"id": string,"photo_locked": boolean | null,"preferred_incoming_shift_id": string | null,"preferred_outgoing_shift_id": string | null,"preferred_partner_name": string | null,"preferred_partner_student_id": string | null,"primary_route_id": string | null,"primary_stop_id": string | null,"rfid_card_id": string | null,"seat_position_preference": string | null,"seat_row_preference": string | null,"semester": string | null,"student_id_code": string | null,"suspended_reason": string | null,"transport_access_suspended": boolean | null,"user_id": string | null,"zone_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_assigned_stop_id"?: string | null,"campus"?: string | null,"campus_id"?: string | null,"class_id"?: string | null,"created_at"?: string | null,"emergency_contact"?: Json | null,"full_name"?: string | null,"home_address"?: string | null,"home_latitude"?: number | null,"home_longitude"?: number | null,"id": string,"photo_locked"?: boolean | null,"preferred_partner_name"?: string | null,"preferred_partner_student_id"?: string | null,"primary_route_id"?: string | null,"primary_stop_id"?: string | null,"rfid_card_id"?: string | null,"seat_position_preference"?: string | null,"seat_row_preference"?: string | null,"semester"?: string | null,"student_id_code"?: string | null,"transport_access_suspended"?: boolean | null,"user_id"?: string | null,"zone_id"?: string | null
+                    "auto_assigned_stop_id"?: string | null,"auto_book_rides"?: boolean,"billing_mode"?: string | null,"campus"?: string | null,"campus_id"?: string | null,"class_id"?: string | null,"created_at"?: string | null,"emergency_contact"?: Json | null,"full_name"?: string | null,"home_address"?: string | null,"home_latitude"?: number | null,"home_longitude"?: number | null,"id": string,"photo_locked"?: boolean | null,"preferred_incoming_shift_id"?: string | null,"preferred_outgoing_shift_id"?: string | null,"preferred_partner_name"?: string | null,"preferred_partner_student_id"?: string | null,"primary_route_id"?: string | null,"primary_stop_id"?: string | null,"rfid_card_id"?: string | null,"seat_position_preference"?: string | null,"seat_row_preference"?: string | null,"semester"?: string | null,"student_id_code"?: string | null,"suspended_reason"?: string | null,"transport_access_suspended"?: boolean | null,"user_id"?: string | null,"zone_id"?: string | null
                   }
                   Update: {
-                    "auto_assigned_stop_id"?: string | null,"campus"?: string | null,"campus_id"?: string | null,"class_id"?: string | null,"created_at"?: string | null,"emergency_contact"?: Json | null,"full_name"?: string | null,"home_address"?: string | null,"home_latitude"?: number | null,"home_longitude"?: number | null,"id"?: string,"photo_locked"?: boolean | null,"preferred_partner_name"?: string | null,"preferred_partner_student_id"?: string | null,"primary_route_id"?: string | null,"primary_stop_id"?: string | null,"rfid_card_id"?: string | null,"seat_position_preference"?: string | null,"seat_row_preference"?: string | null,"semester"?: string | null,"student_id_code"?: string | null,"transport_access_suspended"?: boolean | null,"user_id"?: string | null,"zone_id"?: string | null
+                    "auto_assigned_stop_id"?: string | null,"auto_book_rides"?: boolean,"billing_mode"?: string | null,"campus"?: string | null,"campus_id"?: string | null,"class_id"?: string | null,"created_at"?: string | null,"emergency_contact"?: Json | null,"full_name"?: string | null,"home_address"?: string | null,"home_latitude"?: number | null,"home_longitude"?: number | null,"id"?: string,"photo_locked"?: boolean | null,"preferred_incoming_shift_id"?: string | null,"preferred_outgoing_shift_id"?: string | null,"preferred_partner_name"?: string | null,"preferred_partner_student_id"?: string | null,"primary_route_id"?: string | null,"primary_stop_id"?: string | null,"rfid_card_id"?: string | null,"seat_position_preference"?: string | null,"seat_row_preference"?: string | null,"semester"?: string | null,"student_id_code"?: string | null,"suspended_reason"?: string | null,"transport_access_suspended"?: boolean | null,"user_id"?: string | null,"zone_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1561,6 +2183,18 @@ isOneToOne: true
       columns: ["zone_id"]
 isOneToOne: false
       referencedRelation: "transit_zones"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "students_preferred_incoming_shift_id_fkey"
+      columns: ["preferred_incoming_shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "students_preferred_outgoing_shift_id_fkey"
+      columns: ["preferred_outgoing_shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
       referencedColumns: ["id"]
     }
                   ]
@@ -1636,7 +2270,37 @@ isOneToOne: false
                     "boarded_at"?: string | null,"boarding_stop_id"?: string | null,"bus_id"?: number | null,"chosen_seat"?: string | null,"created_at"?: string,"id"?: string,"reservation_date"?: string,"shift_id"?: string,"status"?: string,"trip_id"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "fk_teacher_reservations_boarding_stop_id"
+      columns: ["boarding_stop_id"]
+isOneToOne: false
+      referencedRelation: "stops"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_reservations_bus_id"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_reservations_shift_id"
+      columns: ["shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_reservations_trip_id"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_reservations_user_id"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"teacher_rides": {
                   Row: {
@@ -1650,7 +2314,37 @@ isOneToOne: false
                     "days"?: (string)[],"incoming_shift_id"?: string | null,"is_active"?: boolean,"outgoing_shift_id"?: string | null,"route_id"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "fk_teacher_rides_incoming_shift_id"
+      columns: ["incoming_shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_rides_outgoing_shift_id"
+      columns: ["outgoing_shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_rides_route_id"
+      columns: ["route_id"]
+isOneToOne: false
+      referencedRelation: "routes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_rides_stop_id"
+      columns: ["stop_id"]
+isOneToOne: false
+      referencedRelation: "stops"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_teacher_rides_user_id"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"transit_zones": {
                   Row: {
@@ -1674,14 +2368,14 @@ isOneToOne: false
                   ]
                 },"transport_settings": {
                   Row: {
-                    "attendance_mode": string,"auto_assignment_enabled": boolean,"capacity_buffer_percent": number,"id": string,"max_ride_time_mins": number,"max_walk_distance_km": number,"min_fill_percent": number,"seat_selection_mode": string,"switch_auto_approve_below_pct": number,"updated_at": string | null,"updated_by": string | null,"validation_locks": NonNullable<Json>
+                    "attendance_mode": string,"auto_assignment_enabled": boolean,"campus_id": string | null,"capacity_buffer_percent": number,"id": string,"max_ride_time_mins": number,"max_walk_distance_km": number,"min_fill_percent": number,"roll_call_minutes_before": number,"seat_selection_mode": string,"switch_auto_approve_below_pct": number,"updated_at": string | null,"updated_by": string | null,"validation_locks": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
+                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"campus_id"?: string | null,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"roll_call_minutes_before"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
                   }
                   Update: {
-                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
+                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"campus_id"?: string | null,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"roll_call_minutes_before"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -1690,18 +2384,24 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transport_settings_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
     }
                   ]
                 },"trips": {
                   Row: {
-                    "bus_id": number | null,"completed_at": string | null,"conductor_id": string | null,"created_at": string | null,"current_stop_index": number | null,"delay_minutes": number | null,"driver_id": string | null,"facility_type": string | null,"id": string,"is_special": boolean | null,"manifest_locked": boolean | null,"manifest_locked_at": string | null,"route_id": string | null,"shift_id": string | null,"started_at": string | null,"status": string | null,"trip_code": string | null,"trip_date": string | null
+                    "bus_id": number | null,"completed_at": string | null,"conductor_id": string | null,"created_at": string | null,"current_stop_index": number | null,"delay_minutes": number | null,"driver_id": string | null,"ended_by": string | null,"facility_type": string | null,"id": string,"is_special": boolean | null,"manifest_locked": boolean | null,"manifest_locked_at": string | null,"route_id": string | null,"shift_id": string | null,"started_at": string | null,"started_by": string | null,"status": string | null,"trip_code": string | null,"trip_date": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bus_id"?: number | null,"completed_at"?: string | null,"conductor_id"?: string | null,"created_at"?: string | null,"current_stop_index"?: number | null,"delay_minutes"?: number | null,"driver_id"?: string | null,"facility_type"?: string | null,"id": string,"is_special"?: boolean | null,"manifest_locked"?: boolean | null,"manifest_locked_at"?: string | null,"route_id"?: string | null,"shift_id"?: string | null,"started_at"?: string | null,"status"?: string | null,"trip_code"?: string | null,"trip_date"?: string | null
+                    "bus_id"?: number | null,"completed_at"?: string | null,"conductor_id"?: string | null,"created_at"?: string | null,"current_stop_index"?: number | null,"delay_minutes"?: number | null,"driver_id"?: string | null,"ended_by"?: string | null,"facility_type"?: string | null,"id": string,"is_special"?: boolean | null,"manifest_locked"?: boolean | null,"manifest_locked_at"?: string | null,"route_id"?: string | null,"shift_id"?: string | null,"started_at"?: string | null,"started_by"?: string | null,"status"?: string | null,"trip_code"?: string | null,"trip_date"?: string | null
                   }
                   Update: {
-                    "bus_id"?: number | null,"completed_at"?: string | null,"conductor_id"?: string | null,"created_at"?: string | null,"current_stop_index"?: number | null,"delay_minutes"?: number | null,"driver_id"?: string | null,"facility_type"?: string | null,"id"?: string,"is_special"?: boolean | null,"manifest_locked"?: boolean | null,"manifest_locked_at"?: string | null,"route_id"?: string | null,"shift_id"?: string | null,"started_at"?: string | null,"status"?: string | null,"trip_code"?: string | null,"trip_date"?: string | null
+                    "bus_id"?: number | null,"completed_at"?: string | null,"conductor_id"?: string | null,"created_at"?: string | null,"current_stop_index"?: number | null,"delay_minutes"?: number | null,"driver_id"?: string | null,"ended_by"?: string | null,"facility_type"?: string | null,"id"?: string,"is_special"?: boolean | null,"manifest_locked"?: boolean | null,"manifest_locked_at"?: string | null,"route_id"?: string | null,"shift_id"?: string | null,"started_at"?: string | null,"started_by"?: string | null,"status"?: string | null,"trip_code"?: string | null,"trip_date"?: string | null
                   }
                   Relationships: [
                     {
@@ -1760,16 +2460,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"users": {
+                },"user_campuses": {
                   Row: {
-                    "campus_id": string | null,"created_at": string | null,"email": string | null,"full_name": string | null,"id": string,"notification_preferences": Json | null,"password_hash": string | null,"phone": string | null,"photo_locked": boolean | null,"photo_url": string | null,"provider": string | null,"rfid_card_id": string | null,"role": string | null
+                    "assigned_at": string,"assigned_by": string | null,"campus_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "campus_id"?: string | null,"created_at"?: string | null,"email"?: string | null,"full_name"?: string | null,"id": string,"notification_preferences"?: Json | null,"password_hash"?: string | null,"phone"?: string | null,"photo_locked"?: boolean | null,"photo_url"?: string | null,"provider"?: string | null,"rfid_card_id"?: string | null,"role"?: string | null
+                    "assigned_at"?: string,"assigned_by"?: string | null,"campus_id": string,"user_id": string
                   }
                   Update: {
-                    "campus_id"?: string | null,"created_at"?: string | null,"email"?: string | null,"full_name"?: string | null,"id"?: string,"notification_preferences"?: Json | null,"password_hash"?: string | null,"phone"?: string | null,"photo_locked"?: boolean | null,"photo_url"?: string | null,"provider"?: string | null,"rfid_card_id"?: string | null,"role"?: string | null
+                    "assigned_at"?: string,"assigned_by"?: string | null,"campus_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_campuses_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_campuses_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"users": {
+                  Row: {
+                    "campus_id": string | null,"created_at": string | null,"email": string | null,"full_name": string | null,"guides_seen": NonNullable<Json>,"id": string,"notification_preferences": Json | null,"password_hash": string | null,"phone": string | null,"photo_locked": boolean | null,"photo_url": string | null,"provider": string | null,"rfid_card_id": string | null,"role": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "campus_id"?: string | null,"created_at"?: string | null,"email"?: string | null,"full_name"?: string | null,"guides_seen"?: NonNullable<Json>,"id": string,"notification_preferences"?: Json | null,"password_hash"?: string | null,"phone"?: string | null,"photo_locked"?: boolean | null,"photo_url"?: string | null,"provider"?: string | null,"rfid_card_id"?: string | null,"role"?: string | null
+                  }
+                  Update: {
+                    "campus_id"?: string | null,"created_at"?: string | null,"email"?: string | null,"full_name"?: string | null,"guides_seen"?: NonNullable<Json>,"id"?: string,"notification_preferences"?: Json | null,"password_hash"?: string | null,"phone"?: string | null,"photo_locked"?: boolean | null,"photo_url"?: string | null,"provider"?: string | null,"rfid_card_id"?: string | null,"role"?: string | null
                   }
                   Relationships: [
                     {
@@ -1803,6 +2529,110 @@ isOneToOne: false
       columns: ["reported_by"]
 isOneToOne: false
       referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"wallet_ledger": {
+                  Row: {
+                    "amount_paise": number,"balance_after": number,"created_at": string,"held_after": number,"id": string,"kind": string,"note": string | null,"payment_id": string | null,"refund_request_id": string | null,"reservation_id": string | null,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"balance_after": number,"created_at"?: string,"held_after": number,"id"?: string,"kind": string,"note"?: string | null,"payment_id"?: string | null,"refund_request_id"?: string | null,"reservation_id"?: string | null,"student_id": string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"balance_after"?: number,"created_at"?: string,"held_after"?: number,"id"?: string,"kind"?: string,"note"?: string | null,"payment_id"?: string | null,"refund_request_id"?: string | null,"reservation_id"?: string | null,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wallet_ledger_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "wallet_ledger_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"wallet_refund_requests": {
+                  Row: {
+                    "amount_paise": number,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_note": string | null,"id": string,"razorpay_refunds": Json | null,"reason": string | null,"status": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"id"?: string,"razorpay_refunds"?: Json | null,"reason"?: string | null,"status"?: string,"student_id": string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"id"?: string,"razorpay_refunds"?: Json | null,"reason"?: string | null,"status"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wallet_refund_requests_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "wallet_refund_requests_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"wallet_topups": {
+                  Row: {
+                    "amount_paise": number,"created_at": string,"payment_id": string,"purpose": string,"refunded_paise": number,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"created_at"?: string,"payment_id": string,"purpose"?: string,"refunded_paise"?: number,"student_id": string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"created_at"?: string,"payment_id"?: string,"purpose"?: string,"refunded_paise"?: number,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wallet_topups_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "wallet_topups_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"wallets": {
+                  Row: {
+                    "balance_paise": number,"held_paise": number,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "balance_paise"?: number,"held_paise"?: number,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "balance_paise"?: number,"held_paise"?: number,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wallets_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "wallets_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
+      referencedRelation: "students_full"
       referencedColumns: ["id"]
     }
                   ]
@@ -2093,23 +2923,89 @@ isOneToOne: false
             "_dispatch_overlaps":
 { Args: { "p_column": string,"p_date": string,"p_shift_id": string,"p_trip_id": string,"p_value": string }; Returns: string
                            },
+"_fare_open":
+{ Args: { "p_res": Omit<Database["public"]['Tables']["bus_reservations"]['Row'], Database["public"]['Tables']["bus_reservations"]['ComputedFields']> }; Returns: undefined
+                           },
+"_rehome_reservation":
+{ Args: { "p_res_id": string }; Returns: boolean
+                           },
+"_ride_label":
+{ Args: { "p_stop_id": string,"p_trip_id": string }; Returns: string
+                           },
+"_rupees":
+{ Args: { "p_paise": number }; Returns: string
+                           },
+"_settle_dues":
+{ Args: { "p_student_id": string }; Returns: number
+                           },
+"_wallet_move":
+{ Args: { "p_amount": number,"p_kind": string,"p_note": string,"p_payment": string,"p_refund": string,"p_reservation": string,"p_student_id": string }; Returns: undefined
+                           },
+"add_gate_face_template":
+{ Args: { "p_embedding": string,"p_model_version": string,"p_pad": number,"p_quality": number,"p_student_id": string }; Returns: boolean
+                           },
 "admin_delete_route":
 { Args: { "p_actor": string,"p_actor_role": string,"p_route_id": string }; Returns: Json
                            },
 "admin_save_route":
 { Args: { "p_actor": string,"p_actor_role": string,"p_route": Json,"p_stops": Json }; Returns: Json
                            },
+"auto_book_paid_rides":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
+"auto_run_trip":
+{ Args: { "p_action": string,"p_reason": string,"p_source": string,"p_trip_id": string }; Returns: Json
+                           },
 "boarding_chart_tick":
 { Args: { "p_now"?: string }; Returns: Json
+                           },
+"book_paid_ride":
+{ Args: { "p_student_id": string,"p_trip_id": string }; Returns: Json
+                           },
+"build_run_plan":
+{ Args: { "p_trip_id": string }; Returns: string
                            },
 "cancel_seat_transaction":
 { Args: { "p_reservation_id": string,"p_student_id": string }; Returns: Json
                            },
+"chat_enroll":
+{ Args: { "p_ids": (string)[],"p_user": string }; Returns: undefined
+                           },
+"chat_send_message":
+{ Args: { "p_msg": Json,"p_preview": string }; Returns: undefined
+                           },
+"chat_sync_channels":
+{ Args: { "p_rows": Json }; Returns: number
+                           },
+"chat_toggle_reaction":
+{ Args: { "p_emoji": string,"p_message": string,"p_user": string }; Returns: string
+                           },
+"chat_vote_poll":
+{ Args: { "p_message": string,"p_option": string,"p_user": string }; Returns: Json
+                           },
+"cleanup_error_inbox":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"complete_wallet_refund":
+{ Args: { "p_actor": string,"p_actor_role": string,"p_error"?: string,"p_id": string,"p_parts": Json }; Returns: Json
+                           },
+"credit_wallet":
+{ Args: { "p_amount_paise": number,"p_payment_id": string,"p_purpose"?: string,"p_student_id": string }; Returns: Json
+                           },
 "crew_mark_attendance":
 { Args: { "p_method": string,"p_seat"?: string,"p_status": string,"p_student_id": string,"p_trip_id": string,"p_verified_by": string }; Returns: Json
                            },
+"decide_special_allocation":
+{ Args: { "p_actor": string,"p_approve": boolean,"p_id": string,"p_reason": string }; Returns: Json
+                           },
 "delete_user_account":
 { Args: { "p_user_id": string }; Returns: Json
+                           },
+"enroll_face_templates":
+{ Args: { "p_append"?: boolean,"p_client_ip": string,"p_consent_version": string,"p_model_version": string,"p_purpose": string,"p_student_id": string,"p_templates": Json,"p_user_agent": string,"p_user_id": string }; Returns: Json
+                           },
+"fare_for":
+{ Args: { "p_base": number,"p_meters": number,"p_min": number,"p_per_km": number,"p_round": number }; Returns: number
                            },
 "manager_add_run":
 { Args: { "p_actor": string,"p_actor_role": string,"p_bus_id": number,"p_conductor_id": string,"p_date": string,"p_driver_id": string,"p_route_id": string,"p_shift_id": string,"p_trip_id": string }; Returns: Json
@@ -2130,17 +3026,96 @@ isOneToOne: false
               "confidence": number,"distance": number,"primary_route_id": string,"student_id": string,"student_id_code": string,"student_name": string
             }[]
                            },
+"move_bus_to_campus":
+{ Args: { "p_actor": string,"p_bus_id": number,"p_campus_id": string }; Returns: Json
+                           },
+"record_error_event":
+{ Args: { "p_event": Json,"p_fingerprint": string,"p_store"?: boolean }; Returns: Json
+                           },
+"record_intruder_sighting":
+{ Args: { "p_bus_id": number,"p_capture_id": string,"p_captured_at": string,"p_door": string,"p_embedding": string,"p_evidence_key": string,"p_latitude": number,"p_longitude": number,"p_metadata": Json,"p_threshold": number,"p_trip_id": string,"p_window_hours": number }; Returns: Json
+                           },
+"rehome_cancelled_riders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"rehome_cancelled_teachers":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"reject_wallet_refund":
+{ Args: { "p_actor": string,"p_actor_role": string,"p_id": string,"p_note": string }; Returns: Json
+                           },
+"release_off_timetable_seats":
+{ Args: { "p_actor": string,"p_actor_role": string,"p_class_ids": (string)[] }; Returns: number
+                           },
+"release_student_profile_for_role":
+{ Args: { "p_role": string,"p_user_id": string }; Returns: number
+                           },
+"release_unpaid_rides":
+{ Args: { "p_now"?: string }; Returns: number
+                           },
+"request_special_allocation":
+{ Args: { "p_actor": string,"p_notes": string,"p_shift_id": string,"p_student_id": string,"p_trip_id": string }; Returns: Json
+                           },
+"request_wallet_refund":
+{ Args: { "p_amount_paise": number,"p_reason": string,"p_student_id": string }; Returns: Json
+                           },
 "respond_outgoing_seat":
 { Args: { "p_confirm": boolean,"p_student_id": string }; Returns: Json
                            },
+"review_early_departure":
+{ Args: { "p_actor": string,"p_actor_role": string,"p_approve": boolean,"p_remarks": string,"p_request_id": string }; Returns: Json
+                           },
+"ride_fare":
+{ Args: { "p_route_id": string,"p_student_id": string }; Returns: {
+              "distance_m": number,"fare_paise": number
+            }[]
+                           },
+"roll_call_answer":
+{ Args: { "p_answer": string,"p_distance_m"?: number,"p_eta_at"?: string,"p_latitude"?: number,"p_location_ok"?: boolean,"p_longitude"?: number,"p_roll_call_id": string,"p_student_id": string }; Returns: Json
+                           },
+"save_bus_seat_map":
+{ Args: { "p_bus_id": number,"p_seat_map": Json,"p_seats": (string)[] }; Returns: number
+                           },
+"save_seat_calibration":
+{ Args: { "p_bus_id": number,"p_cabin": Json,"p_channel": string,"p_height": number,"p_jpeg_b64": string,"p_seats": Json,"p_updated_by": string,"p_width": number }; Returns: undefined
+                           },
+"schema_orphan_report":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "child": string,"col": string,"orphans": number,"parent": string
+            }[]
+                           },
 "seat_attendance_transaction":
 { Args: { "p_notes"?: string,"p_reservation_id": string,"p_seat_number": string,"p_student_id": string,"p_unlock_method": string,"p_verified_by": string }; Returns: Json
+                           },
+"set_bus_crew":
+{ Args: { "p_actor": string,"p_actor_role": string,"p_apply_today": boolean,"p_bus_id": number,"p_conductor_id": string,"p_driver_id": string }; Returns: Json
+                           },
+"set_bus_route":
+{ Args: { "p_actor": string,"p_actor_role": string,"p_bus_id": number,"p_route_id": string }; Returns: Json
+                           },
+"set_bus_routes":
+{ Args: { "p_actor": string,"p_actor_role": string,"p_changes": Json,"p_replacements": Json }; Returns: Json
+                           },
+"set_user_campuses":
+{ Args: { "p_actor": string,"p_campus_ids": (string)[],"p_target": string }; Returns: Json
+                           },
+"student_pays_per_trip":
+{ Args: { "p_student_id": string }; Returns: boolean
                            },
 "switch_seat_transaction":
 { Args: { "p_new_seat_number": string,"p_reservation_id": string,"p_student_id": string }; Returns: Json
                            },
 "teacher_chart_tick":
 { Args: { "p_now"?: string }; Returns: Json
+                           },
+"trigger_mdvr_poll":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"trigger_reconcile_payments":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"wallet_dues":
+{ Args: { "p_student_id": string }; Returns: number
                            }
           }
           Enums: {

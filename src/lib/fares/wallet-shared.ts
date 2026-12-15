@@ -5,6 +5,8 @@
 
 export const WALLET_TOPUP = "WALLET_TOPUP";
 export const RIDE_PAYMENT = "RIDE_PAYMENT";
+/** Razorpay link for the part of the semester pass the wallet cannot cover; the pass is bought right after. */
+export const PASS_TOPUP = "PASS_TOPUP";
 /** Rupees a student may add at once (Razorpay link amounts). */
 export const MIN_TOPUP_RUPEES = 50;
 export const MAX_TOPUP_RUPEES = 5000;
@@ -53,7 +55,10 @@ export function ledgerLabel(kind: string, note?: string | null): string {
     case "HOLD":
       return note === "Unpaid ride" ? "Kept for an unpaid ride" : "Kept for a ride";
     case "RELEASE":
+      if (note === "Covered by the semester pass") return "Ride covered by the pass, money back";
       return note === "Booking removed" ? "Ride removed, money back" : "Ride cancelled, money back";
+    case "PASS":
+      return "Semester pass bought";
     case "CHARGE":
       if (note === "No-show") return "Ride charged (did not board)";
       if (note === "Cancelled after the cutoff") return "Ride charged (cancelled late)";
@@ -73,6 +78,27 @@ export function ledgerLabel(kind: string, note?: string | null): string {
 /** Does this history row add money (+), take it out (−), or only set it aside (no sign)? */
 export function ledgerSign(kind: string): "+" | "-" | "" {
   if (kind === "TOPUP") return "+";
-  if (kind === "CHARGE" || kind === "REFUND") return "-";
+  if (kind === "CHARGE" || kind === "REFUND" || kind === "PASS") return "-";
   return "";
+}
+
+export interface PassSplit {
+  /** What the pass still costs (semester fee − already paid). */
+  feeDuePaise: number;
+  /** What the wallet can put towards it: free money + fares kept for rides not taken yet − unpaid rides. */
+  fromWalletPaise: number;
+  /** What the student pays through Razorpay (0 = the wallet covers it; else at least ₹1, the Razorpay minimum). */
+  payNowPaise: number;
+}
+/**
+ * How a pass bought with wallet money splits (same rule as buy_pass_from_wallet, migration 20261227):
+ * fares kept for rides not taken yet come back (the pass covers those rides), unpaid rides already taken are
+ * paid first, the rest of the free money goes to the pass and Razorpay pays what is left.
+ */
+export function passSplit(p: { feeDuePaise: number; freePaise: number; coveredHeldPaise: number; duesPaise: number }): PassSplit {
+  const due = Math.max(0, Math.round(p.feeDuePaise));
+  const usable = Math.max(0, p.freePaise + p.coveredHeldPaise - p.duesPaise);
+  const fromWallet = Math.min(due, usable);
+  const rest = due - fromWallet;
+  return { feeDuePaise: due, fromWalletPaise: fromWallet, payNowPaise: rest > 0 ? Math.max(100, rest) : 0 };
 }

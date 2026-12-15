@@ -9,7 +9,7 @@ import { filterStaffRaw } from "@/lib/security/campus-filter";
  * with the reason it is not campus data.
  */
 const STAFF_API_DIRS = ["transport-manager", "transport-admin", "staff", "payments", "merges", "dispatch", "bookings", "fleet", "admin"];
-const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/team|lib\/admin\/user-directory|lib\/fares\/settings|lib\/fares\/refunds|lib\/fares\/wallet-report/;
+const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/team|lib\/admin\/user-directory|lib\/fares\/settings|lib\/fares\/refunds|lib\/fares\/wallet-report|lib\/transport-admin\/trip-history/;
 const NOT_CAMPUS_DATA: Record<string, string> = {
   "admin/update-role/route.ts": "role changes; checked by canChangeRole",
   "transport-admin/users/route.ts": "invites a new account; checked by canGrantRole",

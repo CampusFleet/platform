@@ -23,6 +23,9 @@ interface SeatMapTabProps {
   waiting?: EnrichedPassenger[];
   pickedStudentId?: string | null;
   onPickPassenger?: (p: EnrichedPassenger | null) => void;
+  /** Other screens (transport admin, read-only): no conductor tour and their own heading. */
+  embedded?: boolean;
+  description?: string;
 }
 
 export function SeatMapTab({
@@ -37,8 +40,10 @@ export function SeatMapTab({
   waiting = [],
   pickedStudentId = null,
   onPickPassenger,
+  embedded = false,
+  description,
 }: SeatMapTabProps) {
-  useAutoTour(CONDUCTOR_SEAT_MAP_TOUR_ID, conductorSeatMapTourSteps, true);
+  useAutoTour(CONDUCTOR_SEAT_MAP_TOUR_ID, conductorSeatMapTourSteps, !embedded);
   const capacity = Number(bus?.capacity || 0); // unknown capacity: the seat map stays empty
   const layout = bus?.seatLayout || "TWO_BY_TWO";
   const customRows = (bus as any)?.totalRows;
@@ -207,10 +212,11 @@ export function SeatMapTab({
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Seat map"
-        description={`Bus ${bus?.busNumber || "not set"}. Tap a seat to see who sits there or to board a student.`}
-      />
+      {embedded ? (
+        description ? <p className="text-sm text-muted-foreground">{description}</p> : null
+      ) : (
+        <PageHeader title="Seat map" description={`Bus ${bus?.busNumber || "not set"}. Tap a seat to see who sits there or to board a student.`} />
+      )}
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-foreground" aria-label="Seat colours" data-tour="conductor-seatmap-legend">
         {legend.map(({ cls, Icon, label }) => (
           <li key={label} className="flex items-center gap-1.5">

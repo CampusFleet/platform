@@ -147,7 +147,18 @@ async function loadTodayTrips(filter: { column: "driver_id" | "conductor_id"; st
   let q = supabaseAdmin.from("trips").select(TRIP_SELECT).eq("trip_date", getTodayIST()).neq("status", "CANCELLED");
   if (filter) q = q.eq(filter.column, filter.staffId);
   const { data } = await q;
-  const rows: any[] = (data as any[]) || [];
+  return toDutyTrips((data as any[]) || []);
+}
+
+/** One run on any date (staff screens, e.g. the transport admin's trip history). null = not found or no bus. */
+export async function loadTripById(tripId: string): Promise<(DutyTrip & { routeId: string | null; tripDate: string | null }) | null> {
+  const { data } = await supabaseAdmin.from("trips").select(TRIP_SELECT + ", trip_date").eq("id", tripId).maybeSingle();
+  if (!data) return null;
+  const [t] = await toDutyTrips([data as any]);
+  return t ? { ...t, routeId: (data as any).route_id ?? null, tripDate: (data as any).trip_date ?? null } : null;
+}
+
+async function toDutyTrips(rows: any[]): Promise<DutyTrip[]> {
   const [routes, names, plans] = await Promise.all([
     loadRoutes(Array.from(new Set(rows.map((t) => t.route_id).filter(Boolean)))),
     loadStaffNames(Array.from(new Set(rows.flatMap((t) => [t.driver_id, t.conductor_id]).filter(Boolean)))),
@@ -207,9 +218,12 @@ export function pickCurrentTrip(trips: DutyTrip[], nowMinutes = getCurrentMinute
   return upcoming || trips[trips.length - 1];
 }
 
-export async function loadManifest(trip: DutyTrip): Promise<{ manifest: DutyPassenger[]; attendance: DutyAttendance[] }> {
-  // Give chart passengers their seat before the list is read (lib/students/seating.ts).
-  await assignTripSeats(trip.id, trip.bus?.id ?? null).catch((e) => console.warn("[duty] seat assignment:", e?.message));
+export async function loadManifest(
+  trip: DutyTrip,
+  opts: { assignSeats?: boolean } = {}
+): Promise<{ manifest: DutyPassenger[]; attendance: DutyAttendance[] }> {
+  // Give chart passengers their seat before the list is read (lib/students/seating.ts). Read-only views skip it.
+  if (opts.assignSeats !== false) await assignTripSeats(trip.id, trip.bus?.id ?? null).catch((e) => console.warn("[duty] seat assignment:", e?.message));
   const [{ data: res }, { data: att }] = await Promise.all([
     supabaseAdmin
       .from("bus_reservations")

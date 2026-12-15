@@ -1,8 +1,20 @@
 -- A pass bought from the wallet no longer switches the student off pay per trip: billing_mode stays
 -- PER_TRIP, so while the pass is valid rides are free (student_pays_per_trip is false) and when it ends the
 -- student is back on pay per trip with their wallet, without choosing again.
--- Re-run safe. Apply after 20261227.
+-- Re-run safe. Apply after 20261227 (run the current 20261227 file first: it is re-run safe; an older copy of it
+-- had no pass_wallet_quote, which this file also creates so it never fails on that).
 BEGIN;
+-- What the wallet can put towards the pass: free money (balance − kept aside), the money kept aside for rides
+-- not taken yet (the pass covers those rides, so it comes back), and unpaid rides already taken (paid first).
+CREATE OR REPLACE FUNCTION public.pass_wallet_quote(p_student_id TEXT)
+RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT jsonb_build_object(
+    'freePaise', COALESCE((SELECT balance_paise - held_paise FROM wallets WHERE student_id = p_student_id), 0),
+    'coveredHeldPaise', COALESCE((SELECT sum(fh.amount_paise) FROM fare_holds fh JOIN bus_reservations r ON r.id::text = fh.reservation_id
+                                  WHERE fh.student_id = p_student_id AND fh.status = 'HELD' AND r.status IN ('ASSIGNED', 'SEAT_SELECTED')), 0),
+    'duesPaise', wallet_dues(p_student_id));
+$$;
+
 -- Buy the pass for p_amount_paise (the server works out what is due) from the wallet, in one transaction:
 -- the fares kept aside for rides not yet taken given back to the wallet (the pass covers them), the wallet
 -- debited, an APPROVED payment recorded (so fees show it as paid) and the pass activated. Rides already taken stay charged. Unpaid rides already taken stay due.

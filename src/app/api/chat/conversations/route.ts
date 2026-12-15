@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
-import { getUserConversations } from "@/lib/chat/store";
+import { getBusGroupNotice, getUserConversations } from "@/lib/chat/store";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +12,10 @@ export async function GET(req: NextRequest) {
     const userRole = session.role;
 
     const conversations = await getUserConversations(userId, userRole);
+    // "You now ride Bus 37, so you left Bus 44" (bus groups follow the current bus).
+    const busNotice = ["student", "driver", "conductor"].includes(userRole) ? await getBusGroupNotice(userId).catch(() => null) : null;
     return NextResponse.json(
-      { success: true, conversations },
+      { success: true, conversations, busNotice },
       {
         headers: {
           "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",

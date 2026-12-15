@@ -13,7 +13,9 @@ export async function GET(req: NextRequest) {
   const denied = await requireConversation(auth.session, conversationId);
   if (denied) return denied;
   try {
-    return NextResponse.json({ success: true, messages: await getConversationMessages(conversationId!) });
+    const messages = await getConversationMessages(conversationId!);
+    // "Mine" from the session, so two people with the same name are never mixed up.
+    return NextResponse.json({ success: true, messages: messages.map((m) => ({ ...m, mine: m.senderId === auth.session.userId })) });
   } catch (e) {
     console.error("[chat] list:", (e as Error).message);
     return NextResponse.json({ success: false, error: "Could not load messages." }, { status: 500 });
@@ -57,7 +59,7 @@ export async function POST(req: NextRequest) {
     replyTo,
   });
   if (!message) return NextResponse.json({ success: false, error: "Could not send the message." }, { status: 500 });
-  return NextResponse.json({ success: true, message });
+  return NextResponse.json({ success: true, message: { ...message, mine: true } });
 }
 
 export async function PATCH(req: NextRequest) {

@@ -36,6 +36,7 @@ export function useChatPolls({
       id: tempId,
       conversationId: activeConvId,
       senderId: currentUser?.id || "usr_guest",
+      mine: true,
       senderName: currentUser?.fullName || currentUser?.email?.split("@")[0] || "Me",
       senderRole: currentUser?.role || "student",
       text: `📊 Poll: ${poll.question}`,

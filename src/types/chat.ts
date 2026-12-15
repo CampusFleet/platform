@@ -45,6 +45,8 @@ export interface ChatPoll {
 
 export interface ChatMessage {
   id: string;
+  /** Sent by the signed-in person (set by the server from the session, never from names). */
+  mine?: boolean;
   conversationId: string;
   senderId: string;
   senderName: string;

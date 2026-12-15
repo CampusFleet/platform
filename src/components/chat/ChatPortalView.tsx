@@ -15,14 +15,14 @@ import type { SettingsSection } from "./settings";
 import { ChatSettingsColumn } from "./ChatSettingsColumn";
 import { GroupDetailsModal } from "./GroupDetailsModal";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
-import { ChevronDown, MessageSquare } from "lucide-react";
-import { EmptyState, IconButton, Skeleton, useConfirm, useToast } from "@/components/ui";
+import { ChevronDown, MessageSquare, X } from "lucide-react";
+import { Alert, Button, EmptyState, IconButton, Skeleton, useConfirm, useToast } from "@/components/ui";
 import { ChatConversationList, type ChatFilter } from "./ChatConversationList";
 import { ChatMessageBubble } from "./ChatMessageBubble";
 import { ChatComposer } from "./ChatComposer";
 import { ChatPollSheet } from "./ChatPollSheet";
 import { ChatThreadHeader } from "./ChatThreadHeader";
-import { formatChatDateHeader } from "./chatFormat";
+import { chatDayKey, formatChatDateHeader, startsRun } from "./chatFormat";
 import { useChatPolls } from "./useChatPolls";
 
 /**
@@ -38,6 +38,9 @@ export function ChatPortalView() {
   // Active view states
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  /** The person's bus changed, so they left the old bus group (server: trackBusGroups). */
+  const [busNotice, setBusNotice] = useState<{ left: string[]; joined: string[]; at: string } | null>(null);
+  const [busNoticeHidden, setBusNoticeHidden] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [leftView, setLeftView] = useState<"messages" | "settings">("messages");
   const [searchQuery, setSearchQuery] = useState("");
@@ -143,8 +146,10 @@ export function ChatPortalView() {
   }, [searchParams]);
 
   // Load messages when active conversation changes
+  // Not while the list is loading or for a chat the person is not in (old bus): the server would say 403.
+  const activeIsMine = Boolean(activeConvId && conversations.some((c) => c.id === activeConvId));
   useEffect(() => {
-    if (!activeConvId) return;
+    if (!activeConvId || !activeIsMine) return;
     loadMessages(activeConvId);
 
     // Set up light polling every 4 seconds for live chat
@@ -153,7 +158,7 @@ export function ChatPortalView() {
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [activeConvId]);
+  }, [activeConvId, activeIsMine]);
 
   // Safe scroll effect: jumps on conversation change, smooth scrolls only if user is at the bottom
   useEffect(() => {
@@ -179,9 +184,14 @@ export function ChatPortalView() {
       const data = await res.json();
       if (data.success && data.conversations) {
         setConversations(data.conversations);
+        setBusNotice(data.busNotice ?? null);
+        if (data.busNotice?.at) setBusNoticeHidden(localStorage.getItem("chat:busNotice:seen") === data.busNotice.at);
         const queryC = searchParams.get("c");
         // If query param matches an active valid conversation
         if (queryC && data.conversations.some((c: any) => c.id === queryC)) {
+          setActiveConvId(queryC);
+        } else if (queryC) {
+          // A chat they are no longer in (e.g. the old bus): keep it open to say so.
           setActiveConvId(queryC);
         } else if (!activeConvId || !data.conversations.some((c: any) => c.id === activeConvId)) {
           // If unset or invalid (e.g. old corridor route), default to the first valid channel
@@ -302,6 +312,7 @@ export function ChatPortalView() {
       senderId: currentUser?.id || "usr_guest",
       senderName: currentUser?.fullName || currentUser?.email?.split("@")[0] || "Me",
       senderRole: currentUser?.role || "student",
+      mine: true,
       text: textToSend,
       replyTo: currentReply ? currentReply : undefined,
       createdAt: new Date().toISOString(),
@@ -572,6 +583,25 @@ export function ChatPortalView() {
         >
           {leftView === "messages" && (
             <>
+              {busNotice && !busNoticeHidden && busNotice.left.length > 0 && (
+                <Alert
+                  tone="info"
+                  className="m-3 mb-0"
+                  title={busNotice.joined.length ? `You now ride Bus ${busNotice.joined.join(", ")}` : "Your bus changed"}
+                  action={
+                    <IconButton
+                      label="Dismiss"
+                      icon={<X className="w-4 h-4" />}
+                      onClick={() => {
+                        localStorage.setItem("chat:busNotice:seen", busNotice.at);
+                        setBusNoticeHidden(true);
+                      }}
+                    />
+                  }
+                >
+                  So you left the Bus {busNotice.left.join(", ")} group.
+                </Alert>
+              )}
               <ChatConversationList
                 conversations={conversations}
                 filtered={filteredConversations}
@@ -650,12 +680,6 @@ export function ChatPortalView() {
                 className="flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:p-6 overscroll-contain"
                 aria-busy={loadingMessages}
               >
-                <div className="flex items-center justify-center mb-4">
-                  <span className="px-3 py-1 rounded-full text-xs font-medium text-muted-foreground bg-subtle">
-                    {formatChatDateHeader(messages[0]?.createdAt)}
-                  </span>
-                </div>
-
                 {loadingMessages && messages.length === 0 ? (
                   <div className="space-y-4">
                     <Skeleton className="h-12 w-2/3" />
@@ -667,13 +691,33 @@ export function ChatPortalView() {
                     Say hello to start the conversation.
                   </EmptyState>
                 ) : (
-                  <ol className="space-y-3" aria-label="Messages" aria-live="polite" aria-relevant="additions">
+                  <ol aria-label="Messages" aria-live="polite" aria-relevant="additions">
                     {messages.map((msg, index) => {
-                      const isMe =
-                        msg.senderId === currentUser?.id || (msg.senderRole === "student" && msg.senderName === currentUser?.fullName);
+                      // Mine only by account id (the server marks it from the session); never by name.
+                      const isMe = msg.mine ?? (Boolean(currentUser?.id) && msg.senderId === currentUser?.id);
+                      const prev = messages[index - 1];
+                      const newDay = !prev || chatDayKey(prev.createdAt) !== chatDayKey(msg.createdAt);
+                      const daySeparator = newDay ? (
+                        <li className="flex justify-center my-3">
+                          <span className="px-3 py-1 rounded-full text-xs font-medium text-muted-foreground bg-subtle">{formatChatDateHeader(msg.createdAt)}</span>
+                        </li>
+                      ) : null;
+                      if (msg.senderId === "system") {
+                        return (
+                          <React.Fragment key={msg.id || index}>
+                            {daySeparator}
+                            <li className="flex justify-center my-2">
+                              <span className="max-w-[85%] px-3 py-1.5 rounded-xl text-xs text-center text-muted-foreground bg-subtle">{msg.text}</span>
+                            </li>
+                          </React.Fragment>
+                        );
+                      }
                       return (
+                        <React.Fragment key={msg.id || index}>
+                        {daySeparator}
                         <ChatMessageBubble
-                          key={msg.id || index}
+                          firstInRun={newDay || startsRun(prev?.senderId === "system" ? undefined : prev, msg)}
+                          groupChat={activeConversation.type !== "DIRECT"}
                           msg={msg}
                           isMe={Boolean(isMe)}
                           currentUserId={myId}
@@ -709,6 +753,7 @@ export function ChatPortalView() {
                             void confirmDeleteMessage(msg, Boolean(isMe));
                           }}
                         />
+                        </React.Fragment>
                       );
                     })}
                   </ol>
@@ -761,9 +806,24 @@ export function ChatPortalView() {
               />
             </>
           ) : (
-            <EmptyState icon={<MessageSquare className="w-6 h-6" />} title="Pick a chat" className="my-auto">
-              Choose a chat from the list to message students, teachers or the transport office.
-            </EmptyState>
+            activeConvId && !loadingConversations ? (
+              <NotInChat
+                convId={activeConvId}
+                currentBuses={conversations.filter((c) => c.category === "bus").slice(0, 3)}
+                onOpen={(id) => {
+                  setActiveConvId(id);
+                  router.push(`/chat?c=${id}`, { scroll: false });
+                }}
+                onBack={() => {
+                  setActiveConvId(null);
+                  router.push("/chat", { scroll: false });
+                }}
+              />
+            ) : (
+              <EmptyState icon={<MessageSquare className="w-6 h-6" />} title="Pick a chat" className="my-auto">
+                Choose a chat from the list to message students, teachers or the transport office.
+              </EmptyState>
+            )
           )}
         </section>
       </div>
@@ -780,5 +840,46 @@ export function ChatPortalView() {
         onCreate={handleCreatePoll}
       />
     </div>
+  );
+}
+
+/** Opened a chat the person is not in (an old link, or the bus they no longer ride). */
+function NotInChat({
+  convId,
+  currentBuses,
+  onOpen,
+  onBack,
+}: {
+  convId: string;
+  currentBuses: ChatConversation[];
+  onOpen: (id: string) => void;
+  onBack: () => void;
+}) {
+  const oldBus = convId.startsWith("bus-") ? convId.slice(4) : null;
+  return (
+    <EmptyState
+      icon={<MessageSquare className="w-6 h-6" />}
+      title={oldBus ? `You are no longer in Bus ${oldBus}` : "This chat is not available"}
+      className="my-auto"
+      action={
+        <div className="flex flex-col sm:flex-row gap-2">
+          {oldBus &&
+            currentBuses.map((b) => (
+              <Button key={b.id} onClick={() => onOpen(b.id)}>
+                Open {b.name}
+              </Button>
+            ))}
+          <Button variant="secondary" onClick={onBack}>
+            Back to chats
+          </Button>
+        </div>
+      }
+    >
+      {oldBus
+        ? currentBuses.length
+          ? `You ride ${currentBuses.map((b) => b.name).join(" and ")} now, so you left the Bus ${oldBus} group.`
+          : `You do not ride Bus ${oldBus} any more, so you left its group.`
+        : "You are not a member of this chat."}
+    </EmptyState>
   );
 }

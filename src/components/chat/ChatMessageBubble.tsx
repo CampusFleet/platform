@@ -7,6 +7,8 @@ import { Button, IconButton, Textarea, cn } from "@/components/ui";
 import { MessageActionsMenu } from "./MessageActionsMenu";
 import { ChatLocationCard } from "./ChatLocationCard";
 import { cleanLocation } from "@/lib/chat/location";
+import { getInitials } from "@/types/chat";
+import { senderColor } from "./chatFormat";
 import { QUICK_REACTIONS, formatChatTime, renderFormattedText, renderReactionBadgeIcon } from "./chatFormat";
 
 /** One message in the thread: text bubble or poll, reactions, and its actions menu. State lives in ChatPortalView. */
@@ -28,9 +30,15 @@ export function ChatMessageBubble({
   onReply,
   onCopy,
   onDelete,
+  firstInRun = true,
+  groupChat = false,
 }: {
   msg: ChatMessage;
   isMe: boolean;
+  /** First of a run of messages from the same person: shows their name (and avatar in groups). */
+  firstInRun?: boolean;
+  /** Group chat: other people's messages show a name and an avatar, as in WhatsApp groups. */
+  groupChat?: boolean;
   currentUserId: string;
   isEditing: boolean;
   editingText: string;
@@ -52,8 +60,23 @@ export function ChatMessageBubble({
   const sharedLocation = loc ? cleanLocation(loc) : null;
 
   return (
-    <li className={cn("flex flex-col group min-w-0", isMe ? "items-end" : "items-start")}>
-      {!isMe && <span className="text-xs font-medium text-muted-foreground mb-1 ml-1 max-w-full truncate">{msg.senderName}</span>}
+    <li className={cn("flex group min-w-0 gap-2", firstInRun ? "mt-3" : "mt-0.5", isMe ? "justify-end" : "justify-start")}>
+      {!isMe && groupChat && (
+        <span aria-hidden className="w-8 shrink-0">
+          {firstInRun && (
+            <span className={cn("w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold bg-subtle", senderColor(msg.senderId))}>
+              {getInitials(msg.senderName || "?")}
+            </span>
+          )}
+        </span>
+      )}
+      <div className={cn("flex flex-col min-w-0 flex-1", isMe ? "items-end" : "items-start")}>
+      {!isMe && groupChat && firstInRun && (
+        <span className={cn("text-xs font-semibold mb-1 ml-1 max-w-full truncate", senderColor(msg.senderId))}>
+          {msg.senderName}
+          {msg.senderRole && msg.senderRole !== "student" ? <span className="font-normal text-muted-foreground"> · {roleLabel(msg.senderRole)}</span> : null}
+        </span>
+      )}
 
       <div className={cn("flex items-start gap-1 w-full min-w-0", isMe ? "flex-row-reverse" : "flex-row")}>
         {isEditing ? (
@@ -223,6 +246,17 @@ export function ChatMessageBubble({
           )}
         </div>
       )}
+      </div>
     </li>
   );
 }
+
+const ROLE_LABELS: Record<string, string> = {
+  teacher: "Teacher",
+  driver: "Driver",
+  conductor: "Conductor",
+  transport_admin: "Transport admin",
+  transport_manager: "Transport manager",
+  admin: "Admin",
+};
+const roleLabel = (r: string) => ROLE_LABELS[r] || r.replace(/_/g, " ");

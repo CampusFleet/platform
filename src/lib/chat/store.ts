@@ -103,11 +103,21 @@ export async function syncConversationsFromDatabase(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** Campuses, classes and buses this person belongs to (from their own records). */
+const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+/** Bookings that still count for "which bus do I ride" (not cancelled, moved or finished as absent). */
+const LIVE_BOOKING = ["ASSIGNED", "SEAT_SELECTED", "BOARDED", "ALIGHTED", "COMPLETED"];
+
+/**
+ * Campuses, classes and buses this person belongs to now (from their own records). Bus groups follow the
+ * current bus, like dynamic membership groups: a student's bookings for today and later, else the bus on
+ * their route; crew: the bus they are assigned to, plus today's runs (a one-day swap adds that bus for the
+ * day). busKnown = false when a bus lookup failed, so nobody is taken out of a group because of an error.
+ */
 async function userAttributes(userId: string, role: string) {
   const campusIds = new Set<string>();
   const classIds = new Set<string>();
   const busNumbers = new Set<string>();
+  let busKnown = true;
   const { data: user } = await db.from("users").select("campus_id").eq("id", userId).maybeSingle();
   if (user?.campus_id) campusIds.add(user.campus_id);
   if (role === "student") {
@@ -115,10 +125,18 @@ async function userAttributes(userId: string, role: string) {
     if (s) {
       if (s.campus_id) campusIds.add(s.campus_id);
       if (s.class_id) classIds.add(s.class_id);
-      const { data: bookings } = await db.from("bus_reservations").select("buses(bus_number)").eq("student_id", s.id).order("created_at", { ascending: false }).limit(3);
+      const { data: bookings, error: bErr } = await db
+        .from("bus_reservations")
+        .select("buses(bus_number)")
+        .eq("student_id", s.id)
+        .gte("reservation_date", todayIst())
+        .in("status", LIVE_BOOKING)
+        .limit(20);
+      if (bErr) busKnown = false;
       for (const b of (bookings || []) as any[]) if (b?.buses?.bus_number != null) busNumbers.add(String(b.buses.bus_number));
       if (busNumbers.size === 0 && s.primary_route_id) {
-        const { data: rb } = await db.from("buses").select("bus_number").eq("current_route_id", s.primary_route_id).limit(1).maybeSingle();
+        const { data: rb, error: rErr } = await db.from("buses").select("bus_number").eq("current_route_id", s.primary_route_id).limit(1).maybeSingle();
+        if (rErr) busKnown = false;
         if (rb?.bus_number != null) busNumbers.add(String(rb.bus_number));
       }
     }
@@ -130,17 +148,71 @@ async function userAttributes(userId: string, role: string) {
   if (role === "driver" || role === "conductor") {
     const { data: staff } = await db.from("staff").select("id").eq("user_id", userId).maybeSingle();
     if (staff?.id) {
-      const [asDriver, asConductor] = await Promise.all([
-        db.from("trips").select("buses(bus_number), routes(campus_id)").eq("driver_id", staff.id).order("trip_date", { ascending: false }).limit(10),
-        db.from("trips").select("buses(bus_number), routes(campus_id)").eq("conductor_id", staff.id).order("trip_date", { ascending: false }).limit(10),
+      const col = role === "driver" ? "driver_id" : "conductor_id";
+      const [assigned, today] = await Promise.all([
+        db.from("bus_crew_assignments").select("buses(bus_number, routes(campus_id))").eq(col, staff.id),
+        db.from("trips").select("buses(bus_number), routes(campus_id)").eq(col, staff.id).eq("trip_date", todayIst()).neq("status", "CANCELLED"),
       ]);
-      for (const t of [...(asDriver.data || []), ...(asConductor.data || [])] as any[]) {
+      if (assigned.error || today.error) busKnown = false;
+      for (const a of (assigned.data || []) as any[]) {
+        if (a?.buses?.bus_number != null) busNumbers.add(String(a.buses.bus_number));
+        const camp = Array.isArray(a?.buses?.routes) ? a.buses.routes[0]?.campus_id : a?.buses?.routes?.campus_id;
+        if (camp) campusIds.add(camp);
+      }
+      for (const t of (today.data || []) as any[]) {
         if (t?.buses?.bus_number != null) busNumbers.add(String(t.buses.bus_number));
         if (t?.routes?.campus_id) campusIds.add(t.routes.campus_id);
       }
     }
   }
-  return { campusIds: Array.from(campusIds), classIds: Array.from(classIds), busNumbers: Array.from(busNumbers) };
+  return { campusIds: Array.from(campusIds), classIds: Array.from(classIds), busNumbers: Array.from(busNumbers), busKnown };
+}
+
+export interface BusGroupNotice {
+  /** Bus numbers whose groups the person left automatically, and the ones they joined. */
+  left: string[];
+  joined: string[];
+  at: string;
+}
+
+/** What changed between the bus groups someone was in and the ones they belong to now. Pure (tested). */
+export function busGroupChange(prev: string[] | null | undefined, now: string[]): { left: string[]; joined: string[] } | null {
+  if (!Array.isArray(prev)) return null; // first time: nothing to tell
+  const left = prev.filter((b) => !now.includes(b));
+  const joined = now.filter((b) => !prev.includes(b));
+  return left.length || joined.length ? { left, joined } : null;
+}
+
+/**
+ * Bus groups follow the person's current bus: when it changes they leave the old group automatically
+ * (taken off its member list, rpc chat_leave from migration 20261231) and a notice is kept for the chat
+ * list. Remembered in chat_user_settings.settings.autoBusGroups / busGroupNotice (server-only keys: not in
+ * SETTINGS_FIELDS, so the person cannot overwrite them).
+ */
+async function trackBusGroups(userId: string, busNumbers: string[]) {
+  const { data, error } = await db.from("chat_user_settings").select("settings").eq("user_id", userId).maybeSingle();
+  if (error) return;
+  const settings = (data?.settings || {}) as Record<string, any>;
+  const prev = settings.autoBusGroups as string[] | undefined;
+  const change = busGroupChange(prev, busNumbers);
+  if (Array.isArray(prev) && !change) return;
+  if (change?.left.length) {
+    await db.rpc("chat_leave", { p_user: userId, p_ids: change.left.map((b) => `bus-${b}`) }).then(() => null, () => null);
+  }
+  const next: Record<string, any> = { ...settings, autoBusGroups: busNumbers };
+  if (change && change.left.length) next.busGroupNotice = { ...change, at: new Date().toISOString() } satisfies BusGroupNotice;
+  await db
+    .from("chat_user_settings")
+    .upsert({ user_id: userId, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+    .then(() => null, () => null);
+}
+
+/** The latest "you moved to another bus" notice (shown for 3 days), or null. */
+export async function getBusGroupNotice(userId: string): Promise<BusGroupNotice | null> {
+  const { data } = await db.from("chat_user_settings").select("settings").eq("user_id", userId).maybeSingle();
+  const n = (data?.settings as any)?.busGroupNotice as BusGroupNotice | undefined;
+  if (!n?.at || Date.now() - new Date(n.at).getTime() > 3 * 86400_000) return null;
+  return n;
 }
 
 export async function getUserConversations(userId: string, userRole: string): Promise<ChatConversation[]> {
@@ -161,7 +233,8 @@ export async function getUserConversations(userId: string, userRole: string): Pr
 
   const supervisor = SUPERVISORS.includes(userRole);
   const crew = userRole === "driver" || userRole === "conductor";
-  const attrs = supervisor ? { campusIds: [], classIds: [], busNumbers: [] } : await userAttributes(userId, userRole);
+  const attrs = supervisor ? { campusIds: [], classIds: [], busNumbers: [], busKnown: false } : await userAttributes(userId, userRole);
+  if (attrs.busKnown && (userRole === "student" || crew)) await trackBusGroups(userId, attrs.busNumbers.slice().sort()).catch(() => undefined);
   const ids = [
     "campusfleet-main",
     ...(supervisor || crew ? OPS_CHANNELS : []),

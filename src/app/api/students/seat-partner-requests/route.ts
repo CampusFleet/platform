@@ -186,7 +186,11 @@ export async function POST(req: NextRequest) {
         .or(`id.eq.${senderId},user_id.eq.${senderId}`)
         .maybeSingle();
 
-      const resolvedSenderId = senderStudent?.id || senderId;
+      // Only real student rows (seat_partner_requests.sender_id references students, migration 20261225).
+      if (!senderStudent) {
+        return NextResponse.json({ success: false, error: "Finish your details first." }, { status: 404 });
+      }
+      const resolvedSenderId = senderStudent.id;
 
       // 2. Resolve Companion / Receiver
       let receiverQuery = supabaseAdmin

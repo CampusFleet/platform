@@ -342,6 +342,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
                           {done && <span className="sr-only"> (passed)</span>}
                         </span>
                         {current && <Badge tone="blue">Next</Badge>}
+                        {!done && !current && s.skipped && <Badge>No riders, can skip</Badge>}
                         {current && distToNext !== null && (
                           <span className="text-sm font-semibold tabular-nums text-primary shrink-0">
                             {distToNext > 999 ? `${(distToNext / 1000).toFixed(1)} km` : `${distToNext} m`}

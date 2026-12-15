@@ -3,6 +3,7 @@ import { cacheGet, getOrFetchWithCache } from "@/lib/redis";
 import { getHaltRequest } from "@/lib/dispatch/halt";
 import { assignTripSeats } from "./seating";
 import { estimatedStopOffsets } from "@/lib/routes/stop-eta";
+import { getRunPlans } from "@/lib/trips/run-plan";
 import { pendingReservationIds, pendingRideFor, toPublicPending, type PublicPendingRide } from "@/lib/fares/pending-ride";
 
 /**
@@ -23,6 +24,8 @@ export interface RideStop {
   plannedTime: string | null;
   /** True when the time comes from a road-time estimate (stop offset not set on the route). */
   estimatedTime?: boolean;
+  /** The run's plan (locked chart): nobody gets on or off here, so the bus may not stop. */
+  skipped?: boolean;
 }
 
 export interface PublicRide {
@@ -182,6 +185,9 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
     }
   }
   stops.forEach((s) => delete (s as any)._offset);
+  // Stops the bus may skip (run plan, migration 20261226). The rider's own stop is never marked.
+  const plan = (await getRunPlans([trip.id]).catch(() => new Map())).get(trip.id);
+  if (plan) for (const st of stops) if (plan.skipped.has(st.id) && st.id !== (pick.boarding_stop_id || defaultStopId)) st.skipped = true;
   const campus = campusRes.data as { name: string | null; latitude: number | null; longitude: number | null } | null;
   const conductor = conductorRes.data as { full_name: string | null; phone: string | null } | null;
 

@@ -163,3 +163,20 @@ describe("empty-bus check window", () => {
     expect(inEmptyCheckWindow(end, end + 21 * 60_000)).toBe(false);
   });
 });
+
+import { toRunPlan } from "@/lib/trips/run-plan";
+describe("run plans (dynamic_route_plans)", () => {
+  it("maps riders per stop and the stops the bus can skip", () => {
+    const p = toRunPlan({ status: "PLANNED", stop_sequence: ["A", "B", "C", "CAMP"], demand_per_stop: [0, 2, 0, 0], skipped_stop_ids: ["C"], total_demand: 2 });
+    expect(p.riders.get("B")).toBe(2);
+    expect(p.riders.get("A")).toBe(0);
+    expect(p.skipped.has("C")).toBe(true);
+    expect(p.skipped.has("A")).toBe(false);
+    expect(p.totalRiders).toBe(2);
+  });
+  it("an empty row is a plan with nothing skipped", () => {
+    const p = toRunPlan({});
+    expect(p.skipped.size).toBe(0);
+    expect(p.status).toBe("PLANNED");
+  });
+});

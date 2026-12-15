@@ -291,6 +291,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
                         {mine ? " (your stop)" : ""}
                       </span>
                       {(passed || next) && <span className="shrink-0 text-xs font-medium text-muted-foreground">{passed ? "Passed" : "Next"}</span>}
+                      {!passed && !next && s.skipped && <span className="shrink-0 text-xs font-medium text-muted-foreground">No stop</span>}
                       <span className="text-xs text-muted-foreground tabular-nums shrink-0">{to12h(s.plannedTime) || ""}</span>
                     </button>
                   </li>

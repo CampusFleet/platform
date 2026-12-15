@@ -142,7 +142,7 @@ export async function loadPickupCatalog(): Promise<Catalog> {
         db.from("transit_zones").select("id, code, name, semester_fee, campus_id, is_active"),
         db.from("route_stops").select("route_id, stop_id, stop_order"),
         db.from("routes").select("id, name, is_active"),
-        db.from("campuses").select("id, name, latitude, longitude, is_primary, is_active"),
+        db.from("campuses").select("id, name, latitude, longitude, is_active"),
       ]);
       for (const r of [stops, zones, rs, routes, campuses]) if (r.error) throw r.error;
       const activeRoutes = new Map((routes.data || []).filter((r) => r.is_active !== false).map((r) => [r.id, r.name]));
@@ -154,7 +154,7 @@ export async function loadPickupCatalog(): Promise<Catalog> {
           .map((x) => ({ stopId: x.stop_id!, routeId: x.route_id!, routeName: activeRoutes.get(x.route_id!) ?? null })),
         campuses: (campuses.data || [])
           .filter((c) => c.is_active !== false && c.latitude != null && c.longitude != null)
-          .map((c) => ({ id: c.id, name: c.name, latitude: Number(c.latitude), longitude: Number(c.longitude), isPrimary: Boolean(c.is_primary) })),
+          .map((c) => ({ id: c.id, name: c.name, latitude: Number(c.latitude), longitude: Number(c.longitude), isPrimary: false })),
       };
     },
   });

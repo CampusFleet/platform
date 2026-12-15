@@ -27,15 +27,24 @@ export async function GET() {
     const { data: buses, error: busErr } = await supabaseAdmin
       .from("buses")
       .select("*, routes(id, name, code)")
-      .not("status", "in", '("MAINTENANCE","OUT_OF_SERVICE")')
-      .order("occupancy", { ascending: false });
+      .not("status", "in", '("MAINTENANCE","OUT_OF_SERVICE")');
 
     if (busErr) throw busErr;
+
+    // Riders on board now, per bus: today's BOARDED reservations (buses.occupancy was a stale copy, removed).
+
+    const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+
+    const { data: onBoard } = await supabaseAdmin.from("bus_reservations").select("bus_id").eq("reservation_date", today).eq("status", "BOARDED");
+
+    const occupancyOf = new Map<number, number>();
+
+    for (const r of (onBoard || []) as { bus_id: number }[]) occupancyOf.set(Number(r.bus_id), (occupancyOf.get(Number(r.bus_id)) || 0) + 1);
 
     // 3. Evaluate each bus against progressive dispatch threshold
     const evaluatedBuses = (buses || []).map((b) => {
       const cap = b.capacity || 50;
-      const occ = b.occupancy || 0;
+      const occ = occupancyOf.get(Number(b.id)) || 0;
       const percent = Math.round((occ / cap) * 100);
 
       // Check if qualifies for progressive dispatch
@@ -66,7 +75,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       config: currentConfig,
-      queue: evaluatedBuses,
+      queue: [...evaluatedBuses].sort((a, b) => b.occupancy - a.occupancy),
     });
   } catch (error: any) {
     return NextResponse.json(
@@ -166,7 +175,7 @@ export async function POST(req: NextRequest) {
         action: "PROGRESSIVE_BUS_DISPATCH",
         entity: "Bus",
         entityId: busId,
-        reason: `Bus ${bus.bus_number || bus.plate_number || bus.name} progressively dispatched at ${Math.round(((bus.occupancy || 0) / (bus.capacity || 50)) * 100)}% occupancy by ${dispatcherName || "Traffic Controller"}`,
+        reason: `Bus ${bus.bus_number || bus.plate_number || bus.name} dispatched by ${dispatcherName || session?.fullName || "the transport office"}`,
         oldValue: { status: bus.status },
         newValue: { status: "DISPATCHED" },
       });

@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
     const { data: requests, error } = await supabaseAdmin
       .from("maintenance_requests")
-      .select("*")
+      .select("*, buses(registration_no)")
       .order("created_at", { ascending: false });
 
     if (error) throw error;
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       id: r.id,
       serialNo: r.serial_no || idx + 1,
       date: r.date || r.created_at?.split("T")[0],
-      vehicleNo: r.vehicle_no,
+      vehicleNo: r.buses?.registration_no ?? null, // from the bus (vehicle_no column removed, migration 20261225)
       busId: r.bus_id,
       item: r.item,
       quantity: r.quantity || 1,
@@ -88,11 +88,20 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { vehicleNo, busId, item, quantity, rate, amount, defectDescription, defectImageUrls, remarks } = body;
 
-    if (!vehicleNo || !item) {
+    if ((!vehicleNo && !busId) || !item) {
       return NextResponse.json(
-        { success: false, message: "Vehicle No. and Item are required." },
+        { success: false, message: "Choose the bus and enter the item." },
         { status: 400 }
       );
+    }
+    // The bus is the record; a registration number from older screens is matched to its bus.
+    let resolvedBusId: number | null = busId ? Number(busId) : null;
+    if (!resolvedBusId && vehicleNo) {
+      const { data: bus } = await supabaseAdmin.from("buses").select("id").eq("registration_no", String(vehicleNo).trim()).maybeSingle();
+      resolvedBusId = bus?.id ?? null;
+    }
+    if (!resolvedBusId) {
+      return NextResponse.json({ success: false, message: "That bus was not found." }, { status: 400 });
     }
 
     // Get next serial number
@@ -107,8 +116,7 @@ export async function POST(req: NextRequest) {
       .insert({
         serial_no: serialNo,
         date: new Date().toISOString().split("T")[0],
-        vehicle_no: vehicleNo,
-        bus_id: busId || null,
+        bus_id: resolvedBusId,
         item,
         quantity: Number(quantity) || 1,
         rate: Number(rate) || 0,

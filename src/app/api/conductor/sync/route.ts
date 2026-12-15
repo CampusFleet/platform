@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
       userName: a.user_name,
       tripId: a.trip_id,
       busId: a.bus_id,
-      bookingId: a.booking_id,
+      bookingId: a.reservation_id,
       method: a.method || "QR_SCAN",
       verifiedBy: a.verified_by || "Conductor",
       signatureToken: a.signature_token,

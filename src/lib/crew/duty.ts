@@ -5,6 +5,7 @@ import type { SessionPayload } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { getTodayIST, getCurrentMinutesIST, timeStringToMinutes } from "@/lib/time-manager";
 import { getPastStopAlertsForTrip } from "@/lib/gate/cibo";
+import { getRunPlans } from "@/lib/trips/run-plan";
 
 /**
  * Crew duty: which trip a driver / conductor works today and who is on it.
@@ -21,6 +22,9 @@ export interface DutyStop {
   latitude: number;
   longitude: number;
   arrivalOffsetMinutes: number;
+  /** From the run's plan (locked chart): riders getting on or off here, and whether the bus can skip it. */
+  riders?: number | null;
+  skipped?: boolean;
 }
 
 export interface DutyTrip {
@@ -144,10 +148,18 @@ async function loadTodayTrips(filter: { column: "driver_id" | "conductor_id"; st
   if (filter) q = q.eq(filter.column, filter.staffId);
   const { data } = await q;
   const rows: any[] = (data as any[]) || [];
-  const [routes, names] = await Promise.all([
+  const [routes, names, plans] = await Promise.all([
     loadRoutes(Array.from(new Set(rows.map((t) => t.route_id).filter(Boolean)))),
     loadStaffNames(Array.from(new Set(rows.flatMap((t) => [t.driver_id, t.conductor_id]).filter(Boolean)))),
+    getRunPlans(rows.map((t) => String(t.id))),
   ]);
+  // The run's plan marks stops nobody uses (the bus may skip them); no plan yet = every stop served.
+  const withPlan = (tripId: string, route: DutyTrip["route"] | undefined): DutyTrip["route"] => {
+    if (!route) return null;
+    const plan = plans.get(tripId);
+    if (!plan) return route;
+    return { ...route, stops: route.stops.map((st) => ({ ...st, riders: plan.riders.get(st.stopId) ?? null, skipped: plan.skipped.has(st.stopId) })) };
+  };
   return rows
     .filter((t) => t.bus)
     .map((t) => ({
@@ -167,7 +179,7 @@ async function loadTodayTrips(filter: { column: "driver_id" | "conductor_id"; st
         teacherSeatsCount: Number(t.bus.teacher_seats_count ?? 0),
         seatMap: parseSeatMap(t.bus.seat_map),
       },
-      route: routes.get(t.route_id) || null,
+      route: withPlan(String(t.id), routes.get(t.route_id)),
       shift: t.shift
         ? {
             id: t.shift.id,

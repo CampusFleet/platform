@@ -333,7 +333,7 @@ export async function POST(req: NextRequest) {
       await supabaseAdmin.from("attendance_records").insert({
         id: attendanceId,
         student_id: targetBooking.student_id,
-        booking_id: targetBooking.id,
+        reservation_id: targetBooking.id,
         trip_id: resolvedTripId,
         method: "QR_SCAN",
         status: "BOARDED",

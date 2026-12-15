@@ -28,7 +28,7 @@ export default async function MaintenanceDeskPage() {
     { data: dbRequests },
     { data: dbBuses },
   ] = await Promise.all([
-    supabaseAdmin.from("maintenance_requests").select("*").order("serial_no", { ascending: false }).limit(200),
+    supabaseAdmin.from("maintenance_requests").select("*, buses(registration_no)").order("serial_no", { ascending: false }).limit(200),
     supabaseAdmin.from("buses").select("*"),
   ]);
 
@@ -36,7 +36,7 @@ export default async function MaintenanceDeskPage() {
     id: r.id,
     serialNo: r.serial_no || idx + 1,
     date: r.date || (r.created_at ? r.created_at.split("T")[0] : new Date().toISOString().split("T")[0]),
-    vehicleNo: r.vehicle_no,
+    vehicleNo: r.buses?.registration_no ?? null,
     busId: r.bus_id || "",
     item: r.item,
     quantity: Number(r.quantity) || 1,

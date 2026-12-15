@@ -458,6 +458,13 @@ export function ChatPortalView() {
     setIsMentionOpen(false);
   };
 
+  // The @ button types "@" (with a space before it when needed) and opens the role list, like typing @.
+  const startMention = () => {
+    setInputMessage((prev) => (prev && !/\s$/.test(prev) ? `${prev} @` : `${prev}@`));
+    setMentionQuery("");
+    setIsMentionOpen(true);
+    inputRef.current?.focus();
+  };
   const insertMention = (tag: string) => {
     const lastAtIdx = inputMessage.lastIndexOf("@");
     if (lastAtIdx === -1) {
@@ -686,6 +693,7 @@ export function ChatPortalView() {
                 isMentionOpen={isMentionOpen}
                 mentionQuery={mentionQuery}
                 onInsertMention={insertMention}
+                onStartMention={startMention}
                 isTemplatesOpen={isTemplatesOpen}
                 onToggleTemplates={() => setIsTemplatesOpen(!isTemplatesOpen)}
                 onCloseTemplates={() => setIsTemplatesOpen(false)}

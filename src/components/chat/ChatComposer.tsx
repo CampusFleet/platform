@@ -19,6 +19,7 @@ export function ChatComposer({
   replyingTo,
   onCancelReply,
   isMentionOpen,
+  onStartMention,
   mentionQuery,
   onInsertMention,
   isTemplatesOpen,
@@ -41,6 +42,8 @@ export function ChatComposer({
   replyingTo: { id: string; senderName: string; text: string } | null;
   onCancelReply: () => void;
   isMentionOpen: boolean;
+  /** The @ button: types "@" and opens the role list. */
+  onStartMention: () => void;
   mentionQuery: string;
   onInsertMention: (tag: string) => void;
   isTemplatesOpen: boolean;
@@ -184,9 +187,9 @@ export function ChatComposer({
           className="text-muted-foreground"
         />
         <IconButton
-          label="Mention the transport admin"
+          label="Mention a role"
           icon={<AtSign className="w-5 h-5" />}
-          onClick={() => onInsertMention("@transportadmin")}
+          onClick={onStartMention}
           className="text-muted-foreground hidden min-[400px]:inline-flex"
         />
         <label htmlFor="chat-composer" className="sr-only">

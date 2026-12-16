@@ -1,7 +1,8 @@
 import { db as typedDb } from "@/lib/supabaseClient";
 import { cacheGet, cacheSet } from "@/lib/redis";
 import { loadAreas } from "./places";
-import { areaKey, stepZones, type GpsReading, type ZoneTrack } from "./zones";
+import { areaKey, stepZones, MAX_ARRIVAL_ACCURACY_M, type GpsReading, type ZoneTrack } from "./zones";
+import { stopAtPosition, type StopGeo } from "@/lib/gate/decision";
 /**
  * Feeds one bus GPS reading into the area rules (Task 3) and records arrivals / departures in bus_zone_events
  * (migration 20270103). Per-bus state in Redis `fleet:zones:<busId>` (24 h). Server-only; never throws.
@@ -44,6 +45,7 @@ export async function trackBusZones(busIdRaw: string | number, r: GpsReading, tr
           .then(() => null, () => null);
       }
     }
+    if (tripId) await advanceStopFromGps(tripId, r).catch(() => undefined);
     return events.length;
   } catch (e) {
     console.warn("[zones]", (e as Error).message);
@@ -56,4 +58,28 @@ export async function busesInsideNow(): Promise<{ busId: number; kind: string; a
   const { data, error } = await db.from("bus_zone_events").select("bus_id, area_kind, area_id, campus_id, entered_at").is("left_at", null);
   if (error) return [];
   return (data || []).map((x: any) => ({ busId: Number(x.bus_id), kind: x.area_kind, areaId: x.area_id, campusId: x.campus_id, since: x.entered_at }));
+}
+
+/**
+ * Incoming run (fleet plan Task 8): when GPS shows the bus inside a later stop's area, the run moves on to that
+ * stop (forward only). The trip trigger then marks riders of the passed stops who did not board ABSENT
+ * (mark_missed_riders, migration 20270106). The crew's own "next stop" tap does the same.
+ */
+async function advanceStopFromGps(tripId: string, r: GpsReading) {
+  if ((Number(r.accuracyM) || 0) > MAX_ARRIVAL_ACCURACY_M) return;
+  const key = `fleet:tripstops:${tripId}`;
+  let info = await cacheGet<{ direction: string | null; stops: StopGeo[] }>(key);
+  if (!info) {
+    const { data: t } = await db.from("trips").select("route_id, shift:shifts(direction)").eq("id", tripId).maybeSingle();
+    if (!t?.route_id) return;
+    const { data: rs } = await db.from("route_stops").select("stop_order, stops(id, latitude, longitude, geofence_radius)").eq("route_id", t.route_id).order("stop_order");
+    info = { direction: t.shift?.direction ?? null, stops: (rs || []).map((x: any) => x.stops).filter(Boolean).map((s: any) => ({ id: s.id, latitude: Number(s.latitude), longitude: Number(s.longitude), geofence_radius: s.geofence_radius })) };
+    await cacheSet(key, info, 600);
+  }
+  if (info.direction !== "HOME_TO_CAMPUS" || !info.stops.length) return;
+  const at = stopAtPosition(info.stops, r.latitude, r.longitude, Number(r.accuracyM) || 0);
+  if (!at) return;
+  const idx = info.stops.findIndex((s) => s.id === at);
+  if (idx <= 0) return;
+  await db.from("trips").update({ current_stop_index: idx }).eq("id", tripId).eq("status", "IN_PROGRESS").lt("current_stop_index", idx);
 }

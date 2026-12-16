@@ -216,7 +216,9 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
     .select("id, student_id, status, trip_id, shift_id")
     .eq("bus_id", c.bus_id)
     .eq("reservation_date", date)
-    .not("status", "in", "(CANCELLED,ABSENT,SWITCHED)");
+    // ABSENT riders stay on the roster: a rider marked missed when the bus passed their stop can still board late
+    // (fleet plan Task 8). A per-trip fare is charged once either way.
+    .not("status", "in", "(CANCELLED,SWITCHED)");
   const rosterIds = (roster || []).map((r) => r.student_id);
 
   let matched: { student_id: string; distance: number } | null = null;

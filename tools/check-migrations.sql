@@ -21,6 +21,7 @@ checks(migration, applied) AS (VALUES
   ('20261230_chat_channels_fix',             EXISTS (SELECT 1 FROM fn WHERE proname = 'chat_sync_channels' AND prosrc LIKE '%v_bus%')),
   ('20261231_chat_leave',                    EXISTS (SELECT 1 FROM fn WHERE proname = 'chat_leave')),
   ('20270101_fare_home_route',               EXISTS (SELECT 1 FROM fn WHERE proname = 'student_home_route')),
-  ('20270102_fleet_areas',                   EXISTS (SELECT 1 FROM col WHERE table_name = 'depot_drive_times'))
+  ('20270102_fleet_areas',                   EXISTS (SELECT 1 FROM col WHERE table_name = 'depot_drive_times')),
+  ('20270103_bus_zone_events',               EXISTS (SELECT 1 FROM col WHERE table_name = 'bus_zone_events'))
 )
 SELECT migration, CASE WHEN applied THEN 'applied' ELSE 'NOT APPLIED' END AS status FROM checks ORDER BY migration;

@@ -1,6 +1,8 @@
 import { cacheSet } from "@/lib/redis";
 import { acceptLocation, type LocationKind } from "./sources";
 import { LAST_LOCATION_TTL_S, lastLocationKey } from "./last-location";
+import { waitUntil } from "@vercel/functions";
+import { trackBusZones } from "@/lib/fleet/zone-tracker";
 
 /**
  * Store one bus position in Redis: live fix 120 s (read by students and managers) and the last fix 7 days.
@@ -80,6 +82,18 @@ export async function recordBusLocation(input: BusLocationInput) {
     }
   }
   await Promise.all(redisPromises).catch(() => {});
+
+  // Arrivals at / departures from campus and depot areas (fleet plan Task 3), after the response.
+  const zones = trackBusZones(
+    busId,
+    { latitude: locationData.latitude, longitude: locationData.longitude, accuracyM: locationData.accuracy ?? null, speedKmh: locationData.speedKmh, at: Date.parse(locationData.timestamp) || Date.now() },
+    tripId
+  );
+  try {
+    waitUntil(zones);
+  } catch {
+    await zones;
+  }
 
   return locationData;
 }

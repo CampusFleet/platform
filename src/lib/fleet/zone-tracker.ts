@@ -15,7 +15,6 @@ export async function trackBusZones(busIdRaw: string | number, r: GpsReading, tr
   if (!Number.isFinite(busId) || busId <= 0) return 0;
   try {
     const areas = (await loadAreas()).map((a) => ({ ...a, key: areaKey(a) }));
-    if (!areas.length) return 0;
     const prev = (await cacheGet<Record<string, ZoneTrack>>(stateKey(busId))) || {};
     const { tracks, events } = stepZones(prev, areas, r);
     await cacheSet(stateKey(busId), tracks, 24 * 3600);
@@ -46,6 +45,12 @@ export async function trackBusZones(busIdRaw: string | number, r: GpsReading, tr
       }
     }
     if (tripId) await advanceStopFromGps(tripId, r).catch(() => undefined);
+    // Merges whose 2-minute undo is over (at most every 20 s from GPS; the 5-minute cron also runs them).
+    if (!(await cacheGet<string>("fleet:mergeexec"))) {
+      await cacheSet("fleet:mergeexec", "1", 20);
+      const { executeDueMerges } = await import("./live-merge-server");
+      await executeDueMerges().catch(() => 0);
+    }
     return events.length;
   } catch (e) {
     console.warn("[zones]", (e as Error).message);
@@ -79,6 +84,9 @@ async function advanceStopFromGps(tripId: string, r: GpsReading) {
   if (info.direction !== "HOME_TO_CAMPUS" || !info.stops.length) return;
   const at = stopAtPosition(info.stops, r.latitude, r.longitude, Number(r.accuracyM) || 0);
   if (!at) return;
+  // At a merge stop: maybe another bus there can take this one's riders (fleet plan Task 9).
+  const { checkLiveMerge } = await import("./live-merge-server");
+  await checkLiveMerge(tripId, at).catch(() => null);
   const idx = info.stops.findIndex((s) => s.id === at);
   if (idx <= 0) return;
   await db.from("trips").update({ current_stop_index: idx }).eq("id", tripId).eq("status", "IN_PROGRESS").lt("current_stop_index", idx);

@@ -190,6 +190,7 @@ export function TransportAdminTripsDrill({
 
       {day && !runs && !error && <CardsSkeleton />}
 
+      {day && day === today && <LiveMerges date={day} />}
       {day && runs && !shiftKey && fleetDay && <FleetFixes day={fleetDay} onChanged={() => setFleetKey((k) => k + 1)} />}
 
       {day && runs && !shiftKey && (
@@ -290,6 +291,53 @@ function FleetFixes({ day, onChanged }: { day: FleetDay; onChanged: () => void }
             : "No depot of this campus has room. Free a bay or keep the plan."}
         </Alert>
       ))}
+    </div>
+  );
+}
+
+/** Automatic incoming merges at merge stops today, with Undo during their 2 minutes (fleet plan Task 9). */
+function LiveMerges({ date }: { date: string }) {
+  const toast = useToast();
+  const [merges, setMerges] = useState<{ id: string; merge_stop_name: string | null; from_bus: string; to_bus: string; moving: number; status: string; execute_at: string }[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+  const load = useCallback(() => {
+    fetch(`/api/transport-admin/live-merges?date=${date}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => d.success && setMerges(d.merges))
+      .catch(() => undefined);
+  }, [date]);
+  useEffect(() => {
+    load();
+    const a = setInterval(load, 15000);
+    const b = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearInterval(a);
+      clearInterval(b);
+    };
+  }, [load]);
+  const shown = merges.filter((m) => m.status === "PENDING" || (m.status === "DONE" && now - Date.parse(m.execute_at) < 30 * 60_000));
+  if (!shown.length) return null;
+  const undo = async (id: string) => {
+    const r = await fetch("/api/transport-admin/live-merges", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, action: "UNDO" }) });
+    const d = await r.json().catch(() => ({}));
+    toast(d.success ? "Merge cancelled. Both buses carry on." : d.error || "Could not undo.", { tone: d.success ? "success" : "error" });
+    load();
+  };
+  return (
+    <div className="space-y-2">
+      {shown.map((m) => {
+        const left = Math.max(0, Math.ceil((Date.parse(m.execute_at) - now) / 1000));
+        return (
+          <Alert
+            key={m.id}
+            tone={m.status === "PENDING" ? "warning" : "info"}
+            title={m.status === "PENDING" ? `Merging Bus ${m.from_bus} into Bus ${m.to_bus}${left ? ` in ${left} s` : " now"}` : `Bus ${m.from_bus} merged into Bus ${m.to_bus}`}
+            action={m.status === "PENDING" && left > 0 ? <Button size="sm" variant="secondary" onClick={() => undo(m.id)}>Undo</Button> : undefined}
+          >
+            {`${m.moving} ${m.moving === 1 ? "rider changes" : "riders change"} bus at ${m.merge_stop_name || "the merge stop"}.`}
+          </Alert>
+        );
+      })}
     </div>
   );
 }

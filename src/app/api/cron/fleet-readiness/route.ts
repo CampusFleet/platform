@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/security/cron-auth";
 import { watchReadiness } from "@/lib/fleet/readiness-watch";
+import { executeDueMerges } from "@/lib/fleet/live-merge-server";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 /**
@@ -10,7 +11,8 @@ export const maxDuration = 60;
 export async function GET(req: NextRequest) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ success: false, error: "Unauthorized." }, { status: 401 });
   try {
-    return NextResponse.json({ success: true, ...(await watchReadiness()) });
+    const merged = await executeDueMerges().catch(() => 0);
+    return NextResponse.json({ success: true, merged, ...(await watchReadiness()) });
   } catch (e) {
     console.error("[fleet-readiness]", (e as Error).message);
     return NextResponse.json({ success: false, error: "Check failed." }, { status: 500 });

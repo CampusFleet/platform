@@ -837,6 +837,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         campuses={campuses}
         routes={routes}
         commuterStudents={commuterStudents}
+        restZones={restZones}
         selectedCampusId={selectedCampusId}
         onSelect={setSelectedCampusId}
       />

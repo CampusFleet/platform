@@ -862,6 +862,9 @@ All three use GOOGLE_MAPS_API_KEY, falling back to NEXT_PUBLIC_GOOGLE_MAPS_API_K
 - `src/lib/utils.ts`: `calculateDistanceKm`, `calculateExactDistanceMeters`, `calculateProximityToBus`.
 - Components: `src/components/maps/*` (`CampusFleetMap`, `CommuterCorridorMap`, `GoogleTransitMap`, `OnboardingPinMap`, `TransitStudioMap`, `google/*`), `WhereIsMyBusFlowchart`.
 
+## 16b. Fleet plan: places, bus days, merges, combined runs (Jan 2027)
+- **Areas (Task 2, migration `20270102_fleet_areas.sql`):** campus gate (`campuses.latitude/longitude/geofence_radius`, optional GeoJSON `geofence`), campus parking where buses wait between shifts (`parking_latitude/longitude/radius_m/parking_geofence`, capacity `parking_bays`), rest depots (`rest_zones.geofence_radius/geofence`, capacity `fleet_capacity`). `routes.rest_zone_id` (far-end depot, filled from the last stop), `buses.home_rest_zone_id` (where the bus sleeps, from its route). `depot_drive_times(campus_id, rest_zone_id, distance_m, duration_min)` from Google (both ways averaged; road data only). Pure helpers `src/lib/fleet/areas.ts` (`effectiveRadius` minimums stop 100 / depot 150 / gate 200 / parking 100 m, `isInside` with GPS accuracy margin ≤ 50 m, polygons, `areasFromRows`, `placeKey`); server `src/lib/fleet/places.ts` (`loadAreas` Redis `fleet:areas:v1` 5 min, `getCampusPlaces`, `updatePlaces`, `computeDriveTimes`, `loadDriveTimes`). API `GET|PATCH|POST /api/transport-admin/fleet-areas` (manage roles, own campuses). UI: "Bus areas" (`FleetAreasPanel`) on Routes → Campus locations; corridor campus cards show the real depot. Stops use at least 100 m in `stopAtPosition`. Drawn polygons are accepted by the API; the editor sets circles (no drawing tool yet).
+
 ## 17. Caching (`src/lib/redis.ts`)
 - **Client:** `redis` (Upstash). URL from KV_REST_API_URL, then UPSTASH_REDIS_REST_URL, then REDIS_URL; token from the matching `*_TOKEN` variables.
 - **Exports:**

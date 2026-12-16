@@ -2,7 +2,7 @@
 
 import React from "react";
 import { ArrowRight, Building2, Check } from "lucide-react";
-import type { Campus, Route, Student } from "@/lib/types";
+import type { Campus, RestZone, Route, Student } from "@/lib/types";
 import { Badge, cn } from "@/components/ui";
 
 /** Campus picker cards for the corridor studio. Selecting a card only changes the selected campus. */
@@ -10,12 +10,15 @@ export function CorridorsCampusList({
   campuses,
   routes,
   commuterStudents,
+  restZones = [],
   selectedCampusId,
   onSelect,
 }: {
   campuses: Campus[];
   routes: Route[];
   commuterStudents: Student[];
+  /** Overnight depots (rest_zones); the card names the campus's own. */
+  restZones?: RestZone[];
   selectedCampusId: string;
   onSelect: (id: string) => void;
 }) {
@@ -36,6 +39,7 @@ export function CorridorsCampusList({
         <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {campuses.map((c) => {
             const isSelected = c.id === selectedCampusId;
+            const depots = restZones.filter((z) => z.campusId === c.id && z.isActive !== false);
             const corridorsCount = routes.filter((r) => r.campusId === c.id || r.originCampusId === c.id || r.destinationCampusId === c.id).length;
             const campusStudents = commuterStudents.filter(
               (s) => s.campusId === c.id || (s.campus && s.campus.toLowerCase().includes(c.name.toLowerCase().slice(0, 4)))
@@ -72,11 +76,13 @@ export function CorridorsCampusList({
                     <span className="grid grid-cols-2 gap-2 bg-subtle p-2.5 rounded-xl text-xs">
                       <span className="min-w-0">
                         <span className="block text-muted-foreground">Start</span>
-                        <span className="block font-medium text-foreground truncate">Campus terminal</span>
+                        <span className="block font-medium text-foreground truncate">{c.name} terminal</span>
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-muted-foreground">End</span>
-                        <span className="block font-medium text-foreground truncate">Rest depot</span>
+                        <span className="block text-muted-foreground">{depots.length === 1 ? "Depot" : "Depots"}</span>
+                        <span className="block font-medium text-foreground truncate">
+                          {depots.length === 0 ? "Not set" : depots.length === 1 ? depots[0].name : `${depots.length} depots`}
+                        </span>
                       </span>
                     </span>
                   </span>

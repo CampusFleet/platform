@@ -200,7 +200,8 @@ export function stopAtPosition(stops: StopGeo[], lat: number | null, lon: number
   let best: { id: string; d: number } | null = null;
   for (const s of stops) {
     if (!Number.isFinite(s.latitude) || !Number.isFinite(s.longitude)) continue;
-    const radius = (s.geofence_radius && s.geofence_radius > 0 ? s.geofence_radius : 120) + Math.min(50, Math.max(0, accuracyM));
+    // Stops are areas of at least 100 m (src/lib/fleet/areas.ts MIN_RADIUS_M.STOP); 120 m when not set.
+    const radius = (s.geofence_radius && s.geofence_radius > 0 ? Math.max(100, s.geofence_radius) : 120) + Math.min(50, Math.max(0, accuracyM));
     const d = distanceMeters(lat, lon, s.latitude, s.longitude);
     if (d <= radius && (!best || d < best.d)) best = { id: s.id, d };
   }

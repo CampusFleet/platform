@@ -38,6 +38,7 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
 import type { Trip } from "@/lib/types";
 
 import { useRoutesContext } from "@/components/transport-admin/routes/RoutesContext";
+import { FleetAreasPanel } from "./FleetAreasPanel";
 
 export default function CampusLocationsManager() {
   const { routes, stops, buses, trips, campuses, selectedRouteId, setSelectedRouteId, showToast } = useRoutesContext();
@@ -164,6 +165,8 @@ export default function CampusLocationsManager() {
           ))}
         </ul>
       )}
+
+      <FleetAreasPanel />
     </div>
   );
 }

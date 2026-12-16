@@ -95,7 +95,7 @@ export const engineerGuide: Guide = {
     },
   ],
   faqs: [
-    { q: "I see no buses.", a: "You only see the campuses your administrator gave you. Ask them to add your campus on Team and campuses." },
+    { q: "I see no buses.", a: "You only see buses on your assigned campus. Ask your administrator to check your account on Accounts and roles." },
     { q: "An admin changed a setting I set.", a: "Admins can change technical setup only while their campus has no transport engineer. Once you are assigned, only engineers can." },
     { q: "A camera shows nothing in “Watch live”.", a: "Check that the recorder is online in Bus data sources. The live picture needs the recorder to be on." },
   ],

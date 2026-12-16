@@ -53,7 +53,9 @@ export async function GET(req: NextRequest) {
         currentRole = dbUser.role;
         roleChanged = true;
       }
-      if (dbUser.campus_id) dbCampusId = dbUser.campus_id;
+      // Overwrite even when NULL so cleared campuses (e.g. owner / developer / unassigned) update the JWT.
+      dbCampusId = dbUser.campus_id || "";
+      if (!dbCampusId) dbCampus = "";
       if (dbUser.full_name) dbFullName = dbUser.full_name;
       if (dbUser.photo_url) {
         dbPhotoUrl = dbUser.photo_url;
@@ -67,14 +69,23 @@ export async function GET(req: NextRequest) {
     }
 
     if (currentRole === "student") {
-      const { data: studentsList } = await supabaseAdmin
+      const byUser = await supabaseAdmin
         .from("students_full")
         .select("id, campus_id, campus, full_name, primary_stop_id, has_active_subscription, payment_status")
-        .or(`user_id.eq.${session.userId},email.ilike.${session.email || ""}`)
+        .eq("user_id", session.userId)
         .order("created_at", { ascending: false })
         .limit(1);
 
-      const st = studentsList?.[0];
+      let st = byUser.data?.[0];
+      if (!st && session.email) {
+        const byEmail = await supabaseAdmin
+          .from("students_full")
+          .select("id, campus_id, campus, full_name, primary_stop_id, has_active_subscription, payment_status")
+          .ilike("email", session.email.toLowerCase().trim())
+          .order("created_at", { ascending: false })
+          .limit(1);
+        st = byEmail.data?.[0];
+      }
       if (st) {
         if (st.campus_id) dbCampusId = st.campus_id;
         if (st.campus) dbCampus = st.campus;

@@ -4,17 +4,18 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { authService } from "@/lib/auth-service";
-import { UserAccount, UserRole, Campus } from "@/lib/types";
-import { BookOpen, Briefcase, BusFront, GraduationCap, Plus, Search, Shield, ShieldCheck, Users } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Sheet, Stat, useToast } from "@/components/ui";
+import { UserAccount, UserRole } from "@/lib/types";
+import { BookOpen, Briefcase, Building2, BusFront, GraduationCap, Plus, Search, Shield, ShieldCheck, Users } from "lucide-react";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Sheet, Stat, useToast } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_USERS_TOUR_ID, taUsersTourSteps } from "@/lib/tours/transport-admin";
-import { isAdminRole } from "@/lib/security/roles";
-import { canChangeRole, grantableRoles, roleChoices, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
+import { isAdminRole, canChangeRole, grantableRoles, roleChoices, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
+import type { CampusOption } from "@/lib/admin/user-directory";
 
 export interface StaffStaffProps {
   initialUsers?: UserAccount[];
   initialUser?: any;
+  actorCampus?: CampusOption | null;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -53,61 +54,71 @@ function RoleBadge({ role }: { role: UserRole }) {
 export default function StaffUsersView({
   initialUsers = [],
   initialUser,
+  actorCampus = null,
 }: StaffStaffProps = {}) {
   const router = useRouter();
   const toast = useToast();
   useAutoTour(TA_USERS_TOUR_ID, taUsersTourSteps());
   const [users, setUsers] = useState<UserAccount[]>(initialUsers || []);
+  const [myCampus, setMyCampus] = useState<CampusOption | null>(actorCampus);
   const [currentUser, setCurrentUser] = useState(initialUser || store.getCurrentUser());
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
+  const [isSubmittingUser, setIsSubmittingUser] = useState(false);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
-  const [campuses] = useState<Campus[]>(() => store.getCampuses());
-  const isAdmin = isAdminRole(currentUser?.role) || currentUser?.role === "transport_manager" || currentUser?.role === "transport_admin";
+  const missingActorCampus = !myCampus;
 
   const [newUser, setNewUser] = useState({
     fullName: "",
     email: "",
     phone: "",
     role: "student" as UserRole,
-    campus: store.getDefaultCampus()?.name || "",
-    campusId: store.getDefaultCampus()?.id || "",
-    provider: "Institutional SSO",
   });
 
   useEffect(() => {
-    if (initialUsers && initialUsers.length > 0) {
-      setUsers(initialUsers);
-    }
+    setUsers(initialUsers || []);
   }, [initialUsers]);
 
   useEffect(() => {
+    setMyCampus(actorCampus);
+  }, [actorCampus]);
+
+  useEffect(() => {
     const unsub = store.subscribe(() => {
-      if (!initialUsers || initialUsers.length === 0) {
-        setUsers(store.getUsers());
-      }
-      setCurrentUser(store.getCurrentUser());
+      if (!initialUser) setCurrentUser(store.getCurrentUser());
     });
     return unsub;
-  }, [initialUsers]);
+  }, [initialUser]);
 
-  const adminCount = users.filter(u => isAdminRole(u.role)).length;
-  const transportManagerCount = users.filter(u => u.role === "transport_manager").length;
-  const transportAdminCount = users.filter(u => u.role === "transport_admin").length;
-  const teacherCount = users.filter(u => u.role === "teacher").length;
-  const conductorCount = users.filter(u => u.role === "conductor").length;
-  const driverCount = users.filter(u => u.role === "driver").length;
-  const studentCount = users.filter(u => u.role === "student").length;
+  const refreshDirectory = async () => {
+    try {
+      const usersRes = await fetch("/api/admin/users", { credentials: "include", cache: "no-store" });
+      if (usersRes.ok) {
+        const data = await usersRes.json();
+        if (Array.isArray(data.users)) setUsers(data.users);
+        if ("actorCampus" in data) setMyCampus(data.actorCampus || null);
+      }
+    } catch {
+      // Non-fatal
+    }
+  };
 
-  const filteredUsers = users.filter(u => {
+  const adminCount = users.filter((u) => isAdminRole(u.role)).length;
+  const transportManagerCount = users.filter((u) => u.role === "transport_manager").length;
+  const transportAdminCount = users.filter((u) => u.role === "transport_admin").length;
+  const teacherCount = users.filter((u) => u.role === "teacher").length;
+  const conductorCount = users.filter((u) => u.role === "conductor").length;
+  const driverCount = users.filter((u) => u.role === "driver").length;
+  const studentCount = users.filter((u) => u.role === "student").length;
+
+  const filteredUsers = users.filter((u) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      u.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      u.fullName.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
       (u.phone && u.phone.includes(searchQuery));
-    const matchesRole =
-      roleFilter === "ALL" ||
-      u.role === roleFilter;
+    const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
     return matchesSearch && matchesRole;
   });
 
@@ -115,8 +126,11 @@ export default function StaffUsersView({
     setUpdatingUserId(userId);
     const previousUsers = [...users];
 
-    // Optimistic UI update
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: newRole } : u));
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId ? { ...u, role: newRole, campusId: myCampus?.id || u.campusId, campus: myCampus?.name || u.campus } : u
+      )
+    );
 
     try {
       const res = await fetch("/api/admin/update-role", {
@@ -124,17 +138,14 @@ export default function StaffUsersView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, role: newRole }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to update role in database");
       }
 
-      // Update store local state only (no extra Supabase call — API already used admin client)
       store.updateUserRoleLocal(userId, newRole);
-
-      // If the admin is modifying their own role, update authService immediately
       const currentAuthUser = authService.getCurrentUser();
-      const targetUser = users.find(u => u.id === userId);
+      const targetUser = previousUsers.find((u) => u.id === userId);
       if (
         currentAuthUser &&
         (currentAuthUser.id === userId ||
@@ -143,25 +154,11 @@ export default function StaffUsersView({
         authService.updateUserRoleLocal(newRole);
       }
 
-      toast(`${userName} is now ${ROLE_LABELS[newRole] ?? newRole}.`, { tone: "success" });
-
-      // Re-fetch fresh user list from server to confirm DB state
+      const where = data.campusName ? ` · ${data.campusName}` : "";
+      toast(`${userName} is now ${ROLE_LABELS[newRole] ?? newRole}${where}.`, { tone: "success" });
       router.refresh();
-
-      // Also re-fetch via our users API to update local list immediately
-      try {
-        const usersRes = await fetch("/api/admin/users", { credentials: "include" });
-        if (usersRes.ok) {
-          const usersData = await usersRes.json();
-          if (usersData.users && Array.isArray(usersData.users)) {
-            setUsers(usersData.users);
-          }
-        }
-      } catch {
-        // Non-fatal — optimistic update already applied above
-      }
+      await refreshDirectory();
     } catch (e: any) {
-      console.error("Failed to update role via API:", e);
       setUsers(previousUsers);
       toast(`Could not change the role: ${e.message || "Network error"}`, { tone: "error" });
     } finally {
@@ -171,16 +168,14 @@ export default function StaffUsersView({
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newUser.fullName || !newUser.email) {
+    if (!newUser.fullName.trim() || !newUser.email.trim()) {
       toast("Enter a full name and email.", { tone: "error" });
       return;
     }
 
-    // Saved on the server first; the list only changes when the account really exists.
-    let res: Response;
-    let data: any = {};
+    setIsSubmittingUser(true);
     try {
-      res = await fetch("/api/transport-admin/users", {
+      const res = await fetch("/api/transport-admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -188,52 +183,39 @@ export default function StaffUsersView({
           email: newUser.email,
           phone: newUser.phone,
           role: newUser.role,
-          campusId: (newUser as any).campusId || "",
+          campusId: "",
         }),
       });
-      data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        toast(data.error || "Could not create the account.", { tone: "error" });
+        return;
+      }
+
+      setIsAddUserOpen(false);
+      setNewUser({ fullName: "", email: "", phone: "", role: "student" as UserRole });
+      const where = data.user.campusName ? ` · ${data.user.campusName}` : "";
+      toast(`Invited ${data.user.fullName} (${ROLE_LABELS[data.user.role] ?? data.user.role}${where}).`, { tone: "success" });
+      router.refresh();
+      await refreshDirectory();
     } catch {
       toast("No connection. The account was not created.", { tone: "error" });
-      return;
+    } finally {
+      setIsSubmittingUser(false);
     }
-    if (!res.ok || !data.success) {
-      toast(data.error || "Could not create the account.", { tone: "error" });
-      return;
-    }
-    const createdUser: UserAccount = {
-      id: data.user.id,
-      fullName: data.user.fullName,
-      email: data.user.email,
-      phone: newUser.phone,
-      role: data.user.role,
-      campus: newUser.campus,
-      provider: "invited",
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [createdUser, ...users];
-    (store as any).users = updated;
-    (store as any).notify();
-
-    setIsAddUserOpen(false);
-    setNewUser({
-      fullName: "",
-      email: "",
-      phone: "",
-      role: "student",
-      campus: store.getDefaultCampus()?.name || "",
-      campusId: store.getDefaultCampus()?.id || "",
-      provider: "Institutional SSO",
-    });
-    toast(`Invited ${createdUser.fullName} (${ROLE_LABELS[createdUser.role] ?? createdUser.role}).`, { tone: "success" });
   };
 
-  // Only roles this person may give (src/lib/security/roles.ts); the server checks the same rule.
   const roleOptions = grantableRoles(currentUser?.role).map((r) => ({ value: r, label: ROLE_NAMES[r] }));
-  // Editable when at least one other role may be given to this person (same rule as the server).
   const canEditRole = (u: { id: string; role: string }) =>
+    !missingActorCampus &&
     roleChoices(currentUser?.role, u.role).some(
       (r) => r !== u.role && canChangeRole({ userId: currentUser?.id || "", role: currentUser?.role || "" }, { userId: u.id, currentRole: u.role }, r).ok
     );
+  const canClaimUser = (u: UserAccount) =>
+    !missingActorCampus &&
+    !u.campusId &&
+    u.id !== currentUser?.id &&
+    canChangeRole({ userId: currentUser?.id || "", role: currentUser?.role || "" }, { userId: u.id, currentRole: u.role }, u.role).ok;
   const optionsFor = (u: { id: string; role: string }) =>
     canEditRole(u)
       ? roleChoices(currentUser?.role, u.role).map((r) => ({ value: r, label: ROLE_NAMES[r] }))
@@ -242,10 +224,36 @@ export default function StaffUsersView({
   const initialsOf = (name: string) =>
     name
       .split(" ")
-      .map(n => n[0])
+      .map((n) => n[0])
       .join("")
       .slice(0, 2)
       .toUpperCase();
+
+  const renderCampus = (user: UserAccount) => {
+    if (!user.campusId) {
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="amber">No campus</Badge>
+          {canClaimUser(user) && myCampus && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={updatingUserId === user.id}
+              onClick={() => handleRoleChange(user.id, user.role, user.fullName)}
+            >
+              Assign to {myCampus.name}
+            </Button>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className="flex items-center gap-1.5 text-muted-foreground max-w-[14rem]">
+        <Building2 aria-hidden className="w-3.5 h-3.5 shrink-0" />
+        <span className="truncate" title={user.campus || undefined}>{user.campus || "Not set"}</span>
+      </div>
+    );
+  };
 
   const thClass = "p-3 text-xs font-medium text-muted-foreground";
 
@@ -253,14 +261,24 @@ export default function StaffUsersView({
     <div className="space-y-6">
       <PageHeader
         title="Users and roles"
-        description="Everyone who can sign in, and what they can access."
+        description={
+          myCampus
+            ? `People on ${myCampus.name} (and new accounts without a campus). Adding or changing a role sets them to ${myCampus.name}.`
+            : "Everyone who can sign in, and what they can access."
+        }
         actions={
-          <Button onClick={() => setIsAddUserOpen(true)} data-tour="transport-admin-add-user">
+          <Button onClick={() => setIsAddUserOpen(true)} disabled={missingActorCampus} data-tour="transport-admin-add-user">
             <Plus aria-hidden className="w-4 h-4" />
             Add user
           </Button>
         }
       />
+
+      {missingActorCampus && (
+        <Alert tone="warning" title="No campus assigned yet">
+          Ask your administrator to assign your campus before adding users or changing roles.
+        </Alert>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" data-tour="transport-admin-user-stats">
         <Stat label="Administrators" value={adminCount} />
@@ -280,14 +298,14 @@ export default function StaffUsersView({
               type="search"
               placeholder="Name, email or phone"
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value)}
               autoComplete="off"
               className="pl-9"
             />
           </div>
         </Field>
         <Field label="Role">
-          <Select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
+          <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
             <option value="ALL">All roles ({users.length})</option>
             <option value="admin">Administrator ({adminCount})</option>
             <option value="transport_manager">Transport manager ({transportManagerCount})</option>
@@ -308,7 +326,7 @@ export default function StaffUsersView({
         ) : (
           <>
             <ul className="md:hidden divide-y divide-border">
-              {filteredUsers.map(user => {
+              {filteredUsers.map((user) => {
                 const isCurrentUser = currentUser?.id === user.id;
                 return (
                   <li key={user.id} className="p-4 space-y-3 min-w-0">
@@ -320,20 +338,22 @@ export default function StaffUsersView({
                           {isCurrentUser && <span className="ml-1.5 text-xs font-medium text-primary">(you)</span>}
                         </p>
                         <p className="text-xs text-muted-foreground truncate">{user.email || "Email not set"}</p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {user.campus || "Campus not set"} · {user.provider || "Sign-in not set"}
-                        </p>
+                        <p className="text-xs text-muted-foreground truncate">{user.provider || "Sign-in not set"}</p>
                         <div className="pt-1"><RoleBadge role={user.role} /></div>
                       </div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="block text-xs font-medium text-foreground">Campus</span>
+                      {renderCampus(user)}
                     </div>
                     <Field label={`Change role for ${user.fullName}`}>
                       <Select
                         data-tour="transport-admin-change-role"
                         disabled={updatingUserId === user.id || !canEditRole(user)}
                         value={user.role}
-                        onChange={e => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
+                        onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
                       >
-                        {optionsFor(user).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        {optionsFor(user).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </Select>
                     </Field>
                   </li>
@@ -352,7 +372,7 @@ export default function StaffUsersView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredUsers.map(user => {
+                  {filteredUsers.map((user) => {
                     const isCurrentUser = currentUser?.id === user.id;
                     return (
                       <tr key={user.id} className="hover:bg-subtle/50">
@@ -368,9 +388,7 @@ export default function StaffUsersView({
                             </div>
                           </div>
                         </td>
-                        <td className="p-3">
-                          <div className="max-w-[14rem] truncate text-muted-foreground" title={user.campus || undefined}>{user.campus || "Not set"}</div>
-                        </td>
+                        <td className="p-3">{renderCampus(user)}</td>
                         <td className="p-3 whitespace-nowrap"><Badge>{user.provider || "Not set"}</Badge></td>
                         <td className="p-3 whitespace-nowrap"><RoleBadge role={user.role} /></td>
                         <td className="p-3 text-right">
@@ -379,10 +397,10 @@ export default function StaffUsersView({
                             data-tour="transport-admin-change-role-wide"
                             disabled={updatingUserId === user.id || !canEditRole(user)}
                             value={user.role}
-                            onChange={e => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
+                            onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole, user.fullName)}
                             className="w-44 ml-auto"
                           >
-                            {optionsFor(user).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            {optionsFor(user).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </Select>
                         </td>
                       </tr>
@@ -402,7 +420,7 @@ export default function StaffUsersView({
         footer={
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <Button variant="secondary" onClick={() => setIsAddUserOpen(false)}>Cancel</Button>
-            <Button type="submit" form="add-user-form">Add user</Button>
+            <Button type="submit" form="add-user-form" loading={isSubmittingUser} disabled={missingActorCampus}>Add user</Button>
           </div>
         }
       >
@@ -413,7 +431,7 @@ export default function StaffUsersView({
               required
               autoComplete="name"
               value={newUser.fullName}
-              onChange={e => setNewUser({ ...newUser, fullName: e.target.value })}
+              onChange={(e) => setNewUser({ ...newUser, fullName: e.target.value })}
             />
           </Field>
           <Field label="Institution email" required>
@@ -424,31 +442,27 @@ export default function StaffUsersView({
               inputMode="email"
               placeholder="name@gehu.ac.in"
               value={newUser.email}
-              onChange={e => setNewUser({ ...newUser, email: e.target.value })}
+              onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
             />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Role">
-              <Select value={newUser.role} onChange={e => setNewUser({ ...newUser, role: e.target.value as UserRole })}>
-                {roleOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              <Select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value as UserRole })}>
+                {roleOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
             </Field>
-            <Field label="Campus">
-              <Select
-                value={newUser.campus}
-                onChange={e => {
-                  const val = e.target.value;
-                  const c = campuses.find(camp => camp.name === val || camp.id === val);
-                  setNewUser({ ...newUser, campus: c?.name || val, campusId: c?.id || "" });
-                }}
-              >
-                {campuses.length === 0 && <option value="">No campuses set up</option>}
-                {campuses.map(c => (
-                  <option key={c.id} value={c.name}>{c.name}</option>
-                ))}
-              </Select>
-            </Field>
+            <div className="space-y-1.5 min-w-0">
+              <span className="block text-xs font-medium text-foreground">Campus</span>
+              <div className="min-h-[44px] px-3 rounded-xl border border-border bg-subtle flex items-center text-sm text-muted-foreground">
+                {myCampus?.name || "Not assigned"}
+              </div>
+            </div>
           </div>
+          {myCampus && (
+            <p className="text-xs text-muted-foreground">
+              New accounts added by you are automatically assigned to {myCampus.name}.
+            </p>
+          )}
         </form>
       </Sheet>
     </div>

@@ -23,13 +23,12 @@ async function loadPlaces(): Promise<PlaceInfo[]> {
   return out;
 }
 
-/** People to tell about a campus: its transport managers and admins (user_campuses), or all of them. */
+/** People to tell about a campus: its transport managers and admins (users.campus_id), or all of them when campusId is unset. */
 async function campusManagers(campusId: string | null): Promise<string[]> {
-  const { data: users } = await db.from("users").select("id, role").in("role", ["transport_manager", "transport_admin"]);
-  const ids = (users || []).map((u: any) => u.id);
-  if (!campusId || !ids.length) return ids;
-  const { data: links, error } = await db.from("user_campuses").select("user_id").eq("campus_id", campusId).in("user_id", ids);
-  return error ? ids : (links || []).map((l: any) => l.user_id);
+  let q = db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
+  if (campusId) q = q.eq("campus_id", campusId);
+  const { data: users } = await q;
+  return (users || []).map((u: any) => u.id);
 }
 
 /** After the rollover: save every bus's day and the over-capacity fixes for the date, and tell managers. */

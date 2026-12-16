@@ -1,23 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { campusChangeAllowed, scopeAllows, scopeAllowsAny } from "@/lib/security/campus-rules";
+import {
+  canActorManageUserCampus,
+  campusTransferAllowed,
+  isAllCampusRole,
+  scopeAllows,
+  scopeAllowsAny,
+} from "@/lib/security/campus-rules";
 
-const base = { actorId: "a1", actorCampuses: ["A"], targetId: "t1" };
+describe("single-campus scope rules", () => {
+  it("treats owner and developer as all-campus roles", () => {
+    expect(isAllCampusRole("owner")).toBe(true);
+    expect(isAllCampusRole("developer")).toBe(true);
+    expect(isAllCampusRole("admin")).toBe(false);
+    expect(isAllCampusRole("transport_admin")).toBe(false);
+    expect(isAllCampusRole("transport_engineer")).toBe(false);
+    expect(isAllCampusRole("student")).toBe(false);
+  });
 
-describe("campus scope", () => {
   it("allows only campuses in scope", () => {
     expect(scopeAllows({ all: true }, "B")).toBe(true);
     expect(scopeAllows({ all: false, campusIds: ["A"] }, "A")).toBe(true);
     expect(scopeAllows({ all: false, campusIds: ["A"] }, "B")).toBe(false);
     expect(scopeAllows({ all: false, campusIds: ["A"] }, null)).toBe(false);
+    expect(scopeAllows({ all: false, campusIds: [] }, "A")).toBe(false);
     expect(scopeAllowsAny({ all: false, campusIds: ["A"] }, ["B", "A"])).toBe(true); // campus-to-campus route
   });
 
-  it("owner assigns any campus; admin only own campuses to engineer / transport roles", () => {
-    expect(campusChangeAllowed({ ...base, actorRole: "owner", targetRole: "admin", requested: ["B"] }).ok).toBe(true);
-    expect(campusChangeAllowed({ ...base, actorRole: "admin", targetRole: "transport_engineer", requested: ["A"] }).ok).toBe(true);
-    expect(campusChangeAllowed({ ...base, actorRole: "admin", targetRole: "transport_engineer", requested: ["B"] }).ok).toBe(false);
-    expect(campusChangeAllowed({ ...base, actorRole: "admin", targetRole: "admin", requested: ["A"] }).ok).toBe(false);
-    expect(campusChangeAllowed({ ...base, actorRole: "transport_admin", targetRole: "transport_manager", requested: ["A"] }).ok).toBe(false);
-    expect(campusChangeAllowed({ ...base, targetId: "a1", actorRole: "owner", targetRole: "owner", requested: ["A"] }).ok).toBe(false);
+  it("only owner assigns or transfers campuses, never self or global roles", () => {
+    expect(campusTransferAllowed({ actorId: "o1", actorRole: "owner", targetId: "a1", targetRole: "admin" }).ok).toBe(true);
+    expect(campusTransferAllowed({ actorId: "o1", actorRole: "owner", targetId: "d1", targetRole: "developer" }).ok).toBe(false);
+    expect(campusTransferAllowed({ actorId: "o1", actorRole: "owner", targetId: "o1", targetRole: "admin" }).ok).toBe(false);
+    expect(campusTransferAllowed({ actorId: "a1", actorRole: "admin", targetId: "t1", targetRole: "transport_admin" }).ok).toBe(false);
+    expect(campusTransferAllowed({ actorId: "ta1", actorRole: "transport_admin", targetId: "d1", targetRole: "driver" }).ok).toBe(false);
+  });
+
+  it("admin / transport_admin stamp own campus on same-campus or unassigned targets and cannot steal from another campus", () => {
+    // Same campus allowed -> stays on actor campus
+    expect(canActorManageUserCampus({ actorRole: "admin", actorCampusId: "A", targetCampusId: "A" })).toEqual({ ok: true, nextCampusId: "A" });
+    expect(canActorManageUserCampus({ actorRole: "transport_admin", actorCampusId: "A", targetCampusId: "A" })).toEqual({ ok: true, nextCampusId: "A" });
+    // Unassigned allowed -> claimed into actor campus
+    expect(canActorManageUserCampus({ actorRole: "admin", actorCampusId: "A", targetCampusId: null })).toEqual({ ok: true, nextCampusId: "A" });
+    expect(canActorManageUserCampus({ actorRole: "transport_admin", actorCampusId: "B", targetCampusId: undefined })).toEqual({ ok: true, nextCampusId: "B" });
+    // Cross-campus blocked (no tenant hijacking)
+    expect(canActorManageUserCampus({ actorRole: "admin", actorCampusId: "A", targetCampusId: "B" }).ok).toBe(false);
+    expect(canActorManageUserCampus({ actorRole: "transport_admin", actorCampusId: "A", targetCampusId: "B" }).ok).toBe(false);
+    // Unassigned actor blocked (fail closed)
+    expect(canActorManageUserCampus({ actorRole: "admin", actorCampusId: null, targetCampusId: null }).ok).toBe(false);
+    expect(canActorManageUserCampus({ actorRole: "transport_admin", actorCampusId: null, targetCampusId: "A" }).ok).toBe(false);
   });
 });

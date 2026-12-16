@@ -1,14 +1,13 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
 import { ADMIN_MAINTENANCE_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
-import { ADMIN_TEAM_TOUR_ID } from "@/lib/tours/admin";
 
 /** "How it works" for the admin portal. Steps match the real screens under src/app/admin. */
 export const adminGuide: Guide = {
   role: "admin",
-  version: 4,
+  version: 5,
   title: "Welcome to admin",
-  intro: "Manage accounts and your team, edit your campuses and fee zones, keep the repair register and pay staff.",
+  intro: "Manage accounts on your campus, edit your campus and fee zones, keep the repair register and pay staff.",
   helpHref: HELP_HREF.admin,
   welcome: [
     {
@@ -53,27 +52,12 @@ export const adminGuide: Guide = {
       steps: [
         "Open Accounts and roles and tap “Add user”.",
         "Enter the “Full name” and “Email”.",
-        "Choose the “Role” and the “Campus”.",
+        "Choose the “Role”. They are automatically added to your campus.",
         "Tap “Add user”.",
       ],
       tryHref: "/admin/users",
       tryLabel: "Open Accounts and roles",
       tourId: ADMIN_USERS_TOUR_ID,
-    },
-    {
-      id: "team-campuses",
-      title: "Give campuses to your team",
-      summary: "Each person sees and changes only the campuses you give them.",
-      steps: [
-        "Give the person a role first in Accounts and roles.",
-        "Open Team and campuses and tap the person.",
-        "Tick their campuses and tap “Save”.",
-        "You give your own campuses to engineers, transport admins and managers.",
-        "A warning lists your campuses that have no transport admin.",
-      ],
-      tryHref: "/admin/team",
-      tryLabel: "Open Team and campuses",
-      tourId: ADMIN_TEAM_TOUR_ID,
     },
     {
       id: "log-maintenance",
@@ -136,7 +120,7 @@ export const adminGuide: Guide = {
   faqs: [
     {
       q: "Why can't I open the transport admin or manager portal?",
-      a: "Each role uses only its own portal. Give the work to a transport admin or manager of the campus on Team and campuses.",
+      a: "Each role uses only its own portal. Give the role to a transport admin or manager in Accounts and roles.",
     },
     {
       q: "I changed a role but the person still sees the old portal.",

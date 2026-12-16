@@ -1,16 +1,15 @@
 import type { CampusScope } from "./campus-rules";
 
 /**
- * Keeps only the rows of the admin data set that belong to the caller's campuses (pure; tests in
- * src/test/campus-filter.test.ts). The data set is cached once for everyone and filtered per request.
+ * Keeps only the rows of the admin data set that belong to the caller's campus (pure; tests in
+ * src/test/campus-scope-routes.test.ts). The data set is cached once for everyone and filtered per request.
  *
  * - campuses, classes, stops: by campus_id (stops with no campus are kept when a route in scope uses them).
  * - students: campus_id in scope, or no campus yet. Rest zones: campus in scope or none.
  * - routes: campus_id, origin or destination campus in scope (a campus-to-campus route is in both).
  * - buses, shifts: campus_id in scope; rows without campus_id (before migration 20261217) are kept.
  * - trips: route in scope, or bus in scope. Bookings: trip in scope.
- * - users: campus_id in scope, or staff assigned to a campus in scope (`userCampuses`); people with no campus
- *   at all are kept (crew and new accounts are not tied to a campus yet).
+ * - users: users.campus_id in scope; people with no campus yet stay visible so an admin can claim them.
  */
 export interface StaffRaw {
   dbTrips: any[] | null;
@@ -28,7 +27,7 @@ export interface StaffRaw {
   dbRestZones: any[] | null;
 }
 
-export function filterStaffRaw<T extends StaffRaw>(raw: T, scope: CampusScope, userCampuses: Map<string, string[]> = new Map()): T {
+export function filterStaffRaw<T extends StaffRaw>(raw: T, scope: CampusScope): T {
   if (scope.all) return raw;
   const inScope = new Set(scope.campusIds);
   const has = (c: unknown) => typeof c === "string" && inScope.has(c);
@@ -61,8 +60,6 @@ export function filterStaffRaw<T extends StaffRaw>(raw: T, scope: CampusScope, u
     dbTrips: trips,
     dbBookings: (raw.dbBookings || []).filter((b) => b.trip_id && tripIds.has(b.trip_id)),
     dbUsers: (raw.dbUsers || []).filter((u) => {
-      const assigned = userCampuses.get(u.id);
-      if (assigned?.length) return assigned.some(has);
       if (u.campus_id) return has(u.campus_id);
       return true;
     }),

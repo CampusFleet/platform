@@ -74,23 +74,6 @@ export function adminMaintenanceTourSteps(): TourStep[] {
   ];
 }
 
-/** Team and campuses (/admin/team, TeamView). */
-export const ADMIN_TEAM_TOUR_ID = "admin-team-v1";
-export const adminTeamTourSteps: TourStep[] = [
-  {
-    anchor: "admin-team-filters",
-    title: "Find a person",
-    description: "Search by name or email, or show one role.",
-    side: "bottom",
-  },
-  {
-    anchor: "admin-team-person",
-    title: "Give campuses",
-    description: "Tap a person to tick their campuses. They see and change only those campuses.",
-    side: "bottom",
-  }
-];
-
 /** Owner approvals (/owner/approvals, ApprovalsView). */
 export const ADMIN_APPROVALS_TOUR_ID = "admin-approvals-v1";
 export const adminApprovalsTourSteps: TourStep[] = [

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { createUserId } from "@/lib/id";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { ALL_ROLES, canGrantRole, ROLE_LABELS } from "@/lib/security/roles";
+import { invalidateUserCampusCaches } from "@/lib/security/campus-scope";
 
 /**
  * Account actions for admin screens (server-only). Each one writes to the database and the audit log;
@@ -22,6 +23,7 @@ export const InviteUserSchema = z.object({
     .optional()
     .or(z.literal("")),
   role: z.enum(INVITABLE_ROLES),
+  // Used only by owner inviting an admin; ignored for admin / transport_admin (DB stamps actor's campus).
   campusId: z.string().trim().max(64).optional().or(z.literal("")),
 });
 export type InviteUserInput = z.infer<typeof InviteUserSchema>;
@@ -29,43 +31,50 @@ export type InviteUserInput = z.infer<typeof InviteUserSchema>;
 export type ActionResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
 
 /**
- * Pre-registers an account by email. On first sign-in (OTP or Google) `findOrCreateUser` finds this row by
- * email and the person gets the role set here; a student row is created then.
+ * Pre-registers an account by email atomically via rpc invite_user_scoped.
+ * Live DB actor role & campus are verified in Postgres; admin / transport_admin always stamp their own campus.
  */
 export async function inviteUser(
   actor: AuditActor,
   input: InviteUserInput
-): Promise<ActionResult<{ id: string; email: string; role: string; fullName: string }>> {
-  // Nobody can create an account above what they may grant (src/lib/security/roles.ts).
-  if (!canGrantRole(actor.role, input.role)) {
+): Promise<ActionResult<{ id: string; email: string; role: string; fullName: string; campusId: string | null; campusName: string | null }>> {
+  if (!actor.userId || !canGrantRole(actor.role, input.role)) {
     return { ok: false, status: 403, error: `You cannot create ${ROLE_LABELS[input.role]} accounts.` };
   }
-  const { data: existing, error: lookupErr } = await supabaseAdmin.from("users").select("id, role").eq("email", input.email).maybeSingle();
-  if (lookupErr) return { ok: false, status: 500, error: "Could not check existing accounts." };
-  if (existing) return { ok: false, status: 409, error: "An account with this email already exists. Change its role instead." };
 
   const id = createUserId();
-  const { error } = await supabaseAdmin.from("users").insert({
-    id,
-    email: input.email,
-    full_name: input.fullName,
-    phone: input.phone || null,
-    role: input.role,
-    campus_id: input.campusId || null,
-    provider: "invited",
-    created_at: new Date().toISOString(),
+  const { data, error } = await (supabaseAdmin as any).rpc("invite_user_scoped", {
+    p_actor: actor.userId,
+    p_id: id,
+    p_email: input.email,
+    p_full_name: input.fullName,
+    p_phone: input.phone || null,
+    p_role: input.role,
+    p_campus_id: input.campusId || null,
   });
   if (error) {
-    if (error.code === "23505") return { ok: false, status: 409, error: "An account with this email already exists." };
+    if (error.code === "PGRST202") {
+      return { ok: false, status: 503, error: "This needs the 20270111 database update. Ask the owner to run it." };
+    }
     return { ok: false, status: 500, error: "Could not create the account." };
   }
-  await writeAudit(actor, {
-    action: "USER_INVITED",
-    entity: "User",
-    entityId: id,
-    newValue: { email: input.email, role: input.role },
-  });
-  return { ok: true, value: { id, email: input.email, role: input.role, fullName: input.fullName } };
+  if (!data?.ok) {
+    return { ok: false, status: Number(data?.status) || 409, error: String(data?.error || "Could not create the account.") };
+  }
+  if (data.role === "transport_engineer" && data.campusId) {
+    await invalidateUserCampusCaches(id, { campusIds: [String(data.campusId)], newRole: String(data.role) });
+  }
+  return {
+    ok: true,
+    value: {
+      id: String(data.id),
+      email: String(data.email),
+      role: String(data.role),
+      fullName: String(data.fullName),
+      campusId: data.campusId ? String(data.campusId) : null,
+      campusName: data.campusName ? String(data.campusName) : null,
+    },
+  };
 }
 
 export const StudentAccessSchema = z.object({

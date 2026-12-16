@@ -123,7 +123,7 @@ export default function CampusLocationsManager() {
             icon={<Building2 className="w-6 h-6" />}
             title="No campuses yet"
           >
-            You have no campus yet. Ask your administrator to give you one on Team and campuses.
+            You have no campus yet. Ask your administrator to assign your campus on Accounts and roles.
           </EmptyState>
         </Card>
       ) : (

@@ -17,7 +17,6 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       navLinks={[
         { href: "/owner", label: "Hub" },
         { href: "/owner/campuses", label: "Campuses" },
-        { href: "/owner/team", label: "Administrators" },
         { href: "/owner/accounts", label: "Accounts" },
         { href: "/owner/approvals", label: "Approvals" },
         { href: "/owner/audit", label: "Audit log" },

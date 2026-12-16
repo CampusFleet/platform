@@ -42,7 +42,7 @@ describe("pages: each role opens only its own portal", () => {
 describe("API rules follow the portals", () => {
   it("administrators reach their portal's APIs only", () => {
     expect(apiAllowed("admin", "/api/admin/users")).toBe(true);
-    expect(apiAllowed("admin", "/api/admin/team", "POST")).toBe(true);
+    expect(apiAllowed("admin", "/api/owner/user-campus", "POST")).toBe(false);
     expect(apiAllowed("admin", "/api/maintenance/requests", "POST")).toBe(true);
     expect(apiAllowed("admin", "/api/zones", "POST")).toBe(true);
     expect(apiAllowed("admin", "/api/campus", "PATCH")).toBe(true);
@@ -55,7 +55,7 @@ describe("API rules follow the portals", () => {
     expect(apiAllowed("admin", "/api/fleet/settings", "PUT")).toBe(false);
   });
   it("the owner reaches the owner portal's APIs only", () => {
-    for (const p of ["/api/owner/approvals", "/api/admin/team", "/api/admin/users", "/api/audit-logs"]) expect(apiAllowed("owner", p)).toBe(true);
+    for (const p of ["/api/owner/approvals", "/api/owner/user-campus", "/api/admin/users", "/api/audit-logs"]) expect(apiAllowed("owner", p)).toBe(true);
     expect(apiAllowed("owner", "/api/admin/update-role", "POST")).toBe(true);
     expect(apiAllowed("owner", "/api/campus", "POST")).toBe(true);
     for (const p of ["/api/transport-admin/buses", "/api/transport-manager/dispatch", "/api/developer/errors", "/api/maintenance/requests", "/api/staff/salary/admin"]) {

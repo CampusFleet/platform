@@ -9,10 +9,9 @@ import { filterStaffRaw } from "@/lib/security/campus-filter";
  * with the reason it is not campus data.
  */
 const STAFF_API_DIRS = ["transport-manager", "transport-admin", "staff", "payments", "merges", "dispatch", "bookings", "fleet", "admin"];
-const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/team|lib\/admin\/user-directory|lib\/fares\/settings|lib\/fares\/refunds|lib\/fares\/wallet-report|lib\/transport-admin\/trip-history|lib\/fleet\/places|lib\/fleet\/day-store|lib\/fleet\/live-merge-server/;
+const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/user-directory|lib\/fares\/settings|lib\/fares\/refunds|lib\/fares\/wallet-report|lib\/transport-admin\/trip-history|lib\/fleet\/places|lib\/fleet\/day-store|lib\/fleet\/live-merge-server/;
 const NOT_CAMPUS_DATA: Record<string, string> = {
-  "admin/update-role/route.ts": "role changes; checked by canChangeRole",
-  "transport-admin/users/route.ts": "invites a new account; checked by canGrantRole",
+  "transport-admin/users/route.ts": "invites via invite_user_scoped RPC (live DB role + campus)",
   "dispatch/halt-requests/route.ts": "crew of the trip only (canActOnTrip)",
   "dispatch/route.ts": "one dispatch config for all campuses (moves to the engineer portal, O11)",
   "fleet/settings/route.ts": "default transit settings; campus rows come with the engineer portal (O11)",
@@ -66,7 +65,7 @@ describe("campus scope on staff routes", () => {
       dbUsers: [{ id: "u1", campus_id: "A" }, { id: "u2", campus_id: "B" }, { id: "u3" }],
       dbStaff: [],
     };
-    const f = filterStaffRaw(raw as any, { all: false, campusIds: ["A"] }, new Map([["u2", ["A"]]]));
+    const f = filterStaffRaw(raw as any, { all: false, campusIds: ["A"] });
     expect(f.dbCampuses!.map((c: any) => c.id)).toEqual(["A"]);
     expect(f.dbRoutes!.map((r: any) => r.id)).toEqual(["rA", "rAB"]);
     expect(f.dbStops!.map((s: any) => s.id)).toEqual(["s1"]);
@@ -75,7 +74,7 @@ describe("campus scope on staff routes", () => {
     expect(f.dbBuses!.map((b: any) => b.id)).toEqual([1]);
     expect(f.dbTrips!.map((t: any) => t.id)).toEqual(["t1"]);
     expect(f.dbBookings!.map((b: any) => b.id)).toEqual(["b1"]);
-    expect(f.dbUsers!.map((u: any) => u.id)).toEqual(["u1", "u2", "u3"]);
+    expect(f.dbUsers!.map((u: any) => u.id)).toEqual(["u1", "u3"]);
     expect(filterStaffRaw(raw as any, { all: true })).toBe(raw);
   });
 });

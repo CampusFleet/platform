@@ -3,6 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isSafeId } from "@/lib/security/safe-id";
+import { invalidateUserCampusCaches } from "@/lib/security/campus-scope";
 
 const optionalId = z
   .string()
@@ -23,7 +24,8 @@ const Body = z.object({
  * POST /api/auth/update-profile
  * Body: { fullName?, campusId?, campus?, primaryStopId? } → { success: true } | { error }.
  * Updates the signed-in user's own profile (identity from the session only).
- * A student's campus can only be set once; later changes go through the admin.
+ * Campus self-assignment is allowed ONLY once for unassigned student accounts; non-students can
+ * never change their own campus (prevents horizontal tenant-hopping).
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -56,8 +58,8 @@ export async function POST(req: NextRequest) {
       if (!row) return NextResponse.json({ error: "That campus no longer exists. Pick another campus." }, { status: 400 });
     }
 
-    const isStudent = session.role === "student" || existingUser?.role === "student";
-    const canSetCampus = !isStudent || !existingUser?.campus_id;
+    const isStudent = (existingUser?.role || session.role) === "student";
+    const canSetCampus = isStudent && !existingUser?.campus_id;
 
     const updates: Record<string, string> = {};
     if (fullName) updates.full_name = fullName;
@@ -66,6 +68,7 @@ export async function POST(req: NextRequest) {
     if (Object.keys(updates).length > 0) {
       const { error } = await supabaseAdmin.from("users").update(updates).eq("id", session.userId);
       if (error) throw error;
+      if (updates.campus_id) await invalidateUserCampusCaches(session.userId);
     }
 
     // Keep the students row in sync (same campus rule as the users row).

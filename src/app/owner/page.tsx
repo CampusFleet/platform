@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Building2, CheckCircle2, History, UserCog, Users } from "lucide-react";
+import { Building2, CheckCircle2, History, Users } from "lucide-react";
 import { HubDashboardView, type HubModule } from "@/components/common/HubDashboardView";
 
 export const metadata: Metadata = { title: "Owner | CampusFleet" };
 
 const modules: HubModule[] = [
   { title: "Campuses", description: "Add and remove campuses.", icon: Building2, href: "/owner/campuses" },
-  { title: "Administrators and campuses", description: "Give each administrator their campuses.", icon: UserCog, href: "/owner/team" },
-  { title: "Accounts", description: "Make owners, administrators and developers.", icon: Users, href: "/owner/accounts" },
+  { title: "Accounts", description: "Make owners, administrators and developers, and assign each administrator a campus.", icon: Users, href: "/owner/accounts" },
   { title: "Approvals", description: "Students on special shifts that travel between campuses wait here for you.", icon: CheckCircle2, href: "/owner/approvals" },
   { title: "Audit log", description: "See every change, with the name and role of the person who made it.", icon: History, href: "/owner/audit" },
 ];

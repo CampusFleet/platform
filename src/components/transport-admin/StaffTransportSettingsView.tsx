@@ -269,7 +269,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       )}
       {noTarget && !readOnlyReason && (
         <Alert tone="info" title="View only">
-          You have no campus yet. Ask your administrator to give you one on Team and campuses.
+          You have no campus yet. Ask your administrator to assign your campus on Accounts and roles.
         </Alert>
       )}
       {readOnlyReason && (

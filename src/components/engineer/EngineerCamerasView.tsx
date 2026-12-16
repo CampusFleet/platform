@@ -12,8 +12,8 @@ export function EngineerCamerasView({ buses }: { buses: { id: number; number: nu
       <PageHeader title="Bus cameras" description="What each recorder camera does: face attendance, head count, seat check. Mark seats on an empty-bus picture." />
       {buses.length === 0 ? (
         <Card>
-          <EmptyState icon={<BusFront className="w-5 h-5" />} title="No buses on your campuses">
-            Your administrator gives you campuses on Team and campuses.
+          <EmptyState icon={<BusFront className="w-5 h-5" />} title="No buses on your campus">
+            Your campus is assigned when an administrator sets your role on Accounts and roles.
           </EmptyState>
         </Card>
       ) : (

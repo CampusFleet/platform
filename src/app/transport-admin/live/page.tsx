@@ -22,7 +22,7 @@ export default async function TransportAdminLiveFleetPage() {
         <PageHeader title="Live fleet" />
         <Card>
           <EmptyState icon={<Building2 className="w-6 h-6" />} title="You have no campus yet">
-            You see the buses of the campuses you work on. Ask your administrator to give you a campus on Team and campuses.
+            You see the buses of your campus. Ask your administrator to assign your campus on Accounts and roles.
           </EmptyState>
         </Card>
       </div>

@@ -6,7 +6,7 @@ import { getOrFetchWithCache, cacheDel } from "@/lib/redis";
 import type { Route, Bus, Stop, Student, Trip, Booking, Staff, UserAccount, Campus, ClassItem, Shift, ShiftPendingChange, TripDirection, RestZone } from "@/lib/types";
 import { photoRef } from "@/lib/students/photo-ref";
 import { isAdminRole } from "@/lib/security/roles";
-import { campusesByUser, getCampusFleet, getCampusScope, studentIdsInScope } from "@/lib/security/campus-scope";
+import { getCampusFleet, getCampusScope, studentIdsInScope } from "@/lib/security/campus-scope";
 import { filterStaffRaw, type StaffRaw } from "@/lib/security/campus-filter";
 
 // ── Row → type mappers (shared with src/lib/client-state-data.ts) ───────────
@@ -302,9 +302,8 @@ export async function loadStaffData(options: { fresh?: boolean; session?: { user
     },
   });
 
-  // One cached copy for everyone; each caller sees only their campuses (src/lib/security/campus-filter.ts).
+  // One cached copy for everyone; each caller sees only their campus (src/lib/security/campus-filter.ts).
   const scope = options.session ? await getCampusScope(options.session) : ({ all: true } as const);
-  const userCampuses = scope.all ? new Map<string, string[]>() : await campusesByUser(((rawAll as any).dbUsers || []).map((u: any) => u.id));
   const {
     dbTrips,
     dbBuses,
@@ -319,7 +318,7 @@ export async function loadStaffData(options: { fresh?: boolean; session?: { user
     dbClasses,
     dbShifts,
     dbRestZones,
-  } = filterStaffRaw(rawAll as unknown as StaffRaw, scope, userCampuses) as any;
+  } = filterStaffRaw(rawAll as unknown as StaffRaw, scope) as any;
   const campusNameMap = new Map<string, string>((dbCampuses || []).map((c: any) => [c.id, c.name]));
   const stops = mapStopRows(dbStops || [], campusNameMap);
   const stopMap = new Map(stops.map((s) => [s.id, s]));

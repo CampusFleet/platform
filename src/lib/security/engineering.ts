@@ -17,25 +17,37 @@ export const canReadEngineering = (role: string | null | undefined) => roleSatis
 
 const db = supabaseAdmin as any;
 
-/** True when a transport engineer is assigned to any of the person's campuses (60 s cache). */
+/** True when a transport engineer belongs to the person's campus (60 s cache keyed by campusId). */
 async function campusHasEngineer(session: { userId: string; role: string }): Promise<boolean> {
-  const key = `engineer-present:${session.userId}`;
-  const cached = await cacheGet<boolean>(key).catch(() => null);
-  if (typeof cached === "boolean") return cached;
   const scope = await getCampusScope(session);
-  let present = false;
   if (scope.all) {
+    const key = "engineer-present:all";
+    const cached = await cacheGet<boolean>(key).catch(() => null);
+    if (typeof cached === "boolean") return cached;
     const { data } = await db.from("users").select("id").eq("role", "transport_engineer").limit(1);
-    present = Boolean(data?.length);
-  } else if (scope.campusIds.length) {
-    const { data: rows, error } = await db.from("user_campuses").select("user_id").in("campus_id", scope.campusIds);
-    if (!error && rows?.length) {
-      const { data: eng } = await db.from("users").select("id").eq("role", "transport_engineer").in("id", rows.map((r: { user_id: string }) => r.user_id)).limit(1);
-      present = Boolean(eng?.length);
-    }
+    const present = Boolean(data?.length);
+    await cacheSet(key, present, 60).catch(() => {});
+    return present;
   }
-  await cacheSet(key, present, 60).catch(() => {});
-  return present;
+  if (!scope.campusIds.length) return false;
+  for (const cid of scope.campusIds) {
+    const key = `engineer-present:campus:${cid}`;
+    const cached = await cacheGet<boolean>(key).catch(() => null);
+    if (typeof cached === "boolean") {
+      if (cached) return true;
+      continue;
+    }
+    const { data } = await db
+      .from("users")
+      .select("id")
+      .eq("role", "transport_engineer")
+      .eq("campus_id", cid)
+      .limit(1);
+    const present = Boolean(data?.length);
+    await cacheSet(key, present, 60).catch(() => {});
+    if (present) return true;
+  }
+  return false;
 }
 
 /**

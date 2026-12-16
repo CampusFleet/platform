@@ -58,13 +58,10 @@ async function liveRun(t: any, stopId: string): Promise<LiveRun | null> {
 }
 
 async function managersOf(campusId: string | null): Promise<string[]> {
-  const { data: users } = await db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
-  let ids = (users || []).map((u: any) => u.id);
-  if (campusId && ids.length) {
-    const { data: links, error } = await db.from("user_campuses").select("user_id").eq("campus_id", campusId).in("user_id", ids);
-    if (!error) ids = (links || []).map((l: any) => l.user_id);
-  }
-  return ids;
+  let q = db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
+  if (campusId) q = q.eq("campus_id", campusId);
+  const { data: users } = await q;
+  return (users || []).map((u: any) => u.id);
 }
 
 async function crewOf(tripIds: string[]): Promise<string[]> {

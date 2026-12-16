@@ -207,12 +207,10 @@ async function combineGroup(list: any[], campusId: string, shiftId: string, date
   }
   if (!absorbed) return 0;
   await writeAudit(SYSTEM_ACTOR, { action: "OUTGOING_RUNS_COMBINED", entity: "Shift", entityId: shiftId, newValue: { date, campusId, plan, savedMin } });
-  const { data: users } = await db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
-  let ids = (users || []).map((u: any) => u.id);
-  if (ids.length) {
-    const { data: links, error } = await db.from("user_campuses").select("user_id").eq("campus_id", campusId).in("user_id", ids);
-    if (!error) ids = (links || []).map((l: any) => l.user_id);
-  }
+  let q = db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
+  if (campusId) q = q.eq("campus_id", campusId);
+  const { data: users } = await q;
+  const ids = (users || []).map((u: any) => u.id);
   await notifyUsers(ids, {
     title: `${shift?.name || "Evening shift"}: runs combined`,
     message: `${lines.join("; ")}. About ${savedMin} min of driving saved.`,

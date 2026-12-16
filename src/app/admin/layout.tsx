@@ -69,7 +69,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       items: [
         { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/admin/users", label: "User Accounts", shortLabel: "Users", icon: Users },
-        { href: "/admin/team", label: "Team and campuses", shortLabel: "Team", icon: Users },
         { href: "/admin/campuses", label: "Campuses & Zones", shortLabel: "Campuses", icon: Building2 },
         { href: "/admin/audit", label: "Audit log", shortLabel: "Audit", icon: History },
       ]
@@ -108,7 +107,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (pathname.startsWith("/admin/maintenance")) {
     currentNavLinks = subPortals.maintenance.items;
     currentTitle = subPortals.maintenance.title;
-  } else if (pathname.startsWith("/admin/users") || pathname.startsWith("/admin/team")) {
+  } else if (pathname.startsWith("/admin/users")) {
     currentNavLinks = subPortals.users.items;
     currentTitle = subPortals.users.title;
   } else if (pathname.startsWith("/admin/campuses")) {

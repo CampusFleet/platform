@@ -143,7 +143,7 @@ export function BillingFares() {
     if (data && data.campuses.length === 0) {
       return (
         <Card>
-          <EmptyState title="You have no campus yet">Ask your administrator to give you a campus on Team and campuses.</EmptyState>
+          <EmptyState title="You have no campus yet">Ask your administrator to assign your campus on Accounts and roles.</EmptyState>
         </Card>
       );
     }

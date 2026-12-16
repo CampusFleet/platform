@@ -15,7 +15,6 @@ vi.mock("@/lib/security/campus-scope", () => ({
   busOutsideScope: async () => null,
   studentOutsideScope: async () => null,
   studentIdsInScope: async () => null,
-  campusesByUser: async () => new Map(),
   incidentOutsideScope: async () => null,
 }));
 vi.mock("@/lib/jwt", () => ({

@@ -1,33 +1,59 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
-import { ALL_CAMPUS_ROLES, scopeAllows, type CampusScope } from "./campus-rules";
+import { cacheDel, cacheGet, cacheSet, invalidateCachedUserRole, setCachedUserRole } from "@/lib/redis";
+import { isAllCampusRole, scopeAllows, type CampusScope } from "./campus-rules";
 import { isSafeId } from "./safe-id";
 
 /**
- * Which campuses a signed-in person works on (server-only). Owner and developer: all campuses.
- * Everyone else: their rows in user_campuses (migration 20261216), cached 60 s in Redis
- * (`campus-scope:<userId>`, cleared by setUserCampuses). Before the migration is applied the table is
- * missing and everyone keeps seeing all campuses, as before.
+ * Which campus a signed-in person works on (server-only).
+ * - owner and developer: all campuses ({ all: true }).
+ * - everyone else: their single users.campus_id column (migration 20270111_single_campus_per_user.sql),
+ *   cached 60 s in Redis (`campus-scope:<userId>`).
+ * Always fails closed ({ all: false, campusIds: [] }) on lookup errors or missing campus_id.
  */
 export type { CampusScope };
-export { scopeAllows, scopeAllowsAny } from "./campus-rules";
+export { isAllCampusRole, scopeAllows, scopeAllowsAny } from "./campus-rules";
 
 const KEY = (userId: string) => `campus-scope:${userId}`;
-const db = supabaseAdmin as any; // user_campuses is not in database.types until regenerated
+const CAMPUS_OF_USER_KEY = (userId: string) => `campus-of:user:${userId}`;
+const ENGINEER_CAMPUS_KEY = (campusId: string) => `engineer-present:campus:${campusId}`;
+const db = supabaseAdmin as any;
+
+export async function invalidateUserCampusCaches(
+  userId: string,
+  opts: { campusIds?: (string | null | undefined)[]; newRole?: string; invalidateRole?: boolean } = {}
+): Promise<void> {
+  const keys = [KEY(userId), CAMPUS_OF_USER_KEY(userId)];
+  for (const cid of opts.campusIds || []) {
+    if (cid) keys.push(ENGINEER_CAMPUS_KEY(cid));
+  }
+  const tasks: Promise<unknown>[] = keys.map((k) => cacheDel(k).catch(() => {}));
+  if (opts.newRole) tasks.push(setCachedUserRole(userId, opts.newRole).catch(() => {}));
+  else if (opts.invalidateRole) tasks.push(invalidateCachedUserRole(userId).catch(() => {}));
+  await Promise.all(tasks);
+}
 
 export async function getCampusScope(session: { userId: string; role: string }): Promise<CampusScope> {
-  if ((ALL_CAMPUS_ROLES as readonly string[]).includes(session.role)) return { all: true };
+  if (isAllCampusRole(session.role)) return { all: true };
   const cached = await cacheGet<CampusScope>(KEY(session.userId)).catch(() => null);
   if (cached) return cached;
-  const { data, error } = await db.from("user_campuses").select("campus_id").eq("user_id", session.userId);
-  if (error) {
-    if (error.code === "42P01" || error.code === "PGRST205") return { all: true }; // migration not applied yet
-    console.warn("[campus-scope] lookup failed:", error.code || error.message);
+  const { data, error } = await db.from("users").select("role, campus_id").eq("id", session.userId).maybeSingle();
+  if (error || !data) {
+    if (error) console.warn("[campus-scope] lookup failed:", error.code || error.message);
     return { all: false, campusIds: [] }; // fail closed
   }
-  const scope: CampusScope = { all: false, campusIds: ((data || []) as { campus_id: string }[]).map((r) => r.campus_id).sort() };
+  if (isAllCampusRole(data.role)) return { all: true };
+  const scope: CampusScope = { all: false, campusIds: data.campus_id ? [String(data.campus_id)] : [] };
   await cacheSet(KEY(session.userId), scope, 60).catch(() => {});
   return scope;
+}
+
+/** Single campus assigned to the actor (null for owner/developer or unassigned accounts). */
+export async function getActorCampus(userId: string): Promise<{ id: string; name: string } | null> {
+  const { data, error } = await db.from("users").select("campus_id").eq("id", userId).maybeSingle();
+  if (error || !data?.campus_id) return null;
+  const { data: campus } = await db.from("campuses").select("id, name").eq("id", data.campus_id).maybeSingle();
+  if (!campus) return null;
+  return { id: String(campus.id), name: String(campus.name || campus.id) };
 }
 
 export class CampusAccessError extends Error {
@@ -42,26 +68,92 @@ export async function assertCampusAccess(session: { userId: string; role: string
   if (!scopeAllows(await getCampusScope(session), campusId)) throw new CampusAccessError();
 }
 
-/** Sets a person's campuses through rpc set_user_campuses (rules and audit in Postgres). */
-export async function setUserCampuses(actorId: string, targetId: string, campusIds: string[]) {
-  const { data, error } = await db.rpc("set_user_campuses", { p_actor: actorId, p_target: targetId, p_campus_ids: campusIds });
-  if (error) {
-    if (error.code === "PGRST202") return { ok: false as const, status: 503, error: "This needs the 20261216 database update. Ask the owner to run it." };
-    console.error("[campus-scope] set failed:", error.code || error.message);
-    return { ok: false as const, status: 500, error: "Could not save the campuses." };
-  }
-  if (!data?.ok) return { ok: false as const, status: 409, error: String(data?.error || "Could not save the campuses.") };
-  await cacheDel(KEY(targetId)).catch(() => {});
-  return { ok: true as const, campusIds: (data.campusIds || []) as string[] };
+export interface RoleCampusChangeResult {
+  ok: true;
+  userId: string;
+  role: string;
+  campusId: string | null;
+  campusName: string | null;
+  oldRole: string;
+  oldCampusId: string | null;
 }
 
-/** Campuses of many users at once (for people lists). Empty map before the migration. */
-export async function campusesByUser(userIds: string[]): Promise<Map<string, string[]>> {
-  const out = new Map<string, string[]>();
-  if (!userIds.length) return out;
-  const { data } = await db.from("user_campuses").select("user_id, campus_id").in("user_id", userIds);
-  for (const r of (data || []) as { user_id: string; campus_id: string }[]) out.set(r.user_id, [...(out.get(r.user_id) || []), r.campus_id]);
-  return out;
+/** Atomically changes role + single campus via rpc change_user_role_and_campus. */
+export async function changeUserRoleAndCampus(
+  actorId: string,
+  targetId: string,
+  newRole: string,
+  campusId?: string | null
+): Promise<RoleCampusChangeResult | { ok: false; status: number; code?: string; error: string }> {
+  const { data, error } = await db.rpc("change_user_role_and_campus", {
+    p_actor: actorId,
+    p_target: targetId,
+    p_new_role: newRole,
+    p_campus_id: campusId ?? null,
+  });
+  if (error) {
+    if (error.code === "PGRST202") {
+      return { ok: false, status: 503, error: "This needs the 20270111 database update. Ask the owner to run it." };
+    }
+    console.error("[campus-scope] change_user_role_and_campus failed:", error.code || error.message);
+    return { ok: false, status: 500, error: "Could not change the role." };
+  }
+  if (!data?.ok) {
+    return {
+      ok: false,
+      status: Number(data?.status) || 409,
+      code: data?.code ? String(data.code) : undefined,
+      error: String(data?.error || "Could not change the role."),
+    };
+  }
+  const touchesEngineer = data.oldRole === "transport_engineer" || data.role === "transport_engineer";
+  await invalidateUserCampusCaches(targetId, {
+    newRole: String(data.role),
+    campusIds: touchesEngineer ? [data.oldCampusId, data.campusId] : [],
+  });
+  return {
+    ok: true,
+    userId: String(data.userId),
+    role: String(data.role),
+    campusId: data.campusId ? String(data.campusId) : null,
+    campusName: data.campusName ? String(data.campusName) : null,
+    oldRole: String(data.oldRole || "student"),
+    oldCampusId: data.oldCampusId ? String(data.oldCampusId) : null,
+  };
+}
+
+/** Owner-only single-campus assignment / cross-campus transfer via rpc set_user_campus. */
+export async function setUserCampus(actorId: string, targetId: string, campusId: string | null) {
+  const { data, error } = await db.rpc("set_user_campus", {
+    p_actor: actorId,
+    p_target: targetId,
+    p_campus_id: campusId ?? null,
+  });
+  if (error) {
+    if (error.code === "PGRST202") {
+      return { ok: false as const, status: 503, error: "This needs the 20270111 database update. Ask the owner to run it." };
+    }
+    console.error("[campus-scope] set_user_campus failed:", error.code || error.message);
+    return { ok: false as const, status: 500, error: "Could not save the campus." };
+  }
+  if (!data?.ok) {
+    return {
+      ok: false as const,
+      status: Number(data?.status) || 409,
+      code: data?.code ? String(data.code) : undefined,
+      error: String(data?.error || "Could not save the campus."),
+    };
+  }
+  await invalidateUserCampusCaches(targetId, {
+    campusIds: data.role === "transport_engineer" ? [data.oldCampusId, data.campusId] : [],
+  });
+  return {
+    ok: true as const,
+    userId: String(data.userId),
+    role: String(data.role),
+    campusId: data.campusId ? String(data.campusId) : null,
+    campusName: data.campusName ? String(data.campusName) : null,
+  };
 }
 
 /** Buses and routes of the caller's campuses, for filtering fleet screens and checking writes. */
@@ -81,7 +173,6 @@ export async function getCampusFleet(session: { userId: string; role: string }):
     db.from("buses").select("id").in("campus_id", ids),
     db.from("routes").select("id").or(`campus_id.in.(${list}),origin_campus_id.in.(${list}),destination_campus_id.in.(${list})`),
   ]);
-  // Before migration 20261217 buses have no campus_id: keep every bus (routes still scope the runs).
   const busSet = buses.error ? null : new Set<number>(((buses.data || []) as { id: number }[]).map((b) => b.id));
   const routeSet = new Set<string>(((routes.data || []) as { id: string }[]).map((r) => r.id));
   return {

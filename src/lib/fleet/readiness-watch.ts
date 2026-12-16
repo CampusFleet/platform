@@ -83,12 +83,10 @@ export async function watchReadiness(now = getCurrentMinutesIST(), date = getTod
         : problem === "NO_GPS"
         ? `${bus} has sent no position for 30 minutes. It is needed at ${place} by ${fmt(start)} (${t.shift?.name || "shift"}).`
         : `${bus} is not at ${place}. It is needed there by ${fmt(start)} for ${t.route?.name || "its route"}.`;
-    const { data: users } = await db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
-    let ids = (users || []).map((u: any) => u.id);
-    if (campus && ids.length) {
-      const { data: links, error: lErr } = await db.from("user_campuses").select("user_id").eq("campus_id", campus).in("user_id", ids);
-      if (!lErr) ids = (links || []).map((l: any) => l.user_id);
-    }
+    let q = db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
+    if (campus) q = q.eq("campus_id", campus);
+    const { data: users } = await q;
+    const ids = (users || []).map((u: any) => u.id);
     await notifyUsers(ids, { title: problem === "NEEDS_BUS" ? "A run has no bus" : "Bus not in place", message: msg, url: `/transport-admin/trips?day=${date}`, type: "FLEET_READINESS" });
     alerts++;
   }

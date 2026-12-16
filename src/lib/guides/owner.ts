@@ -1,17 +1,17 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
-import { ADMIN_APPROVALS_TOUR_ID, ADMIN_TEAM_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
+import { ADMIN_APPROVALS_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
 
 /** "How it works" for the owner portal (src/app/owner). Steps match the real screens. */
 export const ownerGuide: Guide = {
   role: "owner",
-  version: 1,
+  version: 2,
   title: "Welcome, owner",
   intro: "Add campuses, give each one to an administrator, and approve students who travel between campuses.",
   helpHref: HELP_HREF.owner,
   welcome: [
     { title: "Campuses", body: "Add and remove campuses.", href: "/owner/campuses", icon: "route" },
-    { title: "Administrators", body: "Each administrator runs the campuses you give them.", href: "/owner/team", icon: "users" },
+    { title: "Accounts", body: "Make administrators and assign each one their campus.", href: "/owner/accounts", icon: "users" },
     { title: "Approvals", body: "Students on special shifts between campuses wait for you here.", href: "/owner/approvals", icon: "list" },
   ],
   tasks: [
@@ -23,7 +23,7 @@ export const ownerGuide: Guide = {
         "Open Campuses and tap “Add campus”.",
         "Enter the name, code and map position.",
         "Tap “Save”.",
-        "Give the campus to an administrator on Administrators and campuses.",
+        "Assign an administrator to the campus on Accounts.",
       ],
       tryHref: "/owner/campuses",
       tryLabel: "Open Campuses",
@@ -31,11 +31,11 @@ export const ownerGuide: Guide = {
     {
       id: "make-admin",
       title: "Make someone an administrator or developer",
-      summary: "You give the top roles. Administrators give every other role.",
+      summary: "You give the top roles and pick each administrator's campus.",
       steps: [
         "Open Accounts and find the person.",
         "In “Change role”, pick Administrator, Developer or Owner.",
-        "Read the message and tap “Change role”.",
+        "For an Administrator, pick their campus.",
         "To take a top role away, pick Student. An administrator then gives them another role.",
       ],
       tryHref: "/owner/accounts",
@@ -44,16 +44,16 @@ export const ownerGuide: Guide = {
     },
     {
       id: "give-campuses",
-      title: "Give campuses to administrators",
-      summary: "An administrator sees and changes only the campuses you give them.",
+      title: "Assign or change a person's campus",
+      summary: "Owners and developers see all campuses. Every other role has one campus.",
       steps: [
-        "Open Administrators and campuses and tap the person.",
-        "Tick their campuses and tap “Save”.",
-        "A warning lists campuses that have no administrator.",
+        "Open Accounts and find the administrator or user.",
+        "Pick their campus from the Campus dropdown on their row.",
+        "A warning lists any campus that has no administrator.",
       ],
-      tryHref: "/owner/team",
-      tryLabel: "Open Administrators and campuses",
-      tourId: ADMIN_TEAM_TOUR_ID,
+      tryHref: "/owner/accounts",
+      tryLabel: "Open Accounts",
+      tourId: ADMIN_USERS_TOUR_ID,
     },
     {
       id: "owner-approvals",

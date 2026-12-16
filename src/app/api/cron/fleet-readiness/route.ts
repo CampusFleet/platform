@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 /**
  * GET /api/cron/fleet-readiness: are the buses for the next hour's runs where those runs start? (fleet plan Task 6,
- * src/lib/fleet/readiness-watch.ts). Called every 5 minutes by pg_cron through pg_net (migration 20270107).
+ * src/lib/fleet/readiness-watch.ts). Called every 5 minutes by pg_cron through pg_net (migration 20270109).
  */
 export async function GET(req: NextRequest) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ success: false, error: "Unauthorized." }, { status: 401 });

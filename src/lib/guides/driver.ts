@@ -8,7 +8,7 @@ import { DRIVER_CABIN_CAMERA_TOUR_ID, DRIVER_HOME_TOUR_ID } from "@/lib/tours/dr
  */
 export const driverGuide: Guide = {
   role: "driver",
-  version: 2,
+  version: 3,
   title: "How the driver console works",
   intro: "Your trip for today, the stops in order, and help when something goes wrong. Everything is on the Drive screen.",
   helpHref: HELP_HREF.driver,
@@ -30,6 +30,12 @@ export const driverGuide: Guide = {
       body: "Near the next stop the app moves on by itself. You can also tap “Arrived at” the stop.",
       href: "/driver",
       icon: "map",
+    },
+    {
+      title: "Your trip can change on the way",
+      body: "If buses merge at a merge stop or evening runs are combined, you get a notice. Follow the stops shown in Drive.",
+      href: "/driver",
+      icon: "route",
     },
     {
       title: "SOS is always one tap away",

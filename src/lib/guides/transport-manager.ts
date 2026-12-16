@@ -12,7 +12,7 @@ import {
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 5,
+  version: 6,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -38,6 +38,20 @@ export const transportManagerGuide: Guide = {
     },
   ],
   tasks: [
+    {
+      id: "fleet-day",
+      title: "Buses in the right place",
+      summary: "Each bus sleeps at its depot, waits in the campus parking between shifts, and merges when few ride.",
+      steps: [
+        "Set the campus parking and each depot's size in Routes → Campus locations → Bus areas.",
+        "Tap “Work out drive times” so empty drives between campus and depots are planned.",
+        "Trips shows each shift as “Every run has a bus” or where a bus is short.",
+        "A depot or the parking over capacity shows a fix: tap Approve, or Keep plan.",
+        "An hour before a run you get an alert if its bus is not where the run starts.",
+        "Morning: two buses at a merge stop with room merge after 2 minutes. Tap Undo to stop it.",
+        "Evening: after the chart locks, runs are combined when no rider is over 25% later.",
+      ],
+    },
     {
       id: "link-recorder",
       title: "Link a Lagaam recorder to a bus",

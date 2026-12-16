@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Sheet, cn, useConfirm, useToast } from "@/compone
 import { playBoardingConfirmedChime, playBusFullAlarm, primeAudioContext, stopAlarm } from "@/lib/transit-sound";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_ROLL_CALL_TOUR_ID, studentRollCallTourSteps } from "@/lib/tours/student";
+import { isPushSubscribed, withJitter } from "@/lib/client/polling";
 
 /**
  * Pre-departure roll call for students (mounted once in ClientPortalLayout).
@@ -42,17 +43,6 @@ const IDLE_PUSH_JITTER_MS = 15_000;
 const IDLE_NO_PUSH_POLL_MS = 30_000;
 const IDLE_NO_PUSH_JITTER_MS = 6_000;
 const RESUME_COOLDOWN_MS = 5_000;
-
-async function isPushSubscribed(): Promise<boolean> {
-  try {
-    if (typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return false;
-    const reg = await navigator.serviceWorker.getRegistration("/");
-    const sub = await reg?.pushManager?.getSubscription();
-    return Boolean(sub);
-  } catch {
-    return false;
-  }
-}
 const PUSH_ACTIONS: Record<string, StudentAnswer> = { in_bus: "IN_BUS", coming: "COMING", not_coming: "NOT_COMING" };
 
 function getPosition(): Promise<{ latitude: number; longitude: number } | null> {
@@ -227,9 +217,9 @@ export default function RollCallSheet({ enabled, onActiveChange }: { enabled: bo
       });
     };
     const nextDelay = () => {
-      if (hasActiveRef.current) return ACTIVE_POLL_MS + Math.floor(Math.random() * ACTIVE_JITTER_MS);
-      if (pushReadyRef.current) return IDLE_PUSH_POLL_MS + Math.floor(Math.random() * IDLE_PUSH_JITTER_MS);
-      return IDLE_NO_PUSH_POLL_MS + Math.floor(Math.random() * IDLE_NO_PUSH_JITTER_MS);
+      if (hasActiveRef.current) return withJitter(ACTIVE_POLL_MS, ACTIVE_JITTER_MS);
+      if (pushReadyRef.current) return withJitter(IDLE_PUSH_POLL_MS, IDLE_PUSH_JITTER_MS);
+      return withJitter(IDLE_NO_PUSH_POLL_MS, IDLE_NO_PUSH_JITTER_MS);
     };
     const schedule = () => {
       if (!alive) return;

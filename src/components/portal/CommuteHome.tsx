@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
 import { resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
+import { rideLiveDelayMs } from "@/lib/client/polling";
 import { Alert, Badge, Button, Card, EmptyState, cn } from "@/components/ui";
 import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -23,13 +24,12 @@ function PaymentWatcher({ onChange }: { onChange: () => void }) {
 
 /**
  * Student "My Commute" home. Data is the student's own ride (lib/students/ride.ts) rendered by the
- * server page; the live part (/api/students/ride/live) refreshes every 15 s while visible.
+ * server page; the live part (/api/students/ride/live) refreshes adaptively while visible and online
+ * (15–18 s live, 45–60 s scheduled, 5 min ended/cancelled/no ride).
  * Stages: day off · no bus · ride (before / on board) · done for today.
  * The pass card shows bus number, route, stop and time only: never a trip id or trip code.
  */
 
-const POLL_MS = 15_000;
-const POLL_JITTER_MS = 3_000;
 const RESUME_COOLDOWN_MS = 4_000;
 
 function to12h(t: string | null) {
@@ -67,6 +67,9 @@ export default function CommuteHome({
   const [refreshing, setRefreshing] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const lastLiveFetchRef = useRef(0);
+  const liveRef = useRef(initialLive);
+  const rideRef = useRef(initialRide);
+  rideRef.current = ride;
   const { locks } = useAttendancePolicy();
   useAutoTour(teacher ? TEACHER_COMMUTE_TOUR_ID : STUDENT_HOME_TOUR_ID, teacher ? teacherCommuteTourSteps : studentHomeTourSteps(locks), ride.hasRide);
 
@@ -75,7 +78,10 @@ export default function CommuteHome({
     try {
       const r = await fetch(`${api}/live`, { cache: "no-store" });
       const d = await r.json();
-      if (d.success) setLive(d.live);
+      if (d.success) {
+        liveRef.current = d.live;
+        setLive(d.live);
+      }
     } catch {
       /* keep last value */
     }
@@ -95,20 +101,28 @@ export default function CommuteHome({
 
   useEffect(() => {
     setNowMs(Date.now());
-    const id = setInterval(() => setNowMs(Date.now()), POLL_MS);
+    const id = setInterval(() => setNowMs(Date.now()), 15_000);
     return () => clearInterval(id);
   }, []);
 
+  // Adaptive jittered polling: 15–18 s when live, 45–60 s when scheduled, 5 min when ended/cancelled/no ride.
   useEffect(() => {
     if (!ride.hasRide) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = () => {
       if (!alive) return;
+      if (timer) clearTimeout(timer);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const cur = liveRef.current;
+      const effStatus = resolveRideStatus(cur.status, rideRef.current, null, Date.now());
+      const delay = rideLiveDelayMs({ status: effStatus, bus: cur.bus }, "commute");
       timer = setTimeout(async () => {
-        if (document.visibilityState === "visible") await refreshLive();
+        if (document.visibilityState === "visible" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+          await refreshLive();
+        }
         schedule();
-      }, POLL_MS + Math.floor(Math.random() * POLL_JITTER_MS));
+      }, delay);
     };
     schedule();
     const onVisible = () => {
@@ -117,11 +131,22 @@ export default function CommuteHome({
         void refreshLive().finally(schedule);
       }
     };
+    const onOnline = () => {
+      if (timer) clearTimeout(timer);
+      void refreshLive().finally(schedule);
+    };
+    const onOffline = () => {
+      if (timer) clearTimeout(timer);
+    };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
     };
   }, [ride.hasRide, refreshLive]);
 

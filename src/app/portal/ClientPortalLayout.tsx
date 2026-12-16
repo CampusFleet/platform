@@ -18,6 +18,7 @@ import RollCallSheet from "@/components/portal/RollCallSheet";
 import { StudentCrewSheet } from "@/components/portal/StudentCrewSheet";
 import { isAdminRole } from "@/lib/security/roles";
 import { studentLandingPath } from "@/lib/students/landing";
+import { roamingDelayMs } from "@/lib/client/polling";
 
 export default function ClientPortalLayout({
   children,
@@ -96,19 +97,26 @@ export default function ClientPortalLayout({
   const hasCompleteProfile = Boolean(activeStudent?.phone && activeStudent.phone.trim() !== "");
 
   // ── Bus Departure Recall Siren Listener ────────────────────────────
-  // Polls active departure recall alerts for this student every 25–30 s (jittered, visible tab only).
-  // Urgent roll calls arrive instantly via Web Push (RollCallSheet).
+  // Adaptive jittered polling for this student's active departure alert:
+  // 25–30 s while CONFIRMED/ROAMING on an active trip; 60–90 s when no active booking,
+  // ONBOARD_CONFIRMED, or trip COMPLETED/CANCELLED. Paused while hidden, offline, or roll call is open.
   const lastRoamingCheckRef = useRef(0);
+  const roamingStateRef = useRef<{
+    hasActiveBooking: boolean;
+    tripStatus?: string | null;
+    roamingStatus?: string | null;
+  }>({ hasActiveBooking: false });
   useEffect(() => {
-    if (!activeStudent?.id) return;
+    if (!activeStudent?.id || rollCallActive) return;
 
     let isMounted = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const ROAMING_POLL_MS = 25_000;
-    const ROAMING_JITTER_MS = 5_000;
     const RESUME_COOLDOWN_MS = 5_000;
+    const isOnline = () => typeof navigator === "undefined" || navigator.onLine !== false;
+    const isVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
 
     const checkDepartureAlert = async () => {
+      if (!isOnline() || !isVisible()) return;
       lastRoamingCheckRef.current = Date.now();
       try {
         const res = await fetch(`/api/boarding/roaming?studentId=${activeStudent.id}`, { cache: "no-store" });
@@ -116,7 +124,19 @@ export default function ClientPortalLayout({
         const data = await res.json();
         if (!isMounted) return;
 
-        if (data.activeAlert && data.studentBooking) {
+        if (!data.studentBooking) {
+          roamingStateRef.current = { hasActiveBooking: false };
+          setDepartureAlertData(null);
+          return;
+        }
+
+        roamingStateRef.current = {
+          hasActiveBooking: true,
+          tripStatus: data.trip?.status ?? null,
+          roamingStatus: data.studentBooking.roamingStatus ?? null,
+        };
+
+        if (data.activeAlert) {
           const isConfirmed = data.studentBooking.roamingStatus === "ONBOARD_CONFIRMED";
           if (!isConfirmed) {
             setDepartureAlertData({
@@ -145,31 +165,48 @@ export default function ClientPortalLayout({
 
     const scheduleNext = () => {
       if (!isMounted) return;
-      const delay = ROAMING_POLL_MS + Math.floor(Math.random() * ROAMING_JITTER_MS);
+      if (timer) clearTimeout(timer);
+      if (!isOnline()) return;
       timer = setTimeout(async () => {
-        if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        if (isVisible() && isOnline()) {
           await checkDepartureAlert();
         }
         scheduleNext();
-      }, delay);
+      }, roamingDelayMs(roamingStateRef.current));
     };
 
     const onVisible = () => {
-      if (document.visibilityState === "visible" && Date.now() - lastRoamingCheckRef.current >= RESUME_COOLDOWN_MS) {
+      if (isVisible() && isOnline() && Date.now() - lastRoamingCheckRef.current >= RESUME_COOLDOWN_MS) {
         if (timer) clearTimeout(timer);
         void checkDepartureAlert().finally(scheduleNext);
       }
     };
+    const onOnline = () => {
+      if (timer) clearTimeout(timer);
+      if (isVisible()) void checkDepartureAlert().finally(scheduleNext);
+      else scheduleNext();
+    };
+    const onOffline = () => {
+      if (timer) clearTimeout(timer);
+    };
 
-    void checkDepartureAlert().finally(scheduleNext);
+    if (isVisible() && isOnline() && Date.now() - lastRoamingCheckRef.current >= RESUME_COOLDOWN_MS) {
+      void checkDepartureAlert().finally(scheduleNext);
+    } else {
+      scheduleNext();
+    }
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
 
     return () => {
       isMounted = false;
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
     };
-  }, [activeStudent?.id]);
+  }, [activeStudent?.id, rollCallActive]);
   
   const isOnboardingPage = Boolean(pathname?.startsWith("/portal/onboarding"));
   const isPaymentPage = Boolean(pathname?.startsWith("/portal/payments"));
@@ -332,7 +369,7 @@ export default function ClientPortalLayout({
       />
 
       {/* Global Campus Bus Departure Alert Siren & Takeover Modal */}
-      {/* Pre-departure roll call: "Are you in the bus?" (polls every 15 s, opens from push notifications) */}
+      {/* Pre-departure roll call: "Are you in the bus?" (push-first + adaptive jittered polling) */}
       <RollCallSheet enabled={isStudent && isSubscriptionActive} onActiveChange={setRollCallActive} />
       {departureAlertData?.activeAlert && !rollCallActive && (
         <BusDepartureAlertModal
@@ -342,6 +379,7 @@ export default function ClientPortalLayout({
           activeAlert={departureAlertData.activeAlert}
           onStatusChange={(newStatus) => {
             if (newStatus === "ONBOARD_CONFIRMED") {
+              roamingStateRef.current = { ...roamingStateRef.current, roamingStatus: "ONBOARD_CONFIRMED" };
               setDepartureAlertData(null);
             }
           }}

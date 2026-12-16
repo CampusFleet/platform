@@ -8,6 +8,7 @@ import type { Route, Stop } from "@/lib/types";
 import type { CommuterCorridorMapHandle } from "@/components/maps/CommuterCorridorMap";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
 import { resolveRideStatus } from "@/lib/students/ride-times";
+import { rideLiveDelayMs } from "@/lib/client/polling";
 import { Alert, Badge, Button, EmptyState, IconButton, Skeleton, cn } from "@/components/ui";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { MapBoundary } from "@/components/maps/MapBoundary";
@@ -21,12 +22,11 @@ const CommuterCorridorMap = dynamic(() => import("@/components/maps/CommuterCorr
 
 /**
  * Student live radar. Shows only the student's own ride (from /api/students/ride, rendered by the
- * server page) and refreshes one small status call (/api/students/ride/live) every 12–15 s while the tab
- * is visible. No trip ids, no other buses or staff.
+ * server page) and refreshes one small status call (/api/students/ride/live) adaptively while visible:
+ * 12–15 s when live/in progress, 25–30 s when scheduled, 5 min when ended/cancelled/no ride.
+ * No trip ids, no other buses or staff.
  */
 
-const POLL_MS = 12_000;
-const POLL_JITTER_MS = 3_000;
 const RESUME_COOLDOWN_MS = 4_000;
 const STALE_SECONDS = 180;
 const FALLBACK_KMH = 22; // used for "about N min" when the bus is moving slowly or stopped
@@ -57,6 +57,9 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
   const [haltError, setHaltError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const lastFetchRef = useRef(0);
+  const liveRef = useRef<RideLive | null>(null);
+  const rideRef = useRef(ride);
+  rideRef.current = ride;
   useEffect(() => {
     setNowMs(Date.now());
     const id = setInterval(() => setNowMs(Date.now()), 15_000);
@@ -64,21 +67,29 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
   }, []);
   useAutoTour(STUDENT_RADAR_TOUR_ID, studentRadarTourSteps, ride.hasRide && live !== null);
 
-  // One status call (12–15 s jittered), paused while the tab is hidden.
+  // Adaptive status call: 12–15 s when live, 25–30 s when scheduled, 5 min when ended/cancelled/no ride.
   useEffect(() => {
     if (!ride.hasRide) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
     const schedule = () => {
-      if (alive) timer = setTimeout(tick, POLL_MS + Math.floor(Math.random() * POLL_JITTER_MS));
+      if (!alive) return;
+      if (timer) clearTimeout(timer);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const cur = liveRef.current;
+      const eff = cur ? { status: resolveRideStatus(cur.status, rideRef.current, null, Date.now()), bus: cur.bus } : null;
+      timer = setTimeout(tick, rideLiveDelayMs(eff, "radar"));
     };
     const tick = async () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
         lastFetchRef.current = Date.now();
         try {
           const r = await fetch("/api/students/ride/live", { cache: "no-store" });
           const d = await r.json();
-          if (alive && d.success) setLive(d.live);
+          if (alive && d.success) {
+            liveRef.current = d.live;
+            setLive(d.live);
+          }
         } catch {
           /* keep last value */
         }
@@ -92,11 +103,22 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
         void tick();
       }
     };
+    const onOnline = () => {
+      if (timer) clearTimeout(timer);
+      void tick();
+    };
+    const onOffline = () => {
+      if (timer) clearTimeout(timer);
+    };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
     };
   }, [ride.hasRide]);
 

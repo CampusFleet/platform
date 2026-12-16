@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { Bell, BusFront, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Button, EmptyState, Sheet, Skeleton, cn } from "@/components/ui";
 import type { InboxAudience } from "@/lib/notifications/audience";
+import { isPushSubscribed, notificationBellDelayMs } from "@/lib/client/polling";
 
 /**
  * Header bell: unread count + inbox sheet, fed by GET /api/notifications.
- * Polls every 60 s while the tab is visible and refreshes when the tab comes back,
- * matching the app's "poll while visible" approach (no Realtime with our custom auth).
+ * Adaptive jittered polling while the tab is visible and online: 120–140 s when Web Push
+ * is subscribed, 60–70 s without push. Refreshes on tab resume (with 5 s cooldown) and reconnect.
  * `audience` limits the inbox to the portal on screen (see src/lib/notifications/audience.ts).
  */
 type Item = {
@@ -22,7 +23,7 @@ type Item = {
   createdAt: string | null;
 };
 
-const POLL_MS = 60_000;
+const RESUME_COOLDOWN_MS = 5_000;
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "";
@@ -49,35 +50,80 @@ export function NotificationBell({ audience = "all" }: { audience?: InboxAudienc
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const busy = useRef(false);
+  const lastFetchRef = useRef(0);
+  const pushReadyRef = useRef(false);
+  const aliveRef = useRef(true);
 
   const load = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
+    lastFetchRef.current = Date.now();
     try {
       const res = await fetch(`/api/notifications?audience=${audience}`, { credentials: "include", cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
       const body = await res.json();
+      if (!aliveRef.current) return;
       setItems(body.items || []);
       setUnread(body.unread || 0);
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (aliveRef.current) setFailed(true);
     } finally {
       busy.current = false;
-      setLoaded(true);
+      if (aliveRef.current) setLoaded(true);
     }
-  }, []);
+  }, [audience]);
 
   useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, POLL_MS);
-    const onVisible = () => document.visibilityState === "visible" && void load();
+    aliveRef.current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const isOnline = () => typeof navigator === "undefined" || navigator.onLine !== false;
+    const isVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
+
+    const refreshPushState = () => {
+      void isPushSubscribed().then((ok) => {
+        if (aliveRef.current) pushReadyRef.current = ok;
+      });
+    };
+    const schedule = () => {
+      if (!aliveRef.current) return;
+      if (timer) clearTimeout(timer);
+      if (!isOnline()) return;
+      timer = setTimeout(async () => {
+        if (isVisible() && isOnline()) await load();
+        schedule();
+      }, notificationBellDelayMs(pushReadyRef.current));
+    };
+    const onVisible = () => {
+      if (!isVisible()) return;
+      refreshPushState();
+      if (isOnline() && Date.now() - lastFetchRef.current >= RESUME_COOLDOWN_MS) {
+        if (timer) clearTimeout(timer);
+        void load().finally(schedule);
+      }
+    };
+    const onOnline = () => {
+      refreshPushState();
+      if (timer) clearTimeout(timer);
+      if (isVisible()) void load().finally(schedule);
+      else schedule();
+    };
+    const onOffline = () => {
+      if (timer) clearTimeout(timer);
+    };
+
+    refreshPushState();
+    if (isVisible() && isOnline()) void load().finally(schedule);
+    else schedule();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     return () => {
-      window.clearInterval(timer);
+      aliveRef.current = false;
+      if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
     };
   }, [load]);
 

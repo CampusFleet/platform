@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
   if (session.role !== "student") return NextResponse.json({ success: false, error: "Only students have a ride." }, { status: 403 });
   try {
-    return NextResponse.json({ success: true, live: await getRideLive(session.userId) }, { headers: { "cache-control": "no-store" } });
+    return NextResponse.json({ success: true, live: await getRideLive(session.userId) }, { headers: { "cache-control": "private, no-store" } });
   } catch (e) {
     console.error("[ride/live]", (e as Error).message);
     return NextResponse.json({ success: false, error: "Live status unavailable." }, { status: 500 });

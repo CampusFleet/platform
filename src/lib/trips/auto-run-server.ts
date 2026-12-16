@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { calculateDistanceKm } from "@/lib/utils";
 import { endStopIndex, minutesOf, pickRunToStart, shiftEndMin, shouldEndRun, type RunWindow } from "./auto-run";
+import { invalidateTripLive } from "./live-snapshot";
 
 /**
  * Starts and ends today's runs from the bus recorders (server-only). Called by the minute poll
@@ -34,7 +35,9 @@ export async function autoRunTrip(tripId: string, action: "START" | "END", sourc
     if (error.code === "PGRST202") return null;
     throw new Error(error.message);
   }
-  return Boolean(data?.changed);
+  const changed = Boolean(data?.changed);
+  if (changed) await invalidateTripLive(tripId);
+  return changed;
 }
 
 export async function autoRunTick(buses: BusSignal[], nowMs = Date.now()): Promise<AutoRunResult> {

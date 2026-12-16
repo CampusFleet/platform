@@ -96,13 +96,20 @@ export default function ClientPortalLayout({
   const hasCompleteProfile = Boolean(activeStudent?.phone && activeStudent.phone.trim() !== "");
 
   // ── Bus Departure Recall Siren Listener ────────────────────────────
-  // Polls active departure recall alerts for this student every 5 seconds.
-  // If an alert is triggered while student is off-bus, launches modal & siren.
+  // Polls active departure recall alerts for this student every 25–30 s (jittered, visible tab only).
+  // Urgent roll calls arrive instantly via Web Push (RollCallSheet).
+  const lastRoamingCheckRef = useRef(0);
   useEffect(() => {
     if (!activeStudent?.id) return;
 
     let isMounted = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ROAMING_POLL_MS = 25_000;
+    const ROAMING_JITTER_MS = 5_000;
+    const RESUME_COOLDOWN_MS = 5_000;
+
     const checkDepartureAlert = async () => {
+      lastRoamingCheckRef.current = Date.now();
       try {
         const res = await fetch(`/api/boarding/roaming?studentId=${activeStudent.id}`, { cache: "no-store" });
         if (!res.ok) return;
@@ -136,16 +143,31 @@ export default function ClientPortalLayout({
       }
     };
 
-    checkDepartureAlert();
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        checkDepartureAlert();
+    const scheduleNext = () => {
+      if (!isMounted) return;
+      const delay = ROAMING_POLL_MS + Math.floor(Math.random() * ROAMING_JITTER_MS);
+      timer = setTimeout(async () => {
+        if (typeof document !== "undefined" && document.visibilityState === "visible") {
+          await checkDepartureAlert();
+        }
+        scheduleNext();
+      }, delay);
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastRoamingCheckRef.current >= RESUME_COOLDOWN_MS) {
+        if (timer) clearTimeout(timer);
+        void checkDepartureAlert().finally(scheduleNext);
       }
-    }, 5000);
+    };
+
+    void checkDepartureAlert().finally(scheduleNext);
+    document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       isMounted = false;
-      clearInterval(interval);
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [activeStudent?.id]);
   

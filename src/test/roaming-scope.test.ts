@@ -107,17 +107,22 @@ describe("GET scope", () => {
     const res = await GET(get("tripId=trip-9&studentId=stu-other"));
     const json = await res.json();
     expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(json.studentBooking?.id).toBe("b-own");
     expect(json.trip.tripCode).toBeUndefined();
     const lookup = queries.find((q) => q.table === "bus_reservations" && q.filters.some(([c]) => c === "student_id"));
     expect(lookup?.filters).toEqual(expect.arrayContaining([["student_id", "stu-own"], ["reservation_date", "2026-12-10"]]));
   });
-  it("a student with no booking today gets nothing", async () => {
+  it("a student with no booking today gets nothing and caches the empty lookup", async () => {
     session.current = { userId: "user-own", role: "student" };
     tables.bus_reservations = [{ id: "b-old", student_id: "stu-own", trip_id: "trip-7", reservation_date: "2026-12-09", status: "CONFIRMED" }];
+    const { cacheSet } = await import("@/lib/redis");
     const { GET } = await import("@/app/api/boarding/roaming/route");
-    const json = await (await GET(get(""))).json();
-    expect(json.studentBooking).toBeNull();
+    const res = await GET(get(""));
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect((await res.json()).studentBooking).toBeNull();
+    expect(cacheSet).toHaveBeenCalledWith("roaming:student-id:user-own", { studentId: "stu-own" }, 300);
+    expect(cacheSet).toHaveBeenCalledWith("roaming:student-trip:stu-own:2026-12-10", { tripId: null }, 20);
   });
 });
 

@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { canActOnTrip } from "@/lib/crew/duty";
 import { reconcileCiboOnStopAdvance, reconcileCiboOnTripEnd } from "@/lib/gate/cibo";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
+import { invalidateTripLive } from "@/lib/trips/live-snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,8 @@ export async function POST(req: NextRequest) {
   const { data, error } = await q.select("id, status, current_stop_index, started_at, completed_at").maybeSingle();
   if (error) return NextResponse.json({ success: false, error: "Could not update the trip." }, { status: 500 });
   if (!data) return NextResponse.json({ success: false, error: "The trip is not in a state that allows this." }, { status: 409 });
+
+  await invalidateTripLive(tripId);
 
   if (action === "SET_STOP") {
     await reconcileCiboOnStopAdvance(tripId, data.current_stop_index ?? stopIndex ?? 0);

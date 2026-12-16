@@ -136,7 +136,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 4. **`ClientPortalLayout.tsx`** (client):
    - imports `store` from `src/lib/client-store`;
    - subscribes with `store.subscribe` for user, students (own row only) and `isReady`; shows a spinner until the first `/api/client-state` answer;
-   - polls `/api/boarding/roaming?studentId=` every 5 s while the tab is visible;
+   - polls `/api/boarding/roaming?studentId=` every 25–30 s (jittered, paused when hidden, re-checks on tab focus with 5 s cooldown);
    - renders `UnifiedAppHeader`, `MobileBottomNav`, `SOSModal`, `AuthModal`, `BusDepartureAlertModal` and `ContactCrewModal`.
 5. **Client cache bootstrap** (`src/lib/client-store/index.ts`, on module load in the browser): takes the user from `authService`, subscribes to it (user change → re-load, sign-out → clear), calls `GET /api/client-state` once, and re-loads on tab focus when the data is older than 60 s. No localStorage, no cross-tab broadcast, no realtime.
 
@@ -253,7 +253,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /api/students/me | GET | Own students_full row | H | students_full |
 | /api/students/onboarding | GET, POST | GET campuses; POST saves details, class, home, stop (zone, fee, route resolved on the server) in one upsert | H (student) | students, students_full, users, v_classes_expanded, campuses |
 | /api/students/ride | GET | Own ride today for the radar (bus number, shift, route stops with planned times, own stop, own conductor). No trip ids | H (student) | via `lib/students/ride` |
-| /api/students/ride/live | GET | Trip status, current stop, delay, boarded, bus GPS (Redis `telematics:bus:{busId}`), halt status | H (student) | trips, bus_reservations |
+| /api/students/ride/live | GET | Trip status (shared Redis `trip:live:{tripId}`, 8 s + singleflight via `lib/trips/live-snapshot`), current stop, delay, boarded, bus GPS (Redis `telematics:bus:{busId}`), halt status (`private, no-store`) | H (student) | trips, bus_reservations |
 | /api/students/ride/halt | POST | "Ask bus to wait" on the student's own trip (`lib/dispatch/halt`) | H (student) | students_full |
 | /api/students/pickup-options | GET | Nearest stops for `lat,lng,campusId` with zone, fee, route. Read-only | H | via `lib/students/pickup` |
 | /api/students/portrait | POST | Live pass photo without Face ID (no template); locked after payment | H (student) | users, students_full |
@@ -493,7 +493,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /transport-manager/scan | page | Manager scanner (`ManagerPassScanView`), tour `transport-manager-scan-v1` | MANAGE (page guard) | via /api/boarding/scan |
 | /api/boarding/rolling-token | GET | Bus rolling-QR payload for the conductor screen | MW STAFF | buses |
 | /api/students/board-self-service | POST | Student scans the bus rolling QR (or static seat QR) | H | attendance_records, bus_reservations, buses, students, trips |
-| /api/boarding/roaming | GET, POST | Roaming and departure alerts (polled every 5 s by the portal). Same-bus rule for GET and POST: conductor/driver only for a bus they crew today (`crewBusAccess` → `crewsBusToday`, 403 otherwise), managers any; students only their own data (GET ignores `tripId`/`studentId` from a student; POST only CONFIRM_ONBOARD / RUNNING_TO_BUS on their own BOARDED booking). A booking looked up by student is today's (IST) only. `CHECK_IN_ROAMING` by `studentId` needs `tripId` and uses `pickRoamingBooking` (`src/lib/boarding/roaming.ts`: today's CONFIRMED booking with that `trip_id`, or no `trip_id` and the same bus + shift; 404 "no confirmed booking today on this bus and shift" otherwise). Audit rows via `writeAudit(actorFromSession(session))` (real role; the check-in row is the conductor's, not the student's). Rider notice only to commuter accounts. `TRIGGER_DEPARTURE_ALERT` also starts the roll call, or sends its reminder if one is open (see "Roll call") | H | attendance_records, bus_departure_alerts, bus_reservations, students, trips, notifications, audit_logs, roll_calls |
+| /api/boarding/roaming | GET, POST | Roaming and departure alerts (polled every 25–30 s jittered by the portal; `private, no-store`; Redis `roaming:student-id:{userId}`, `roaming:student-trip:{studentId}:{date}` 20 s neg/pos, `roaming:trip:{tripId}` 25 s + singleflight). Same-bus rule for GET and POST: conductor/driver only for a bus they crew today (`crewBusAccess` → `crewsBusToday`, 403 otherwise), managers any; students only their own data (GET ignores `tripId`/`studentId` from a student; POST only CONFIRM_ONBOARD / RUNNING_TO_BUS on their own BOARDED booking). A booking looked up by student is today's (IST) only. `CHECK_IN_ROAMING` by `studentId` needs `tripId` and uses `pickRoamingBooking` (`src/lib/boarding/roaming.ts`: today's CONFIRMED booking with that `trip_id`, or no `trip_id` and the same bus + shift; 404 "no confirmed booking today on this bus and shift" otherwise). Audit rows via `writeAudit(actorFromSession(session))` (real role; the check-in row is the conductor's, not the student's). Rider notice only to commuter accounts. `TRIGGER_DEPARTURE_ALERT` also starts the roll call, or sends its reminder if one is open (see "Roll call") | H | attendance_records, bus_departure_alerts, bus_reservations, students, trips, notifications, audit_logs, roll_calls |
 | /api/conductor/sync | GET | Conductor live state; also reads halt keys | MW STAFF | bus_reservations_full, attendance_records, bus_departure_alerts |
 | /api/dispatch/halt-requests | GET, POST, PATCH | Halt requests stored only in Redis `halt_request:{trip}:{student}` | MW write STAFF+student+teacher | students_full |
 | /api/students/early-departure | GET, POST, DELETE | Leave early (student, session only): GET options + today's requests, POST `{shiftId, reason}`, DELETE `{requestId}` withdraws. See "Leave early" | H (student) | early_departure_requests, students, shifts, trips, buses, class_shift_schedules, notifications |
@@ -904,6 +904,10 @@ All three use GOOGLE_MAPS_API_KEY, falling back to NEXT_PUBLIC_GOOGLE_MAPS_API_K
 | `seatcheck:due:<bus>`, `seatcheck:streak:<trip>`, `seatcheck:quiet:<trip>:<seat>`, `seatcheck:moved-told:<bus>:<ch>`, `seatcheck:ref-due:<bus>:<ch>` | mdvr/seat-check.ts | camera seat check | 110 s / 15 min / 15 min / 24 h / 3 h |
 | `telematics:hardware_desk_server_data` | transport-admin-data L380 | same | telematics/devices L223 |
 | `ride:v2:{userId}` | lib/students/ride `getRideInternal` | ride, ride/live, ride/halt | TTL 20 s |
+| `trip:live:{tripId}` | lib/trips/live-snapshot `getTripLiveSnapshot` (non-personal status/stop/delay + singleflight; invalidated by crew/trip, auto-run, zone-tracker, dispatch) | student & teacher ride/live | TTL 8 s (missing 15 s) |
+| `roaming:student-id:{userId}` | /api/boarding/roaming GET | student lookup | TTL 300 s (missing 15 s) |
+| `roaming:student-trip:{studentId}:{date}` | /api/boarding/roaming GET (invalidated on CHECK_IN_ROAMING & crew/attendance) | student active trip lookup | TTL 20 s (pos & neg) |
+| `roaming:trip:{tripId}` | /api/boarding/roaming GET (invalidated on roaming POST & crew/attendance) + singleflight | roaming fullness & alert | TTL 25 s (missing 15 s) |
 | `payments:sync:{studentId}` (30 s) | /api/students/payments/sync (NX lock) | same | expires |
 | `refund:lock:{requestId}` (300 s) | lib/fares/refunds `approveRefund` | same | deleted after the approval |
 | `onboarding:pickup-catalog:v1` | lib/students/pickup `loadPickupCatalog` | pickup-options, students/onboarding | TTL 120 s |
@@ -954,7 +958,9 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 
 | File:line | Period | Target |
 |---|---|---|
-| src/app/portal/ClientPortalLayout.tsx:156 | 5 s, visible tab only | GET /api/boarding/roaming?studentId= |
+| src/app/portal/ClientPortalLayout.tsx | 25–30 s jittered, visible tab only (+ 5 s resume cooldown) | GET /api/boarding/roaming?studentId= |
+| src/components/portal/FullScreenLiveRadarView.tsx | 12–15 s jittered, visible tab only (+ 4 s resume cooldown) | GET /api/students/ride/live |
+| src/components/portal/CommuteHome.tsx | 15–18 s jittered, visible tab only (+ 4 s resume cooldown) | GET /api/students/ride/live |
 | src/components/portal/RollCallSheet.tsx | 15 s, visible tab only | GET /api/students/roll-call/active |
 | src/components/conductor/RollCallCard.tsx | 10 s while a roll call is open, else 30 s | GET /api/conductor/roll-call?tripId= |
 | src/lib/telematicsService.ts:190 | 2.5 s | GET /api/telematics/live?busId= |

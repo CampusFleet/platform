@@ -3,6 +3,8 @@ import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { canActOnTrip } from "@/lib/crew/duty";
+import { cacheDel } from "@/lib/redis";
+import { getTodayIST } from "@/lib/time-manager";
 
 export const dynamic = "force-dynamic";
 
@@ -62,5 +64,9 @@ export async function POST(req: NextRequest) {
   }
   const res = data as { ok: boolean; code?: string };
   if (!res.ok) return NextResponse.json({ success: false, error: "Trip not found." }, { status: 404 });
+  await Promise.all([
+    cacheDel(`roaming:trip:${tripId}`).catch(() => false),
+    cacheDel(`roaming:student-trip:${studentId}:${getTodayIST()}`).catch(() => false),
+  ]);
   return NextResponse.json({ success: true });
 }

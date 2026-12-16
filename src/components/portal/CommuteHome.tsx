@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
@@ -29,6 +29,8 @@ function PaymentWatcher({ onChange }: { onChange: () => void }) {
  */
 
 const POLL_MS = 15_000;
+const POLL_JITTER_MS = 3_000;
+const RESUME_COOLDOWN_MS = 4_000;
 
 function to12h(t: string | null) {
   if (!t) return null;
@@ -64,10 +66,12 @@ export default function CommuteHome({
   const [live, setLive] = useState(initialLive);
   const [refreshing, setRefreshing] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const lastLiveFetchRef = useRef(0);
   const { locks } = useAttendancePolicy();
   useAutoTour(teacher ? TEACHER_COMMUTE_TOUR_ID : STUDENT_HOME_TOUR_ID, teacher ? teacherCommuteTourSteps : studentHomeTourSteps(locks), ride.hasRide);
 
   const refreshLive = useCallback(async () => {
+    lastLiveFetchRef.current = Date.now();
     try {
       const r = await fetch(`${api}/live`, { cache: "no-store" });
       const d = await r.json();
@@ -97,11 +101,26 @@ export default function CommuteHome({
 
   useEffect(() => {
     if (!ride.hasRide) return;
-    const id = setInterval(() => document.visibilityState === "visible" && refreshLive(), POLL_MS);
-    const onVisible = () => document.visibilityState === "visible" && refreshLive();
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (!alive) return;
+      timer = setTimeout(async () => {
+        if (document.visibilityState === "visible") await refreshLive();
+        schedule();
+      }, POLL_MS + Math.floor(Math.random() * POLL_JITTER_MS));
+    };
+    schedule();
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastLiveFetchRef.current >= RESUME_COOLDOWN_MS) {
+        if (timer) clearTimeout(timer);
+        void refreshLive().finally(schedule);
+      }
+    };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearInterval(id);
+      alive = false;
+      if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [ride.hasRide, refreshLive]);

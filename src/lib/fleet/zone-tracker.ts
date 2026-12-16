@@ -1,5 +1,6 @@
 import { db as typedDb } from "@/lib/supabaseClient";
 import { cacheGet, cacheSet } from "@/lib/redis";
+import { invalidateTripLive } from "@/lib/trips/live-snapshot";
 import { loadAreas } from "./places";
 import { areaKey, stepZones, MAX_ARRIVAL_ACCURACY_M, type GpsReading, type ZoneTrack } from "./zones";
 import { stopAtPosition, type StopGeo } from "@/lib/gate/decision";
@@ -90,4 +91,5 @@ async function advanceStopFromGps(tripId: string, r: GpsReading) {
   const idx = info.stops.findIndex((s) => s.id === at);
   if (idx <= 0) return;
   await db.from("trips").update({ current_stop_index: idx }).eq("id", tripId).eq("status", "IN_PROGRESS").lt("current_stop_index", idx);
+  await invalidateTripLive(tripId);
 }

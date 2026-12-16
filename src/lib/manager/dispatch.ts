@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/supabaseClient";
 import type { Database } from "@/lib/database.types";
 import { createTripId } from "@/lib/id";
+import { invalidateTripLive } from "@/lib/trips/live-snapshot";
 import { getFleetLive } from "./fleet-live";
 
 /**
@@ -80,7 +81,9 @@ export async function runDispatchAction(a: DispatchAction, actor: { userId: stri
     return data;
   };
   if (a.action === "UPDATE") {
-    return call("manager_update_run", { p_trip_id: a.tripId, p_bus_id: a.busId, p_driver_id: a.driverId || "", p_conductor_id: a.conductorId || "", p_actor: actor.userId, p_actor_role: actor.role });
+    const res = await call("manager_update_run", { p_trip_id: a.tripId, p_bus_id: a.busId, p_driver_id: a.driverId || "", p_conductor_id: a.conductorId || "", p_actor: actor.userId, p_actor_role: actor.role });
+    await invalidateTripLive(a.tripId);
+    return res;
   }
   if (a.action === "ADD") {
     const res = await call("manager_add_run", { p_trip_id: createTripId(), p_date: a.date, p_route_id: a.routeId, p_shift_id: a.shiftId, p_bus_id: a.busId, p_driver_id: a.driverId || "", p_conductor_id: a.conductorId || "", p_actor: actor.userId, p_actor_role: actor.role });
@@ -89,5 +92,7 @@ export async function runDispatchAction(a: DispatchAction, actor: { userId: stri
     }
     return res;
   }
-  return call("manager_cancel_run", { p_trip_id: a.tripId, p_reason: a.reason || "", p_actor: actor.userId, p_actor_role: actor.role });
+  const res = await call("manager_cancel_run", { p_trip_id: a.tripId, p_reason: a.reason || "", p_actor: actor.userId, p_actor_role: actor.role });
+  await invalidateTripLive(a.tripId);
+  return res;
 }

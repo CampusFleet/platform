@@ -5,6 +5,7 @@ import { assignTripSeats } from "./seating";
 import { estimatedStopOffsets } from "@/lib/routes/stop-eta";
 import { resolveRideStatus } from "./ride-times";
 import { getRunPlans } from "@/lib/trips/run-plan";
+import { getTripLiveSnapshot } from "@/lib/trips/live-snapshot";
 import { pendingReservationIds, pendingRideFor, toPublicPending, type PublicPendingRide } from "@/lib/fares/pending-ride";
 
 /**
@@ -239,8 +240,8 @@ export async function getRideLive(userId: string): Promise<RideLive> {
   if (!ride.hasRide || !ride.tripId || !ride.studentId) {
     return { status: "NO_RIDE", currentStopIndex: null, delayMinutes: 0, boarded: false, seat: null, bus: null, halt: null };
   }
-  const [{ data: trip }, { data: resv }, loc, halt] = await Promise.all([
-    db.from("trips").select("status, current_stop_index, delay_minutes").eq("id", ride.tripId).maybeSingle(),
+  const [trip, { data: resv }, loc, halt] = await Promise.all([
+    getTripLiveSnapshot(ride.tripId),
     db.from("bus_reservations").select("status, chosen_seat").eq("trip_id", ride.tripId).eq("student_id", ride.studentId).maybeSingle(),
     ride.busId != null ? cacheGet<any>(`telematics:bus:${ride.busId}`).catch(() => null) : Promise.resolve(null),
     getHaltRequest(ride.tripId, ride.studentId).catch(() => null),

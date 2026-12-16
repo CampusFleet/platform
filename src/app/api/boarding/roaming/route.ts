@@ -27,6 +27,101 @@ const CREW_ACTION_ROLES = ["conductor", "driver", "transport_admin", "transport_
 const RIDER_ACTIONS = ["CONFIRM_ONBOARD", "RUNNING_TO_BUS"];
 const optId = (v: unknown) => (v == null || v === "" ? undefined : isSafeId(v) ? v : null);
 
+const NO_STORE = { "Cache-Control": "private, no-store" };
+const STUDENT_ID_TTL_S = 300;
+const STUDENT_ID_MISSING_TTL_S = 15;
+const STUDENT_TRIP_TTL_S = 20;
+const ROAMING_TRIP_TTL_S = 25;
+const ROAMING_TRIP_MISSING_TTL_S = 15;
+
+// Singleflight coalescing for non-personal trip snapshots within one Node instance.
+const roamingTripInflight = new Map<string, Promise<any>>();
+
+const studentIdKey = (userId: string) => `roaming:student-id:${userId}`;
+const studentTripKey = (studentId: string, day: string) => `roaming:student-trip:${studentId}:${day}`;
+const roamingTripKey = (tripId: string) => `roaming:trip:${tripId}`;
+
+async function loadStudentIdCached(userId: string): Promise<string | null> {
+  const key = studentIdKey(userId);
+  const cached = await Promise.resolve(cacheGet<{ studentId: string | null }>(key)).catch(() => null);
+  if (cached && typeof cached === "object" && "studentId" in cached) return cached.studentId;
+  const { data } = await supabaseAdmin.from("students").select("id").eq("user_id", userId).maybeSingle();
+  const id = data?.id ?? null;
+  await Promise.resolve(cacheSet(key, { studentId: id }, id ? STUDENT_ID_TTL_S : STUDENT_ID_MISSING_TTL_S)).catch(() => false);
+  return id;
+}
+
+async function loadStudentTripCached(studentId: string, today: string): Promise<string | null> {
+  const key = studentTripKey(studentId, today);
+  const cached = await Promise.resolve(cacheGet<{ tripId: string | null }>(key)).catch(() => null);
+  if (cached && typeof cached === "object" && "tripId" in cached) return cached.tripId;
+  const { data: bData } = await supabaseAdmin
+    .from("bus_reservations")
+    .select("trip_id")
+    .eq("student_id", studentId)
+    .eq("reservation_date", today)
+    .in("status", ["CONFIRMED", "BOARDED"])
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const resolved = bData && bData.length > 0 ? bData[0].trip_id ?? null : null;
+  await Promise.resolve(cacheSet(key, { tripId: resolved }, STUDENT_TRIP_TTL_S)).catch(() => false);
+  return resolved;
+}
+
+async function loadRoamingTripCached(tripId: string): Promise<any | null> {
+  const key = roamingTripKey(tripId);
+  const cached = await Promise.resolve(cacheGet<any>(key)).catch(() => null);
+  if (cached && typeof cached === "object") {
+    return cached.missing ? null : cached;
+  }
+  const pending = roamingTripInflight.get(tripId);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const [{ data: tripData }, { data: tripBookings }, { data: activeAlerts }] = await Promise.all([
+      supabaseAdmin.from("trips").select("*, bus:buses(*)").eq("id", tripId).single(),
+      supabaseAdmin
+        .from("bus_reservations")
+        .select("id, student_id, chosen_seat, status, roaming_status, running_grace_until, boarded_at")
+        .eq("trip_id", tripId)
+        .neq("status", "CANCELLED"),
+      supabaseAdmin
+        .from("bus_departure_alerts")
+        .select("*")
+        .eq("trip_id", tripId)
+        .eq("status", "ACTIVE")
+        .order("triggered_at", { ascending: false })
+        .limit(1),
+    ]);
+    if (!tripData) {
+      await Promise.resolve(cacheSet(key, { missing: true }, ROAMING_TRIP_MISSING_TTL_S)).catch(() => false);
+      return null;
+    }
+    const bookingsList = (tripBookings || []).map((r) => ({ ...r, seat_number: r.chosen_seat }));
+    const data = {
+      trip: {
+        id: tripId,
+        tripCode: tripData.trip_code,
+        status: tripData.status,
+        busId: tripData.bus_id,
+        busNumber: tripData.bus?.bus_number ?? null,
+        registrationNo: tripData.bus?.registration_no || "",
+        capacity: tripData.bus?.capacity || 40,
+        departureTime: tripData.departure_time,
+      },
+      bookingsList,
+      activeAlert: activeAlerts && activeAlerts.length > 0 ? activeAlerts[0] : null,
+    };
+    await Promise.resolve(cacheSet(key, data, ROAMING_TRIP_TTL_S)).catch(() => false);
+    return data;
+  })().finally(() => {
+    roamingTripInflight.delete(tripId);
+  });
+
+  roamingTripInflight.set(tripId, task);
+  return task;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
@@ -44,17 +139,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Invalid request." }, { status: 400 });
     }
 
+    const today = getTodayIST();
+
     // Riders only ever see their own booking; the trip is derived from it, never from the query.
     if (!isCrew) {
-      const { data: ownStudent } = await supabaseAdmin
-        .from("students")
-        .select("id")
-        .eq("user_id", session.userId)
-        .maybeSingle();
-      if (!ownStudent?.id) {
-        return NextResponse.json({ success: true, activeAlert: null, studentBooking: null, fullness: null });
+      const ownStudentId = await loadStudentIdCached(session.userId);
+      if (!ownStudentId) {
+        return NextResponse.json({ success: true, activeAlert: null, studentBooking: null, fullness: null }, { headers: NO_STORE });
       }
-      studentId = ownStudent.id;
+      studentId = ownStudentId;
       tripId = null;
     }
 
@@ -69,17 +162,7 @@ export async function GET(req: NextRequest) {
     
     // Find the student's trip of today (IST); never a booking of another day.
     if (!resolvedTripId && studentId) {
-      const { data: bData } = await supabaseAdmin
-        .from("bus_reservations")
-        .select("trip_id")
-        .eq("student_id", studentId)
-        .eq("reservation_date", getTodayIST())
-        .in("status", ["CONFIRMED", "BOARDED"])
-        .order("created_at", { ascending: false })
-        .limit(1);
-      if (bData && bData.length > 0) {
-        resolvedTripId = bData[0].trip_id;
-      }
+      resolvedTripId = await loadStudentTripCached(studentId, today);
     }
 
     // Conductor / driver: only the bus they crew today (same rule as POST).
@@ -90,57 +173,12 @@ export async function GET(req: NextRequest) {
     }
 
     if (!resolvedTripId) {
-      return NextResponse.json({ success: true, activeAlert: null, studentBooking: null, fullness: null });
+      return NextResponse.json({ success: true, activeAlert: null, studentBooking: null, fullness: null }, { headers: NO_STORE });
     }
 
-    const cacheKey = `roaming:trip:${resolvedTripId}`;
-    let cachedData: any = await cacheGet(cacheKey);
-
+    const cachedData = await loadRoamingTripCached(resolvedTripId);
     if (!cachedData) {
-      // 1. Fetch Trip & Bus
-      const { data: tripData } = await supabaseAdmin.from("trips").select("*, bus:buses(*)").eq("id", resolvedTripId).single();
-      const busCapacity = tripData?.bus?.capacity || 40;
-      const busNumber = tripData?.bus?.bus_number || "Campus Shuttle";
-      const regNo = tripData?.bus?.registration_no || "";
-
-      // 2. Fetch all reservations
-      const { data: tripBookings } = await supabaseAdmin
-        .from("bus_reservations")
-        .select("id, student_id, chosen_seat, status, roaming_status, running_grace_until, boarded_at")
-        .eq("trip_id", resolvedTripId)
-        .neq("status", "CANCELLED");
-      
-      const bookingsList = (tripBookings || []).map((r) => ({
-        ...r,
-        seat_number: r.chosen_seat,
-      }));
-
-      // 3. Check for Active Departure Alert
-      const { data: activeAlerts } = await supabaseAdmin
-        .from("bus_departure_alerts")
-        .select("*")
-        .eq("trip_id", resolvedTripId)
-        .eq("status", "ACTIVE")
-        .order("triggered_at", { ascending: false })
-        .limit(1);
-
-      cachedData = {
-        trip: {
-          id: resolvedTripId,
-          tripCode: tripData?.trip_code,
-          status: tripData?.status,
-          busId: tripData?.bus_id,
-          busNumber,
-          registrationNo: regNo,
-          capacity: busCapacity,
-          departureTime: tripData?.departure_time,
-        },
-        bookingsList,
-        activeAlert: activeAlerts && activeAlerts.length > 0 ? activeAlerts[0] : null,
-      };
-
-      // Cache it for 7 seconds!
-      await cacheSet(cacheKey, cachedData, 7);
+      return NextResponse.json({ success: true, activeAlert: null, studentBooking: null, fullness: null }, { headers: NO_STORE });
     }
 
     const { trip, bookingsList, activeAlert } = cachedData;
@@ -198,7 +236,7 @@ export async function GET(req: NextRequest) {
         triggeredBy: activeAlert.triggered_by,
         status: activeAlert.status,
       } : null,
-    });
+    }, { headers: NO_STORE });
   } catch (error: any) {
     console.error("Error fetching roaming fullness:", error);
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
@@ -290,7 +328,8 @@ export async function POST(req: NextRequest) {
     const conductorName = isCrew ? session.fullName || session.email : "Commuter";
 
     const timestamp = new Date().toISOString();
-    const invalidateTrip = async (id: string) => { if (id) await cacheDel(`roaming:trip:${id}`); };
+    const invalidateTrip = async (id: string) => { if (id) await Promise.resolve(cacheDel(roamingTripKey(id))).catch(() => false); };
+    const invalidateStudentTrip = async (sid: string) => { if (sid) await Promise.resolve(cacheDel(studentTripKey(sid, getTodayIST()))).catch(() => false); };
 
     // ─────────────────────────────────────────────────────────────
     // 1. CONDUCTOR SCANS / MARKS STUDENT: SEAT-HOLD & ROAMING
@@ -344,6 +383,7 @@ export async function POST(req: NextRequest) {
       });
 
       if (tripId) await invalidateTrip(tripId);
+      await invalidateStudentTrip(targetBooking.student_id);
       await writeAudit(auditActor(session), {
         action: "SEAT_HOLD_ROAMING_CHECKIN",
         entity: "Booking",

@@ -21,11 +21,13 @@ const CommuterCorridorMap = dynamic(() => import("@/components/maps/CommuterCorr
 
 /**
  * Student live radar. Shows only the student's own ride (from /api/students/ride, rendered by the
- * server page) and refreshes one small status call (/api/students/ride/live) every 5 s while the tab
+ * server page) and refreshes one small status call (/api/students/ride/live) every 12–15 s while the tab
  * is visible. No trip ids, no other buses or staff.
  */
 
-const POLL_MS = 5000;
+const POLL_MS = 12_000;
+const POLL_JITTER_MS = 3_000;
+const RESUME_COOLDOWN_MS = 4_000;
 const STALE_SECONDS = 180;
 const FALLBACK_KMH = 22; // used for "about N min" when the bus is moving slowly or stopped
 
@@ -54,20 +56,25 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
   const [haltBusy, setHaltBusy] = useState(false);
   const [haltError, setHaltError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const lastFetchRef = useRef(0);
   useEffect(() => {
     setNowMs(Date.now());
-    const id = setInterval(() => setNowMs(Date.now()), POLL_MS * 3);
+    const id = setInterval(() => setNowMs(Date.now()), 15_000);
     return () => clearInterval(id);
   }, []);
   useAutoTour(STUDENT_RADAR_TOUR_ID, studentRadarTourSteps, ride.hasRide && live !== null);
 
-  // One status call, paused while the tab is hidden.
+  // One status call (12–15 s jittered), paused while the tab is hidden.
   useEffect(() => {
     if (!ride.hasRide) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
+    const schedule = () => {
+      if (alive) timer = setTimeout(tick, POLL_MS + Math.floor(Math.random() * POLL_JITTER_MS));
+    };
     const tick = async () => {
       if (document.visibilityState === "visible") {
+        lastFetchRef.current = Date.now();
         try {
           const r = await fetch("/api/students/ride/live", { cache: "no-store" });
           const d = await r.json();
@@ -76,13 +83,13 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
           /* keep last value */
         }
       }
-      if (alive) timer = setTimeout(tick, POLL_MS);
+      schedule();
     };
-    tick();
+    void tick();
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && Date.now() - lastFetchRef.current >= RESUME_COOLDOWN_MS) {
         if (timer) clearTimeout(timer);
-        tick();
+        void tick();
       }
     };
     document.addEventListener("visibilitychange", onVisible);

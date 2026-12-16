@@ -3,6 +3,7 @@ import { db } from "@/lib/supabaseClient";
 import { cacheGet, cacheDel, getOrFetchWithCache } from "@/lib/redis";
 import { EMPTY_RIDE, rideFromReservations, type PublicRide, type RideInternal, type RideLive, type RideReservation } from "@/lib/students/ride";
 import { resolveRideStatus } from "@/lib/students/ride-times";
+import { getTripLiveSnapshot } from "@/lib/trips/live-snapshot";
 
 /**
  * Teachers on the bus. Server-only. Tables from migration 20261114_teacher_rides.sql.
@@ -149,8 +150,8 @@ export async function getTeacherRide(userId: string): Promise<PublicRide> {
 export async function getTeacherRideLive(userId: string): Promise<RideLive> {
   const ride = await getTeacherRideInternal(userId);
   if (!ride.hasRide || !ride.tripId) return { status: "NO_RIDE", currentStopIndex: null, delayMinutes: 0, boarded: false, seat: null, bus: null, halt: null };
-  const [{ data: trip }, { data: resv }, loc] = await Promise.all([
-    db.from("trips").select("status, current_stop_index, delay_minutes").eq("id", ride.tripId).maybeSingle(),
+  const [trip, { data: resv }, loc] = await Promise.all([
+    getTripLiveSnapshot(ride.tripId),
     db.from("teacher_reservations").select("status, chosen_seat").eq("trip_id", ride.tripId).eq("user_id", userId).maybeSingle(),
     ride.busId != null ? cacheGet<any>(`telematics:bus:${ride.busId}`).catch(() => null) : Promise.resolve(null),
   ]);

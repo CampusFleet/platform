@@ -10,9 +10,13 @@ import { STUDENT_ROLL_CALL_TOUR_ID, studentRollCallTourSteps } from "@/lib/tours
 
 /**
  * Pre-departure roll call for students (mounted once in ClientPortalLayout).
- * Polls GET /api/students/roll-call/active every 15 s while the portal is visible. Opens by itself for a new
- * roll call or a reminder, and when the URL has ?rollcall=<id> (notification tap) or ?pushAction=in_bus|coming|not_coming
- * (notification button: submitted at once, "not coming" after a confirm). The answer can be changed until the roll call closes.
+ * Push-first + adaptive jittered polling of GET /api/students/roll-call/active:
+ *   - wakes immediately on Service Worker `cf-ring` (`rollcall-*`) push messages (without doubling RingingScreen's audio);
+ *   - polls 15–18 s while a roll call is open, 60–75 s when idle with Web Push subscribed, 30–36 s without push;
+ *   - pauses when the tab is hidden or offline, and deduplicates visibilitychange/focus resumes with a 5 s cooldown.
+ * Opens by itself for a new roll call or a reminder (alarm via `playBusFullAlarm`, "Silence"), and when the URL has
+ * ?rollcall=<id> (notification tap) or ?pushAction=in_bus|coming|not_coming (notification button: submitted at once,
+ * "not coming" after a confirm). The answer can be changed until the roll call closes.
  * Shows bus number, shift, route and departure time only (never trip ids).
  */
 
@@ -31,7 +35,24 @@ export interface ActiveRollCall {
   myAnswer: { answer: Answer; answeredAt: string | null; etaAt: string | null; locationOk: boolean | null };
 }
 
-const POLL_MS = 15_000;
+const ACTIVE_POLL_MS = 15_000;
+const ACTIVE_JITTER_MS = 3_000;
+const IDLE_PUSH_POLL_MS = 60_000;
+const IDLE_PUSH_JITTER_MS = 15_000;
+const IDLE_NO_PUSH_POLL_MS = 30_000;
+const IDLE_NO_PUSH_JITTER_MS = 6_000;
+const RESUME_COOLDOWN_MS = 5_000;
+
+async function isPushSubscribed(): Promise<boolean> {
+  try {
+    if (typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return false;
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    const sub = await reg?.pushManager?.getSubscription();
+    return Boolean(sub);
+  } catch {
+    return false;
+  }
+}
 const PUSH_ACTIONS: Record<string, StudentAnswer> = { in_bus: "IN_BUS", coming: "COMING", not_coming: "NOT_COMING" };
 
 function getPosition(): Promise<{ latitude: number; longitude: number } | null> {
@@ -81,6 +102,9 @@ export default function RollCallSheet({ enabled, onActiveChange }: { enabled: bo
   const seen = useRef<{ id: string; round: number } | null>(null);
   const pending = useRef<{ rollCallId: string | null; pushAction: StudentAnswer | null }>({ rollCallId: null, pushAction: null });
   const busy = useRef(false);
+  const lastFetchRef = useRef(0);
+  const pushReadyRef = useRef(false);
+  const hasActiveRef = useRef(false);
 
   const ring = useCallback((on: boolean) => {
     if (on) playBusFullAlarm();
@@ -88,12 +112,14 @@ export default function RollCallSheet({ enabled, onActiveChange }: { enabled: bo
     setRinging(on);
   }, []);
 
-  const load = useCallback(async (): Promise<ActiveRollCall | null> => {
+  const load = useCallback(async (opts: { fromPush?: boolean } = {}): Promise<ActiveRollCall | null> => {
+    lastFetchRef.current = Date.now();
     try {
       const r = await fetch("/api/students/roll-call/active", { cache: "no-store" });
       if (!r.ok) return null;
       const d = await r.json();
       const next: ActiveRollCall | null = d?.active ?? null;
+      hasActiveRef.current = Boolean(next);
       setActive(next);
       if (!next) {
         seen.current = null;
@@ -108,7 +134,8 @@ export default function RollCallSheet({ enabled, onActiveChange }: { enabled: bo
       seen.current = { id: next.rollCall.id, round: next.rollCall.round };
       if ((isNew && a === "NO_REPLY") || (reminded && (a === "NO_REPLY" || a === "COMING"))) {
         setOpen(true);
-        ring(true);
+        // When woken by a Service Worker `cf-ring` push, RingingScreen already handles the sound/vibration.
+        if (!opts.fromPush) ring(true);
       }
       return next;
     } catch {
@@ -188,18 +215,71 @@ export default function RollCallSheet({ enabled, onActiveChange }: { enabled: bo
     })();
   }, [enabled, pathname, load, submit, toast]);
 
-  // Poll while the portal is open and visible.
+  // Push-first + adaptive jittered poll while the portal is open, visible and online.
   useEffect(() => {
     if (!enabled) return;
-    void load();
-    const tick = () => document.visibilityState === "visible" && void load();
-    const id = setInterval(tick, POLL_MS);
-    document.addEventListener("visibilitychange", tick);
-    window.addEventListener("focus", tick);
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const refreshPushState = () => {
+      void isPushSubscribed().then((ok) => {
+        if (alive) pushReadyRef.current = ok;
+      });
+    };
+    const nextDelay = () => {
+      if (hasActiveRef.current) return ACTIVE_POLL_MS + Math.floor(Math.random() * ACTIVE_JITTER_MS);
+      if (pushReadyRef.current) return IDLE_PUSH_POLL_MS + Math.floor(Math.random() * IDLE_PUSH_JITTER_MS);
+      return IDLE_NO_PUSH_POLL_MS + Math.floor(Math.random() * IDLE_NO_PUSH_JITTER_MS);
+    };
+    const schedule = () => {
+      if (!alive) return;
+      if (timer) clearTimeout(timer);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      timer = setTimeout(async () => {
+        if (document.visibilityState === "visible" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+          await load();
+        }
+        schedule();
+      }, nextDelay());
+    };
+    const onResume = () => {
+      if (document.visibilityState !== "visible") return;
+      refreshPushState();
+      if (Date.now() - lastFetchRef.current >= RESUME_COOLDOWN_MS) {
+        if (timer) clearTimeout(timer);
+        void load().finally(schedule);
+      }
+    };
+    const onOnline = () => {
+      refreshPushState();
+      void load().finally(schedule);
+    };
+    const onOffline = () => {
+      if (timer) clearTimeout(timer);
+    };
+    // Service worker posts `cf-ring` on push arrival; wake immediately without trusting the payload.
+    const onSwMessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; tag?: string } | null;
+      if (d?.type !== "cf-ring" || !String(d.tag || "").startsWith("rollcall-")) return;
+      if (timer) clearTimeout(timer);
+      void load({ fromPush: true }).finally(schedule);
+    };
+
+    refreshPushState();
+    void load().finally(schedule);
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("focus", onResume);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    navigator.serviceWorker?.addEventListener("message", onSwMessage);
     return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
-      window.removeEventListener("focus", tick);
+      alive = false;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("focus", onResume);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      navigator.serviceWorker?.removeEventListener("message", onSwMessage);
     };
   }, [enabled, load]);
 

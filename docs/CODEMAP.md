@@ -550,7 +550,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 |---|---|---|---|---|
 | /api/conductor/roll-call | GET `?tripId=` | Tally of the trip's open (else last) roll call, `{ tally: null }` if none | MW STAFF; crew only a bus they crew today (`rollCallTripAccess`), managers any | roll_calls, roll_call_answers, students_full, bus_reservations, bus_headcounts, trips |
 | /api/conductor/roll-call | POST `{tripId, action: start\|remind\|close}` | Start (idempotent), remind (round 2, max 2 rounds; 409 `MAX_ROUNDS`), close; returns the tally | same | + notifications, audit_logs, push_subscriptions |
-| /api/students/roll-call/active | GET | The student's open roll call: bus number, shift, route, departure time ("07:45 AM"), round, their answer. No trip ids | MW student; session → students.id | roll_calls, roll_call_answers, trips |
+| /api/students/roll-call/active | GET | The student's open roll call: bus number, shift, route, departure time ("07:45 AM"), round, their answer. No trip ids (`private, no-store`; Redis `rollcall:student-id:{userId}`, `rollcall:active-list` 10 s + singleflight, `rollcall:student:{studentId}` 15 s validated against live active IDs/rounds, `rollcall:trip-info:{tripId}` 60 s) | MW student; session → students.id | roll_calls, roll_call_answers, trips |
 | /api/students/roll-call/answer | POST `{rollCallId, answer: IN_BUS\|COMING\|NOT_COMING, latitude?, longitude?, confirmNotComing?}` | Answer own row (strict zod: no studentId accepted); 403 `NOT_ON_LIST`, 409 `CLOSED` | same | rpc roll_call_answer, mdvr_device_config |
 | /api/cron/mdvr-poll | GET | Also runs `runRollCallTick()` every minute (independent of recorders; `rollCalls` in the response) | CRON_SECRET | trips, roll_calls, transport_settings |
 **Lib:**
@@ -560,7 +560,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 - `src/lib/boarding/roaming.ts` (pure): `pickRoamingBooking(rows, trip, today)`. Tests: `src/test/roaming-scope.test.ts` (GET scope + date rule).
 - Roll-call notices go only to commuter accounts (`studentRecipientUserIds(..., COMMUTER_ROLES)`); roll-call audit rows use `writeAudit`.
 **UI:**
-- Student: `src/components/portal/RollCallSheet.tsx`, mounted in `ClientPortalLayout` (students with an active pass). Polls `/api/students/roll-call/active` every 15 s while visible; opens itself for a new roll call / reminder (alarm via `playBusFullAlarm`, "Silence"); `?rollcall=<id>` opens it, `?pushAction=in_bus|coming` submits, `not_coming` submits after the confirm dialog; the query is removed with `history.replaceState`. Buttons "I'm in the bus", "Coming, 2 min", "Not coming today"; answer can change until close; a "Roll call" pill above the bottom nav reopens it. While a roll call is open the old `BusDepartureAlertModal` is hidden. `EnablePushCard` sits above the bus card in `CommuteHome` (students only).
+- Student: `src/components/portal/RollCallSheet.tsx`, mounted in `ClientPortalLayout` (students with an active pass). Push-first + adaptive jittered polling of `/api/students/roll-call/active`: wakes immediately on Service Worker `cf-ring` (`rollcall-*`) push (without doubling `RingingScreen` audio), polls 15–18 s when open, 60–75 s when idle with Web Push subscribed, 30–36 s without push; pauses when hidden/offline; deduplicates `visibilitychange`/`focus` with 5 s cooldown. Opens itself for a new roll call / reminder (alarm via `playBusFullAlarm`, "Silence"); `?rollcall=<id>` opens it, `?pushAction=in_bus|coming` submits, `not_coming` submits after the confirm dialog; the query is removed with `history.replaceState`. Buttons "I'm in the bus", "Coming, 2 min", "Not coming today"; answer can change until close; a "Roll call" pill above the bottom nav reopens it. While a roll call is open the old `BusDepartureAlertModal` is hidden. `EnablePushCard` sits above the bus card in `CommuteHome` (students only).
 - Conductor: `src/components/conductor/RollCallCard.tsx` on the hub (`/conductor`, with `EnablePushCard`) and in `ManifestTab`. Polls every 10 s while open (30 s otherwise); tally badges, warnings, name lists per answer with call buttons (phone from `students_full`, already shown in the manifest).
 - Manager: same card `readOnly` in `BusOverviewTab` (bus monitor overview) for the IN_PROGRESS run, else the next SCHEDULED one; hidden when there is no roll call.
 - Tours: `student-rollcall-v1` (sheet: `student-rollcall-bus`, `-in-bus`, `-coming`, `-not-coming`), `conductor-hub-v3` (+ `conductor-rollcall-card`), `conductor-manifest-v2` (+ `conductor-rollcall-tally`), `transport-admin-transit-v3` (+ `ta-transit-rollcall`). Guides v4: student "roll-call", conductor "conductor-roll-call", transport manager "roll-call", transport admin "roll-call-setting" + FAQs.
@@ -908,6 +908,10 @@ All three use GOOGLE_MAPS_API_KEY, falling back to NEXT_PUBLIC_GOOGLE_MAPS_API_K
 | `roaming:student-id:{userId}` | /api/boarding/roaming GET | student lookup | TTL 300 s (missing 15 s) |
 | `roaming:student-trip:{studentId}:{date}` | /api/boarding/roaming GET (invalidated on CHECK_IN_ROAMING & crew/attendance) | student active trip lookup | TTL 20 s (pos & neg) |
 | `roaming:trip:{tripId}` | /api/boarding/roaming GET (invalidated on roaming POST & crew/attendance) + singleflight | roaming fullness & alert | TTL 25 s (missing 15 s) |
+| `rollcall:active-list` | lib/boarding/roll-call (invalidated on start/remind/close/tick) + singleflight | student active roll call | TTL 10 s (pos & empty) |
+| `rollcall:trip-info:{tripId}` | lib/boarding/roll-call `loadTripPublicCached` + singleflight | student active roll call display | TTL 60 s (missing 15 s) |
+| `rollcall:student-id:{userId}` | /api/students/roll-call/active GET | student lookup | TTL 300 s (missing 15 s) |
+| `rollcall:student:{studentId}` | lib/boarding/roll-call (validated vs active IDs/rounds; invalidated on answer) | student roll call view | TTL 15 s (pos & neg) |
 | `payments:sync:{studentId}` (30 s) | /api/students/payments/sync (NX lock) | same | expires |
 | `refund:lock:{requestId}` (300 s) | lib/fares/refunds `approveRefund` | same | deleted after the approval |
 | `onboarding:pickup-catalog:v1` | lib/students/pickup `loadPickupCatalog` | pickup-options, students/onboarding | TTL 120 s |
@@ -961,6 +965,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 | src/app/portal/ClientPortalLayout.tsx | 25–30 s jittered, visible tab only (+ 5 s resume cooldown) | GET /api/boarding/roaming?studentId= |
 | src/components/portal/FullScreenLiveRadarView.tsx | 12–15 s jittered, visible tab only (+ 4 s resume cooldown) | GET /api/students/ride/live |
 | src/components/portal/CommuteHome.tsx | 15–18 s jittered, visible tab only (+ 4 s resume cooldown) | GET /api/students/ride/live |
+| src/components/portal/RollCallSheet.tsx | Push-first (`cf-ring`) + adaptive: 15–18 s active, 60–75 s idle w/ push, 30–36 s idle no push (offline/hidden paused, 5 s resume cooldown) | GET /api/students/roll-call/active |
 | src/components/portal/RollCallSheet.tsx | 15 s, visible tab only | GET /api/students/roll-call/active |
 | src/components/conductor/RollCallCard.tsx | 10 s while a roll call is open, else 30 s | GET /api/conductor/roll-call?tripId= |
 | src/lib/telematicsService.ts:190 | 2.5 s | GET /api/telematics/live?busId= |

@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { cacheGet } from "@/lib/redis";
+import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { ringUsers } from "@/lib/push/ring";
 import { writeAudit } from "@/lib/audit/log";
 import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/recipients";
@@ -82,6 +82,34 @@ interface TripInfo {
 const CLOSE_AFTER_DEPARTURE_MS = 15 * 60_000;
 const CLOSE_FALLBACK_MS = 20 * 60_000;
 
+const ACTIVE_LIST_KEY = "rollcall:active-list";
+const ACTIVE_LIST_TTL_S = 10;
+const TRIP_INFO_TTL_S = 60;
+const STUDENT_VIEW_TTL_S = 15;
+const activeListInflight = new Map<string, Promise<ActiveRollCallLite[]>>();
+const tripInfoInflight = new Map<string, Promise<TripInfo | null>>();
+
+interface ActiveRollCallLite {
+  id: string;
+  trip_id: string;
+  round: number;
+  closes_at: string | null;
+  started_at: string | null;
+}
+
+type CachedStudentRollCall = {
+  view: StudentRollCallView | null;
+  /** Active roll call IDs that were already checked when view === null (immune to clock skew). */
+  seenIds?: string[];
+};
+
+const safeCacheGet = <T>(key: string) => Promise.resolve(cacheGet<T>(key)).catch(() => null);
+const safeCacheSet = (key: string, value: unknown, ttl: number) => Promise.resolve(cacheSet(key, value, ttl)).catch(() => false);
+const safeCacheDel = (key: string) => Promise.resolve(cacheDel(key)).catch(() => false);
+
+export const invalidateActiveRollCalls = () => safeCacheDel(ACTIVE_LIST_KEY);
+export const invalidateStudentRollCall = (studentId: string) => safeCacheDel(`rollcall:student:${studentId}`);
+
 export function formatClock12(hhmm: string | null | undefined): string | null {
   if (!hhmm) return null;
   const [h, m] = hhmm.split(":").map(Number);
@@ -113,6 +141,49 @@ async function loadTrip(tripId: string): Promise<TripInfo | null> {
     tripDate: data.trip_date ?? null,
     status: data.status || "SCHEDULED",
   };
+}
+
+/** Shared non-personal trip display cache (60 s + singleflight) for student roll-call reads only. */
+async function loadTripPublicCached(tripId: string): Promise<TripInfo | null> {
+  const key = `rollcall:trip-info:${tripId}`;
+  const cached = await safeCacheGet<{ found: true; data: TripInfo } | { found: false }>(key);
+  if (cached && typeof cached === "object" && "found" in cached) return cached.found ? cached.data : null;
+  const pending = tripInfoInflight.get(tripId);
+  if (pending) return pending;
+  const task = loadTrip(tripId)
+    .then(async (info) => {
+      await safeCacheSet(key, info ? { found: true, data: info } : { found: false }, info ? TRIP_INFO_TTL_S : 15);
+      return info;
+    })
+    .finally(() => {
+      tripInfoInflight.delete(tripId);
+    });
+  tripInfoInflight.set(tripId, task);
+  return task;
+}
+
+/** Shared list of ACTIVE roll calls across all buses (non-personal metadata only; 10 s + singleflight). */
+async function loadActiveRollCallsCached(): Promise<ActiveRollCallLite[]> {
+  const cached = await safeCacheGet<ActiveRollCallLite[]>(ACTIVE_LIST_KEY);
+  if (Array.isArray(cached)) return cached;
+  const pending = activeListInflight.get(ACTIVE_LIST_KEY);
+  if (pending) return pending;
+  const task = (async () => {
+    const { data } = await db.from("roll_calls").select("id, trip_id, round, closes_at, started_at").eq("status", "ACTIVE");
+    const rows = ((data || []) as any[]).map((r) => ({
+      id: String(r.id),
+      trip_id: String(r.trip_id),
+      round: Number(r.round) || 1,
+      closes_at: r.closes_at ?? null,
+      started_at: r.started_at ?? null,
+    }));
+    await safeCacheSet(ACTIVE_LIST_KEY, rows, ACTIVE_LIST_TTL_S);
+    return rows;
+  })().finally(() => {
+    activeListInflight.delete(ACTIVE_LIST_KEY);
+  });
+  activeListInflight.set(ACTIVE_LIST_KEY, task);
+  return task;
 }
 
 const busLabel = (t: TripInfo) => (t.busNumber != null ? `Bus ${t.busNumber}` : "Your bus");
@@ -266,6 +337,7 @@ export async function startRollCall(tripId: string, actor: RollCallActor): Promi
     if (aErr) console.warn("[roll-call] answers:", aErr.message);
   }
   const ask = recipients.filter((r) => r.answer === "NO_REPLY").map((r) => r.studentId);
+  await invalidateActiveRollCalls();
   const sent = await notifyStudents(ask, trip, inserted.id, false);
   await audit(actor, "ROLL_CALL_STARTED", trip.id, `Roll call started on ${busLabel(trip)} for ${recipients.length} students.`, {
     rollCallId: inserted.id,
@@ -296,6 +368,7 @@ export async function remindRollCall(tripId: string, actor: RollCallActor): Prom
     .select("*")
     .maybeSingle();
   if (!bumped) throw new RollCallError("Already reminded.", 409, "MAX_ROUNDS");
+  await invalidateActiveRollCalls();
   const { data: answers } = await db.from("roll_call_answers").select("student_id, answer").eq("roll_call_id", rc.id);
   const targets = remindTargets(((answers || []) as any[]).map((a) => ({ studentId: String(a.student_id), answer: a.answer as RollCallAnswer })));
   const trip = await loadTrip(tripId);
@@ -312,7 +385,10 @@ export async function closeRollCall(tripId: string, actor: RollCallActor): Promi
     .eq("status", "ACTIVE")
     .select("*")
     .maybeSingle();
-  if (data) await audit(actor, "ROLL_CALL_CLOSED", tripId, `Roll call closed by ${actor.name}.`, { rollCallId: data.id });
+  if (data) {
+    await invalidateActiveRollCalls();
+    await audit(actor, "ROLL_CALL_CLOSED", tripId, `Roll call closed by ${actor.name}.`, { rollCallId: data.id });
+  }
   return data ?? null;
 }
 
@@ -377,6 +453,11 @@ export async function answerRollCall(studentId: string, rollCallId: string, inpu
     if (res?.code === "NOT_ON_LIST") throw new RollCallError("You are not on this bus's list.", 403, "NOT_ON_LIST");
     throw new RollCallError("Roll call not found.", 404, "NOT_FOUND");
   }
+  await Promise.all([
+    invalidateStudentRollCall(studentId),
+    safeCacheDel(`roaming:trip:${rc.trip_id}`),
+    safeCacheDel(`roaming:student-trip:${studentId}:${getTodayIST()}`),
+  ]);
   return { answer: input.answer, locationOk: loc.locationOk, etaAt, reservationStatus: res.reservationStatus ?? null };
 }
 
@@ -398,24 +479,41 @@ export interface StudentRollCallView {
   };
 }
 
-/** The student's open roll call (newest), with public labels only. */
+/** The student's open roll call (newest), with public labels only. Cached safely against the shared active list. */
 export async function getStudentActiveRollCall(studentId: string): Promise<StudentRollCallView | null> {
-  const { data: active } = await db.from("roll_calls").select("id, trip_id, round, closes_at, started_at").eq("status", "ACTIVE");
-  const rcs = ((active || []) as any[]).filter((r) => !r.closes_at || new Date(r.closes_at).getTime() > Date.now());
+  const now = Date.now();
+  const active = await loadActiveRollCallsCached();
+  const rcs = active.filter((r) => !r.closes_at || new Date(r.closes_at).getTime() > now);
   if (!rcs.length) return null;
+
+  const studentKey = `rollcall:student:${studentId}`;
+  const cached = await safeCacheGet<CachedStudentRollCall>(studentKey);
+  if (cached && typeof cached === "object" && "view" in cached) {
+    if (cached.view) {
+      const live = rcs.find((r) => r.id === cached.view!.rollCall.id);
+      if (live && live.round === cached.view.rollCall.round) return cached.view;
+    } else if (Array.isArray(cached.seenIds)) {
+      const seen = new Set(cached.seenIds);
+      if (rcs.every((r) => seen.has(r.id))) return null;
+    }
+  }
+
   const { data: mine } = await db
     .from("roll_call_answers")
     .select("roll_call_id, answer, answered_at, eta_at, location_ok")
     .eq("student_id", studentId)
     .in("roll_call_id", rcs.map((r) => r.id));
   const rows = (mine || []) as any[];
-  if (!rows.length) return null;
+  if (!rows.length) {
+    await safeCacheSet(studentKey, { view: null, seenIds: rcs.map((r) => r.id) } satisfies CachedStudentRollCall, STUDENT_VIEW_TTL_S);
+    return null;
+  }
   const byId = new Map(rcs.map((r) => [r.id, r]));
   rows.sort((a, b) => (byId.get(b.roll_call_id)?.started_at || "").localeCompare(byId.get(a.roll_call_id)?.started_at || ""));
   const a = rows[0];
-  const rc = byId.get(a.roll_call_id);
-  const trip = await loadTrip(rc.trip_id);
-  return {
+  const rc = byId.get(a.roll_call_id)!;
+  const trip = await loadTripPublicCached(rc.trip_id);
+  const view: StudentRollCallView = {
     rollCall: {
       id: rc.id,
       busNumber: trip?.busNumber ?? null,
@@ -427,6 +525,8 @@ export async function getStudentActiveRollCall(studentId: string): Promise<Stude
     },
     myAnswer: { answer: a.answer, answeredAt: a.answered_at ?? null, etaAt: a.eta_at ?? null, locationOk: a.location_ok ?? null },
   };
+  await safeCacheSet(studentKey, { view } satisfies CachedStudentRollCall, STUDENT_VIEW_TTL_S);
+  return view;
 }
 
 // ── Crew / manager tally ────────────────────────────────────────────────────
@@ -526,6 +626,7 @@ export async function runRollCallTick(now: Date = new Date()): Promise<RollCallT
     if (cErr.code === "42P01" || cErr.code === "PGRST205") return out;
   }
   out.closed = (closed || []).length;
+  if (out.closed > 0) await invalidateActiveRollCalls();
 
   // Lead time per campus of the run's bus (memoised for this tick).
   const minutesByCampus = new Map<string, number>();

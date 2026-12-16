@@ -132,23 +132,32 @@ async function countActiveRiders(busId: number | string, date: string, shiftIds:
 }
 
 /**
- * Moves the source bus's riders for (date, outgoing shifts) onto the target bus.
- * Seats are cleared because seat codes from one bus are not valid/free on another;
- * SEAT_SELECTED riders go back to ASSIGNED so they pick a new seat on boarding.
+ * Moves the source bus's riders on (date, outgoing shifts) onto the target bus's run of the same shift with
+ * rpc move_riders_between_runs (migration 20270105): trip AND bus change, teachers move too, riders and crews
+ * are told, the source run closes and the bus stays ACTIVE. Throws when nothing could be moved.
  */
-async function reassignRiders(sourceBusId: number | string, targetBusId: number | string, date: string, shiftIds: string[]) {
-  const scope = (q: any) => {
-    q = q.eq("bus_id", sourceBusId).eq("reservation_date", date);
-    return shiftIds.length > 0 ? q.in("shift_id", shiftIds) : q;
-  };
-  const { error: e1 } = await scope(
-    supabaseAdmin.from("bus_reservations").update({ bus_id: targetBusId, chosen_seat: null, status: "ASSIGNED" })
-  ).eq("status", "SEAT_SELECTED");
-  const { error: e2 } = await scope(
-    supabaseAdmin.from("bus_reservations").update({ bus_id: targetBusId, chosen_seat: null })
-  ).in("status", ["ASSIGNED", "BOARDED"]);
-  const err = e1 || e2;
-  if (err) throw new Error(`Failed to reassign riders: ${err.message}`);
+async function reassignRiders(sourceBusId: number | string, targetBusId: number | string, date: string, shiftIds: string[], actor: string | null) {
+  let q = supabaseAdmin.from("trips").select("id, shift_id, bus_id, status").eq("trip_date", date).in("bus_id", [Number(sourceBusId), Number(targetBusId)]).not("status", "in", '("CANCELLED","COMPLETED")');
+  if (shiftIds.length > 0) q = q.in("shift_id", shiftIds);
+  const { data: runs, error } = await q;
+  if (error) throw new Error(`Failed to load the runs: ${error.message}`);
+  let moved = 0;
+  for (const src of (runs || []).filter((r: any) => Number(r.bus_id) === Number(sourceBusId))) {
+    const dst = (runs || []).find((r: any) => Number(r.bus_id) === Number(targetBusId) && r.shift_id === src.shift_id);
+    if (!dst) continue;
+    const { data, error: mErr } = await (supabaseAdmin as any).rpc("move_riders_between_runs", {
+      p_from_trip: src.id,
+      p_to_trip: dst.id,
+      p_close_source: "CANCEL",
+      p_where: null,
+      p_reason: "fewer riders today",
+      p_actor: actor,
+    });
+    if (mErr) throw new Error(mErr.code === "PGRST202" ? "Moving riders needs the 20270105 database update." : `Failed to move riders: ${mErr.message}`);
+    if (!data?.ok) throw new Error(data?.error || "Could not move the riders.");
+    moved++;
+  }
+  if (moved === 0) throw new Error("The two buses have no runs of the same shift today.");
 }
 
 export async function POST(req: NextRequest) {
@@ -466,7 +475,7 @@ export async function POST(req: NextRequest) {
       }
 
       // 1. Reassign today's outgoing riders from source bus to target bus (fails loudly)
-      await reassignRiders(sourceBus.id, targetBus.id, mergeDate, approveShiftIds);
+      await reassignRiders(sourceBus.id, targetBus.id, mergeDate, approveShiftIds, reviewerId);
 
       // 2. Mark suggestion as APPROVED
       const { error: approveErr } = await supabaseAdmin
@@ -479,20 +488,7 @@ export async function POST(req: NextRequest) {
         .eq("id", suggestionId);
       if (approveErr) throw approveErr;
 
-      // 3. Mark source bus as STANDBY_DISASSEMBLED and zero out its occupancy
-      await supabaseAdmin
-        .from("buses")
-        .update({
-          occupancy: 0,
-          status: "STANDBY_DISASSEMBLED",
-        })
-        .eq("id", sourceBus.id);
-
-      // 4. Update target bus occupancy to combined
-      await supabaseAdmin
-        .from("buses")
-        .update({ occupancy: combined })
-        .eq("id", targetBus.id);
+      // 3. The source bus stays ACTIVE (its run was closed by the move; it is planned again tomorrow).
 
       // 5. Audit Log (Never expose raw trip_id to public per domain rules)
       const actionName =
@@ -504,20 +500,20 @@ export async function POST(req: NextRequest) {
         action: actionName,
         entity: "BusMergeSuggestion",
         entityId: suggestionId,
-        reason: `Executed ${suggestion.orchestration_type}: Bus ${sourceBus.bus_number || sourceBus.id} stood down. Passengers re-assigned to Bus ${targetBus.bus_number || targetBus.id}. Saved ~${suggestion.estimated_fuel_saved_liters || 0}L fuel.`,
+        reason: `Executed ${suggestion.orchestration_type}: Bus ${sourceBus.bus_number || sourceBus.id} stays in service; its riders moved to Bus ${targetBus.bus_number || targetBus.id}. Saved ~${suggestion.estimated_fuel_saved_liters || 0}L fuel.`,
         oldValue: {
           sourceOccupancy: sourceRiders,
           targetOccupancy: targetRiders,
         },
         newValue: {
           targetOccupancy: combined,
-          sourceStatus: "STANDBY_DISASSEMBLED",
+          sourceStatus: "ACTIVE (run closed)",
         },
       });
 
       return NextResponse.json({
         success: true,
-        message: `Execution successful! Bus ${sourceBus.bus_number || sourceBus.id} stood down. Passengers consolidated into Bus ${targetBus.bus_number || targetBus.id}.`,
+        message: `Execution successful! Bus ${sourceBus.bus_number || sourceBus.id} stays in service; its riders moved to Bus ${targetBus.bus_number || targetBus.id}.`,
       });
     }
 
@@ -548,25 +544,15 @@ export async function POST(req: NextRequest) {
         const { data: tBus } = await supabaseAdmin.from("buses").select("*").eq("id", sug.target_bus_id).single();
         const { data: sBus } = await supabaseAdmin.from("buses").select("*").eq("id", sug.source_bus_id).single();
 
-        if (tBus && sBus && sBus.status !== "STANDBY_DISASSEMBLED" && sBus.status !== "MAINTENANCE" && tBus.status !== "STANDBY_DISASSEMBLED") {
+        if (tBus && sBus && sBus.status !== "MAINTENANCE" && tBus.status !== "MAINTENANCE") {
           const combined =
             (await countActiveRiders(sBus.id, sugDate, allShiftIds)) +
             (await countActiveRiders(tBus.id, sugDate, allShiftIds));
           if (combined <= (tBus.capacity || 50)) {
             // Reassign reservations
-            await reassignRiders(sBus.id, tBus.id, sugDate, allShiftIds);
+            await reassignRiders(sBus.id, tBus.id, sugDate, allShiftIds, reviewerId);
 
-            // Stand down source bus
-            await supabaseAdmin
-              .from("buses")
-              .update({ occupancy: 0, status: "STANDBY_DISASSEMBLED" })
-              .eq("id", sBus.id);
-
-            // Update carrier bus
-            await supabaseAdmin
-              .from("buses")
-              .update({ occupancy: combined })
-              .eq("id", tBus.id);
+            // The source bus stays ACTIVE (its run was closed by the move).
 
             // Mark suggestion APPROVED
             await supabaseAdmin
@@ -586,7 +572,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: `Auto-Pilot executed: ${executedCount} buses stood down. Passengers consolidated. Estimated ${totalFuelSaved.toFixed(1)}L fuel saved.`,
+        message: `Auto-Pilot executed: ${executedCount} merges done; riders moved and told. Estimated ${totalFuelSaved.toFixed(1)}L fuel saved.`,
         executedCount,
         totalFuelSaved,
       });

@@ -1306,7 +1306,8 @@ export function detectIntraCorridorDisassemblies(
     if (busesOnRoute.length < 2) continue;
 
     // Find designated merge point for this route
-    const mp = mergePoints.find((p) => p.routeId === routeId && p.isActive !== false) || {
+    // Rows come from the database (route_id / is_active) or already mapped (routeId / isActive).
+    const mp = mergePoints.find((p) => (p.routeId ?? p.route_id) === routeId && (p.isActive ?? p.is_active) !== false) || {
       id: "AUTO-MERGE-" + routeId,
       code: "MP-INTERCHANGE",
       name: "Designated Route Interchange",

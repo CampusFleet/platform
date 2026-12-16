@@ -140,7 +140,7 @@ export default function TransportAdminShiftsView({
         });
         showToast(`Shift "${editingShift.name}" created`);
       }
-      setShifts([...store.getShifts()]);
+      // The store subscription will update shifts when load(true) finishes
       setIsEditingFormOpen(false);
       setEditingShift(null);
     } catch (err: any) {
@@ -160,7 +160,7 @@ export default function TransportAdminShiftsView({
     if (!ok) return;
     try {
       await store.updateShift(shift.id, { cancelPending: true });
-      setShifts([...store.getShifts()]);
+      // The store subscription will update shifts when load(true) finishes
       toast("The change waiting for tomorrow was dropped.");
     } catch (err: any) {
       toast("Could not drop the change: " + (err.message || "Unknown error"), { tone: "error" });
@@ -183,7 +183,7 @@ export default function TransportAdminShiftsView({
 
     try {
       await store.deleteShift(shift.id);
-      setShifts([...store.getShifts()]);
+      // The store subscription will update shifts when load(true) finishes
       showToast(`Shift "${shift.name}" deleted`);
     } catch (err: any) {
       toast("Could not delete the shift: " + (err.message || "Unknown error"), { tone: "error" });

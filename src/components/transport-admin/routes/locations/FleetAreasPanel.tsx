@@ -3,6 +3,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Crosshair, MapPin, ParkingSquare, RefreshCw, Warehouse } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Sheet, Skeleton, useToast } from "@/components/ui";
 import { MIN_RADIUS_M } from "@/lib/fleet/areas";
+import { AreaPickerMap } from "@/components/maps/AreaPickerMap";
+
+/** About 150 m north of the gate: a starting spot for a new parking area, near campus but not on the gate. */
+const PARKING_START_OFFSET_DEG = 0.00135;
 
 interface DepotPlace {
   id: string;
@@ -64,13 +68,21 @@ export function FleetAreasPanel() {
   const open = (e: Editing) => {
     setEditing(e);
     if (e.kind === "GATE") setForm({ latitude: "", longitude: "", radius: String(e.campus.gate.radiusM), capacity: "" });
-    if (e.kind === "PARKING")
+    if (e.kind === "PARKING") {
+      const { parking, gate } = e.campus;
+      const start =
+        parking.latitude != null && parking.longitude != null
+          ? { latitude: parking.latitude, longitude: parking.longitude }
+          : gate.latitude != null && gate.longitude != null
+          ? { latitude: Number((gate.latitude + PARKING_START_OFFSET_DEG).toFixed(6)), longitude: gate.longitude }
+          : null;
       setForm({
-        latitude: e.campus.parking.latitude != null ? String(e.campus.parking.latitude) : "",
-        longitude: e.campus.parking.longitude != null ? String(e.campus.parking.longitude) : "",
+        latitude: start ? String(start.latitude) : "",
+        longitude: start ? String(start.longitude) : "",
         radius: String(e.campus.parking.radiusM),
         capacity: e.campus.parking.capacity != null ? String(e.campus.parking.capacity) : "",
       });
+    }
     if (e.kind === "DEPOT") setForm({ latitude: "", longitude: "", radius: String(e.depot.radiusM), capacity: e.depot.capacity != null ? String(e.depot.capacity) : "" });
   };
 
@@ -208,7 +220,21 @@ export function FleetAreasPanel() {
         <div className="space-y-3">
           {editing?.kind === "PARKING" && (
             <>
-              <p className="text-sm text-muted-foreground">Stand in the middle of the parking area and use your position, or enter it.</p>
+              <p className="text-sm text-muted-foreground">
+                {editing.campus.parking.latitude == null ? "The pin starts near the campus gate. " : ""}Drag the pin, or tap the map, to the middle of the parking area. The circle shows the area.
+              </p>
+              {Number.isFinite(Number(form.latitude)) && Number.isFinite(Number(form.longitude)) && form.latitude !== "" && form.longitude !== "" ? (
+                <AreaPickerMap
+                  value={{ latitude: Number(form.latitude), longitude: Number(form.longitude) }}
+                  radiusM={Math.max(min, Number(form.radius) || min)}
+                  reference={editing.campus.gate.latitude != null && editing.campus.gate.longitude != null ? { latitude: editing.campus.gate.latitude, longitude: editing.campus.gate.longitude } : null}
+                  referenceLabel="Gate"
+                  onChange={(p) => setForm((f) => ({ ...f, latitude: String(p.latitude), longitude: String(p.longitude) }))}
+                  className="h-64 sm:h-72 w-full rounded-xl border border-border overflow-hidden"
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground rounded-xl border border-border p-3">This campus has no position yet, so the map cannot start near it. Use your position or enter it below.</p>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Latitude"><Input inputMode="decimal" value={form.latitude} onChange={(e) => setForm({ ...form, latitude: e.target.value })} /></Field>
                 <Field label="Longitude"><Input inputMode="decimal" value={form.longitude} onChange={(e) => setForm({ ...form, longitude: e.target.value })} /></Field>

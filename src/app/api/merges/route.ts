@@ -115,8 +115,6 @@ export async function GET(req: NextRequest) {
 // Live bus_reservations statuses (CHECK constraint): ASSIGNED, SEAT_SELECTED, BOARDED, ALIGHTED, ABSENT, CANCELLED, SWITCHED.
 // Riders who still need a seat on an outgoing run:
 const ACTIVE_RESERVATION_STATUSES = ["ASSIGNED", "SEAT_SELECTED", "BOARDED"];
-// Riders who have not boarded yet (safe to cancel when pruned as absentees):
-const PRE_BOARDING_STATUSES = ["ASSIGNED", "SEAT_SELECTED"];
 // attendance_records statuses that prove the student actually travelled in the morning:
 const PRESENT_ATTENDANCE_STATUSES = ["BOARDED", "PRESENT", "WRONG_BUS_TAP"];
 
@@ -309,22 +307,9 @@ export async function POST(req: NextRequest) {
         Number(maxDetourMinutes) || 15
       );
 
-      // 9. Prune absentee students from outgoing reservations if actual attendees were found
-      // Only today's not-yet-boarded outgoing reservations are cancelled — never other days or shifts.
-      if (attendanceAvailable && orchestrationPlan.summary.prunedStudentIds.length > 0) {
-        const { error: pruneErr } = await supabaseAdmin
-          .from("bus_reservations")
-          .update({
-            status: "ABSENT",
-            cancelled_at: new Date().toISOString(),
-          })
-          .in("student_id", orchestrationPlan.summary.prunedStudentIds)
-          .eq("reservation_date", today)
-          .in("shift_id", outgoingShiftIds)
-          .in("status", PRE_BOARDING_STATUSES);
-        if (pruneErr) throw pruneErr;
-      }
-
+      // 9. Riders with no morning boarding are NOT marked absent here (that charged per-trip students a
+      //    no-show fare). The boarding chart already asks them to confirm their evening seat (needs_confirmation)
+      //    and releases it at the cutoff when they do not. The counts above only shape the suggestions.
       // 10. Persist detected opportunities into bus_merge_suggestions
       const insertedSuggestions: any[] = [];
 

@@ -29,6 +29,10 @@ export async function trackBusZones(busIdRaw: string | number, r: GpsReading, tr
           entered_at: new Date(e.event.at).toISOString(),
         });
         if (error && error.code !== "23505") console.warn("[zones] enter:", error.code || error.message); // 23505: already open
+        // The bus reached a place of its day plan (fleet plan Task 6).
+        const place = e.area.kind === "REST_DEPOT" ? `depot:${e.area.id}` : `campus:${e.area.campusId || e.area.id}`;
+        const { markStepReached } = await import("./readiness-watch");
+        await markStepReached(busId, place, e.event.at).catch(() => undefined);
       } else {
         await db
           .from("bus_zone_events")

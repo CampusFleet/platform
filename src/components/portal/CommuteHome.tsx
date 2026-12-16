@@ -161,6 +161,20 @@ export default function CommuteHome({
   const seatText =
     live.seat && (live.boarded || teacher) ? `Seat ${live.seat}` : live.boarded ? "On board" : teacher ? "Being assigned" : "Shown after check-in";
 
+  // Format the date: show "Today" for today, otherwise "Tomorrow" or the day name
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const tomorrow = new Date(Date.now() + 5.5 * 3600_000 + 86400_000).toISOString().slice(0, 10);
+  let dateLabel = "Today";
+  if (ride.tripDate && ride.tripDate !== today) {
+    if (ride.tripDate === tomorrow) {
+      dateLabel = "Tomorrow";
+    } else {
+      const d = new Date(ride.tripDate + "T00:00:00Z");
+      const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      dateLabel = days[d.getUTCDay()];
+    }
+  }
+
   const status = done ? (
     <Badge>Trip ended</Badge>
   ) : cancelled ? (
@@ -183,7 +197,9 @@ export default function CommuteHome({
       <Card className="space-y-4">
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground truncate">{ride.shiftName || "Today's bus"}</p>
+            <p className="text-xs font-medium text-muted-foreground truncate">
+              {ride.shiftName || "Today's bus"} · {dateLabel}
+            </p>
             <h2 data-tour="student-bus-number" className="text-4xl font-black tabular-nums text-foreground leading-tight truncate">
               {ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"}
             </h2>

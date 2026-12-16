@@ -36,6 +36,8 @@ export interface PublicRide {
   registrationNo: string | null;
   capacity: number | null;
   shiftName: string | null;
+  /** Trip date YYYY-MM-DD (IST). */
+  tripDate: string | null;
   departureTime: string | null;
   arrivalTime: string | null;
   direction: string | null;
@@ -85,7 +87,7 @@ const toMin = (t: string | null | undefined) => (t ? Number(t.slice(0, 2)) * 60 
 
 export const EMPTY_RIDE: RideInternal = {
   hasRide: false, studentId: null, tripId: null, busId: null, busNumber: null, busModel: null, registrationNo: null, capacity: null,
-  shiftName: null, departureTime: null, arrivalTime: null, direction: null, routeName: null, routeColor: null, stops: [],
+  shiftName: null, tripDate: null, departureTime: null, arrivalTime: null, direction: null, routeName: null, routeColor: null, stops: [],
   myStopId: null, myStopLandmark: null, home: null, campus: null, conductor: null, paymentPending: null,
 };
 
@@ -104,11 +106,12 @@ async function buildRide(userId: string): Promise<RideInternal> {
     home: s.home_latitude != null && s.home_longitude != null ? { latitude: Number(s.home_latitude), longitude: Number(s.home_longitude) } : null,
   };
 
+  const today = todayIst();
   const { data: reservations } = await db
     .from("bus_reservations")
-    .select("id, trip_id, bus_id, boarding_stop_id, status, shift:shifts(name, start_time, end_time, direction)")
+    .select("id, trip_id, bus_id, boarding_stop_id, status, reservation_date, shift:shifts(name, start_time, end_time, direction)")
     .eq("student_id", s.id)
-    .eq("reservation_date", todayIst())
+    .eq("reservation_date", today)
     .neq("status", "CANCELLED");
   const all = ((reservations || []) as any[]).filter((r) => r.trip_id);
   // Pay per trip: rides still waiting for payment are not shown as a ride (no bus details).
@@ -127,6 +130,7 @@ export interface RideReservation {
   trip_id: string;
   bus_id: number | null;
   boarding_stop_id: string | null;
+  reservation_date?: string;
   shift: { name: string | null; start_time: string | null; end_time: string | null; direction: string | null } | null;
 }
 
@@ -197,6 +201,7 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
   return {
     ...base,
     hasRide: true,
+    tripDate: pick.reservation_date || todayIst(),
     busModel: bus?.model ?? null,
     registrationNo: bus?.registration_no ?? null,
     capacity: bus?.capacity ?? null,

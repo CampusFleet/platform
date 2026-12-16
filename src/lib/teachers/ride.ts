@@ -118,7 +118,7 @@ async function buildTeacherRide(userId: string): Promise<RideInternal> {
   const base: RideInternal = { ...EMPTY_RIDE, myStopId: ride.data?.stop_id ?? null };
   const { data: res, error } = await db
     .from("teacher_reservations")
-    .select("trip_id, bus_id, boarding_stop_id, shift_id, status")
+    .select("trip_id, bus_id, boarding_stop_id, shift_id, status, reservation_date")
     .eq("user_id", userId)
     .eq("reservation_date", todayIst())
     .neq("status", "CANCELLED");
@@ -130,6 +130,7 @@ async function buildTeacherRide(userId: string): Promise<RideInternal> {
     trip_id: r.trip_id,
     bus_id: r.bus_id,
     boarding_stop_id: r.boarding_stop_id,
+    reservation_date: r.reservation_date || todayIst(),
     shift: byId.get(r.shift_id) ?? null,
   }));
   return rideFromReservations(base, list, user?.campus_id ?? null, base.myStopId);

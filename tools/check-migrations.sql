@@ -26,6 +26,7 @@ checks(migration, applied) AS (VALUES
   ('20270104_bus_day_plans',                 EXISTS (SELECT 1 FROM col WHERE table_name = 'fleet_overflow_suggestions')),
   ('20270105_move_riders',                   EXISTS (SELECT 1 FROM fn WHERE proname = 'move_riders_between_runs')),
   ('20270106_missed_at_stop',                EXISTS (SELECT 1 FROM fn WHERE proname = 'mark_missed_riders')),
-  ('20270107_live_merges',                   EXISTS (SELECT 1 FROM col WHERE table_name = 'live_merges'))
+  ('20270107_live_merges',                   EXISTS (SELECT 1 FROM col WHERE table_name = 'live_merges')),
+  ('20270108_place_road_times',              EXISTS (SELECT 1 FROM col WHERE table_name = 'place_road_times'))
 )
 SELECT migration, CASE WHEN applied THEN 'applied' ELSE 'NOT APPLIED' END AS status FROM checks ORDER BY migration;

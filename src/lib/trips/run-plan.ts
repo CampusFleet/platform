@@ -14,10 +14,13 @@ export interface RunPlan {
   riders: Map<string, number>;
   skipped: Set<string>;
   totalRiders: number;
+  /** A combined outgoing run (fleet plan Task 10): the stops it serves, in order, replace the route's stops. */
+  consolidated: boolean;
+  sequence: string[];
 }
 
 /** Pure: plan row → RunPlan (tested). */
-export function toRunPlan(row: { status?: string | null; stop_sequence?: string[] | null; demand_per_stop?: number[] | null; skipped_stop_ids?: string[] | null; total_demand?: number | null }): RunPlan {
+export function toRunPlan(row: { status?: string | null; stop_sequence?: string[] | null; demand_per_stop?: number[] | null; skipped_stop_ids?: string[] | null; total_demand?: number | null; is_consolidated?: boolean | null }): RunPlan {
   const seq = row.stop_sequence || [];
   const demand = row.demand_per_stop || [];
   const riders = new Map<string, number>();
@@ -27,6 +30,8 @@ export function toRunPlan(row: { status?: string | null; stop_sequence?: string[
     riders,
     skipped: new Set(row.skipped_stop_ids || []),
     totalRiders: Number(row.total_demand) || 0,
+    consolidated: Boolean(row.is_consolidated),
+    sequence: seq,
   };
 }
 
@@ -37,7 +42,7 @@ export async function getRunPlans(tripIds: string[]): Promise<Map<string, RunPla
   if (ids.length === 0) return out;
   const { data, error } = await db
     .from("dynamic_route_plans")
-    .select("trip_id, status, stop_sequence, demand_per_stop, skipped_stop_ids, total_demand")
+    .select("trip_id, status, stop_sequence, demand_per_stop, skipped_stop_ids, total_demand, is_consolidated")
     .in("trip_id", ids);
   if (error) return out; // migration 20261226 not applied: no plans, every stop served
   for (const r of (data || []) as any[]) if (r.trip_id) out.set(String(r.trip_id), toRunPlan(r));

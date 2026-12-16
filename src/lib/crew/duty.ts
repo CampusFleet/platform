@@ -164,11 +164,27 @@ async function toDutyTrips(rows: any[]): Promise<DutyTrip[]> {
     loadStaffNames(Array.from(new Set(rows.flatMap((t) => [t.driver_id, t.conductor_id]).filter(Boolean)))),
     getRunPlans(rows.map((t) => String(t.id))),
   ]);
+  // A combined outgoing run (fleet plan Task 10) serves stops of several routes: load the ones not on its own route.
+  const known = new Map<string, DutyStop>();
+  for (const r of Array.from(routes.values())) for (const st of r?.stops || []) known.set(st.stopId, st);
+  const extra = Array.from(new Set(Array.from(plans.values()).filter((p) => p.consolidated).flatMap((p) => p.sequence))).filter((id) => !known.has(id));
+  if (extra.length) {
+    const { data: ex } = await supabaseAdmin.from("stops").select("id, name, latitude, longitude").in("id", extra);
+    for (const s of ex || []) known.set(s.id, { stopId: s.id, order: 0, name: s.name || "Stop", latitude: Number(s.latitude), longitude: Number(s.longitude), arrivalOffsetMinutes: 0 });
+  }
   // The run's plan marks stops nobody uses (the bus may skip them); no plan yet = every stop served.
   const withPlan = (tripId: string, route: DutyTrip["route"] | undefined): DutyTrip["route"] => {
     if (!route) return null;
     const plan = plans.get(tripId);
     if (!plan) return route;
+    if (plan.consolidated && plan.sequence.length) {
+      // Campus first, then the combined stops in the planned order.
+      const first = route.stops[0] ? [{ ...route.stops[0], riders: null, skipped: false }] : [];
+      const seq = plan.sequence
+        .map((id, i) => known.get(id) && { ...known.get(id)!, order: i + 2, riders: plan.riders.get(id) ?? null, skipped: false })
+        .filter(Boolean) as DutyStop[];
+      return { ...route, name: `${route.name} (combined)`, stops: [...first, ...seq] };
+    }
     return { ...route, stops: route.stops.map((st) => ({ ...st, riders: plan.riders.get(st.stopId) ?? null, skipped: plan.skipped.has(st.stopId) })) };
   };
   return rows

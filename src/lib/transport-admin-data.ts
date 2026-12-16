@@ -146,6 +146,7 @@ export function mapShiftRow(sh: any): Shift {
       sh.is_special || sh.type === "CUSTOM" || name.includes("placement") || name.includes("conclave") || name.includes("special")
     ),
     isPlacement: name.includes("placement"),
+    isActive: sh.is_active !== false,
     pendingChange: pendingChangeOf(sh),
   };
 }

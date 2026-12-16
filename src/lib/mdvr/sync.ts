@@ -96,7 +96,7 @@ export async function pollMdvr(): Promise<PollResult> {
         last_heartbeat: s.online ? now : undefined,
         gps_satellites: s.satellites,
         network: s.network,
-        ...(s.latitude != null ? { last_latitude: s.latitude, last_longitude: s.longitude, last_speed_kmh: s.speedKmh, last_gps_at: now } : {}),
+        ...(s.online && s.latitude != null ? { last_latitude: s.latitude, last_longitude: s.longitude, last_speed_kmh: s.speedKmh, last_gps_at: now } : {}),
         updated_at: now,
       })
       .eq("bus_id", bus.busId);

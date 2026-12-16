@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { formatDate, formatTime } from "@/lib/utils";
-import { Building2, Clock, Edit2, Home, Layers, Navigation, Plus, Search, Shuffle, Trash2, GraduationCap } from "lucide-react";
+import { Building2, Clock, Edit2, Home, Layers, Navigation, Plus, RotateCcw, Search, Shuffle, Trash2, GraduationCap } from "lucide-react";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Stat, useConfirm, useToast } from "@/components/ui";
 import { TransportAdminShiftForm } from "./TransportAdminShiftForm";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -36,6 +36,7 @@ export default function TransportAdminShiftsView({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDirectionFilter, setSelectedDirectionFilter] = useState<"ALL" | TripDirection>("ALL");
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<"ALL" | string>("ALL");
+  const [showRetired, setShowRetired] = useState(false);
 
   const [isEditingFormOpen, setIsEditingFormOpen] = useState(false);
   const [editingShift, setEditingShift] = useState<Partial<Shift> | null>(null);
@@ -67,18 +68,22 @@ export default function TransportAdminShiftsView({
     return map;
   }, [trips]);
 
-  // Shift Statistics
+  const activeShifts = useMemo(() => shifts.filter((s) => s.isActive !== false), [shifts]);
+  const retiredCount = shifts.length - activeShifts.length;
+
+  // Shift Statistics (active shifts only)
   const stats = useMemo(() => {
-    const total = shifts.length;
-    const morning = shifts.filter((s) => s.direction === "HOME_TO_CAMPUS" || s.shiftType === "MORNING").length;
-    const evening = shifts.filter((s) => s.direction === "CAMPUS_TO_HOME" || s.shiftType === "EVENING").length;
-    const special = shifts.filter((s) => s.isSpecial || s.direction === "CAMPUS_TO_CAMPUS").length;
+    const total = activeShifts.length;
+    const morning = activeShifts.filter((s) => s.direction === "HOME_TO_CAMPUS" || s.shiftType === "MORNING").length;
+    const evening = activeShifts.filter((s) => s.direction === "CAMPUS_TO_HOME" || s.shiftType === "EVENING").length;
+    const special = activeShifts.filter((s) => s.isSpecial || s.direction === "CAMPUS_TO_CAMPUS").length;
     return { total, morning, evening, special };
-  }, [shifts]);
+  }, [activeShifts]);
 
   // Filtered Shifts
   const filteredShifts = useMemo(() => {
     return shifts.filter((sh) => {
+      if (!showRetired && sh.isActive === false) return false;
       if (selectedDirectionFilter !== "ALL" && sh.direction !== selectedDirectionFilter) return false;
       if (selectedTypeFilter !== "ALL" && sh.shiftType !== selectedTypeFilter) return false;
       if (searchQuery.trim()) {
@@ -92,7 +97,7 @@ export default function TransportAdminShiftsView({
       }
       return true;
     });
-  }, [shifts, selectedDirectionFilter, selectedTypeFilter, searchQuery]);
+  }, [shifts, showRetired, selectedDirectionFilter, selectedTypeFilter, searchQuery]);
 
   const handleOpenNewForm = () => {
     setEditingShift({
@@ -169,24 +174,38 @@ export default function TransportAdminShiftsView({
 
   const handleDeleteShift = async (shift: Shift) => {
     const assignedCount = shiftTripsCountMap.get(shift.id) || 0;
-    const confirmMsg = assignedCount > 0
-      ? `It has ${assignedCount} dispatched trip(s). This cannot be undone.`
-      : "This cannot be undone.";
+    const willRetire = assignedCount > 0;
 
     const ok = await confirmDialog({
-      title: `Delete shift "${shift.name}"?`,
-      message: confirmMsg,
-      confirmLabel: "Delete shift",
+      title: willRetire ? `Switch off shift "${shift.name}"?` : `Delete shift "${shift.name}"?`,
+      message: willRetire
+        ? `It has ${assignedCount} trip(s), so it will be switched off instead of deleted to keep trip history.`
+        : "This cannot be undone.",
+      confirmLabel: willRetire ? "Switch off" : "Delete shift",
       destructive: true,
     });
     if (!ok) return;
 
     try {
-      await store.deleteShift(shift.id);
+      const res = await store.deleteShift(shift.id);
       // The store subscription will update shifts when load(true) finishes
-      showToast(`Shift "${shift.name}" deleted`);
+      showToast(
+        res?.message ||
+          (res?.retired
+            ? `Shift "${shift.name}" has past trips, so it was switched off instead of deleted.`
+            : `Shift "${shift.name}" deleted`)
+      );
     } catch (err: any) {
       toast("Could not delete the shift: " + (err.message || "Unknown error"), { tone: "error" });
+    }
+  };
+
+  const handleReactivateShift = async (shift: Shift) => {
+    try {
+      await store.updateShift(shift.id, { isActive: true });
+      showToast(`Shift "${shift.name}" turned back on`);
+    } catch (err: any) {
+      toast("Could not turn the shift back on: " + (err.message || "Unknown error"), { tone: "error" });
     }
   };
 
@@ -225,18 +244,31 @@ export default function TransportAdminShiftsView({
       </div>
 
       <Card className="flex flex-col md:flex-row md:items-end justify-between gap-3" data-tour="transport-admin-shift-filters">
-        <Segmented
-          label="Filter shifts by direction"
-          value={selectedDirectionFilter}
-          onChange={setSelectedDirectionFilter}
-          options={[
-            { value: "ALL", label: `All (${shifts.length})` },
-            { value: "HOME_TO_CAMPUS", label: "Home → Campus" },
-            { value: "CAMPUS_TO_HOME", label: "Campus → Home" },
-            { value: "CAMPUS_TO_CAMPUS", label: "Campus ⇄ Campus" },
-          ]}
-          className="min-w-0"
-        />
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <Segmented
+            label="Filter shifts by direction"
+            value={selectedDirectionFilter}
+            onChange={setSelectedDirectionFilter}
+            options={[
+              { value: "ALL", label: `All (${activeShifts.length})` },
+              { value: "HOME_TO_CAMPUS", label: "Home → Campus" },
+              { value: "CAMPUS_TO_HOME", label: "Campus → Home" },
+              { value: "CAMPUS_TO_CAMPUS", label: "Campus ⇄ Campus" },
+            ]}
+            className="min-w-0"
+          />
+          {retiredCount > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              variant={showRetired ? "primary" : "secondary"}
+              aria-pressed={showRetired}
+              onClick={() => setShowRetired((v) => !v)}
+            >
+              {showRetired ? "Hide" : "Show"} switched off ({retiredCount})
+            </Button>
+          )}
+        </div>
         <Field label="Search shifts" className="w-full md:max-w-xs">
           <div className="relative">
             <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -271,12 +303,13 @@ export default function TransportAdminShiftsView({
         <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredShifts.map((sh) => {
             const assignedTrips = shiftTripsCountMap.get(sh.id) || 0;
+            const retired = sh.isActive === false;
             const dir = sh.direction || "HOME_TO_CAMPUS";
             const dirTone: "green" | "blue" | "neutral" = dir === "HOME_TO_CAMPUS" ? "green" : dir === "CAMPUS_TO_HOME" ? "blue" : "neutral";
 
             return (
               <li key={sh.id} className="min-w-0">
-                <Card className="h-full flex flex-col justify-between gap-4" data-tour="transport-admin-shift-card">
+                <Card className={`h-full flex flex-col justify-between gap-4 ${retired ? "opacity-80" : ""}`} data-tour="transport-admin-shift-card">
                   <div className="space-y-3 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge tone={dirTone}>
@@ -288,12 +321,15 @@ export default function TransportAdminShiftsView({
 
                     <div className="min-w-0">
                       <h2 className="text-base font-semibold text-foreground break-words">{sh.name}</h2>
-                      {sh.isSpecial && (
-                        <Badge tone="amber" className="mt-1.5">
-                          <GraduationCap aria-hidden className="w-3.5 h-3.5" />
-                          Special / restricted
-                        </Badge>
-                      )}
+                      <div className="flex flex-wrap gap-1.5 mt-1.5 empty:hidden">
+                        {retired && <Badge tone="amber">Switched off</Badge>}
+                        {sh.isSpecial && (
+                          <Badge tone="amber">
+                            <GraduationCap aria-hidden className="w-3.5 h-3.5" />
+                            Special / restricted
+                          </Badge>
+                        )}
+                      </div>
                     </div>
 
                     <div className="p-3 rounded-xl bg-subtle">
@@ -335,22 +371,31 @@ export default function TransportAdminShiftsView({
                   </div>
 
                   <div className="pt-3 border-t border-border flex items-center gap-2">
-                    <Link
-                      href={`/transport-admin/trips?shiftId=${encodeURIComponent(sh.id)}`}
-                      data-tour="transport-admin-shift-schedule"
-                      className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-3 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Navigation aria-hidden className="w-4 h-4" />
-                      Schedule trip
-                    </Link>
+                    {retired ? (
+                      <Button variant="secondary" className="flex-1 h-11" onClick={() => handleReactivateShift(sh)}>
+                        <RotateCcw aria-hidden className="w-4 h-4" />
+                        Turn back on
+                      </Button>
+                    ) : (
+                      <Link
+                        href={`/transport-admin/trips?shiftId=${encodeURIComponent(sh.id)}`}
+                        data-tour="transport-admin-shift-schedule"
+                        className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-3 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Navigation aria-hidden className="w-4 h-4" />
+                        Schedule trip
+                      </Link>
+                    )}
                     <IconButton label={`Edit shift ${sh.name}`} icon={<Edit2 className="w-4 h-4" />} variant="secondary" onClick={() => handleOpenEditForm(sh)} />
-                    <IconButton
-                      label={`Delete shift ${sh.name}`}
-                      icon={<Trash2 className="w-4 h-4" />}
-                      variant="secondary"
-                      className="text-danger hover:bg-danger-soft"
-                      onClick={() => handleDeleteShift(sh)}
-                    />
+                    {!retired && (
+                      <IconButton
+                        label={`Switch off or delete shift ${sh.name}`}
+                        icon={<Trash2 className="w-4 h-4" />}
+                        variant="secondary"
+                        className="text-danger hover:bg-danger-soft"
+                        onClick={() => handleDeleteShift(sh)}
+                      />
+                    )}
                   </div>
                 </Card>
               </li>

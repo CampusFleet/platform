@@ -7,6 +7,7 @@ import { ArrowLeft, Bus as BusIcon, Hand, LocateFixed, MapPin, Phone, Route as R
 import type { Route, Stop } from "@/lib/types";
 import type { CommuterCorridorMapHandle } from "@/components/maps/CommuterCorridorMap";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
+import { resolveRideStatus } from "@/lib/students/ride-times";
 import { Alert, Badge, Button, EmptyState, IconButton, Skeleton, cn } from "@/components/ui";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { MapBoundary } from "@/components/maps/MapBoundary";
@@ -36,12 +37,13 @@ function to12h(t: string | null | undefined) {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-function statusBadge(live: RideLive | null) {
+function statusBadge(live: RideLive | null, ride: PublicRide, nowMs: number | null) {
   if (!live) return <Badge>Loading</Badge>;
-  if (live.status === "COMPLETED") return <Badge>Trip ended</Badge>;
-  if (live.status === "CANCELLED") return <Badge tone="red">Cancelled</Badge>;
+  const status = nowMs != null ? resolveRideStatus(live.status, ride, null, nowMs) : live.status;
+  if (status === "COMPLETED") return <Badge>Trip ended</Badge>;
+  if (status === "CANCELLED") return <Badge tone="red">Cancelled</Badge>;
   if (live.bus && live.bus.ageSeconds <= STALE_SECONDS) return <Badge tone="green" dot>Live</Badge>;
-  if (live.status === "IN_PROGRESS") return <Badge tone="amber" dot>Bus GPS offline</Badge>;
+  if (status === "IN_PROGRESS") return <Badge tone="amber" dot>Bus GPS offline</Badge>;
   return <Badge tone="blue">Not started</Badge>;
 }
 
@@ -51,6 +53,12 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
   const [live, setLive] = useState<RideLive | null>(null);
   const [haltBusy, setHaltBusy] = useState(false);
   const [haltError, setHaltError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), POLL_MS * 3);
+    return () => clearInterval(id);
+  }, []);
   useAutoTour(STUDENT_RADAR_TOUR_ID, studentRadarTourSteps, ride.hasRide && live !== null);
 
   // One status call, paused while the tab is hidden.
@@ -183,7 +191,7 @@ export default function FullScreenLiveRadarView({ initialRide }: { initialRide: 
 
   return (
     <div className="h-[100dvh] flex flex-col bg-background overflow-hidden">
-      <TopBar title={ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"} badge={<span data-tour="student-radar-status" className="shrink-0">{statusBadge(live)}</span>} />
+      <TopBar title={ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"} badge={<span data-tour="student-radar-status" className="shrink-0">{statusBadge(live, ride, nowMs)}</span>} />
 
       <div className="relative flex-1 min-h-[220px]">
         <MapBoundary where="radar">

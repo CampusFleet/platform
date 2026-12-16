@@ -416,9 +416,8 @@ export const store = {
     const { pendingChange: _p, ...rest } = updates;
     return serverWrite("PUT", "/api/shifts", { id: shiftId, ...rest });
   },
-  async deleteShift(shiftId: string): Promise<boolean> {
-    await serverWrite("DELETE", `/api/shifts?id=${encodeURIComponent(shiftId)}`);
-    return true;
+  async deleteShift(shiftId: string): Promise<{ deleted?: boolean; retired?: boolean; message?: string }> {
+    return (await serverWrite("DELETE", `/api/shifts?id=${encodeURIComponent(shiftId)}`)) || {};
   },
   async allocateStudentToSpecialShift(shiftId: string, studentId: string, tripId?: string, notes?: string): Promise<{ success: boolean; message: string }> {
     if (state.specialShiftAllocations.some((a) => a.shiftId === shiftId && a.studentId === studentId)) {

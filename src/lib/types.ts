@@ -171,6 +171,8 @@ export interface Shift {
   bookingCutoffMins: number; // Cutoff prior to departure (e.g. 45 mins)
   isSpecial?: boolean;
   isPlacement?: boolean;
+  /** False once retired (switched off because past trips reference it). Omitted counts as active. */
+  isActive?: boolean;
   /** New times saved "from tomorrow" (shifts.pending_change, migration 20261227); null fields keep the current value. */
   pendingChange?: ShiftPendingChange | null;
 }

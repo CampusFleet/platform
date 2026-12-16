@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
         s.name?.toLowerCase().includes("conclave")
       ),
       isPlacement: Boolean(s.name?.toLowerCase().includes("placement")),
+      isActive: s.is_active !== false,
       // A time change saved "from tomorrow" (migration 20261227), applied by the daily rollover.
       pendingChange: pendingChangeOf(s),
     }));
@@ -157,6 +158,7 @@ export async function POST(req: NextRequest) {
         bookingCutoffMins: data.booking_cutoff_minutes,
         direction: data.direction,
         isSpecial: data.is_special,
+        isActive: data.is_active !== false,
       },
     });
   } catch (err: any) {
@@ -265,6 +267,7 @@ export async function PUT(req: NextRequest) {
         endTime: (data.end_time || "").substring(0, 5),
         bookingCutoffMins: data.booking_cutoff_minutes,
         isSpecial: data.is_special,
+        isActive: data.is_active !== false,
       },
       effects,
       ...(scheduledFrom ? { scheduledFrom } : {}),

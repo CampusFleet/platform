@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
-import { rideTimes } from "@/lib/students/ride-times";
+import { resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
 import { Alert, Badge, Button, Card, EmptyState, cn } from "@/components/ui";
 import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -63,6 +63,7 @@ export default function CommuteHome({
   const [ride, setRide] = useState(initialRide);
   const [live, setLive] = useState(initialLive);
   const [refreshing, setRefreshing] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const { locks } = useAttendancePolicy();
   useAutoTour(teacher ? TEACHER_COMMUTE_TOUR_ID : STUDENT_HOME_TOUR_ID, teacher ? teacherCommuteTourSteps : studentHomeTourSteps(locks), ride.hasRide);
 
@@ -87,6 +88,12 @@ export default function CommuteHome({
       setRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), POLL_MS);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!ride.hasRide) return;
@@ -150,8 +157,9 @@ export default function CommuteHome({
     );
   }
 
-  const done = live.status === "COMPLETED";
-  const cancelled = live.status === "CANCELLED";
+  const effectiveStatus = nowMs != null ? resolveRideStatus(live.status, ride, null, nowMs) : live.status;
+  const done = effectiveStatus === "COMPLETED";
+  const cancelled = effectiveStatus === "CANCELLED";
   const gpsLive = Boolean(live.bus && live.bus.ageSeconds <= 180);
   const myStop = ride.stops.find((s) => s.id === ride.myStopId) || null;
   const times = rideTimes(ride, live.delayMinutes);

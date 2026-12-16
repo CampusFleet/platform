@@ -3,6 +3,7 @@ import { cacheGet, getOrFetchWithCache } from "@/lib/redis";
 import { getHaltRequest } from "@/lib/dispatch/halt";
 import { assignTripSeats } from "./seating";
 import { estimatedStopOffsets } from "@/lib/routes/stop-eta";
+import { resolveRideStatus } from "./ride-times";
 import { getRunPlans } from "@/lib/trips/run-plan";
 import { pendingReservationIds, pendingRideFor, toPublicPending, type PublicPendingRide } from "@/lib/fares/pending-ride";
 
@@ -250,7 +251,7 @@ export async function getRideLive(userId: string): Promise<RideLive> {
     const ageSeconds = ts ? Math.max(0, Math.round((Date.now() - ts) / 1000)) : 9999;
     bus = { latitude: Number(loc.latitude), longitude: Number(loc.longitude), speedKmh: Number(loc.speedKmh) || 0, headingDeg: Number(loc.headingDeg) || 0, ageSeconds };
   }
-  const status = (trip?.status as RideLive["status"]) || "SCHEDULED";
+  const status = resolveRideStatus((trip?.status as RideLive["status"]) || "SCHEDULED", ride, resv?.status);
   return {
     status,
     currentStopIndex: trip?.current_stop_index ?? null,

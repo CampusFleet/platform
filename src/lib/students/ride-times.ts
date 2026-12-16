@@ -1,4 +1,5 @@
-import type { PublicRide, RideStop } from "./ride";
+import type { PublicRide, RideLive, RideStop } from "./ride";
+import { minutesOf, shiftEndMin } from "@/lib/trips/auto-run";
 
 /**
  * Times shown on "My Commute" (pure). Planned times are shift start + route stop offsets; when the bus is
@@ -42,4 +43,39 @@ export function rideTimes(ride: Pick<PublicRide, "departureTime" | "arrivalTime"
     rideMinutes,
     estimated: delay > 0 || Boolean(mine?.estimatedTime) || Boolean(!goingHome && last?.estimatedTime),
   };
+}
+
+/**
+ * True once a scheduled ride's shift end time has passed (IST).
+ * Uses shift end time (falling back to start + 2 h when missing or <= start).
+ */
+export function isRideEnded(
+  ride: Pick<PublicRide, "tripDate" | "departureTime" | "arrivalTime">,
+  nowMs = Date.now()
+): boolean {
+  if (!ride.tripDate) return false;
+  const ist = new Date(nowMs + 5.5 * 3600_000);
+  const today = ist.toISOString().slice(0, 10);
+  if (ride.tripDate < today) return true;
+  if (ride.tripDate > today) return false;
+  const nowMin = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const startMin = minutesOf(ride.departureTime);
+  const endMin = startMin != null ? shiftEndMin(startMin, ride.arrivalTime) : minutesOf(ride.arrivalTime);
+  return endMin != null && nowMin >= endMin;
+}
+
+/**
+ * Effective status shown to riders: keeps CANCELLED, IN_PROGRESS and COMPLETED as-is, and treats a
+ * SCHEDULED / DELAYED trip as COMPLETED once the rider's reservation is ABSENT or the shift end time has passed.
+ */
+export function resolveRideStatus(
+  rawStatus: RideLive["status"],
+  ride: Pick<PublicRide, "tripDate" | "departureTime" | "arrivalTime">,
+  reservationStatus?: string | null,
+  nowMs = Date.now()
+): RideLive["status"] {
+  if (rawStatus === "SCHEDULED" || rawStatus === "DELAYED") {
+    if (reservationStatus === "ABSENT" || isRideEnded(ride, nowMs)) return "COMPLETED";
+  }
+  return rawStatus;
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/supabaseClient";
 import { cacheGet, cacheDel, getOrFetchWithCache } from "@/lib/redis";
 import { EMPTY_RIDE, rideFromReservations, type PublicRide, type RideInternal, type RideLive, type RideReservation } from "@/lib/students/ride";
+import { resolveRideStatus } from "@/lib/students/ride-times";
 
 /**
  * Teachers on the bus. Server-only. Tables from migration 20261114_teacher_rides.sql.
@@ -159,7 +160,7 @@ export async function getTeacherRideLive(userId: string): Promise<RideLive> {
     bus = { latitude: Number(loc.latitude), longitude: Number(loc.longitude), speedKmh: Number(loc.speedKmh) || 0, headingDeg: Number(loc.headingDeg) || 0, ageSeconds: ts ? Math.max(0, Math.round((Date.now() - ts) / 1000)) : 9999 };
   }
   return {
-    status: ((trip?.status as RideLive["status"]) || "SCHEDULED"),
+    status: resolveRideStatus((trip?.status as RideLive["status"]) || "SCHEDULED", ride, resv?.status),
     currentStopIndex: trip?.current_stop_index ?? null,
     delayMinutes: Number(trip?.delay_minutes) || 0,
     boarded: resv?.status === "BOARDED",

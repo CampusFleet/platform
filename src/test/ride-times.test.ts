@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rideTimes } from "@/lib/students/ride-times";
+import { isRideEnded, resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
 
 const stops = [
   { id: "a", name: "A", latitude: 0, longitude: 0, order: 1, plannedTime: "07:15" },
@@ -43,5 +43,30 @@ describe("stop ETA estimates", () => {
       { id: "c", name: "C", latitude: 0, longitude: 0, order: 2, plannedTime: "07:55", estimatedTime: true },
     ];
     expect(rideTimes({ departureTime: "07:15", arrivalTime: null, direction: "HOME_TO_CAMPUS", stops, myStopId: "a" }).estimated).toBe(true);
+  });
+});
+
+describe("isRideEnded / resolveRideStatus", () => {
+  const istMs = (iso: string) => new Date(`${iso}+05:30`).getTime();
+  const morning = { tripDate: "2026-12-16", departureTime: "07:15", arrivalTime: "08:45" };
+
+  it("false before end time, true at/after end time on same day IST", () => {
+    expect(isRideEnded(morning, istMs("2026-12-16T08:44:59"))).toBe(false);
+    expect(isRideEnded(morning, istMs("2026-12-16T08:45:00"))).toBe(true);
+    expect(isRideEnded(morning, istMs("2026-12-16T10:59:00"))).toBe(true);
+  });
+
+  it("handles past and future dates", () => {
+    expect(isRideEnded(morning, istMs("2026-12-17T01:00:00"))).toBe(true);
+    expect(isRideEnded(morning, istMs("2026-12-15T23:59:00"))).toBe(false);
+  });
+
+  it("resolves SCHEDULED/DELAYED to COMPLETED when past shift end or reservation is ABSENT", () => {
+    expect(resolveRideStatus("SCHEDULED", morning, "ASSIGNED", istMs("2026-12-16T10:59:00"))).toBe("COMPLETED");
+    expect(resolveRideStatus("DELAYED", morning, "ASSIGNED", istMs("2026-12-16T10:59:00"))).toBe("COMPLETED");
+    expect(resolveRideStatus("SCHEDULED", morning, "ABSENT", istMs("2026-12-16T08:00:00"))).toBe("COMPLETED");
+    expect(resolveRideStatus("SCHEDULED", morning, "ASSIGNED", istMs("2026-12-16T08:00:00"))).toBe("SCHEDULED");
+    expect(resolveRideStatus("IN_PROGRESS", morning, "ASSIGNED", istMs("2026-12-16T09:10:00"))).toBe("IN_PROGRESS");
+    expect(resolveRideStatus("CANCELLED", morning, "ABSENT", istMs("2026-12-16T10:59:00"))).toBe("CANCELLED");
   });
 });

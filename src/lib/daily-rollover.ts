@@ -231,6 +231,15 @@ export async function executeDailyRollover(
       newTripsCount = inserted ? inserted.length : newTripsToInsert.length;
     }
 
+    // Save each bus's day and the over-capacity fixes (fleet plan Task 5).
+    if (dayPlan) {
+      const tripIds = new Map<string, string>();
+      for (const t of existingTrips || []) tripIds.set(`${t.route_id}|${t.shift_id}`, t.id);
+      for (const t of uniqueTripsToInsert) tripIds.set(`${t.route_id}|${t.shift_id}`, t.id);
+      const { saveDayPlans } = await import("./fleet/day-store");
+      await saveDayPlans(targetDate, dayPlan, (r, s) => tripIds.get(`${r}|${s}`) || null);
+    }
+
     // 5. Reset Bus Occupancy to 0
     let resetBusesCount = 0;
     // Only on a fresh day: a forced re-run mid-day just fills in missing trips.

@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bus as BusIcon, CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, Route as RouteIcon, Trash2, Users } from "lucide-react";
-import { Alert, Badge, Button, Card, EmptyState, IconButton, Segmented, Sheet, Skeleton, cn } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, IconButton, Segmented, Sheet, Skeleton, cn, useToast } from "@/components/ui";
 import { getTodayIST } from "@/lib/time-manager";
 import { formatTime } from "@/lib/utils";
 import {
@@ -19,6 +19,11 @@ import {
 import type { DutyPassenger, DutyTrip } from "@/lib/crew/duty";
 import { SeatMapTab } from "@/components/conductor/tabs/SeatMapTab";
 import { toBus } from "@/components/conductor/ConductorContext";
+
+interface FleetDay {
+  readiness: { shiftId: string; runs: number; withBus: number; short: { place: string; name: string; count: number }[] }[];
+  suggestions: { id: string; placeName: string; overBy: number; busNumber: string | null; toName: string | null; extraEmptyMin: number | null; status: string }[];
+}
 
 interface TripDay {
   date: string;
@@ -110,6 +115,21 @@ export function TransportAdminTripsDrill({
     };
   }, [day, refreshKey]);
 
+  // Readiness per shift and over-capacity fixes (fleet plan Task 5).
+  const [fleetDay, setFleetDay] = useState<FleetDay | null>(null);
+  const [fleetKey, setFleetKey] = useState(0);
+  useEffect(() => {
+    if (!day) return;
+    let off = false;
+    fetch(`/api/transport-admin/fleet-day?date=${day}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => !off && setFleetDay(d.success ? d : null))
+      .catch(() => !off && setFleetDay(null));
+    return () => {
+      off = true;
+    };
+  }, [day, refreshKey, fleetKey]);
+
   const shifts = useMemo(() => (runs ? groupByShift(runs) : []), [runs]);
   const shift = shifts.find((s) => s.key === shiftKey) || null;
   const routes = useMemo(() => (shift ? groupByRoute(shift.runs) : []), [shift]);
@@ -170,6 +190,8 @@ export function TransportAdminTripsDrill({
 
       {day && !runs && !error && <CardsSkeleton />}
 
+      {day && runs && !shiftKey && fleetDay && <FleetFixes day={fleetDay} onChanged={() => setFleetKey((k) => k + 1)} />}
+
       {day && runs && !shiftKey && (
         <GroupLevel
           groups={shifts}
@@ -177,7 +199,9 @@ export function TransportAdminTripsDrill({
           icon={<Clock className="w-5 h-5" />}
           subtitle={(g) => {
             const s = g.runs[0].shift;
-            return [s?.start ? `${formatTime(s.start)}${s.end ? ` – ${formatTime(s.end)}` : ""}` : null, s?.direction ? DIRECTION_LABEL[s.direction] : null].filter(Boolean).join(" · ");
+            const ready = fleetDay?.readiness.find((x) => x.shiftId === g.key);
+            const readyText = ready ? (ready.withBus === ready.runs ? "Every run has a bus" : ready.short.map((p) => `${p.count} short at ${p.name}`).join(", ")) : null;
+            return [s?.start ? `${formatTime(s.start)}${s.end ? ` – ${formatTime(s.end)}` : ""}` : null, s?.direction ? DIRECTION_LABEL[s.direction] : null, readyText].filter(Boolean).join(" · ");
           }}
           first={(g) => ({ label: "Routes", value: new Set(g.runs.map((r) => r.routeId)).size })}
           onOpen={(g) => go({ day, shift: g.key })}
@@ -217,6 +241,55 @@ export function TransportAdminTripsDrill({
       )}
 
       {day && runs && runId && (run ? <RunLevel run={run} /> : <NotFound onBack={() => go({ day, shift: shiftKey, route: routeKey })} />)}
+    </div>
+  );
+}
+
+/** Places over capacity on this date, with the suggested fix to approve (owner decision: warn, never block). */
+function FleetFixes({ day, onChanged }: { day: FleetDay; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const open = day.suggestions.filter((s) => s.status === "PENDING");
+  if (!open.length) return null;
+  const decide = async (id: string, decision: "APPROVE" | "DISMISS") => {
+    setBusy(id);
+    try {
+      const r = await fetch("/api/transport-admin/fleet-day", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, decision }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || "Could not save.");
+      toast(decision === "APPROVE" ? "Fix applied." : "Kept as planned.");
+      onChanged();
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      {open.map((s) => (
+        <Alert
+          key={s.id}
+          tone="warning"
+          title={`${s.placeName}: over capacity by ${s.overBy}`}
+          action={
+            <div className="flex flex-col sm:flex-row gap-2">
+              {s.toName && (
+                <Button size="sm" onClick={() => decide(s.id, "APPROVE")} loading={busy === s.id} disabled={busy != null}>
+                  Approve
+                </Button>
+              )}
+              <Button size="sm" variant="secondary" onClick={() => decide(s.id, "DISMISS")} disabled={busy != null}>
+                {s.toName ? "Keep plan" : "Dismiss"}
+              </Button>
+            </div>
+          }
+        >
+          {s.toName
+            ? `Suggested: Bus ${s.busNumber ?? ""} sleeps at ${s.toName} tonight${s.extraEmptyMin ? ` (+${s.extraEmptyMin} min empty drive)` : ""}.`
+            : "No depot of this campus has room. Free a bay or keep the plan."}
+        </Alert>
+      ))}
     </div>
   );
 }

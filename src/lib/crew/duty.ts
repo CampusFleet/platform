@@ -100,6 +100,7 @@ export interface DutyHalt {
 
 const TRIP_SELECT =
   "id, status, started_at, completed_at, current_stop_index, manifest_locked, route_id, driver_id, conductor_id, " +
+  "title, trip_kind, origin_campus_id, destination_campus_id, departure_time, arrival_time, " +
   "bus:buses(*), " /* all columns: seat_map is read when migration 20261212 is applied */ +
   "shift:shifts(id, name, direction, start_time, end_time, booking_cutoff_minutes)";
 
@@ -108,17 +109,19 @@ export async function getStaffIdForUser(userId: string): Promise<string | null> 
   return data?.id ?? null;
 }
 
+type DutyRouteWithEndpoints = NonNullable<DutyTrip["route"]> & { originCampusId?: string | null; destinationCampusId?: string | null };
+
 async function loadRoutes(routeIds: string[]) {
-  if (routeIds.length === 0) return new Map<string, DutyTrip["route"]>();
+  if (routeIds.length === 0) return new Map<string, DutyRouteWithEndpoints>();
   const [{ data: routes }, { data: rs }] = await Promise.all([
-    supabaseAdmin.from("routes").select("id, name, route_kind").in("id", routeIds),
+    supabaseAdmin.from("routes").select("id, name, route_kind, origin_campus_id, destination_campus_id").in("id", routeIds),
     supabaseAdmin
       .from("route_stops")
       .select("route_id, stop_order, arrival_offset_minutes, stop:stops(id, name, latitude, longitude)")
       .in("route_id", routeIds)
       .order("stop_order", { ascending: true }),
   ]);
-  const map = new Map<string, DutyTrip["route"]>();
+  const map = new Map<string, DutyRouteWithEndpoints>();
   for (const r of routes || []) {
     const stops = (rs || [])
       .filter((x: any) => x.route_id === r.id && x.stop)
@@ -137,6 +140,8 @@ async function loadRoutes(routeIds: string[]) {
       routeKind,
       direction: routeKind === "INTER_CAMPUS" ? "CAMPUS_TO_CAMPUS" : "HOME_TO_CAMPUS",
       stops,
+      originCampusId: (r as any).origin_campus_id ?? null,
+      destinationCampusId: (r as any).destination_campus_id ?? null,
     });
   }
   return map;
@@ -212,41 +217,67 @@ async function toDutyTrips(rows: any[]): Promise<DutyTrip[]> {
     for (const s of ex || []) known.set(s.id, { stopId: s.id, order: 0, name: s.name || "Stop", latitude: Number(s.latitude), longitude: Number(s.longitude), arrivalOffsetMinutes: 0 });
   }
   // The run's plan marks stops nobody uses (the bus may skip them); no plan yet = every stop served.
-  const withPlan = (tripId: string, route: DutyTrip["route"] | undefined, shiftDirection: string | null | undefined): DutyTrip["route"] =>
-    orientDutyRouteForShift(route ?? undefined, shiftDirection, plans.get(tripId), known);
+  const withPlan = (t: any): DutyTrip["route"] => {
+    const rawRoute = routes.get(t.route_id);
+    if (!rawRoute) return null;
+    const isRevInter =
+      t.trip_kind === "INTER_CAMPUS" &&
+      Boolean(t.origin_campus_id && rawRoute.destinationCampusId === t.origin_campus_id);
+    const orientedInput = isRevInter
+      ? {
+          ...rawRoute,
+          stops: [...rawRoute.stops].reverse().map((st, idx) => ({ ...st, order: idx + 1 })),
+        }
+      : rawRoute;
+    const { originCampusId: _o, destinationCampusId: _d, ...cleanRoute } = orientedInput;
+    return orientDutyRouteForShift(cleanRoute, t.shift?.direction ?? null, plans.get(String(t.id)), known);
+  };
   return rows
     .filter((t) => t.bus)
-    .map((t) => ({
-      id: t.id,
-      status: t.status || "SCHEDULED",
-      startedAt: t.started_at,
-      completedAt: t.completed_at,
-      currentStopIndex: t.current_stop_index || 0,
-      manifestLocked: Boolean(t.manifest_locked),
-      bus: {
-        id: Number(t.bus.id),
-        busNumber: Number(t.bus.bus_number),
-        registrationNo: t.bus.registration_no || "",
-        capacity: Number(t.bus.capacity || 40),
-        seatLayout: t.bus.seat_layout || "2x2",
-        totalRows: t.bus.total_rows ?? null,
-        teacherSeatsCount: Number(t.bus.teacher_seats_count ?? 0),
-        seatMap: parseSeatMap(t.bus.seat_map),
-      },
-      route: withPlan(String(t.id), routes.get(t.route_id), t.shift?.direction ?? null),
-      shift: t.shift
-        ? {
-            id: t.shift.id,
-            name: t.shift.name,
-            direction: t.shift.direction,
-            startTime: (t.shift.start_time || "").slice(0, 5),
-            endTime: (t.shift.end_time || "").slice(0, 5),
-            cutoffMinutes: Number(t.shift.booking_cutoff_minutes ?? 30),
-          }
-        : null,
-      driverName: names.get(t.driver_id) || null,
-      conductorName: names.get(t.conductor_id) || null,
-    }))
+    .map((t) => {
+      const startTime = (t.shift?.start_time || t.departure_time || "").slice(0, 5);
+      const endTime = (t.shift?.end_time || t.arrival_time || "").slice(0, 5);
+      return {
+        id: t.id,
+        status: t.status || "SCHEDULED",
+        startedAt: t.started_at,
+        completedAt: t.completed_at,
+        currentStopIndex: t.current_stop_index || 0,
+        manifestLocked: Boolean(t.manifest_locked),
+        bus: {
+          id: Number(t.bus.id),
+          busNumber: Number(t.bus.bus_number),
+          registrationNo: t.bus.registration_no || "",
+          capacity: Number(t.bus.capacity || 40),
+          seatLayout: t.bus.seat_layout || "2x2",
+          totalRows: t.bus.total_rows ?? null,
+          teacherSeatsCount: Number(t.bus.teacher_seats_count ?? 0),
+          seatMap: parseSeatMap(t.bus.seat_map),
+        },
+        route: withPlan(t),
+        shift: t.shift
+          ? {
+              id: t.shift.id,
+              name: t.shift.name,
+              direction: t.shift.direction,
+              startTime,
+              endTime,
+              cutoffMinutes: Number(t.shift.booking_cutoff_minutes ?? 30),
+            }
+          : startTime || t.trip_kind === "INTER_CAMPUS"
+            ? {
+                id: "",
+                name: t.title || "Inter-campus shuttle",
+                direction: "CAMPUS_TO_CAMPUS",
+                startTime,
+                endTime,
+                cutoffMinutes: 30,
+              }
+            : null,
+        driverName: names.get(t.driver_id) || null,
+        conductorName: names.get(t.conductor_id) || null,
+      };
+    })
     .sort((a, b) => timeStringToMinutes(a.shift?.startTime) - timeStringToMinutes(b.shift?.startTime) || a.bus.busNumber - b.bus.busNumber);
 }
 

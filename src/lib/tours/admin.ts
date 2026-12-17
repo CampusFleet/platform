@@ -73,14 +73,3 @@ export function adminMaintenanceTourSteps(): TourStep[] {
       : { anchor: "admin-maintenance-actions", title: "Move it along", description: actionsText, side: "top" },
   ];
 }
-
-/** Super Admin approvals (/super-admin/approvals, ApprovalsView). */
-export const ADMIN_APPROVALS_TOUR_ID = "admin-approvals-v1";
-export const adminApprovalsTourSteps: TourStep[] = [
-  {
-    anchor: "admin-approval-card",
-    title: "Students waiting for you",
-    description: "Each shows the student, the special shift and who asked. “Reject” asks for a reason.",
-    side: "bottom",
-  },
-];

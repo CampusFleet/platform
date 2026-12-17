@@ -5,9 +5,9 @@ import { ADMIN_MAINTENANCE_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admi
 /** "How it works" for the admin portal. Steps match the real screens under src/app/admin. */
 export const adminGuide: Guide = {
   role: "admin",
-  version: 5,
+  version: 6,
   title: "Welcome to admin",
-  intro: "Manage accounts on your campus, edit your campus and fee zones, keep the repair register and pay staff.",
+  intro: "Manage accounts on your campus, set fee zones, keep the repair register and pay staff.",
   helpHref: HELP_HREF.admin,
   welcome: [
     {
@@ -94,14 +94,13 @@ export const adminGuide: Guide = {
       title: "Set a fare zone",
       summary: "Students pay the semester fee of the zone of their boarding stop.",
       steps: [
-        "Open Campuses and zones and go to “Zones and stops”.",
-        "Choose the campus.",
+        "Open Zones.",
         "Tap “New zone”. Enter the “Zone code”, “Semester pass price (₹)” and “Zone name”.",
         "Tick the stops that belong to the zone.",
         "Tap “Create zone”.",
       ],
-      tryHref: "/admin/campuses",
-      tryLabel: "Open Campuses and zones",
+      tryHref: "/admin/zones",
+      tryLabel: "Open Zones",
     },
     {
       id: "payroll",

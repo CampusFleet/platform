@@ -1,0 +1,1085 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Bus as BusIcon,
+  Calendar,
+  Check,
+  Clock,
+  GraduationCap,
+  MapPin,
+  Plus,
+  Route as RouteIcon,
+  Search,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Segmented,
+  Select,
+  Sheet,
+  Stat,
+  Textarea,
+  cn,
+  useConfirm,
+  useToast,
+} from "@/components/ui";
+import { formatDate, formatTime } from "@/lib/utils";
+import { getTodayIST } from "@/lib/time-manager";
+import type {
+  AllocationPreviewResult,
+  InterCampusTripView,
+  InterCampusWorkspaceData,
+} from "@/lib/super-admin/inter-campus-trips";
+
+const STATUS_BADGE: Record<string, { label: string; tone: "neutral" | "blue" | "green" | "amber" | "red"; dot?: boolean }> = {
+  SCHEDULED: { label: "Scheduled", tone: "blue" },
+  IN_PROGRESS: { label: "In progress", tone: "green", dot: true },
+  COMPLETED: { label: "Completed", tone: "neutral" },
+  CANCELLED: { label: "Cancelled", tone: "red" },
+  DELAYED: { label: "Delayed", tone: "amber" },
+};
+
+type RiderRoleFilter = "ALL" | "STUDENT" | "TEACHER";
+
+interface RiderOption {
+  kind: "STUDENT" | "TEACHER";
+  id: string;
+  fullName: string;
+  subtitle: string;
+  campusId: string | null;
+}
+
+export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCampusWorkspaceData }) {
+  const toast = useToast();
+  const confirmDialog = useConfirm();
+  const [data, setData] = useState<InterCampusWorkspaceData>(initial);
+
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "UPCOMING" | "COMPLETED" | "CANCELLED">("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Schedule trip sheet state
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [tripDate, setTripDate] = useState(() => getTodayIST());
+  const [departureTime, setDepartureTime] = useState("09:30");
+  const [originCampusId, setOriginCampusId] = useState(() => initial.campuses[0]?.id || "");
+  const [destinationCampusId, setDestinationCampusId] = useState(() => initial.campuses[1]?.id || "");
+  const [addReturnTrip, setAddReturnTrip] = useState(false);
+  const [returnDepartureTime, setReturnDepartureTime] = useState("15:30");
+  const [notes, setNotes] = useState("");
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [selectedTeacherIds, setSelectedTeacherIds] = useState<string[]>([]);
+
+  // Shared rider picker filters
+  const [riderSearch, setRiderSearch] = useState("");
+  const [riderRoleFilter, setRiderRoleFilter] = useState<RiderRoleFilter>("ALL");
+  const [originOnlyFilter, setOriginOnlyFilter] = useState(true);
+
+  // Live auto-allocation preview
+  const [preview, setPreview] = useState<AllocationPreviewResult | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Edit riders drawer
+  const [editingTrip, setEditingTrip] = useState<InterCampusTripView | null>(null);
+  const [editStudentIds, setEditStudentIds] = useState<string[]>([]);
+  const [editTeacherIds, setEditTeacherIds] = useState<string[]>([]);
+  const [editSearch, setEditSearch] = useState("");
+  const [editRoleFilter, setEditRoleFilter] = useState<RiderRoleFilter>("ALL");
+  const [isSavingRiders, setIsSavingRiders] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const campusNameMap = useMemo(
+    () => new Map(data.campuses.map((c) => [c.id, c.name])),
+    [data.campuses]
+  );
+
+  const allRiders = useMemo<RiderOption[]>(() => {
+    const out: RiderOption[] = [];
+    for (const s of data.students) {
+      const parts = [
+        s.code ? `ID ${s.code}` : null,
+        s.department || null,
+        s.semester ? `Sem ${s.semester}` : null,
+        s.campusId ? campusNameMap.get(s.campusId) : null,
+      ].filter(Boolean);
+      out.push({
+        kind: "STUDENT",
+        id: s.id,
+        fullName: s.fullName,
+        subtitle: parts.join(" · ") || s.email || "Student",
+        campusId: s.campusId,
+      });
+    }
+    for (const t of data.teachers) {
+      const parts = ["Teacher", t.campusId ? campusNameMap.get(t.campusId) : null, t.email].filter(Boolean);
+      out.push({
+        kind: "TEACHER",
+        id: t.id,
+        fullName: t.fullName,
+        subtitle: parts.join(" · "),
+        campusId: t.campusId,
+      });
+    }
+    return out;
+  }, [data.students, data.teachers, campusNameMap]);
+
+  const totalCreateRiders = selectedStudentIds.length + selectedTeacherIds.length;
+
+  const filteredCreateRiders = useMemo(() => {
+    const q = riderSearch.trim().toLowerCase();
+    return allRiders.filter((r) => {
+      if (riderRoleFilter !== "ALL" && r.kind !== riderRoleFilter) return false;
+      if (originOnlyFilter && originCampusId && r.campusId && r.campusId !== originCampusId) return false;
+      if (q && !r.fullName.toLowerCase().includes(q) && !r.subtitle.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [allRiders, riderRoleFilter, originOnlyFilter, originCampusId, riderSearch]);
+
+  const filteredEditRiders = useMemo(() => {
+    const q = editSearch.trim().toLowerCase();
+    return allRiders.filter((r) => {
+      if (editRoleFilter !== "ALL" && r.kind !== editRoleFilter) return false;
+      if (q && !r.fullName.toLowerCase().includes(q) && !r.subtitle.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [allRiders, editRoleFilter, editSearch]);
+
+  // Trigger live route + bus + crew preview while scheduling
+  useEffect(() => {
+    if (!isCreateOpen || !data.ready) return;
+    if (!originCampusId || !destinationCampusId || originCampusId === destinationCampusId || !tripDate || !departureTime) {
+      setPreview(null);
+      return;
+    }
+    if (addReturnTrip && !returnDepartureTime) {
+      setPreview(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsPreviewLoading(true);
+      try {
+        const params = new URLSearchParams({
+          preview: "1",
+          tripDate,
+          departureTime,
+          originCampusId,
+          destinationCampusId,
+          riderCount: String(Math.max(1, totalCreateRiders)),
+          addReturnTrip: String(addReturnTrip),
+          ...(addReturnTrip && returnDepartureTime ? { returnDepartureTime } : {}),
+        });
+        const res = await fetch(`/api/super-admin/trips?${params.toString()}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && json.preview) {
+          setPreview(json.preview as AllocationPreviewResult);
+        } else if (json?.error) {
+          setPreview({
+            route: { id: null, name: "Inter-campus corridor", mode: "AUTO_CREATE", distanceKm: null, durationMins: 45 },
+            outboundWindow: { departureTime, arrivalTime: "--:--" },
+            returnWindow: null,
+            allocation: null,
+            error: json.error,
+          });
+        }
+      } catch (e) {
+        if ((e as Error).name !== "AbortError") setPreview(null);
+      } finally {
+        setIsPreviewLoading(false);
+      }
+    }, 220);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [
+    isCreateOpen,
+    data.ready,
+    originCampusId,
+    destinationCampusId,
+    tripDate,
+    departureTime,
+    totalCreateRiders,
+    addReturnTrip,
+    returnDepartureTime,
+  ]);
+
+  const stats = useMemo(() => {
+    const active = data.trips.filter((t) => t.status !== "CANCELLED");
+    const upcoming = active.filter((t) => t.status === "SCHEDULED" || t.status === "DELAYED" || t.status === "IN_PROGRESS").length;
+    const totalRiders = active.reduce((acc, t) => acc + t.totalRiders, 0);
+    const activeBuses = new Set(active.filter((t) => t.status === "SCHEDULED" || t.status === "IN_PROGRESS").map((t) => t.busId).filter(Boolean)).size;
+    return { upcoming, totalRiders, activeBuses };
+  }, [data.trips]);
+
+  const filteredTrips = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return data.trips.filter((t) => {
+      if (statusFilter === "UPCOMING" && !["SCHEDULED", "DELAYED", "IN_PROGRESS"].includes(t.status)) return false;
+      if (statusFilter === "COMPLETED" && t.status !== "COMPLETED") return false;
+      if (statusFilter === "CANCELLED" && t.status !== "CANCELLED") return false;
+      if (q) {
+        const hay = [
+          t.title,
+          t.originCampusName,
+          t.destinationCampusName,
+          t.routeName,
+          t.busNumber ? `bus ${t.busNumber}` : "",
+          ...t.studentNames,
+          ...t.teacherNames,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data.trips, statusFilter, searchQuery]);
+
+  const openCreateSheet = () => {
+    setTitle("");
+    setTripDate(getTodayIST());
+    setDepartureTime("09:30");
+    const first = data.campuses[0]?.id || "";
+    const second = data.campuses.find((c) => c.id !== first)?.id || "";
+    setOriginCampusId(first);
+    setDestinationCampusId(second);
+    setAddReturnTrip(false);
+    setReturnDepartureTime("15:30");
+    setNotes("");
+    setSelectedStudentIds([]);
+    setSelectedTeacherIds([]);
+    setRiderSearch("");
+    setRiderRoleFilter("ALL");
+    setOriginOnlyFilter(true);
+    setPreview(null);
+    setIsCreateOpen(true);
+  };
+
+  const toggleCreateRider = (rider: RiderOption) => {
+    if (rider.kind === "STUDENT") {
+      setSelectedStudentIds((prev) =>
+        prev.includes(rider.id) ? prev.filter((x) => x !== rider.id) : [...prev, rider.id]
+      );
+    } else {
+      setSelectedTeacherIds((prev) =>
+        prev.includes(rider.id) ? prev.filter((x) => x !== rider.id) : [...prev, rider.id]
+      );
+    }
+  };
+
+  const toggleEditRider = (rider: RiderOption) => {
+    if (rider.kind === "STUDENT") {
+      setEditStudentIds((prev) =>
+        prev.includes(rider.id) ? prev.filter((x) => x !== rider.id) : [...prev, rider.id]
+      );
+    } else {
+      setEditTeacherIds((prev) =>
+        prev.includes(rider.id) ? prev.filter((x) => x !== rider.id) : [...prev, rider.id]
+      );
+    }
+  };
+
+  const handleOriginChange = (nextOrigin: string) => {
+    setOriginCampusId(nextOrigin);
+    if (nextOrigin === destinationCampusId) {
+      const other = data.campuses.find((c) => c.id !== nextOrigin)?.id || "";
+      setDestinationCampusId(other);
+    }
+  };
+
+  const handleCreateTrip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      toast("Enter a title for this inter-campus trip.", { tone: "error" });
+      return;
+    }
+    if (!originCampusId || !destinationCampusId || originCampusId === destinationCampusId) {
+      toast("Select two different campuses.", { tone: "error" });
+      return;
+    }
+    if (totalCreateRiders < 1) {
+      toast("Assign at least one student or teacher.", { tone: "error" });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch("/api/super-admin/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          tripDate,
+          departureTime,
+          originCampusId,
+          destinationCampusId,
+          studentIds: selectedStudentIds,
+          teacherIds: selectedTeacherIds,
+          notes: notes.trim() || null,
+          addReturnTrip,
+          returnDepartureTime: addReturnTrip ? returnDepartureTime : null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Could not schedule trip.");
+      }
+
+      setData({
+        ready: json.ready,
+        campuses: json.campuses,
+        students: json.students,
+        teachers: json.teachers,
+        routes: json.routes,
+        trips: json.trips,
+      });
+      setIsCreateOpen(false);
+      toast(
+        `Scheduled on Bus ${json.created?.busNumber ?? "assigned"} (${json.created?.routeName || "corridor"}). Riders and crew have been notified.`,
+        { tone: "success" }
+      );
+    } catch (err) {
+      toast((err as Error).message, { tone: "error" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const openEditRiders = (trip: InterCampusTripView) => {
+    setEditingTrip(trip);
+    setEditStudentIds(trip.studentIds);
+    setEditTeacherIds(trip.teacherIds);
+    setEditSearch("");
+    setEditRoleFilter("ALL");
+  };
+
+  const handleSaveRiders = async () => {
+    if (!editingTrip) return;
+    const total = editStudentIds.length + editTeacherIds.length;
+    if (total < 1) {
+      toast("At least one student or teacher must remain on this trip.", { tone: "error" });
+      return;
+    }
+    if (editingTrip.busCapacity && total > editingTrip.busCapacity) {
+      toast(`Bus ${editingTrip.busNumber} fits ${editingTrip.busCapacity} riders; remove ${total - editingTrip.busCapacity} before saving.`, { tone: "error" });
+      return;
+    }
+
+    setIsSavingRiders(true);
+    try {
+      const res = await fetch(`/api/super-admin/trips/${encodeURIComponent(editingTrip.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentIds: editStudentIds, teacherIds: editTeacherIds }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || "Could not update riders.");
+      setData({
+        ready: json.ready,
+        campuses: json.campuses,
+        students: json.students,
+        teachers: json.teachers,
+        routes: json.routes,
+        trips: json.trips,
+      });
+      setEditingTrip(null);
+      toast("Assigned students and teachers updated.", { tone: "success" });
+    } catch (err) {
+      toast((err as Error).message, { tone: "error" });
+    } finally {
+      setIsSavingRiders(false);
+    }
+  };
+
+  const handleCancelTrip = async (trip: InterCampusTripView) => {
+    const ok = await confirmDialog({
+      title: `Cancel "${trip.title}"?`,
+      message: `${trip.totalRiders} assigned rider(s) and the crew will be notified, and Bus ${trip.busNumber ?? ""} will return to available fleet.`,
+      confirmLabel: "Cancel trip",
+      cancelLabel: "Keep trip",
+      destructive: true,
+    });
+    if (!ok) return;
+
+    setCancellingId(trip.id);
+    try {
+      const res = await fetch(`/api/super-admin/trips/${encodeURIComponent(trip.id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Cancelled by Super Admin" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || "Could not cancel trip.");
+      setData({
+        ready: json.ready,
+        campuses: json.campuses,
+        students: json.students,
+        teachers: json.teachers,
+        routes: json.routes,
+        trips: json.trips,
+      });
+      toast("Inter-campus trip cancelled.", { tone: "success" });
+    } catch (err) {
+      toast((err as Error).message, { tone: "error" });
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const notEnoughCampuses = data.campuses.length < 2;
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+      <PageHeader
+        title="Inter-campus trips"
+        description="Schedule occasional shuttles between campuses for students and teachers. Our app automatically allocates the best route, bus, and crew."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/super-admin/routes"
+              className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <RouteIcon aria-hidden className="w-4 h-4" />
+              Inter-campus routes
+            </Link>
+            <Button onClick={openCreateSheet} disabled={!data.ready || notEnoughCampuses} data-tour="super-admin-schedule-trip">
+              <Plus aria-hidden className="w-4 h-4" />
+              Schedule trip
+            </Button>
+          </div>
+        }
+      />
+
+      {!data.ready && (
+        <Alert tone="warning" title="Database update needed">
+          Inter-campus trip scheduling requires migration{" "}
+          <code className="font-mono">20270122_super_admin_inter_campus_trips.sql</code>.
+        </Alert>
+      )}
+
+      {data.ready && notEnoughCampuses && (
+        <Alert tone="info" title="Add a second campus first">
+          Campus-to-campus trips connect two different campuses. Add another campus under{" "}
+          <Link href="/super-admin/campuses" className="underline font-semibold">
+            Campuses
+          </Link>{" "}
+          to get started.
+        </Alert>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Stat label="Upcoming trips" value={stats.upcoming} hint="scheduled or active" />
+        <Stat label="Assigned riders" value={stats.totalRiders} hint="students & faculty" />
+        <Stat label="Fleet buses used" value={stats.activeBuses} hint="upcoming shuttles" />
+      </div>
+
+      <Card className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <Segmented
+          label="Filter inter-campus trips by status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "ALL", label: `All (${data.trips.length})` },
+            { value: "UPCOMING", label: "Upcoming" },
+            { value: "COMPLETED", label: "Completed" },
+            { value: "CANCELLED", label: "Cancelled" },
+          ]}
+          className="min-w-0"
+        />
+        <Field label="Search trips" className="w-full md:max-w-xs">
+          <div className="relative">
+            <Search aria-hidden className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Title, campus, bus or person"
+              autoComplete="off"
+              className="pl-9"
+            />
+          </div>
+        </Field>
+      </Card>
+
+      {filteredTrips.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<ArrowLeftRight className="w-6 h-6" />}
+            title={data.trips.length === 0 ? "No inter-campus trips yet" : "No trips match"}
+            action={
+              !notEnoughCampuses && data.ready ? (
+                <Button onClick={openCreateSheet}>
+                  <Plus aria-hidden className="w-4 h-4" />
+                  Schedule trip
+                </Button>
+              ) : undefined
+            }
+          >
+            {data.trips.length === 0
+              ? "Schedule an occasional shuttle to move students and teachers between two campuses."
+              : "Try clearing the search query or switching status filter."}
+          </EmptyState>
+        </Card>
+      ) : (
+        <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" data-tour="super-admin-trips-list">
+          {filteredTrips.map((trip) => {
+            const st = STATUS_BADGE[trip.status] || { label: trip.status, tone: "neutral" as const };
+            const canModify = trip.status === "SCHEDULED" || trip.status === "DELAYED";
+            return (
+              <li key={trip.id} className="min-w-0">
+                <Card className="h-full flex flex-col justify-between gap-4">
+                  <div className="space-y-3 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge tone={st.tone} dot={st.dot}>
+                        {st.label}
+                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {trip.returnTripId && <Badge tone="blue">Round trip</Badge>}
+                        <Badge tone="neutral">{formatDate(trip.tripDate)}</Badge>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold text-foreground break-words">{trip.title}</h2>
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">{trip.originCampusName}</span>
+                        <ArrowRight aria-hidden className="w-3.5 h-3.5 shrink-0" />
+                        <span className="font-medium text-foreground">{trip.destinationCampusName}</span>
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-subtle min-w-0">
+                        <p className="text-xs text-muted-foreground">Window</p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground">
+                          <Clock aria-hidden className="w-3.5 h-3.5 text-primary shrink-0" />
+                          {trip.departureTime ? formatTime(trip.departureTime) : "Not set"}
+                          {trip.arrivalTime ? ` → ${formatTime(trip.arrivalTime)}` : ""}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-subtle min-w-0">
+                        <p className="text-xs text-muted-foreground">Allocated bus</p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-foreground truncate">
+                          <BusIcon aria-hidden className="w-3.5 h-3.5 text-primary shrink-0" />
+                          {trip.busNumber ? `Bus ${trip.busNumber}` : "Unassigned"}
+                          {trip.busCapacity ? ` (${trip.totalRiders}/${trip.busCapacity})` : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="p-2.5 rounded-xl border border-border min-w-0">
+                        <dt className="text-muted-foreground">Auto route</dt>
+                        <dd className="font-medium text-foreground truncate mt-0.5">{trip.routeName}</dd>
+                      </div>
+                      <div className="p-2.5 rounded-xl border border-border min-w-0">
+                        <dt className="text-muted-foreground">Crew</dt>
+                        <dd className="font-medium text-foreground truncate mt-0.5">
+                          {trip.driverName || "Driver not set"}
+                          {trip.conductorName ? ` · ${trip.conductorName}` : ""}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground flex flex-wrap items-center gap-3">
+                        <span className="inline-flex items-center gap-1">
+                          <GraduationCap aria-hidden className="w-3.5 h-3.5" />
+                          {trip.studentIds.length} student(s)
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Users aria-hidden className="w-3.5 h-3.5" />
+                          {trip.teacherIds.length} teacher(s)
+                        </span>
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {trip.teacherNames.slice(0, 3).map((name, i) => (
+                          <Badge key={`t-${i}`} tone="blue">
+                            {name} (Teacher)
+                          </Badge>
+                        ))}
+                        {trip.studentNames.slice(0, 3).map((name, i) => (
+                          <Badge key={`s-${i}`} tone="neutral">
+                            {name}
+                          </Badge>
+                        ))}
+                        {trip.totalRiders > 6 && (
+                          <Badge tone="neutral">+{trip.totalRiders - 6} more</Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    {trip.notes && <p className="text-xs text-muted-foreground break-words">{trip.notes}</p>}
+                  </div>
+
+                  {canModify && (
+                    <div className="pt-3 border-t border-border flex flex-wrap items-center gap-2">
+                      <Button variant="secondary" className="flex-1 h-11" onClick={() => openEditRiders(trip)}>
+                        <UserCheck aria-hidden className="w-4 h-4" />
+                        Edit riders
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        className="h-11 text-danger hover:bg-danger-soft"
+                        loading={cancellingId === trip.id}
+                        onClick={() => handleCancelTrip(trip)}
+                      >
+                        <Trash2 aria-hidden className="w-4 h-4" />
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* Schedule Inter-Campus Trip Sheet */}
+      <Sheet
+        open={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        title="Schedule inter-campus trip"
+        className="sm:max-w-3xl"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="secondary" onClick={() => setIsCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="super-admin-inter-campus-form"
+              loading={isSubmitting}
+              disabled={
+                isSubmitting ||
+                !title.trim() ||
+                totalCreateRiders < 1 ||
+                !originCampusId ||
+                !destinationCampusId ||
+                originCampusId === destinationCampusId ||
+                Boolean(preview?.error)
+              }
+            >
+              {!isSubmitting && <Sparkles aria-hidden className="w-4 h-4" />}
+              {isSubmitting ? "Allocating…" : "Schedule & auto-allocate"}
+            </Button>
+          </div>
+        }
+      >
+        <form id="super-admin-inter-campus-form" onSubmit={handleCreateTrip} className="space-y-5">
+          <p className="text-sm text-muted-foreground">
+            Pick the campuses, departure time, and riders. Route, idle bus, and crew are assigned automatically.
+          </p>
+
+          <Field label="Trip title" required>
+            <Input
+              type="text"
+              required
+              autoComplete="off"
+              maxLength={120}
+              placeholder="Inter-campus science seminar"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Origin campus" required>
+              <Select value={originCampusId} onChange={(e) => handleOriginChange(e.target.value)}>
+                {data.campuses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Destination campus" required>
+              <Select value={destinationCampusId} onChange={(e) => setDestinationCampusId(e.target.value)}>
+                {data.campuses
+                  .filter((c) => c.id !== originCampusId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Trip date" required>
+              <Input
+                type="date"
+                required
+                min={getTodayIST()}
+                value={tripDate}
+                onChange={(e) => setTripDate(e.target.value)}
+              />
+            </Field>
+            <Field label="Departure time" required>
+              <Input
+                type="time"
+                required
+                value={departureTime}
+                onChange={(e) => setDepartureTime(e.target.value)}
+                className="tabular-nums"
+              />
+            </Field>
+          </div>
+
+          <div className="p-3 rounded-xl bg-subtle border border-border space-y-3">
+            <label className="flex items-start gap-3 cursor-pointer min-h-11">
+              <input
+                type="checkbox"
+                checked={addReturnTrip}
+                onChange={(e) => setAddReturnTrip(e.target.checked)}
+                className="mt-0.5 w-5 h-5 rounded accent-primary shrink-0"
+              />
+              <span className="min-w-0">
+                <span className="text-sm font-medium text-foreground block">Also schedule return trip</span>
+                <span className="text-xs text-muted-foreground block">
+                  Keeps the same bus and crew for the return run back to {campusNameMap.get(originCampusId) || "origin campus"}.
+                </span>
+              </span>
+            </label>
+
+            {addReturnTrip && (
+              <div className="pt-2 border-t border-border">
+                <Field label="Return departure time" required>
+                  <Input
+                    type="time"
+                    required
+                    value={returnDepartureTime}
+                    onChange={(e) => setReturnDepartureTime(e.target.value)}
+                    className="sm:max-w-[12rem] tabular-nums"
+                  />
+                </Field>
+              </div>
+            )}
+          </div>
+
+          {/* Auto-allocation Preview */}
+          <div className="p-3.5 rounded-xl border border-border bg-card space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-primary flex items-center gap-1.5">
+                <Sparkles aria-hidden className="w-3.5 h-3.5" />
+                Automatic route & bus allocation
+              </span>
+              {isPreviewLoading && <span className="text-xs text-muted-foreground">Checking fleet…</span>}
+            </div>
+
+            {preview?.error ? (
+              <Alert tone="danger">{preview.error}</Alert>
+            ) : preview?.allocation ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="p-2.5 rounded-lg bg-subtle min-w-0">
+                    <p className="text-muted-foreground">Route</p>
+                    <p className="font-semibold text-foreground truncate mt-0.5">
+                      {preview.route.name}
+                    </p>
+                    <p className="text-muted-foreground mt-0.5">
+                      {preview.route.distanceKm != null ? `${preview.route.distanceKm} km · ` : ""}~{preview.route.durationMins} min
+                      {preview.route.mode === "AUTO_CREATE" ? " · direct route created automatically" : preview.route.mode === "REVERSED" ? " · reverse corridor" : ""}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-subtle min-w-0">
+                    <p className="text-muted-foreground">Bus & crew</p>
+                    <p className="font-semibold text-foreground truncate mt-0.5">
+                      Bus {preview.allocation.busNumber} ({preview.allocation.capacity} seats · {preview.allocation.unusedSeats} spare)
+                    </p>
+                    <p className="text-muted-foreground truncate mt-0.5">
+                      {preview.allocation.driverName || "No free driver"}
+                      {preview.allocation.conductorName ? ` · ${preview.allocation.conductorName}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  <Calendar aria-hidden className="w-3.5 h-3.5 inline mr-1" />
+                  Outbound: {formatTime(preview.outboundWindow.departureTime)} → {formatTime(preview.outboundWindow.arrivalTime)}
+                  {preview.returnWindow
+                    ? ` · Return: ${formatTime(preview.returnWindow.departureTime)} → ${formatTime(preview.returnWindow.arrivalTime)}`
+                    : ""}
+                </p>
+                {preview.allocation.warnings.length > 0 && (
+                  <Alert tone="warning">{preview.allocation.warnings[0]}</Alert>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Pick campuses, departure time, and riders below to preview the best matching route and bus.
+              </p>
+            )}
+          </div>
+
+          {/* Students & Teachers Selector */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-foreground">
+                Assign students & teachers ({totalCreateRiders} selected)
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {selectedStudentIds.length} student(s) · {selectedTeacherIds.length} teacher(s)
+              </span>
+            </div>
+
+            {totalCreateRiders > 0 && (
+              <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl bg-subtle">
+                {selectedTeacherIds.map((id) => {
+                  const r = allRiders.find((x) => x.kind === "TEACHER" && x.id === id);
+                  if (!r) return null;
+                  return (
+                    <button
+                      key={`sel-t-${id}`}
+                      type="button"
+                      onClick={() => toggleCreateRider(r)}
+                      className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-lg bg-card border border-border text-xs font-medium text-foreground hover:bg-danger-soft"
+                    >
+                      {r.fullName} (Teacher)
+                      <X aria-hidden className="w-3 h-3" />
+                    </button>
+                  );
+                })}
+                {selectedStudentIds.map((id) => {
+                  const r = allRiders.find((x) => x.kind === "STUDENT" && x.id === id);
+                  if (!r) return null;
+                  return (
+                    <button
+                      key={`sel-s-${id}`}
+                      type="button"
+                      onClick={() => toggleCreateRider(r)}
+                      className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-lg bg-card border border-border text-xs font-medium text-foreground hover:bg-danger-soft"
+                    >
+                      {r.fullName}
+                      <X aria-hidden className="w-3 h-3" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <Segmented
+                label="Filter rider role"
+                value={riderRoleFilter}
+                onChange={setRiderRoleFilter}
+                options={[
+                  { value: "ALL", label: "All" },
+                  { value: "STUDENT", label: "Students" },
+                  { value: "TEACHER", label: "Teachers" },
+                ]}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant={originOnlyFilter ? "primary" : "secondary"}
+                aria-pressed={originOnlyFilter}
+                onClick={() => setOriginOnlyFilter((v) => !v)}
+              >
+                <MapPin aria-hidden className="w-3.5 h-3.5" />
+                {originOnlyFilter ? `${campusNameMap.get(originCampusId) || "Origin"} only` : "All campuses"}
+              </Button>
+            </div>
+
+            <div className="relative">
+              <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                type="search"
+                placeholder="Search students or teachers by name, ID or department"
+                value={riderSearch}
+                onChange={(e) => setRiderSearch(e.target.value)}
+                autoComplete="off"
+                className="pl-9"
+              />
+            </div>
+
+            <ul className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+              {filteredCreateRiders.slice(0, 60).map((rider) => {
+                const checked =
+                  rider.kind === "STUDENT"
+                    ? selectedStudentIds.includes(rider.id)
+                    : selectedTeacherIds.includes(rider.id);
+                return (
+                  <li key={`${rider.kind}-${rider.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => toggleCreateRider(rider)}
+                      className={cn(
+                        "w-full min-h-11 p-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        checked ? "bg-brand-50 dark:bg-brand-950/60 border-primary" : "bg-card border-border hover:bg-subtle"
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-1.5">
+                          <span className="truncate">{rider.fullName}</span>
+                          <Badge tone={rider.kind === "TEACHER" ? "blue" : "neutral"}>
+                            {rider.kind === "TEACHER" ? "Teacher" : "Student"}
+                          </Badge>
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">{rider.subtitle}</p>
+                      </div>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "w-5 h-5 rounded-md border flex items-center justify-center shrink-0",
+                          checked ? "bg-primary border-primary text-primary-foreground" : "border-border bg-background"
+                        )}
+                      >
+                        {checked && <Check className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+              {filteredCreateRiders.length === 0 && (
+                <li className="p-4 text-center text-xs text-muted-foreground">
+                  No students or teachers match that filter.
+                </li>
+              )}
+              {filteredCreateRiders.length > 60 && (
+                <li className="p-2 text-center text-xs text-muted-foreground">
+                  Showing first 60 matches — search to narrow the list.
+                </li>
+              )}
+            </ul>
+          </div>
+
+          <Field label="Notes (optional)">
+            <Textarea
+              maxLength={300}
+              rows={2}
+              placeholder="Gate instructions or coordinator contact"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </Field>
+        </form>
+      </Sheet>
+
+      {/* Edit Riders Sheet */}
+      <Sheet
+        open={editingTrip != null}
+        onClose={() => setEditingTrip(null)}
+        title={editingTrip ? `Riders · ${editingTrip.title}` : ""}
+        className="sm:max-w-2xl"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="secondary" onClick={() => setEditingTrip(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveRiders} loading={isSavingRiders}>
+              {!isSavingRiders && <Check aria-hidden className="w-4 h-4" />}
+              {isSavingRiders ? "Saving…" : "Save riders"}
+            </Button>
+          </div>
+        }
+      >
+        {editingTrip && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="text-muted-foreground">
+                Bus {editingTrip.busNumber ?? "unassigned"} · Capacity:{" "}
+                <strong className="text-foreground">{editingTrip.busCapacity ?? "—"} seats</strong>
+              </span>
+              <Badge
+                tone={
+                  editingTrip.busCapacity && editStudentIds.length + editTeacherIds.length > editingTrip.busCapacity
+                    ? "red"
+                    : "blue"
+                }
+              >
+                {editStudentIds.length + editTeacherIds.length} selected
+              </Badge>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Segmented
+                label="Filter rider type"
+                value={editRoleFilter}
+                onChange={setEditRoleFilter}
+                options={[
+                  { value: "ALL", label: "All" },
+                  { value: "STUDENT", label: "Students" },
+                  { value: "TEACHER", label: "Teachers" },
+                ]}
+              />
+              <div className="relative flex-1">
+                <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  type="search"
+                  placeholder="Search people"
+                  value={editSearch}
+                  onChange={(e) => setEditSearch(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+
+            <ul className="max-h-96 overflow-y-auto space-y-1.5 pr-1">
+              {filteredEditRiders.slice(0, 60).map((rider) => {
+                const checked =
+                  rider.kind === "STUDENT"
+                    ? editStudentIds.includes(rider.id)
+                    : editTeacherIds.includes(rider.id);
+                return (
+                  <li key={`edit-${rider.kind}-${rider.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => toggleEditRider(rider)}
+                      className={cn(
+                        "w-full min-h-11 p-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors",
+                        checked ? "bg-brand-50 dark:bg-brand-950/60 border-primary" : "bg-card border-border hover:bg-subtle"
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                          <span className="truncate">{rider.fullName}</span>
+                          <Badge tone={rider.kind === "TEACHER" ? "blue" : "neutral"}>
+                            {rider.kind === "TEACHER" ? "Teacher" : "Student"}
+                          </Badge>
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">{rider.subtitle}</p>
+                      </div>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "w-5 h-5 rounded-md border flex items-center justify-center shrink-0",
+                          checked ? "bg-primary border-primary text-primary-foreground" : "border-border bg-background"
+                        )}
+                      >
+                        {checked && <Check className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </Sheet>
+    </div>
+  );
+}

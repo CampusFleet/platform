@@ -66,12 +66,13 @@ export async function GET(req: NextRequest) {
       .eq("id", scope.studentId)
       .maybeSingle();
 
-    // 2. All active non-special shifts
+    // 2. All active commuter shifts (exclude legacy special or inter-campus shifts)
     const { data: allShifts } = await supabaseAdmin
       .from("shifts")
       .select("id, name, direction, start_time, end_time, type")
       .eq("is_active", true)
       .or("is_special.is.null,is_special.eq.false")
+      .in("direction", ["HOME_TO_CAMPUS", "CAMPUS_TO_HOME"])
       .order("start_time", { ascending: true });
 
     // 3. Teacher-assigned shifts for today

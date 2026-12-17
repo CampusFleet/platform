@@ -32,7 +32,7 @@ const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice
 export async function getFleetLive(date: string = todayIst()): Promise<FleetRun[]> {
   const { data: trips } = await db
     .from("trips")
-    .select("id, status, current_stop_index, delay_minutes, bus_id, route_id, shift_id, driver_id, conductor_id")
+    .select("id, status, current_stop_index, delay_minutes, bus_id, route_id, shift_id, driver_id, conductor_id, title, trip_kind, departure_time, arrival_time")
     .eq("trip_date", date)
     .neq("status", "CANCELLED");
   const list = trips || [];
@@ -44,13 +44,14 @@ export async function getFleetLive(date: string = todayIst()): Promise<FleetRun[
   const staffIds = uniq([...list.map((t) => t.driver_id), ...list.map((t) => t.conductor_id)]);
   const tripIds = list.map((t) => t.id);
 
-  const [buses, routes, shifts, staff, rs, res] = await Promise.all([
+  const [buses, routes, shifts, staff, rs, res, tRes] = await Promise.all([
     busIds.length ? db.from("buses").select("id, bus_number, registration_no, capacity").in("id", busIds) : Promise.resolve({ data: [] as any[] }),
     routeIds.length ? db.from("routes").select("id, name").in("id", routeIds) : Promise.resolve({ data: [] as any[] }),
     shiftIds.length ? db.from("shifts").select("id, name, start_time, end_time, direction").in("id", shiftIds) : Promise.resolve({ data: [] as any[] }),
     staffIds.length ? db.from("staff").select("id, full_name").in("id", staffIds) : Promise.resolve({ data: [] as any[] }),
     routeIds.length ? db.from("route_stops").select("route_id").in("route_id", routeIds) : Promise.resolve({ data: [] as any[] }),
     db.from("bus_reservations").select("trip_id, status").in("trip_id", tripIds).neq("status", "CANCELLED"),
+    db.from("teacher_reservations").select("trip_id, status").in("trip_id", tripIds).neq("status", "CANCELLED"),
   ]);
   const by = <T extends { id: any }>(rows: T[] | null) => new Map((rows || []).map((r) => [r.id, r]));
   const busBy = by(buses.data as any[]);
@@ -60,7 +61,7 @@ export async function getFleetLive(date: string = todayIst()): Promise<FleetRun[
   const stopCount = new Map<string, number>();
   for (const r of (rs.data || []) as any[]) stopCount.set(r.route_id, (stopCount.get(r.route_id) || 0) + 1);
   const riders = new Map<string, { assigned: number; boarded: number; absent: number }>();
-  for (const r of (res.data || []) as any[]) {
+  for (const r of [...((res.data || []) as any[]), ...((tRes.data || []) as any[])]) {
     const c = riders.get(r.trip_id) || { assigned: 0, boarded: 0, absent: 0 };
     c.assigned++;
     if (r.status === "BOARDED" || r.status === "ALIGHTED") c.boarded++;
@@ -80,6 +81,14 @@ export async function getFleetLive(date: string = todayIst()): Promise<FleetRun[
     .map((t) => {
       const b: any = t.bus_id != null ? busBy.get(t.bus_id) : null;
       const sh: any = t.shift_id ? shiftBy.get(t.shift_id) : null;
+      const start = sh?.start_time ? sh.start_time.slice(0, 5) : t.departure_time ? String(t.departure_time).slice(0, 5) : null;
+      const end = sh?.end_time ? sh.end_time.slice(0, 5) : t.arrival_time ? String(t.arrival_time).slice(0, 5) : null;
+      const synthesizedShift =
+        sh
+          ? { name: sh.name, start, end, direction: sh.direction }
+          : t.trip_kind === "INTER_CAMPUS" || start
+            ? { name: t.title || "Inter-campus shuttle", start, end, direction: "CAMPUS_TO_CAMPUS" }
+            : null;
       return {
         tripId: t.id,
         status: t.status || "SCHEDULED",
@@ -88,9 +97,9 @@ export async function getFleetLive(date: string = todayIst()): Promise<FleetRun[
         delayMinutes: Number(t.delay_minutes) || 0,
         bus: b ? { id: b.id, number: b.bus_number, registrationNo: b.registration_no, capacity: b.capacity } : null,
         routeName: (t.route_id && (routeBy.get(t.route_id) as any)?.name) || null,
-        shift: sh ? { name: sh.name, start: (sh.start_time || "").slice(0, 5) || null, end: (sh.end_time || "").slice(0, 5) || null, direction: sh.direction } : null,
+        shift: synthesizedShift,
         routeId: t.route_id ?? null,
-        shiftId: t.shift_id ?? null,
+        shiftId: t.shift_id ?? (t.trip_kind === "INTER_CAMPUS" ? `inter:${t.id}` : null),
         driverId: t.driver_id ?? null,
         conductorId: t.conductor_id ?? null,
         driverName: (t.driver_id && (staffBy.get(t.driver_id) as any)?.full_name) || null,

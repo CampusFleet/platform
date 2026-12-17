@@ -118,11 +118,13 @@ export default async function TeacherScheduleShiftPage() {
     activeCommuters: studentCounts[cls.id]?.commuters || 0,
   }));
 
-  // 3. Fetch active shifts from fleet database
+  // 3. Fetch active commuter shifts from fleet database
   const { data: shiftsData } = await supabaseAdmin
     .from("shifts")
     .select("id, name, type, start_time, end_time, direction, is_special, is_active")
     .eq("is_active", true)
+    .or("is_special.is.null,is_special.eq.false")
+    .in("direction", ["HOME_TO_CAMPUS", "CAMPUS_TO_HOME"])
     .order("start_time", { ascending: true });
 
   const initialShifts: ShiftItem[] = shiftsData || [];

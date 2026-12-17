@@ -17,9 +17,9 @@ export default async function SuperAdminLayout({ children }: { children: React.R
       navLinks={[
         { href: "/super-admin", label: "Hub" },
         { href: "/super-admin/campuses", label: "Campuses" },
+        { href: "/super-admin/trips", label: "Inter-campus trips" },
         { href: "/super-admin/routes", label: "Inter-campus routes" },
         { href: "/super-admin/accounts", label: "Accounts" },
-        { href: "/super-admin/approvals", label: "Approvals" },
         { href: "/super-admin/audit", label: "Audit log" },
         { href: "/super-admin/help", label: "How it works" },
       ]}

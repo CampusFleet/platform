@@ -112,7 +112,9 @@ async function loadMasterData() {
         campuses: dbCampuses.map(mapCampusRow),
         stops,
         routes: mapRouteRows(routesRes.data || [], routeStopsRes.data || [], stopMap),
-        shifts: (shiftsRes.data || []).map(mapShiftRow),
+        shifts: (shiftsRes.data || [])
+          .filter((s: any) => !s.is_special && s.direction !== "CAMPUS_TO_CAMPUS" && s.type !== "CUSTOM")
+          .map(mapShiftRow),
         transitZones: (zonesRes.data || []).map(mapZoneRow),
         // Bus number / registration / capacity only: no GPS or RFID device ids for non-admins.
         buses: (busesRes.data || []).map((b: any) => ({ ...mapBusRow(b), gpsDeviceId: "", rfidDeviceId: "", insuranceExpiry: "", maintenanceDueDate: "" })),
@@ -128,14 +130,13 @@ async function loadAdminExtras() {
     ttl: 20,
     allowEmpty: true,
     fetchFn: async () => {
-      const [zonesRes, allocationsRes, plansRes] = await Promise.all([
+      const [zonesRes, plansRes] = await Promise.all([
         supabaseAdmin.from("transit_zones").select("*").order("created_at", { ascending: true }),
-        supabaseAdmin.from("special_shift_allocations").select("*"),
         supabaseAdmin.from("subscription_plans").select("*"),
       ]);
       return {
         transitZones: (zonesRes.data || []).map(mapZoneRow),
-        specialShiftAllocations: (allocationsRes.data || []).map(mapAllocationRow),
+        specialShiftAllocations: [],
         plans: (plansRes.data || []).map(mapPlanRow),
       };
     },

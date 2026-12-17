@@ -30,6 +30,8 @@ describe("pages: each role opens only its own portal", () => {
     expect(canOpenPath("super_admin", "/super-admin/routes")).toBe(true);
     expect(canOpenPath("transport_admin", "/super-admin/routes")).toBe(false);
     expect(canOpenPath("super_admin", "/admin/users")).toBe(false);
+    expect(canOpenPath("admin", "/admin/zones")).toBe(true);
+    expect(canOpenPath("super_admin", "/admin/zones")).toBe(false);
     expect(canOpenPath("transport_admin", "/transport-manager")).toBe(false);
   });
   it("shared pages stay open, and a prefix is not a portal", () => {
@@ -50,14 +52,14 @@ describe("API rules follow the portals", () => {
     expect(apiAllowed("admin", "/api/campus", "PATCH")).toBe(true);
     expect(apiAllowed("admin", "/api/audit-logs")).toBe(true);
     expect(apiAllowed("admin", "/api/staff/salary/admin")).toBe(true);
-    for (const p of ["/api/transport-admin/routes", "/api/transport-manager/fleet-live", "/api/dispatch", "/api/merges", "/api/crew/duty", "/api/super-admin/approvals", "/api/developer/errors"]) {
+    for (const p of ["/api/transport-admin/routes", "/api/transport-manager/fleet-live", "/api/dispatch", "/api/merges", "/api/crew/duty", "/api/super-admin/trips", "/api/super-admin/approvals", "/api/developer/errors"]) {
       expect(apiAllowed("admin", p)).toBe(false);
     }
     expect(apiAllowed("admin", "/api/shifts", "POST")).toBe(false);
     expect(apiAllowed("admin", "/api/fleet/settings", "PUT")).toBe(false);
   });
   it("super_admin reaches the super-admin portal's APIs only", () => {
-    for (const p of ["/api/super-admin/approvals", "/api/super-admin/routes", "/api/super-admin/user-campus", "/api/admin/users", "/api/audit-logs"]) expect(apiAllowed("super_admin", p)).toBe(true);
+    for (const p of ["/api/super-admin/trips", "/api/super-admin/approvals", "/api/super-admin/routes", "/api/super-admin/user-campus", "/api/admin/users", "/api/audit-logs"]) expect(apiAllowed("super_admin", p)).toBe(true);
     expect(apiAllowed("super_admin", "/api/super-admin/routes", "PUT")).toBe(true);
     expect(apiAllowed("super_admin", "/api/super-admin/routes", "DELETE")).toBe(true);
     expect(apiAllowed("transport_admin", "/api/super-admin/routes", "GET")).toBe(false);

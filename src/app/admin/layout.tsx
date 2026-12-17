@@ -12,7 +12,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Home,
-  Building2,
+  Layers,
   Banknote,
   History,
 } from "lucide-react";
@@ -69,15 +69,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       items: [
         { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/admin/users", label: "User Accounts", shortLabel: "Users", icon: Users },
-        { href: "/admin/campuses", label: "Campuses & Zones", shortLabel: "Campuses", icon: Building2 },
+        { href: "/admin/zones", label: "Zones", shortLabel: "Zones", icon: Layers },
         { href: "/admin/audit", label: "Audit log", shortLabel: "Audit", icon: History },
       ]
     },
-    campuses: {
-      title: "Campuses and zones",
+    zones: {
+      title: "Zones",
       items: [
         { href: "/admin", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/admin/campuses", label: "Campuses & Zones", shortLabel: "Campuses", icon: Building2 },
+        { href: "/admin/zones", label: "Zones", shortLabel: "Zones", icon: Layers },
         { href: "/admin/users", label: "User Accounts", shortLabel: "Users", icon: Users },
         { href: "/admin/maintenance", label: "Workshop", shortLabel: "Workshop", icon: Wrench },
       ]
@@ -110,9 +110,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/admin/users")) {
     currentNavLinks = subPortals.users.items;
     currentTitle = subPortals.users.title;
-  } else if (pathname.startsWith("/admin/campuses")) {
-    currentNavLinks = subPortals.campuses.items;
-    currentTitle = subPortals.campuses.title;
+  } else if (pathname.startsWith("/admin/zones")) {
+    currentNavLinks = subPortals.zones.items;
+    currentTitle = subPortals.zones.title;
   } else if (pathname.startsWith("/admin/audit")) {
     currentNavLinks = subPortals.audit.items;
     currentTitle = subPortals.audit.title;

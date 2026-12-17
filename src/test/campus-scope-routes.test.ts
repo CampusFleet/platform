@@ -12,6 +12,7 @@ const STAFF_API_DIRS = ["transport-manager", "transport-admin", "staff", "paymen
 const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/user-directory|lib\/fares\/settings|lib\/fares\/refunds|lib\/fares\/wallet-report|lib\/transport-admin\/trip-history|lib\/fleet\/places|lib\/fleet\/day-store|lib\/fleet\/live-merge-server/;
 const NOT_CAMPUS_DATA: Record<string, string> = {
   "transport-admin/users/route.ts": "invites via invite_user_scoped RPC (live DB role + campus)",
+  "transport-admin/special-allocations/route.ts": "retired endpoint (returns 410 Gone, zero DB access)",
   "dispatch/halt-requests/route.ts": "crew of the trip only (canActOnTrip)",
   "dispatch/route.ts": "one dispatch config for all campuses (moves to the engineer portal, O11)",
   "fleet/settings/route.ts": "default transit settings; campus rows come with the engineer portal (O11)",

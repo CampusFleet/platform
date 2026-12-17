@@ -33,12 +33,12 @@ const fmt = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:
 export async function watchReadiness(now = getCurrentMinutesIST(), date = getTodayIST()): Promise<{ checked: number; alerts: number }> {
   const { data: trips, error } = await db
     .from("trips")
-    .select("id, route_id, bus_id, status, shift:shifts(name, start_time, direction), route:routes(name, campus_id, destination_campus_id, origin_campus_id, rest_zone_id), bus:buses(bus_number)")
+    .select("id, route_id, bus_id, status, title, trip_kind, origin_campus_id, departure_time, shift:shifts(name, start_time, direction), route:routes(name, campus_id, destination_campus_id, origin_campus_id, rest_zone_id), bus:buses(bus_number)")
     .eq("trip_date", date)
     .eq("status", "SCHEDULED");
   if (error) return { checked: 0, alerts: 0 };
   const soon = (trips || []).filter((t: any) => {
-    const [h, m] = String(t.shift?.start_time || "").split(":").map(Number);
+    const [h, m] = String(t.shift?.start_time || t.departure_time || "").split(":").map(Number);
     const start = h * 60 + (m || 0);
     return Number.isFinite(start) && start >= now && start - now <= WATCH_AHEAD_MIN;
   });
@@ -61,10 +61,11 @@ export async function watchReadiness(now = getCurrentMinutesIST(), date = getTod
 
   let alerts = 0;
   for (const t of soon as any[]) {
-    const campus = t.route?.campus_id || t.route?.destination_campus_id || t.route?.origin_campus_id || null;
+    const campus = t.origin_campus_id || t.route?.campus_id || t.route?.origin_campus_id || t.route?.destination_campus_id || null;
     const from = t.shift?.direction === "HOME_TO_CAMPUS" && t.route?.rest_zone_id ? `depot:${t.route.rest_zone_id}` : `campus:${campus}`;
-    const [h, m] = String(t.shift?.start_time).split(":").map(Number);
+    const [h, m] = String(t.shift?.start_time || t.departure_time || "").split(":").map(Number);
     const start = h * 60 + (m || 0);
+    const runLabel = t.shift?.name || t.title || (t.trip_kind === "INTER_CAMPUS" ? "Inter-campus shuttle" : "shift");
     let problem: Problem | null;
     if (t.bus_id == null) problem = "NEEDS_BUS";
     else {
@@ -79,9 +80,9 @@ export async function watchReadiness(now = getCurrentMinutesIST(), date = getTod
     const bus = t.bus?.bus_number != null ? `Bus ${t.bus.bus_number}` : "No bus";
     const msg =
       problem === "NEEDS_BUS"
-        ? `${t.route?.name || "A route"}, ${t.shift?.name || "shift"} at ${fmt(start)} has no bus. Assign one on the dispatch board.`
+        ? `${t.route?.name || "A route"}, ${runLabel} at ${fmt(start)} has no bus. Assign one on the dispatch board.`
         : problem === "NO_GPS"
-        ? `${bus} has sent no position for 30 minutes. It is needed at ${place} by ${fmt(start)} (${t.shift?.name || "shift"}).`
+        ? `${bus} has sent no position for 30 minutes. It is needed at ${place} by ${fmt(start)} (${runLabel}).`
         : `${bus} is not at ${place}. It is needed there by ${fmt(start)} for ${t.route?.name || "its route"}.`;
     let q = db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
     if (campus) q = q.eq("campus_id", campus);

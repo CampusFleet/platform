@@ -96,7 +96,7 @@ export async function combineDueShifts(now = getCurrentMinutesIST(), date = getT
   if (error || !trips?.length) return { groups: 0, absorbed: 0 };
   const groups = new Map<string, any[]>();
   for (const t of trips as any[]) {
-    if (t.shift?.direction !== "CAMPUS_TO_HOME") continue;
+    if (!t.shift_id || t.route?.route_kind === "INTER_CAMPUS" || t.shift?.direction !== "CAMPUS_TO_HOME") continue;
     const start = minutes(t.shift?.start_time);
     if (start == null || start <= now) continue;
     const campus = t.route?.campus_id || t.route?.destination_campus_id || t.route?.origin_campus_id;

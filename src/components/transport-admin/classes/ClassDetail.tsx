@@ -203,9 +203,8 @@ export function ClassDetail({
                 const isMasterEnabled = shiftRule.enabled !== false;
                 const daysRule = shiftRule.days || {};
 
-                const shiftDays = shift.isSpecial
-                  ? ["Saturday", "Sunday"]
-                  : shift.shiftType === "EVENING"
+                const shiftDays =
+                  shift.shiftType === "EVENING"
                     ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
                     : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 

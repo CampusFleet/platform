@@ -7,7 +7,7 @@ import { loadCampusesPage } from "@/lib/admin/campuses-page";
 export const metadata: Metadata = { title: "Campuses | Super Admin | CampusFleet" };
 export const dynamic = "force-dynamic";
 
-/** Super Admin: add and delete campuses (administrators edit details and fee zones on /admin/campuses). */
+/** Super Admin: add, edit and delete campuses (administrators manage fee zones on /admin/zones). */
 export default async function SuperAdminCampusesPage() {
   const session = await getSession();
   if (!session) redirect("/login?redirect=/super-admin/campuses");

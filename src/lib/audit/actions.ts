@@ -42,6 +42,9 @@ export const ACTION_CODES: Record<string, string> = {
   SHIFT_CHANGE_SCHEDULED: "Saved a shift time change from tomorrow",
   SHIFT_CHANGE_APPLIED: "Applied a shift time change from the day before",
   SHIFT_CHANGE_CANCELLED: "Dropped a shift time change waiting for tomorrow",
+  INTER_CAMPUS_TRIP_CREATED: "Scheduled an inter-campus trip",
+  INTER_CAMPUS_RIDERS_UPDATED: "Updated riders on an inter-campus trip",
+  INTER_CAMPUS_TRIP_CANCELLED: "Cancelled an inter-campus trip",
   PASS_BOUGHT_FROM_WALLET: "Bought the semester pass from the wallet",
   // Fleet and dispatch
   UPDATE_TRANSPORT_SETTINGS: "Changed transport settings",

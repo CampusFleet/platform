@@ -195,7 +195,7 @@ export function StaffZoneFormSheet({
     >
       <form id={formId} onSubmit={onSubmit} className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          For <span className="font-semibold text-foreground">{activeCampus?.name || "the selected campus"}</span> only.
+          For <span className="font-semibold text-foreground">{activeCampus?.name || "your campus"}</span> only.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Zone code" required>

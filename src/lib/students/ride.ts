@@ -141,40 +141,51 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
   if (list.length === 0) return base;
   // The ride that matters now: one in progress, else the next one, else the last one today.
   const tripIds = list.map((r) => r.trip_id);
-  const { data: trips } = await db.from("trips").select("id, bus_id, route_id, status, conductor_id").in("id", tripIds);
+  const { data: trips } = await db
+    .from("trips")
+    .select("id, bus_id, route_id, status, conductor_id, title, departure_time, arrival_time, trip_kind, origin_campus_id, destination_campus_id")
+    .in("id", tripIds);
   const tripById = new Map((trips || []).map((t) => [t.id, t]));
+  const effStart = (r: RideReservation) => r.shift?.start_time || tripById.get(r.trip_id)?.departure_time || null;
+  const effEnd = (r: RideReservation) => r.shift?.end_time || tripById.get(r.trip_id)?.arrival_time || null;
   const now = nowIstMinutes();
-  const sorted = [...list].sort((a, b) => toMin(a.shift?.start_time) - toMin(b.shift?.start_time));
+  const sorted = [...list].sort((a, b) => toMin(effStart(a)) - toMin(effStart(b)));
   const pick =
     sorted.find((r) => tripById.get(r.trip_id)?.status === "IN_PROGRESS") ||
-    sorted.find((r) => toMin(hhmm(r.shift?.end_time)) >= now && tripById.get(r.trip_id)?.status !== "COMPLETED") ||
+    sorted.find((r) => toMin(hhmm(effEnd(r))) >= now && tripById.get(r.trip_id)?.status !== "COMPLETED") ||
     sorted[sorted.length - 1];
   const trip = tripById.get(pick.trip_id);
   if (!trip) return base;
 
   const busId = trip.bus_id ?? pick.bus_id ?? null;
   await assignTripSeats(trip.id, busId != null ? Number(busId) : null).catch(() => 0);
+  const resolvedCampusId = trip.origin_campus_id || campusId;
   const [busRes, routeRes, rsRes, conductorRes, campusRes] = await Promise.all([
     busId != null ? db.from("buses").select("bus_number, model, registration_no, capacity").eq("id", busId).maybeSingle() : Promise.resolve({ data: null }),
-    trip.route_id ? db.from("routes").select("name, color").eq("id", trip.route_id).maybeSingle() : Promise.resolve({ data: null }),
+    trip.route_id ? db.from("routes").select("name, color, origin_campus_id, destination_campus_id").eq("id", trip.route_id).maybeSingle() : Promise.resolve({ data: null }),
     trip.route_id
       ? db.from("route_stops").select("stop_id, stop_order, arrival_offset_minutes, stop:stops(id, name, landmark, latitude, longitude)").eq("route_id", trip.route_id).order("stop_order")
       : Promise.resolve({ data: [] as any[] }),
     trip.conductor_id ? db.from("staff").select("full_name, phone").eq("id", trip.conductor_id).maybeSingle() : Promise.resolve({ data: null }),
-    campusId ? db.from("campuses").select("name, latitude, longitude").eq("id", campusId).maybeSingle() : Promise.resolve({ data: null }),
+    resolvedCampusId ? db.from("campuses").select("name, latitude, longitude").eq("id", resolvedCampusId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
-  const start = hhmm(pick.shift?.start_time);
-  const stops = ((rsRes.data || []) as any[])
+  const start = hhmm(pick.shift?.start_time || trip.departure_time);
+  const routeRow = routeRes.data as { name: string | null; color: string | null; origin_campus_id: string | null; destination_campus_id: string | null } | null;
+  const isReversedInterCampus =
+    trip.trip_kind === "INTER_CAMPUS" &&
+    Boolean(trip.origin_campus_id && routeRow?.destination_campus_id === trip.origin_campus_id);
+  const orderedRs = isReversedInterCampus ? [...((rsRes.data || []) as any[])].reverse() : ((rsRes.data || []) as any[]);
+  const stops = orderedRs
     .filter((r) => r.stop && r.stop.latitude != null && r.stop.longitude != null)
-    .map((r) => ({
+    .map((r, idx) => ({
       id: r.stop.id,
       name: r.stop.name || "Stop",
       latitude: Number(r.stop.latitude),
       longitude: Number(r.stop.longitude),
-      order: r.stop_order ?? 0,
-      plannedTime: start && r.arrival_offset_minutes != null ? addMinutes(start, Number(r.arrival_offset_minutes)) : null,
-      _offset: r.arrival_offset_minutes != null ? Number(r.arrival_offset_minutes) : null,
+      order: isReversedInterCampus ? idx + 1 : (r.stop_order ?? 0),
+      plannedTime: start && !isReversedInterCampus && r.arrival_offset_minutes != null ? addMinutes(start, Number(r.arrival_offset_minutes)) : null,
+      _offset: !isReversedInterCampus && r.arrival_offset_minutes != null ? Number(r.arrival_offset_minutes) : null,
     }))
     .sort((a, b) => a.order - b.order) as (RideStop & { _offset: number | null })[];
   // Offsets missing (null, or 0 after the first stop): estimate road time once per route (Redis, 7 days).
@@ -207,16 +218,16 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
     busModel: bus?.model ?? null,
     registrationNo: bus?.registration_no ?? null,
     capacity: bus?.capacity ?? null,
-    arrivalTime: hhmm(pick.shift?.end_time),
+    arrivalTime: hhmm(pick.shift?.end_time || trip.arrival_time),
     myStopLandmark: myStopRow?.landmark ?? null,
     tripId: trip.id,
     busId: busId != null ? Number(busId) : null,
     busNumber: bus?.bus_number ?? null,
-    shiftName: pick.shift?.name ?? null,
+    shiftName: pick.shift?.name ?? trip.title ?? (trip.trip_kind === "INTER_CAMPUS" ? "Inter-campus shuttle" : null),
     departureTime: start,
-    direction: pick.shift?.direction ?? null,
-    routeName: (routeRes.data as { name: string | null } | null)?.name ?? null,
-    routeColor: (routeRes.data as { color: string | null } | null)?.color ?? null,
+    direction: pick.shift?.direction ?? (trip.trip_kind === "INTER_CAMPUS" ? "CAMPUS_TO_CAMPUS" : null),
+    routeName: routeRow?.name ?? null,
+    routeColor: routeRow?.color ?? null,
     stops,
     myStopId,
     campus: campus?.latitude != null && campus.longitude != null ? { name: campus.name, latitude: Number(campus.latitude), longitude: Number(campus.longitude) } : null,

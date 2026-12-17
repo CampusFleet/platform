@@ -1,19 +1,19 @@
 import type { Guide } from "./types";
 import { HELP_HREF } from "./help-href";
-import { ADMIN_APPROVALS_TOUR_ID, ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
+import { ADMIN_USERS_TOUR_ID } from "@/lib/tours/admin";
 
 /** "How it works" for the Super Admin portal (src/app/super-admin). Steps match the real screens. */
 export const superAdminGuide: Guide = {
   role: "super_admin",
-  version: 3,
+  version: 4,
   title: "Welcome, Super Admin",
-  intro: "Add campuses, manage inter-campus routes, assign administrators, and approve students who travel between campuses.",
+  intro: "Add campuses, schedule occasional inter-campus trips, manage shuttle corridors, and assign administrators.",
   helpHref: HELP_HREF.super_admin,
   welcome: [
     { title: "Campuses", body: "Add and remove campuses.", href: "/super-admin/campuses", icon: "route" },
+    { title: "Inter-campus trips", body: "Schedule occasional campus-to-campus shuttles with automatic route and bus allocation.", href: "/super-admin/trips", icon: "route" },
     { title: "Inter-campus routes", body: "Connect two campuses with road-snapped shuttle corridors.", href: "/super-admin/routes", icon: "route" },
     { title: "Accounts", body: "Make administrators and assign each one their campus.", href: "/super-admin/accounts", icon: "users" },
-    { title: "Approvals", body: "Students on special shifts between campuses wait for you here.", href: "/super-admin/approvals", icon: "list" },
   ],
   tasks: [
     {
@@ -30,9 +30,22 @@ export const superAdminGuide: Guide = {
       tryLabel: "Open Campuses",
     },
     {
+      id: "inter-campus-trips",
+      title: "Schedule an inter-campus trip",
+      summary: "Assign students and teachers between two campuses; route, bus and crew are picked automatically.",
+      steps: [
+        "Open Inter-campus trips and tap “Schedule trip”.",
+        "Pick the origin campus, destination campus, date and departure time (plus return trip if needed).",
+        "Select the students and teachers riding the shuttle.",
+        "Check the auto-allocated route, bus and crew, then tap “Schedule & auto-allocate”.",
+      ],
+      tryHref: "/super-admin/trips",
+      tryLabel: "Open Inter-campus trips",
+    },
+    {
       id: "inter-campus-routes",
       title: "Create an inter-campus route",
-      summary: "Connect two campuses on the map so transport admins can assign buses and runs.",
+      summary: "Connect two campuses on the map or let inter-campus trip scheduling generate a direct corridor.",
       steps: [
         "Open Inter-campus routes and tap “Create route”.",
         "Enter the corridor name and code, then choose the origin and destination campuses.",
@@ -68,15 +81,6 @@ export const superAdminGuide: Guide = {
       tryHref: "/super-admin/accounts",
       tryLabel: "Open Accounts",
       tourId: ADMIN_USERS_TOUR_ID,
-    },
-    {
-      id: "super-admin-approvals",
-      title: "Approve students between campuses",
-      summary: "A student added to a special shift between campuses rides only after you approve.",
-      steps: ["Open Approvals. You also get a notification for each request.", "Tap “Approve”, or “Reject” with a reason.", "The person who asked is told."],
-      tryHref: "/super-admin/approvals",
-      tryLabel: "Open Approvals",
-      tourId: ADMIN_APPROVALS_TOUR_ID,
     },
   ],
   faqs: [

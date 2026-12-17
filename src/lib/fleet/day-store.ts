@@ -47,8 +47,8 @@ export async function saveDayPlans(date: string, plan: DayPlan, tripIdOf: (route
           start_min: Math.round(s.start),
           end_min: Math.round(s.end),
           route_id: s.routeId || null,
-          shift_id: s.shiftId || null,
-          trip_id: s.routeId && s.shiftId ? tripIdOf(s.routeId, s.shiftId) : null,
+          shift_id: s.shiftId && !s.shiftId.startsWith("adhoc:") ? s.shiftId : null,
+          trip_id: s.tripId ?? (s.routeId && s.shiftId ? tripIdOf(s.routeId, s.shiftId) : null),
         })
       );
     }

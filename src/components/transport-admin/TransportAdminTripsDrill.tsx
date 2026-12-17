@@ -553,7 +553,7 @@ function BusesLevel({
                     Allocate
                   </Button>
                 )}
-                {canCancel && r.status === "SCHEDULED" && (
+                {canCancel && r.status === "SCHEDULED" && r.shift?.direction !== "CAMPUS_TO_CAMPUS" && (
                   <IconButton label={`Cancel the run of Bus ${r.bus?.number ?? ""}`} icon={<Trash2 className="w-4 h-4" />} variant="secondary" className="text-danger hover:bg-danger-soft" onClick={() => onCancel(r)} />
                 )}
               </div>

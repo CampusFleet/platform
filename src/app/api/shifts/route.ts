@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { getSession } from "@/lib/jwt";
+import { getSession, getSessionFromRequest } from "@/lib/jwt";
 import type { Shift, ShiftType } from "@/lib/types";
-
 import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
+import { getCampusScope } from "@/lib/security/campus-scope";
 import {
   applyShiftChangeEffects,
   cancelPendingShiftChange,
@@ -18,58 +19,89 @@ import { pendingChangeOf } from "@/lib/transport-admin-data";
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_SHIFT_ADMIN_ROLES = ["transport_admin", "transport_manager"];
+const VALID_SHIFT_TYPES = ["MORNING", "AFTERNOON", "EVENING", "NIGHT"] as const;
+const VALID_DIRECTIONS = ["HOME_TO_CAMPUS", "CAMPUS_TO_HOME"] as const;
+
+type CachedShift = Shift & { campusId?: string | null };
+
+const CreateShiftSchema = z.object({
+  id: z.string().trim().min(1).max(80).optional(),
+  name: z.string().trim().min(1, "Shift name is required.").max(120),
+  shiftType: z.enum(VALID_SHIFT_TYPES).default("MORNING"),
+  startTime: z.string().trim().min(1, "Start time is required.").max(20),
+  endTime: z.string().trim().min(1, "End time is required.").max(20),
+  bookingCutoffMins: z.coerce.number().int().min(5).max(240).default(30),
+  direction: z.enum(VALID_DIRECTIONS).default("HOME_TO_CAMPUS"),
+  isSpecial: z.literal(false).optional(),
+});
+
+const UpdateShiftSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  cancelPending: z.boolean().optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  shiftType: z.enum(VALID_SHIFT_TYPES).optional(),
+  startTime: z.string().trim().min(1).max(20).optional(),
+  endTime: z.string().trim().min(1).max(20).optional(),
+  bookingCutoffMins: z.coerce.number().int().min(5).max(240).optional(),
+  direction: z.enum(VALID_DIRECTIONS).optional(),
+  isSpecial: z.literal(false).optional(),
+  isActive: z.boolean().optional(),
+});
+
 /**
  * GET /api/shifts
- * Fetches all fleet dispatch shifts from PostgreSQL (Cached in Redis)
+ * Fetches regular campus commuter shifts from PostgreSQL (Cached in Redis, filtered by caller campus scope).
  */
 export async function GET(req: NextRequest) {
   try {
     const CACHE_KEY = "api:shifts:all";
-    const cachedShifts = await cacheGet<Shift[]>(CACHE_KEY);
-    
-    if (cachedShifts) {
-      return NextResponse.json({ success: true, shifts: cachedShifts });
+    let shifts = await cacheGet<CachedShift[]>(CACHE_KEY);
+
+    if (!shifts) {
+      const { data: dbShifts, error } = await supabaseAdmin
+        .from("shifts")
+        .select("*")
+        .order("start_time", { ascending: true });
+
+      if (error) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+      }
+
+      shifts = (dbShifts || [])
+        .filter((s: any) => !s.is_special && s.direction !== "CAMPUS_TO_CAMPUS" && s.type !== "CUSTOM")
+        .map((s: any) => ({
+          id: s.id,
+          name: s.name,
+          shiftType: (s.type || "MORNING") as ShiftType,
+          direction: (s.direction || "HOME_TO_CAMPUS") as Shift["direction"],
+          startTime: s.start_time ? s.start_time.substring(0, 5) : "",
+          endTime: s.end_time ? s.end_time.substring(0, 5) : "",
+          bookingCutoffMins: Number(s.booking_cutoff_minutes || 0),
+          isSpecial: false,
+          isPlacement: false,
+          isActive: s.is_active !== false,
+          campusId: s.campus_id ?? null,
+          pendingChange: pendingChangeOf(s),
+        }));
+
+      await cacheSet(CACHE_KEY, shifts, 300);
     }
 
-    const { data: dbShifts, error } = await supabaseAdmin
-      .from("shifts")
-      .select("*")
-      .order("start_time", { ascending: true });
-
-    if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const session = await getSessionFromRequest(req);
+    if (session) {
+      const scope = await getCampusScope(session);
+      if (!scope.all) {
+        const allowed = new Set(scope.campusIds);
+        shifts = shifts.filter((s) => !s.campusId || allowed.has(s.campusId));
+      }
     }
-
-    const shifts: Shift[] = (dbShifts || []).map((s: any) => ({
-      id: s.id,
-      name: s.name,
-      shiftType: (s.type || "NONE") as ShiftType,
-      direction: s.direction || "NONE",
-      startTime: s.start_time ? s.start_time.substring(0, 5) : "",
-      endTime: s.end_time ? s.end_time.substring(0, 5) : "",
-      bookingCutoffMins: Number(s.booking_cutoff_minutes || 0),
-      isSpecial: Boolean(
-        s.is_special ||
-        s.type === "CUSTOM" ||
-        s.name?.toLowerCase().includes("placement") ||
-        s.name?.toLowerCase().includes("conclave")
-      ),
-      isPlacement: Boolean(s.name?.toLowerCase().includes("placement")),
-      isActive: s.is_active !== false,
-      // A time change saved "from tomorrow" (migration 20261227), applied by the daily rollover.
-      pendingChange: pendingChangeOf(s),
-    }));
-
-    // Cache in Redis for 5 minutes (300 seconds)
-    await cacheSet(CACHE_KEY, shifts, 300);
 
     return NextResponse.json({ success: true, shifts });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }
-
-const ALLOWED_SHIFT_ADMIN_ROLES = ["transport_admin", "transport_manager"];
 
 function sanitizeTimeString(timeStr?: string): string | undefined {
   if (!timeStr) return undefined;
@@ -91,7 +123,7 @@ function sanitizeTimeString(timeStr?: string): string | undefined {
 
 /**
  * POST /api/shifts
- * Admin creates a new shift in the database
+ * Transport admin / manager creates a recurring regular shift scoped to their campus.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -103,25 +135,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const {
-      id,
-      name,
-      shiftType = "MORNING",
-      startTime,
-      endTime,
-      bookingCutoffMins = 30,
-      direction = "HOME_TO_CAMPUS",
-      isSpecial = false,
-    } = body;
-
-    if (!name || !startTime || !endTime) {
+    const rawBody = await req.json().catch(() => null);
+    if (rawBody?.direction === "CAMPUS_TO_CAMPUS" || rawBody?.isSpecial === true || rawBody?.shiftType === "SPECIAL" || rawBody?.shiftType === "CUSTOM") {
       return NextResponse.json(
-        { success: false, error: "Name, start time, and end time are required." },
+        { success: false, error: "Campus-to-campus and special shifts have been retired. Inter-campus trips are scheduled by Super Admin." },
+        { status: 400 }
+      );
+    }
+    const parsed = CreateShiftSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || "Name, start time, and end time are required." },
         { status: 400 }
       );
     }
 
+    const scope = await getCampusScope(session);
+    if (!scope.all && scope.campusIds.length === 0) {
+      return NextResponse.json({ success: false, error: "Your account has no campus assigned yet." }, { status: 403 });
+    }
+
+    const { id, name, shiftType, startTime, endTime, bookingCutoffMins, direction } = parsed.data;
     const shiftId = id || `shift-${Date.now()}`;
 
     const { data, error } = await supabaseAdmin
@@ -132,10 +166,11 @@ export async function POST(req: NextRequest) {
         type: shiftType,
         start_time: sanitizeTimeString(startTime),
         end_time: sanitizeTimeString(endTime),
-        booking_cutoff_minutes: Number(bookingCutoffMins),
-        direction: direction,
-        is_special: Boolean(isSpecial),
+        booking_cutoff_minutes: bookingCutoffMins,
+        direction,
+        is_special: false,
         is_active: true,
+        campus_id: scope.all ? null : scope.campusIds[0],
       })
       .select()
       .single();
@@ -144,7 +179,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    // Invalidate cache
     await cacheDel("api:shifts:all");
 
     return NextResponse.json({
@@ -157,7 +191,7 @@ export async function POST(req: NextRequest) {
         endTime: (data.end_time || "").substring(0, 5),
         bookingCutoffMins: data.booking_cutoff_minutes,
         direction: data.direction,
-        isSpecial: data.is_special,
+        isSpecial: false,
         isActive: data.is_active !== false,
       },
     });
@@ -168,10 +202,7 @@ export async function POST(req: NextRequest) {
 
 /**
  * PUT /api/shifts
- * Admin updates an existing shift. When a run of the shift has already left (or its chart is out) today, a
- * time change always applies from tomorrow: the new times wait in shifts.pending_change (the rest is saved
- * now) and the reply has scheduledFrom. cancelPending: true drops a change waiting for tomorrow.
- * See src/lib/shifts/changes.ts.
+ * Transport admin / manager updates an existing campus commuter shift.
  */
 export async function PUT(req: NextRequest) {
   try {
@@ -183,40 +214,53 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const { id, name, shiftType, startTime, endTime, bookingCutoffMins, direction, isSpecial, isActive } = body;
-
-    if (!id || typeof id !== "string") {
-      return NextResponse.json({ success: false, error: "Shift ID is required." }, { status: 400 });
+    const rawBody = await req.json().catch(() => null);
+    if (rawBody?.direction === "CAMPUS_TO_CAMPUS" || rawBody?.isSpecial === true || rawBody?.shiftType === "SPECIAL" || rawBody?.shiftType === "CUSTOM") {
+      return NextResponse.json(
+        { success: false, error: "Campus-to-campus and special shifts have been retired. Inter-campus trips are scheduled by Super Admin." },
+        { status: 400 }
+      );
     }
-    if (body.cancelPending === true) {
+    const parsed = UpdateShiftSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message || "Invalid shift data." }, { status: 400 });
+    }
+    const { id, name, shiftType, startTime, endTime, bookingCutoffMins, direction, isActive, cancelPending } = parsed.data;
+
+    const { data: old } = await supabaseAdmin
+      .from("shifts")
+      .select("id, name, campus_id, start_time, end_time, booking_cutoff_minutes, direction, is_active, is_special")
+      .eq("id", id)
+      .maybeSingle();
+    if (!old) return NextResponse.json({ success: false, error: "Shift not found." }, { status: 404 });
+
+    const scope = await getCampusScope(session);
+    if (!scope.all && old.campus_id && !scope.campusIds.includes(old.campus_id)) {
+      return NextResponse.json({ success: false, error: "This shift belongs to a different campus." }, { status: 403 });
+    }
+    if (old.is_special || old.direction === "CAMPUS_TO_CAMPUS") {
+      return NextResponse.json({ success: false, error: "Legacy special and inter-campus shifts cannot be reactivated." }, { status: 400 });
+    }
+
+    if (cancelPending === true) {
       const failed = await cancelPendingShiftChange(id, actorFromSession(session));
       if (failed) return NextResponse.json({ success: false, error: failed.error }, { status: failed.error === "Shift not found." ? 404 : 500 });
       await cacheDel("api:shifts:all");
       return NextResponse.json({ success: true, message: "The change waiting for tomorrow was dropped." });
     }
 
-    const updates: any = {};
+    const updates: any = { is_special: false };
     if (name !== undefined) updates.name = name;
     if (shiftType !== undefined) updates.type = shiftType;
     if (startTime !== undefined) updates.start_time = sanitizeTimeString(startTime);
     if (endTime !== undefined) updates.end_time = sanitizeTimeString(endTime);
-    if (bookingCutoffMins !== undefined) updates.booking_cutoff_minutes = Number(bookingCutoffMins);
+    if (bookingCutoffMins !== undefined) updates.booking_cutoff_minutes = bookingCutoffMins;
     if (direction !== undefined) updates.direction = direction;
-    if (isSpecial !== undefined) updates.is_special = Boolean(isSpecial);
-    if (isActive !== undefined) updates.is_active = Boolean(isActive);
+    if (isActive !== undefined) updates.is_active = isActive;
 
-    // Same-day effects: some changes are refused while today's runs are under way.
-    const { data: old } = await supabaseAdmin
-      .from("shifts")
-      .select("id, name, start_time, end_time, booking_cutoff_minutes, direction, is_active")
-      .eq("id", id)
-      .maybeSingle();
-    if (!old) return NextResponse.json({ success: false, error: "Shift not found." }, { status: 404 });
     const blocked = await checkShiftChange(old as ShiftRow, updates);
     let scheduledFrom: string | null = null;
     if (blocked?.code === "RUNS_TODAY_STARTED") {
-      // New times wait for the next daily rollover; everything else is saved now.
       const { time, rest } = splitTimeChange(updates, old as ShiftRow);
       const sched = await scheduleShiftChange(old as ShiftRow, time, actorFromSession(session));
       if ("error" in sched) return NextResponse.json({ success: false, error: sched.error }, { status: 500 });
@@ -226,7 +270,7 @@ export async function PUT(req: NextRequest) {
     } else if (blocked) {
       return NextResponse.json({ success: false, code: blocked.code, error: blocked.error }, { status: 409 });
     }
-    // A time saved now replaces any change waiting for tomorrow.
+
     if (!scheduledFrom && Object.keys(splitTimeChange(updates, old as ShiftRow).time).length > 0) {
       const { data: pend, error: pendErr } = await supabaseAdmin.from("shifts").select("pending_from").eq("id", id).maybeSingle();
       if (!pendErr && pend?.pending_from) {
@@ -250,7 +294,6 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    // Invalidate cache
     await cacheDel("api:shifts:all");
     const effects = await applyShiftChangeEffects(old as ShiftRow, data as ShiftRow, actorFromSession(session)).catch((e) => {
       console.error("[shifts] same-day effects:", e?.message);
@@ -266,7 +309,7 @@ export async function PUT(req: NextRequest) {
         startTime: (data.start_time || "").substring(0, 5),
         endTime: (data.end_time || "").substring(0, 5),
         bookingCutoffMins: data.booking_cutoff_minutes,
-        isSpecial: data.is_special,
+        isSpecial: false,
         isActive: data.is_active !== false,
       },
       effects,
@@ -282,7 +325,7 @@ export async function PUT(req: NextRequest) {
 
 /**
  * DELETE /api/shifts
- * Admin deletes a shift
+ * Transport admin / manager deletes or retires a campus shift.
  */
 export async function DELETE(req: NextRequest) {
   try {
@@ -301,13 +344,20 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Shift ID is required." }, { status: 400 });
     }
 
-    // A shift used by past trips is retired, never deleted (that would blank it on their history).
+    const { data: existing } = await supabaseAdmin.from("shifts").select("id, campus_id").eq("id", id).maybeSingle();
+    if (!existing) {
+      return NextResponse.json({ success: false, error: "Shift not found." }, { status: 404 });
+    }
+    const scope = await getCampusScope(session);
+    if (!scope.all && existing.campus_id && !scope.campusIds.includes(existing.campus_id)) {
+      return NextResponse.json({ success: false, error: "This shift belongs to a different campus." }, { status: 403 });
+    }
+
     const result = await deleteOrRetireShift(id);
     if ("error" in result) {
       return NextResponse.json({ success: false, error: result.error }, { status: 409 });
     }
 
-    // Invalidate cache
     await cacheDel("api:shifts:all");
 
     return NextResponse.json({

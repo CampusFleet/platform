@@ -47,17 +47,21 @@ export async function executeDailyRollover(
       }
     }
 
-    // 1. Check if trips already exist for targetDate
-    const { data: existingTrips, error: checkErr } = await supabaseAdmin
+    // 1. Check if regular daily commuter trips already exist for targetDate
+    // (Pre-scheduled inter-campus trips may already exist ahead of midnight rollover and must not skip regular planning.)
+    const { data: existingTripsRaw, error: checkErr } = await supabaseAdmin
       .from("trips")
-      .select("id, status, route_id, shift_id, bus_id")
+      .select("id, status, route_id, shift_id, bus_id, trip_kind, origin_campus_id, destination_campus_id, departure_time, arrival_time")
       .eq("trip_date", targetDate);
 
     if (checkErr) {
       console.error("[DailyRollover] Error checking existing trips:", checkErr);
     }
 
-    if (existingTrips && existingTrips.length > 0 && !options.force) {
+    const existingTrips = existingTripsRaw || [];
+    const regularExisting = existingTrips.filter((t: any) => t.trip_kind !== "INTER_CAMPUS" && t.shift_id != null);
+
+    if (regularExisting.length > 0 && !options.force) {
       return {
         success: true,
         targetDate,
@@ -116,17 +120,19 @@ export async function executeDailyRollover(
       }
     }
 
-    // 3. Master data
+    // 3. Master data (regular commuter routes and daily shifts only)
     const [{ data: routes }, { data: shifts }, { data: buses }, { data: staffList }] = await Promise.all([
-      supabaseAdmin.from("routes").select("id, code, is_active").eq("is_active", true),
+      supabaseAdmin.from("routes").select("id, code, is_active, route_kind").eq("is_active", true),
       supabaseAdmin.from("shifts").select("id, type, direction, start_time, end_time, is_special, is_active").eq("is_active", true),
       supabaseAdmin.from("buses").select("id, bus_number, current_route_id, status").eq("status", "ACTIVE"),
       supabaseAdmin.from("staff").select("id, employee_code, role, is_active"),
     ]);
 
+    const commuterRoutes = (routes || []).filter((r: any) => r.route_kind !== "INTER_CAMPUS");
+
     // Direction from the shift row; old rows without a direction fall back to the shift type.
     const planShifts: PlanShift[] = (shifts || [])
-      .filter((s: any) => !s.is_special)
+      .filter((s: any) => !s.is_special && s.direction !== "CAMPUS_TO_CAMPUS")
       .map((s: any) => ({
         id: s.id,
         direction: s.direction || (s.type === "MORNING" ? "HOME_TO_CAMPUS" : s.type === "AFTERNOON" || s.type === "EVENING" ? "CAMPUS_TO_HOME" : null),
@@ -136,9 +142,9 @@ export async function executeDailyRollover(
 
     // 4. Which shifts each route needs today, from the students' class timetables.
     const demand = await loadRouteShiftDemand(targetDate);
-    const existingPairs = new Set((existingTrips || []).map((t: any) => `${t.route_id}|${t.shift_id}`));
+    const existingPairs = new Set(existingTrips.filter((t: any) => t.shift_id).map((t: any) => `${t.route_id}|${t.shift_id}`));
     const plan0 = planTrips({
-      routes: (routes || []).map((r: any) => ({ id: r.id })),
+      routes: commuterRoutes.map((r: any) => ({ id: r.id })),
       buses: (buses || []).map((b: any) => ({ id: b.id, routeId: b.current_route_id })),
       shifts: planShifts,
       demand,
@@ -242,8 +248,8 @@ export async function executeDailyRollover(
 
     // 5. Reset Bus Occupancy to 0
     let resetBusesCount = 0;
-    // Only on a fresh day: a forced re-run mid-day just fills in missing trips.
-    if (!existingTrips || existingTrips.length === 0) {
+    // Only on a fresh commuter day: a forced re-run mid-day keeps current occupancy.
+    if (regularExisting.length === 0) {
       const { error: resetBusErr } = await supabaseAdmin
         .from("buses")
         .update({ occupancy: 0 })
@@ -406,8 +412,32 @@ async function planDays(needed: PlannedTrip[], shifts: PlanShift[], existing: an
     if (end == null || end <= start) end = start + 90;
     return { routeId, shiftId, direction: sh.direction || "HOME_TO_CAMPUS", start, end, campusId: routeCampus(routeId), depotId: r.rest_zone_id || null, fixedBusId };
   };
+  const existingRun = (t: any): DayRun | null => {
+    if (t.status === "CANCELLED") return null;
+    if (t.shift_id) return toRun(t.route_id, t.shift_id, t.bus_id ?? null);
+    if (t.route_id && t.departure_time) {
+      const start = toMinutes(String(t.departure_time).slice(0, 5));
+      if (start == null) return null;
+      let end = t.arrival_time ? toMinutes(String(t.arrival_time).slice(0, 5)) : null;
+      if (end == null || end <= start) end = start + 90;
+      const r = routeById.get(t.route_id);
+      return {
+        routeId: t.route_id,
+        shiftId: `adhoc:${t.id}`,
+        tripId: t.id,
+        direction: t.trip_kind === "INTER_CAMPUS" ? "CAMPUS_TO_CAMPUS" : "HOME_TO_CAMPUS",
+        start,
+        end,
+        campusId: t.origin_campus_id || routeCampus(t.route_id),
+        destinationCampusId: t.destination_campus_id || r?.destination_campus_id || null,
+        depotId: r?.rest_zone_id || null,
+        fixedBusId: t.bus_id ?? null,
+      };
+    }
+    return null;
+  };
   const runs: DayRun[] = [
-    ...existing.filter((t) => t.status !== "CANCELLED").map((t) => toRun(t.route_id, t.shift_id, t.bus_id ?? null)),
+    ...existing.map(existingRun),
     ...needed.map((n) => toRun(n.routeId, n.shiftId)),
   ].filter((x): x is DayRun => Boolean(x));
   return planBusDays({

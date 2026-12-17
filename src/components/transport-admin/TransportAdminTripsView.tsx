@@ -1,14 +1,14 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { getTodayIST } from "@/lib/time-manager";
 import { Clock, Plus } from "lucide-react";
 import { Button, PageHeader, useConfirm, useToast } from "@/components/ui";
-import { TransportAdminTripAllocationSheet, TransportAdminTripForm } from "./TransportAdminTripForm";
+import { TransportAdminTripForm } from "./TransportAdminTripForm";
 import { TransportAdminTripsDrill } from "./TransportAdminTripsDrill";
-import type { Trip, Bus, Route, Shift, Staff, Booking, Student, SpecialShiftAllocation } from "@/lib/types";
+import type { Trip, Bus, Route, Shift, Staff, Booking } from "@/lib/types";
 
 export interface TransportAdminTripsProps {
   initialTrips?: Trip[];
@@ -21,8 +21,7 @@ export interface TransportAdminTripsProps {
 
 /**
  * Transport admin → Trips: cards under cards (date → shift → route → bus → riders as a list or on the bus
- * seat layout), see TransportAdminTripsDrill. Scheduling a one-off trip, cancelling a run and allocating
- * students to a special run stay here.
+ * seat layout), see TransportAdminTripsDrill. Scheduling a one-off commuter run and cancelling a run stay here.
  */
 export default function TransportAdminTripsView({
   initialTrips = [],
@@ -34,21 +33,21 @@ export default function TransportAdminTripsView({
   const searchParams = useSearchParams();
   const queryShiftId = searchParams?.get("shiftId");
 
-  const [trips, setTrips] = useState<Trip[]>(() => (initialTrips.length > 0 ? initialTrips : store.getTrips()));
   const [buses, setBuses] = useState<Bus[]>(() => (initialBuses.length > 0 ? initialBuses : store.getBuses()));
   const [routes, setRoutes] = useState<Route[]>(() => (initialRoutes.length > 0 ? initialRoutes : store.getRoutes()));
   const [shifts, setShifts] = useState<Shift[]>(() => (initialShifts.length > 0 ? initialShifts : store.getShifts()));
   const [staff, setStaff] = useState<Staff[]>(() => (initialStaff.length > 0 ? initialStaff : store.getStaff()));
-  const [students, setStudents] = useState<Student[]>(() => store.getStudents());
-  const [allocations, setAllocations] = useState<SpecialShiftAllocation[]>(() => store.getSpecialShiftAllocations());
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [isAddTripOpen, setIsAddTripOpen] = useState(false);
-  const [allocatingTrip, setAllocatingTrip] = useState<Trip | null>(null);
-  const [studentSearch, setStudentSearch] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const toast = useToast();
   const confirmDialog = useConfirm();
+
+  const commuterShifts = useMemo(
+    () => shifts.filter((s) => s.isActive !== false && !s.isSpecial && s.direction !== "CAMPUS_TO_CAMPUS"),
+    [shifts]
+  );
 
   const [newTrip, setNewTrip] = useState<{
     tripDate: string;
@@ -57,8 +56,6 @@ export default function TransportAdminTripsView({
     shiftId: string;
     driverId: string;
     conductorId: string;
-    isSpecial: boolean;
-    facilityType: "REGULAR" | "PLACEMENT_DRIVE" | "EVENT";
   }>({
     tripDate: searchParams?.get("day") || getTodayIST(),
     routeId: "",
@@ -66,19 +63,14 @@ export default function TransportAdminTripsView({
     shiftId: queryShiftId || "",
     driverId: "",
     conductorId: "",
-    isSpecial: false,
-    facilityType: "REGULAR",
   });
 
   useEffect(() => {
     const unsub = store.subscribe(() => {
-      setTrips(store.getTrips());
       setBuses(store.getBuses());
       setRoutes(store.getRoutes());
       setShifts(store.getShifts());
       setStaff(store.getStaff());
-      setStudents(store.getStudents());
-      setAllocations(store.getSpecialShiftAllocations());
     });
     return unsub;
   }, []);
@@ -102,14 +94,6 @@ export default function TransportAdminTripsView({
     }
   };
 
-  /** Special runs (placement drive, event): students are allocated by hand. */
-  const specialTrip = (tripId: string) => {
-    const t = trips.find((x) => x.id === tripId);
-    if (!t) return null;
-    const sh = shifts.find((s) => s.id === t.shiftId);
-    return t.isSpecial || sh?.isSpecial ? t : null;
-  };
-
   const handleCreateTrip = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTrip.routeId || newTrip.busId <= 0 || !newTrip.shiftId) {
@@ -120,8 +104,8 @@ export default function TransportAdminTripsView({
     try {
       const busObj = buses.find((b) => b.id === newTrip.busId);
       const routeObj = routes.find((r) => r.id === newTrip.routeId);
-      const shiftObj = shifts.find((s) => s.id === newTrip.shiftId);
-      const prefix = shiftObj?.direction === "HOME_TO_CAMPUS" ? "H2C" : shiftObj?.direction === "CAMPUS_TO_HOME" ? "C2H" : "C2C";
+      const shiftObj = commuterShifts.find((s) => s.id === newTrip.shiftId);
+      const prefix = shiftObj?.direction === "CAMPUS_TO_HOME" ? "C2H" : "H2C";
       const tripCode = `${prefix}-${routeObj?.code || "R"}-${busObj ? `BUS${busObj.busNumber}` : "BUS"}-${(shiftObj?.startTime || "07:30").replace(":", "")}-${Math.floor(100 + Math.random() * 900)}`;
       await store.createTrip({
         tripCode,
@@ -135,8 +119,6 @@ export default function TransportAdminTripsView({
         delayMinutes: 0,
         manifestLocked: false,
         currentStopIndex: 0,
-        isSpecial: newTrip.isSpecial,
-        facilityType: newTrip.facilityType,
       });
       setIsAddTripOpen(false);
       setRefreshKey((k) => k + 1);
@@ -160,7 +142,7 @@ export default function TransportAdminTripsView({
               className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Clock aria-hidden className="w-4 h-4" />
-              Shifts ({shifts.length})
+              Shifts ({commuterShifts.length})
             </Link>
             <Button
               onClick={() => {
@@ -178,38 +160,19 @@ export default function TransportAdminTripsView({
       <TransportAdminTripsDrill
         refreshKey={refreshKey}
         onCancelRun={cancelRun}
-        canAllocate={(id) => Boolean(specialTrip(id))}
-        onAllocate={(id) => setAllocatingTrip(specialTrip(id))}
       />
 
       <TransportAdminTripForm
         open={isAddTripOpen}
         newTrip={newTrip}
         setNewTrip={setNewTrip}
-        routes={routes}
-        shifts={shifts}
+        routes={routes.filter((r) => r.routeKind !== "INTER_CAMPUS")}
+        shifts={commuterShifts}
         buses={buses}
         staff={staff}
         isSubmitting={isSubmitting}
         onSubmit={handleCreateTrip}
         onClose={() => setIsAddTripOpen(false)}
-      />
-
-      <TransportAdminTripAllocationSheet
-        allocatingTrip={allocatingTrip}
-        shifts={shifts}
-        routes={routes}
-        buses={buses}
-        students={students}
-        allocations={allocations}
-        setAllocations={setAllocations}
-        studentSearch={studentSearch}
-        setStudentSearch={setStudentSearch}
-        showToast={(m: string) => toast(m)}
-        onClose={() => {
-          setAllocatingTrip(null);
-          setStudentSearch("");
-        }}
       />
     </div>
   );

@@ -6,8 +6,8 @@
  * portal calls. No role passes another role's checks (super_admin no longer passes admin checks).
  * - super_admin: /super-admin. Creates campuses, gives them to administrators, makes super admins / administrators / developers,
  *   approves campus-to-campus special shifts.
- * - admin: /admin. Accounts below administrator, campuses to engineers and transport staff, campus details and
- *   fee zones, payroll, repairs, audit log.
+ * - admin: /admin. Accounts below administrator, campuses to engineers and transport staff, fee zones,
+ *   payroll, repairs, audit log.
  * - transport_engineer: /engineer. Hardware and technical setup on assigned campuses.
  * - developer: /developer. The error inbox.
  * Nobody changes their own role.

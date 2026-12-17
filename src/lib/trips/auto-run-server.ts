@@ -70,7 +70,7 @@ export async function autoRunTick(buses: BusSignal[], nowMs = Date.now()): Promi
 
   const { data: trips, error: tErr } = await db
     .from("trips")
-    .select("id, bus_id, route_id, status, started_at, shifts(start_time, end_time, direction), routes(route_kind)")
+    .select("id, bus_id, route_id, status, started_at, departure_time, arrival_time, shifts(start_time, end_time, direction), routes(route_kind)")
     .in("bus_id", busIds)
     .eq("trip_date", todayIst(nowMs))
     .in("status", ["SCHEDULED", "DELAYED", "IN_PROGRESS"]);
@@ -82,8 +82,8 @@ export async function autoRunTick(buses: BusSignal[], nowMs = Date.now()): Promi
   const byBus = new Map<number, any[]>();
   for (const t of trips || []) byBus.set(Number(t.bus_id), [...(byBus.get(Number(t.bus_id)) || []), t]);
   const windowOf = (t: any): RunWindow => {
-    const start = minutesOf(t.shifts?.start_time);
-    return { id: String(t.id), status: String(t.status), startMin: start, endMin: start == null ? null : shiftEndMin(start, t.shifts?.end_time) };
+    const start = minutesOf(t.shifts?.start_time || t.departure_time);
+    return { id: String(t.id), status: String(t.status), startMin: start, endMin: start == null ? null : shiftEndMin(start, t.shifts?.end_time || t.arrival_time) };
   };
 
   // Last stop of each running run's route (to end it when the engine goes off there).

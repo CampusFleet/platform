@@ -87,9 +87,6 @@ export async function runDispatchAction(a: DispatchAction, actor: { userId: stri
   }
   if (a.action === "ADD") {
     const res = await call("manager_add_run", { p_trip_id: createTripId(), p_date: a.date, p_route_id: a.routeId, p_shift_id: a.shiftId, p_bus_id: a.busId, p_driver_id: a.driverId || "", p_conductor_id: a.conductorId || "", p_actor: actor.userId, p_actor_role: actor.role });
-    if (res.tripId && (a.isSpecial || a.facilityType)) {
-      await db.from("trips").update({ is_special: Boolean(a.isSpecial), facility_type: a.facilityType || null }).eq("id", res.tripId);
-    }
     return res;
   }
   const res = await call("manager_cancel_run", { p_trip_id: a.tripId, p_reason: a.reason || "", p_actor: actor.userId, p_actor_role: actor.role });

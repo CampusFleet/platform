@@ -256,7 +256,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   // status: the bus being on (recorder online) is what matters, not whether the driver tapped Start.
   const { data: bookings } = await supabaseAdmin
     .from("bus_reservations")
-    .select("id, bus_id, trip_id, shift_id, chosen_seat, status, shifts(start_time, end_time)")
+    .select("id, bus_id, trip_id, shift_id, chosen_seat, status, shifts(start_time, end_time), trips(departure_time, arrival_time)")
     .eq("student_id", studentId)
     .eq("reservation_date", todayIst());
   const nowMin = (() => {
@@ -265,7 +265,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   })();
   const pick = pickScanBooking(
     ((bookings || []) as any[]).map((b) => {
-      const startMin = minutesOf(b.shifts?.start_time);
+      const startMin = minutesOf(b.shifts?.start_time || b.trips?.departure_time);
       return {
         id: String(b.id),
         busId: b.bus_id == null ? null : Number(b.bus_id),
@@ -273,7 +273,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
         shiftId: b.shift_id ?? null,
         status: String(b.status),
         startMin,
-        endMin: startMin == null ? null : shiftEndMin(startMin, b.shifts?.end_time),
+        endMin: startMin == null ? null : shiftEndMin(startMin, b.shifts?.end_time || b.trips?.arrival_time),
       };
     }),
     nowMin

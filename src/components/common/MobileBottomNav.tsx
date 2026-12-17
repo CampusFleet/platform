@@ -16,6 +16,7 @@ import {
   MoreHorizontal,
   Home,
   Building2,
+  Layers,
   Radio,
   Clock,
   Route,
@@ -415,10 +416,10 @@ export function MobileBottomNav({
             icon: Users,
           },
           {
-            id: "campuses",
-            href: "/admin/campuses",
-            label: "Campuses",
-            icon: Building2,
+            id: "zones",
+            href: "/admin/zones",
+            label: "Zones",
+            icon: Layers,
           },
           {
             id: "transportAdmin",

@@ -233,8 +233,10 @@ export const STAFF_RAW_KEY = "staff:transport_admin_raw_tables_v5";
  * Loading every trip ever made the Redis value too large (Upstash request timeouts on cacheSet).
  */
 const TRIP_HISTORY_DAYS = 14;
-const TRIP_COLUMNS =
+const LEGACY_TRIP_COLUMNS =
   "id, trip_code, route_id, bus_id, shift_id, driver_id, conductor_id, trip_date, created_at, status, started_at, completed_at, delay_minutes, manifest_locked, manifest_locked_at, current_stop_index, is_special, facility_type";
+const EXTENDED_TRIP_COLUMNS =
+  `${LEGACY_TRIP_COLUMNS}, trip_kind, origin_campus_id, destination_campus_id, departure_time, arrival_time, title, notes, return_trip_id, created_by`;
 
 /**
  * Typed admin data set (every table the transport-admin screens show), cached 20 s in Redis.
@@ -249,6 +251,15 @@ export async function loadStaffData(options: { fresh?: boolean; session?: { user
     ttl: 20, // 20s cache with jitter for instant page switching
     allowEmpty: true,
     fetchFn: async () => {
+      const sinceDate = new Date(Date.now() - TRIP_HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10);
+      const tripDateFilter = `trip_date.is.null,trip_date.gte.${sinceDate}`;
+      const fetchTrips = async () => {
+        const res = await supabaseAdmin.from("trips").select(EXTENDED_TRIP_COLUMNS).or(tripDateFilter).order("trip_code");
+        if (res.error && (res.error.code === "42703" || res.error.code === "PGRST204")) {
+          return supabaseAdmin.from("trips").select(LEGACY_TRIP_COLUMNS).or(tripDateFilter).order("trip_code");
+        }
+        return res;
+      };
       const [
         { data: dbTrips },
         { data: dbBuses },
@@ -264,11 +275,7 @@ export async function loadStaffData(options: { fresh?: boolean; session?: { user
         { data: dbShifts },
         { data: dbRestZones },
       ] = await Promise.all([
-        supabaseAdmin
-          .from("trips")
-          .select(TRIP_COLUMNS)
-          .or(`trip_date.is.null,trip_date.gte.${new Date(Date.now() - TRIP_HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10)}`)
-          .order("trip_code"),
+        fetchTrips(),
         supabaseAdmin.from("buses").select("*"),
         supabaseAdmin.from("routes").select("*"),
         supabaseAdmin.from("bus_reservations_full").select("*").order("created_at", { ascending: false }).limit(250),
@@ -337,16 +344,25 @@ export async function loadStaffData(options: { fresh?: boolean; session?: { user
   const students: Student[] = Array.from(studentMap.values()).map(mapStudentRow);
 
   const shiftMap = new Map((dbShifts || []).map((s: any) => [s.id, s]));
-  const shifts: Shift[] = (dbShifts || []).map(mapShiftRow);
+  // Transport admin screens only work with recurring commuter shifts (HOME_TO_CAMPUS / CAMPUS_TO_HOME).
+  const shifts: Shift[] = (dbShifts || [])
+    .filter((s: any) => !s.is_special && s.direction !== "CAMPUS_TO_CAMPUS" && s.type !== "CUSTOM")
+    .map(mapShiftRow);
+
+  const routeKindMap = new Map(routes.map((r) => [r.id, r.routeKind]));
 
   const trips: Trip[] = (dbTrips || []).map((t: any) => {
     const shift: any = shiftMap.get(t.shift_id);
+    const isInterCampus = t.trip_kind === "INTER_CAMPUS" || routeKindMap.get(t.route_id) === "INTER_CAMPUS";
     const direction: TripDirection =
-      (shift?.direction as TripDirection) ||
-      (t.direction as TripDirection) ||
-      (t.is_special ? "CAMPUS_TO_CAMPUS" : "HOME_TO_CAMPUS");
+      isInterCampus
+        ? "CAMPUS_TO_CAMPUS"
+        : (shift?.direction as TripDirection) ||
+          (t.direction as TripDirection) ||
+          (t.is_special ? "CAMPUS_TO_CAMPUS" : "HOME_TO_CAMPUS");
 
     const isC2C =
+      isInterCampus ||
       direction === "CAMPUS_TO_CAMPUS" ||
       Boolean(t.is_special) ||
       Boolean(shift?.is_special) ||
@@ -371,10 +387,17 @@ export async function loadStaffData(options: { fresh?: boolean; session?: { user
       direction,
       scheduleType: t.schedule_type || "EVERY_DAY",
       customDays: t.custom_days,
-      departureTime: shift?.start_time ? shift.start_time.slice(0, 5) : (t.departure_time ? t.departure_time.slice(0, 5) : ""),
-      arrivalTime: shift?.end_time ? shift.end_time.slice(0, 5) : (t.arrival_time ? t.arrival_time.slice(0, 5) : ""),
+      departureTime: shift?.start_time ? shift.start_time.slice(0, 5) : (t.departure_time ? String(t.departure_time).slice(0, 5) : ""),
+      arrivalTime: shift?.end_time ? shift.end_time.slice(0, 5) : (t.arrival_time ? String(t.arrival_time).slice(0, 5) : ""),
       isSpecial: isC2C,
-      facilityType: t.facility_type || (isC2C ? "PLACEMENT_DRIVE" : "REGULAR"),
+      facilityType: t.facility_type || (isC2C ? "EVENT" : "REGULAR"),
+      tripKind: t.trip_kind || (isInterCampus ? "INTER_CAMPUS" : "REGULAR"),
+      originCampusId: t.origin_campus_id ?? undefined,
+      destinationCampusId: t.destination_campus_id ?? undefined,
+      title: t.title ?? undefined,
+      notes: t.notes ?? undefined,
+      returnTripId: t.return_trip_id ?? undefined,
+      createdBy: t.created_by ?? undefined,
     };
   });
 

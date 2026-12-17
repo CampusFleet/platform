@@ -22,13 +22,16 @@ export type Place = string; // "depot:<id>" | "campus:<id>"
 export interface DayRun {
   routeId: string;
   shiftId: string;
-  direction: "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | string;
+  direction: "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | "CAMPUS_TO_CAMPUS" | string;
   start: number; // minutes after midnight
   end: number;
   campusId: string | null;
+  destinationCampusId?: string | null;
   depotId: string | null;
   /** Already in the database with this bus (a forced re-run keeps it). */
   fixedBusId?: number | null;
+  /** Existing trip id (set for pre-scheduled ad-hoc inter-campus runs). */
+  tripId?: string | null;
 }
 
 export interface DayBus {
@@ -46,6 +49,7 @@ export interface DayStep {
   end: number;
   routeId?: string;
   shiftId?: string;
+  tripId?: string | null;
 }
 
 export interface DayPlan {
@@ -60,6 +64,9 @@ export const depotPlace = (id: string | null) => (id ? `depot:${id}` : null);
 
 function runPlaces(r: DayRun): { from: Place; to: Place } {
   const campus = campusPlace(r.campusId);
+  if (r.direction === "CAMPUS_TO_CAMPUS") {
+    return { from: campus, to: campusPlace(r.destinationCampusId || r.campusId) };
+  }
   const depot = depotPlace(r.depotId) || campus; // a route without a depot starts and ends at campus
   return r.direction === "CAMPUS_TO_HOME" ? { from: campus, to: depot } : r.direction === "HOME_TO_CAMPUS" ? { from: depot, to: campus } : { from: campus, to: campus };
 }
@@ -109,13 +116,21 @@ export function planBusDays(input: {
     } else if (s.at.startsWith("campus:") && Number.isFinite(s.freeAt) && r.start > s.freeAt) {
       s.steps.push({ kind: "PARK", from: s.at, to: s.at, start: s.freeAt, end: r.start });
     }
-    s.steps.push({ kind: "RUN", from, to, start: r.start, end: r.end, routeId: r.routeId, shiftId: r.shiftId });
+    s.steps.push({ kind: "RUN", from, to, start: r.start, end: r.end, routeId: r.routeId, shiftId: r.shiftId, tripId: r.tripId ?? null });
     s.at = to;
     s.freeAt = r.end + turn;
   };
 
+  // Pre-reserved bus windows (e.g. Super Admin inter-campus trips already allocated for this date).
+  const fixedWindowsByBus = new Map<number, DayRun[]>();
   for (const r of runs) {
-    const { from } = runPlaces(r);
+    if (r.fixedBusId != null) {
+      fixedWindowsByBus.set(r.fixedBusId, [...(fixedWindowsByBus.get(r.fixedBusId) || []), r]);
+    }
+  }
+
+  for (const r of runs) {
+    const { from, to } = runPlaces(r);
     if (r.fixedBusId != null) {
       const fixed = input.buses.find((b) => b.id === r.fixedBusId);
       if (fixed) take(fixed, r);
@@ -130,6 +145,17 @@ export function planBusDays(input: {
       const s = state.get(b.id)!;
       const drive = emptyDriveMinutes(s.at, from, input.driveMin);
       if (s.freeAt + drive > r.start) continue;
+      // Do not steal a bus already reserved for an overlapping pre-scheduled run later in the day.
+      const fixedRuns = fixedWindowsByBus.get(b.id);
+      if (
+        fixedRuns?.some((fr) => {
+          const frFrom = runPlaces(fr).from;
+          const reposition = emptyDriveMinutes(to, frFrom, input.driveMin);
+          return r.start < fr.end + turn && fr.start - reposition < r.end + turn;
+        })
+      ) {
+        continue;
+      }
       if (
         !best ||
         drive < best.drive ||

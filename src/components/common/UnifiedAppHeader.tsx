@@ -157,7 +157,7 @@ const ROLE_PORTALS: RolePortalOption[] = [
     icon: Crown,
     color: "text-brand-500",
     gradient: "bg-brand-600",
-    description: "Campuses, administrators and approvals across all campuses",
+    description: "Campuses, inter-campus trips, routes and administrators across all campuses",
   },
   {
     role: "transport_engineer",

@@ -141,10 +141,16 @@ export async function middleware(req: NextRequest) {
     redirectUrl.pathname = pathname.replace(/^\/owner/, "/super-admin");
     return NextResponse.redirect(redirectUrl, { status: 308 });
   }
-  // Super-admin approvals moved to the super-admin portal (older notifications link here).
-  if (pathname === "/admin/approvals") {
+  // Super-admin inter-campus trips replaced the legacy approvals inbox.
+  if (pathname === "/admin/approvals" || pathname === "/super-admin/approvals") {
     const redirectUrl = req.nextUrl.clone();
-    redirectUrl.pathname = "/super-admin/approvals";
+    redirectUrl.pathname = "/super-admin/trips";
+    return NextResponse.redirect(redirectUrl, { status: 308 });
+  }
+  // Admin campus management moved to /super-admin/campuses; admin manages fee zones at /admin/zones.
+  if (pathname === "/admin/campuses" || pathname.startsWith("/admin/campuses/")) {
+    const redirectUrl = req.nextUrl.clone();
+    redirectUrl.pathname = "/admin/zones";
     return NextResponse.redirect(redirectUrl, { status: 308 });
   }
 

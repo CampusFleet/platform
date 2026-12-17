@@ -13,11 +13,11 @@ async function assignedBus(studentId: string): Promise<{ busNumber: number | nul
   const nowMin = ist.getUTCHours() * 60 + ist.getUTCMinutes();
   const { data } = await supabaseAdmin
     .from("bus_reservations")
-    .select("id, bus_id, trip_id, shift_id, status, shifts(name, start_time, end_time), buses(bus_number)")
+    .select("id, bus_id, trip_id, shift_id, status, shifts(name, start_time, end_time), trips(title, departure_time, arrival_time, trip_kind), buses(bus_number)")
     .eq("student_id", studentId)
     .eq("reservation_date", today);
   const rows = ((data || []) as any[]).map((b) => {
-    const startMin = minutesOf(b.shifts?.start_time);
+    const startMin = minutesOf(b.shifts?.start_time || b.trips?.departure_time);
     return {
       id: String(b.id),
       busId: b.bus_id == null ? null : Number(b.bus_id),
@@ -25,9 +25,9 @@ async function assignedBus(studentId: string): Promise<{ busNumber: number | nul
       shiftId: b.shift_id ?? null,
       status: String(b.status),
       startMin,
-      endMin: startMin == null ? null : shiftEndMin(startMin, b.shifts?.end_time),
+      endMin: startMin == null ? null : shiftEndMin(startMin, b.shifts?.end_time || b.trips?.arrival_time),
       busNumber: b.buses?.bus_number ?? null,
-      shiftName: b.shifts?.name ?? null,
+      shiftName: b.shifts?.name ?? b.trips?.title ?? (b.trips?.trip_kind === "INTER_CAMPUS" ? "Inter-campus shuttle" : null),
     };
   });
   // Pay per trip: a ride waiting for payment shows no bus on the pass.

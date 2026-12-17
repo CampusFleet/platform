@@ -202,8 +202,10 @@ export interface SpecialShiftAllocation {
   decisionReason?: string;
 }
 
-export type TripDirection = "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | "CAMPUS_TO_CAMPUS";
+export type ShiftDirection = "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME";
+export type TripDirection = ShiftDirection | "CAMPUS_TO_CAMPUS";
 export type TripScheduleType = "EVERY_DAY" | "MON_FRI" | "ONE_DAY" | "CUSTOM";
+export type TripKind = "REGULAR" | "SPECIAL" | "INTER_CAMPUS";
 
 export interface Trip {
   id: string;
@@ -223,6 +225,15 @@ export interface Trip {
   currentStopIndex: number;
   isSpecial?: boolean;
   facilityType?: "REGULAR" | "PLACEMENT_DRIVE" | "EVENT";
+  tripKind?: TripKind;
+  originCampusId?: string;
+  destinationCampusId?: string;
+  departureTime?: string;
+  arrivalTime?: string;
+  title?: string;
+  notes?: string;
+  returnTripId?: string;
+  createdBy?: string;
 }
 
 export interface Student {

@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { store } from "@/lib/client-store";
 import { formatDate, formatTime } from "@/lib/utils";
-import { Building2, Clock, Edit2, Home, Layers, Navigation, Plus, RotateCcw, Search, Shuffle, Trash2, GraduationCap } from "lucide-react";
+import { Building2, Clock, Edit2, Home, Navigation, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Stat, useConfirm, useToast } from "@/components/ui";
 import { TransportAdminShiftForm } from "./TransportAdminShiftForm";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_SHIFTS_TOUR_ID, taShiftsTourSteps } from "@/lib/tours/transport-admin";
-import type { Shift, Trip, Route, Bus, Staff, TripDirection, ShiftType } from "@/lib/types";
+import type { Shift, Trip, Route, Bus, Staff, ShiftDirection } from "@/lib/types";
 
 export interface TransportAdminShiftsProps {
   initialShifts?: Shift[];
@@ -34,7 +34,7 @@ export default function TransportAdminShiftsView({
   const [buses, setBuses] = useState<Bus[]>(() => (initialBuses.length > 0 ? initialBuses : store.getBuses()));
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDirectionFilter, setSelectedDirectionFilter] = useState<"ALL" | TripDirection>("ALL");
+  const [selectedDirectionFilter, setSelectedDirectionFilter] = useState<"ALL" | ShiftDirection>("ALL");
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<"ALL" | string>("ALL");
   const [showRetired, setShowRetired] = useState(false);
 
@@ -68,21 +68,26 @@ export default function TransportAdminShiftsView({
     return map;
   }, [trips]);
 
-  const activeShifts = useMemo(() => shifts.filter((s) => s.isActive !== false), [shifts]);
-  const retiredCount = shifts.length - activeShifts.length;
+  // Regular campus-commuter shifts only (Campus ⇄ Campus & special shifts are retired from shifts UI).
+  const commuterShifts = useMemo(
+    () => shifts.filter((s) => !s.isSpecial && s.direction !== "CAMPUS_TO_CAMPUS"),
+    [shifts]
+  );
+
+  const activeShifts = useMemo(() => commuterShifts.filter((s) => s.isActive !== false), [commuterShifts]);
+  const retiredCount = commuterShifts.length - activeShifts.length;
 
   // Shift Statistics (active shifts only)
   const stats = useMemo(() => {
     const total = activeShifts.length;
     const morning = activeShifts.filter((s) => s.direction === "HOME_TO_CAMPUS" || s.shiftType === "MORNING").length;
     const evening = activeShifts.filter((s) => s.direction === "CAMPUS_TO_HOME" || s.shiftType === "EVENING").length;
-    const special = activeShifts.filter((s) => s.isSpecial || s.direction === "CAMPUS_TO_CAMPUS").length;
-    return { total, morning, evening, special };
+    return { total, morning, evening };
   }, [activeShifts]);
 
   // Filtered Shifts
   const filteredShifts = useMemo(() => {
-    return shifts.filter((sh) => {
+    return commuterShifts.filter((sh) => {
       if (!showRetired && sh.isActive === false) return false;
       if (selectedDirectionFilter !== "ALL" && sh.direction !== selectedDirectionFilter) return false;
       if (selectedTypeFilter !== "ALL" && sh.shiftType !== selectedTypeFilter) return false;
@@ -97,7 +102,7 @@ export default function TransportAdminShiftsView({
       }
       return true;
     });
-  }, [shifts, showRetired, selectedDirectionFilter, selectedTypeFilter, searchQuery]);
+  }, [commuterShifts, showRetired, selectedDirectionFilter, selectedTypeFilter, searchQuery]);
 
   const handleOpenNewForm = () => {
     setEditingShift({
@@ -107,7 +112,6 @@ export default function TransportAdminShiftsView({
       startTime: "07:30",
       endTime: "08:45",
       bookingCutoffMins: 30,
-      isSpecial: false,
     });
     setIsEditingFormOpen(true);
   };
@@ -125,8 +129,9 @@ export default function TransportAdminShiftsView({
     }
     setIsSaving(true);
     try {
+      const safeDirection: ShiftDirection = editingShift.direction === "CAMPUS_TO_HOME" ? "CAMPUS_TO_HOME" : "HOME_TO_CAMPUS";
       if (editingShift.id) {
-        const d = await store.updateShift(editingShift.id, editingShift);
+        const d = await store.updateShift(editingShift.id, { ...editingShift, direction: safeDirection, isSpecial: false });
         // A run already left or its chart is out today: the new time waits for tomorrow (PUT /api/shifts).
         showToast(
           d?.scheduledFrom
@@ -137,11 +142,10 @@ export default function TransportAdminShiftsView({
         await store.createShift({
           name: editingShift.name.trim(),
           shiftType: editingShift.shiftType || "MORNING",
-          direction: editingShift.direction || "HOME_TO_CAMPUS",
+          direction: safeDirection,
           startTime: editingShift.startTime || "07:30",
           endTime: editingShift.endTime || "08:45",
           bookingCutoffMins: Number(editingShift.bookingCutoffMins) || 30,
-          isSpecial: Boolean(editingShift.isSpecial),
         });
         showToast(`Shift "${editingShift.name}" created`);
       }
@@ -209,10 +213,10 @@ export default function TransportAdminShiftsView({
     }
   };
 
-  const dirLabel = (dir: TripDirection) =>
-    dir === "HOME_TO_CAMPUS" ? "Home → Campus" : dir === "CAMPUS_TO_HOME" ? "Campus → Home" : "Campus ⇄ Campus";
-  const DirIcon = ({ dir }: { dir: TripDirection }) =>
-    dir === "HOME_TO_CAMPUS" ? <Home aria-hidden className="w-3.5 h-3.5" /> : dir === "CAMPUS_TO_HOME" ? <Building2 aria-hidden className="w-3.5 h-3.5" /> : <Shuffle aria-hidden className="w-3.5 h-3.5" />;
+  const dirLabel = (dir: string) =>
+    dir === "HOME_TO_CAMPUS" ? "Home → Campus" : "Campus → Home";
+  const DirIcon = ({ dir }: { dir: string }) =>
+    dir === "HOME_TO_CAMPUS" ? <Home aria-hidden className="w-3.5 h-3.5" /> : <Building2 aria-hidden className="w-3.5 h-3.5" />;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
@@ -236,11 +240,10 @@ export default function TransportAdminShiftsView({
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Stat label="Total shifts" value={stats.total} />
         <Stat label="Home → Campus" value={stats.morning} />
         <Stat label="Campus → Home" value={stats.evening} />
-        <Stat label="Inter-campus and special" value={stats.special} />
       </div>
 
       <Card className="flex flex-col md:flex-row md:items-end justify-between gap-3" data-tour="transport-admin-shift-filters">
@@ -253,7 +256,6 @@ export default function TransportAdminShiftsView({
               { value: "ALL", label: `All (${activeShifts.length})` },
               { value: "HOME_TO_CAMPUS", label: "Home → Campus" },
               { value: "CAMPUS_TO_HOME", label: "Campus → Home" },
-              { value: "CAMPUS_TO_CAMPUS", label: "Campus ⇄ Campus" },
             ]}
             className="min-w-0"
           />
@@ -321,15 +323,11 @@ export default function TransportAdminShiftsView({
 
                     <div className="min-w-0">
                       <h2 className="text-base font-semibold text-foreground break-words">{sh.name}</h2>
-                      <div className="flex flex-wrap gap-1.5 mt-1.5 empty:hidden">
-                        {retired && <Badge tone="amber">Switched off</Badge>}
-                        {sh.isSpecial && (
-                          <Badge tone="amber">
-                            <GraduationCap aria-hidden className="w-3.5 h-3.5" />
-                            Special / restricted
-                          </Badge>
-                        )}
-                      </div>
+                      {retired && (
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          <Badge tone="amber">Switched off</Badge>
+                        </div>
+                      )}
                     </div>
 
                     <div className="p-3 rounded-xl bg-subtle">

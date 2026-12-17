@@ -152,7 +152,12 @@ export default function CommuteHome({
 
   const ways = boardingWays(locks);
 
-  if (dayOff) {
+  // Pay per trip (fares F5): a ride waiting for payment shows only shift, time and fare; bus details after payment.
+  const pendingCard = !teacher && ride.paymentPending ? <PendingRideCard ride={ride.paymentPending} /> : null;
+  const watcher = teacher ? null : <PaymentWatcher onChange={refreshAll} />;
+
+  // Even on a holiday/day off, an occasional Super Admin inter-campus trip assigned to this commuter must show.
+  if (dayOff && !ride.hasRide && !pendingCard) {
     return (
       <Card>
         <EmptyState icon={<CalendarOff className="w-6 h-6" />} title={`No bus today (${dayName.charAt(0) + dayName.slice(1).toLowerCase()})`}>
@@ -161,10 +166,6 @@ export default function CommuteHome({
       </Card>
     );
   }
-
-  // Pay per trip (fares F5): a ride waiting for payment shows only shift, time and fare; bus details after payment.
-  const pendingCard = !teacher && ride.paymentPending ? <PendingRideCard ride={ride.paymentPending} /> : null;
-  const watcher = teacher ? null : <PaymentWatcher onChange={refreshAll} />;
 
   if (!ride.hasRide && pendingCard) {
     return (

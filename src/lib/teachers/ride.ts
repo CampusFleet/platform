@@ -57,7 +57,7 @@ export async function getTeacherRideSettings(userId: string) {
     .filter((r) => !campusId || !r.campus_id || r.campus_id === campusId)
     .map((r) => ({ id: r.id, name: r.name || "Route", stops: stopsByRoute.get(r.id) || [] }))
     .filter((r) => r.stops.length > 0);
-  const regular = (shifts || []).filter((s) => !s.is_special);
+  const regular = (shifts || []).filter((s) => !s.is_special && s.direction !== "CAMPUS_TO_CAMPUS");
   const sh = (dir: string) => regular.filter((s) => s.direction === dir).map((s) => ({ id: s.id, name: s.name || "Shift", startTime: (s.start_time || "").slice(0, 5) || null }));
   const row = ride.error ? null : ride.data;
   return {
@@ -125,15 +125,17 @@ async function buildTeacherRide(userId: string): Promise<RideInternal> {
     .eq("reservation_date", todayIst())
     .neq("status", "CANCELLED");
   if (error || !res?.length) return base;
-  const shiftIds = Array.from(new Set((res || []).map((r) => r.shift_id)));
-  const { data: shifts } = await db.from("shifts").select("id, name, start_time, end_time, direction").in("id", shiftIds);
+  const shiftIds = Array.from(new Set((res || []).map((r) => r.shift_id).filter(Boolean) as string[]));
+  const { data: shifts } = shiftIds.length
+    ? await db.from("shifts").select("id, name, start_time, end_time, direction").in("id", shiftIds)
+    : { data: [] as { id: string; name: string | null; start_time: string | null; end_time: string | null; direction: string | null }[] };
   const byId = new Map((shifts || []).map((s) => [s.id, s]));
   const list: RideReservation[] = (res || []).map((r) => ({
     trip_id: r.trip_id,
     bus_id: r.bus_id,
     boarding_stop_id: r.boarding_stop_id,
     reservation_date: r.reservation_date || todayIst(),
-    shift: byId.get(r.shift_id) ?? null,
+    shift: r.shift_id ? (byId.get(r.shift_id) ?? null) : null,
   }));
   return rideFromReservations(base, list, user?.campus_id ?? null, base.myStopId);
 }

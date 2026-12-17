@@ -71,7 +71,7 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/maintenance", roles: [...STAFF, ...ADMIN] },
   // Campus details: super admins create / delete, admins edit their campuses (checked in the handler).
   { prefix: "/api/campus", write: [...SUPER_ADMIN, ...ADMIN] },
-  // Fee zones: admin portal (Campuses and zones) and transport admin portal (Billing).
+  // Fee zones: admin portal (Zones) and transport admin portal (Billing).
   { prefix: "/api/zones", write: [...ADMIN, ...MANAGE] },
   // Transport portals.
   { prefix: "/api/gate/devices", roles: ENGINEERING },

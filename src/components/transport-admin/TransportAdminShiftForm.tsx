@@ -1,22 +1,20 @@
 "use client";
 
 import React from "react";
-import { Building2, Check, GraduationCap, Home, Shuffle } from "lucide-react";
-import type { Shift, ShiftType, TripDirection } from "@/lib/types";
+import { Building2, Check, Home } from "lucide-react";
+import type { Shift, ShiftDirection, ShiftType } from "@/lib/types";
 import { Button, Field, Input, Sheet, cn } from "@/components/ui";
 
-const SHIFT_TYPES: ShiftType[] = ["MORNING", "AFTERNOON", "EVENING", "NIGHT", "SPECIAL"];
+const SHIFT_TYPES: ShiftType[] = ["MORNING", "AFTERNOON", "EVENING", "NIGHT"];
 
-const TIME_PRESETS: Record<TripDirection, string[]> = {
+const TIME_PRESETS: Record<ShiftDirection, string[]> = {
   HOME_TO_CAMPUS: ["06:45", "07:00", "07:20", "07:45", "08:15", "09:00"],
   CAMPUS_TO_HOME: ["13:30", "15:00", "16:15", "17:00", "17:45", "18:30"],
-  CAMPUS_TO_CAMPUS: ["09:00", "11:30", "13:45", "15:30", "17:15"],
 };
 
 const DIRECTIONS = [
   { id: "HOME_TO_CAMPUS", label: "Home → Campus", icon: Home, desc: "Incoming pick-up" },
   { id: "CAMPUS_TO_HOME", label: "Campus → Home", icon: Building2, desc: "Outgoing return" },
-  { id: "CAMPUS_TO_CAMPUS", label: "Campus ⇄ Campus", icon: Shuffle, desc: "Inter-campus / special" },
 ] as const;
 
 const chip = (selected: boolean) =>
@@ -81,7 +79,7 @@ export function TransportAdminShiftForm({
             <legend className="text-xs font-medium text-foreground mb-1.5">
               Direction<span className="text-danger" aria-hidden> *</span>
             </legend>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {DIRECTIONS.map((item) => {
                 const Icon = item.icon;
                 const isSelected = editingShift.direction === item.id;
@@ -93,8 +91,8 @@ export function TransportAdminShiftForm({
                     onClick={() =>
                       setEditingShift((prev) => ({
                         ...(prev || {}),
-                        direction: item.id as TripDirection,
-                        shiftType: item.id === "HOME_TO_CAMPUS" ? "MORNING" : item.id === "CAMPUS_TO_HOME" ? "EVENING" : "SPECIAL",
+                        direction: item.id,
+                        shiftType: item.id === "HOME_TO_CAMPUS" ? "MORNING" : "EVENING",
                       }))
                     }
                     className={cn(
@@ -134,7 +132,7 @@ export function TransportAdminShiftForm({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-foreground">Quick times:</span>
-              {TIME_PRESETS[editingShift.direction || "HOME_TO_CAMPUS"]?.slice(0, 4).map((preset) => (
+              {TIME_PRESETS[editingShift.direction === "CAMPUS_TO_HOME" ? "CAMPUS_TO_HOME" : "HOME_TO_CAMPUS"].slice(0, 4).map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -188,22 +186,6 @@ export function TransportAdminShiftForm({
                 className="max-w-[8rem] tabular-nums"
               />
             </Field>
-
-            <label className="flex items-start gap-3 pt-3 border-t border-border cursor-pointer min-h-11">
-              <input
-                type="checkbox"
-                checked={Boolean(editingShift.isSpecial)}
-                onChange={(e) => setEditingShift((prev) => ({ ...(prev || {}), isSpecial: e.target.checked }))}
-                className="mt-0.5 w-5 h-5 rounded accent-primary shrink-0"
-              />
-              <span className="min-w-0">
-                <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                  <GraduationCap aria-hidden className="w-4 h-4 text-warning" />
-                  Special / restricted
-                </span>
-                <span className="block text-xs text-muted-foreground">Only students the admin allocates can see and book this shift.</span>
-              </span>
-            </label>
           </div>
         </form>
       )}

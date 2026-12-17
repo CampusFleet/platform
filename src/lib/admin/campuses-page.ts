@@ -3,8 +3,8 @@ import { getCampusScope } from "@/lib/security/campus-scope";
 import type { Campus, TransitZone, Stop } from "@/lib/types";
 
 /**
- * Data for the campus pages (server-only): /super-admin/campuses (every campus) and /admin/campuses
- * (only the administrator's campuses, with their fee zones and stops).
+ * Data for /super-admin/campuses (every campus) and /admin/zones
+ * (only the administrator's campus, with its fee zones and stops).
  */
 export async function loadCampusesPage(session: { userId: string; role: string }): Promise<{ campuses: Campus[]; transitZones: TransitZone[]; stops: Stop[] }> {
   let campuses: Campus[] = [];

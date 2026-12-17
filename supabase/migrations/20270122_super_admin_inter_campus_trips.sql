@@ -51,7 +51,7 @@ BEGIN
   IF to_regclass('public.special_shift_allocations') IS NOT NULL THEN
     UPDATE public.special_shift_allocations
        SET status = 'REJECTED',
-           rejection_reason = 'Retired: replaced by Super Admin inter-campus trips',
+           decision_reason = 'Retired: replaced by Super Admin inter-campus trips',
            decided_at = now()
      WHERE status = 'PENDING';
   END IF;
@@ -73,24 +73,39 @@ ALTER TABLE public.trips
 
 UPDATE public.trips t
    SET trip_kind = CASE
-         WHEN r.route_kind = 'INTER_CAMPUS' THEN 'INTER_CAMPUS'
+         WHEN sub.route_kind = 'INTER_CAMPUS' THEN 'INTER_CAMPUS'
          WHEN COALESCE(t.is_special, false) THEN 'SPECIAL'
          ELSE 'REGULAR'
        END,
        origin_campus_id = CASE
-         WHEN r.route_kind = 'INTER_CAMPUS' THEN COALESCE(t.origin_campus_id, r.origin_campus_id, r.campus_id)
+         WHEN sub.route_kind = 'INTER_CAMPUS' THEN COALESCE(t.origin_campus_id, sub.origin_campus_id, sub.campus_id)
          ELSE t.origin_campus_id
        END,
        destination_campus_id = CASE
-         WHEN r.route_kind = 'INTER_CAMPUS' THEN COALESCE(t.destination_campus_id, r.destination_campus_id)
+         WHEN sub.route_kind = 'INTER_CAMPUS' THEN COALESCE(t.destination_campus_id, sub.destination_campus_id)
          ELSE t.destination_campus_id
        END,
-       departure_time = COALESCE(t.departure_time, sh.start_time),
-       arrival_time = COALESCE(t.arrival_time, sh.end_time, CASE WHEN sh.start_time IS NOT NULL THEN sh.start_time + interval '90 minutes' ELSE NULL END)
-  FROM public.routes r
-  LEFT JOIN public.shifts sh ON sh.id = t.shift_id
- WHERE t.route_id = r.id
-   AND (r.route_kind = 'INTER_CAMPUS' OR COALESCE(t.is_special, false) = true);
+       departure_time = COALESCE(t.departure_time, sub.start_time),
+       arrival_time = CASE
+         WHEN COALESCE(t.arrival_time, sub.end_time, CASE WHEN sub.start_time IS NOT NULL AND sub.start_time < TIME '22:30:00' THEN sub.start_time + interval '90 minutes' ELSE NULL END)
+              > COALESCE(t.departure_time, sub.start_time)
+         THEN COALESCE(t.arrival_time, sub.end_time, CASE WHEN sub.start_time IS NOT NULL AND sub.start_time < TIME '22:30:00' THEN sub.start_time + interval '90 minutes' ELSE NULL END)
+         ELSE NULL
+       END
+  FROM (
+    SELECT tr.id AS tid,
+           r.route_kind,
+           r.origin_campus_id,
+           r.destination_campus_id,
+           r.campus_id,
+           sh.start_time,
+           sh.end_time
+      FROM public.trips tr
+      JOIN public.routes r ON r.id = tr.route_id
+      LEFT JOIN public.shifts sh ON sh.id = tr.shift_id
+     WHERE r.route_kind = 'INTER_CAMPUS' OR COALESCE(tr.is_special, false) = true
+  ) sub
+ WHERE t.id = sub.tid;
 
 DO $$
 BEGIN

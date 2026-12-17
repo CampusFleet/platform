@@ -4,13 +4,20 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { cacheSet, invalidateCachedStudentProfile } from "@/lib/redis";
 import { createStudentId } from "@/lib/id";
 import { isManageRole } from "@/lib/security/actor";
+import { isSafeId } from "@/lib/security/safe-id";
+import { isSubscriptionRowActive } from "@/lib/student-access";
+import { resolveChosenPickup } from "@/lib/students/pickup";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/students/profile
  * Creates or updates a student profile in the institutional database.
- * Uses supabaseAdmin (service role) to bypass RLS and guarantee atomic updates.
+ * Security hardening:
+ * - Students cannot change zone, stop, route, or autoAssignedStopId here once set (use /api/students/home-location
+ *   so zone locks and prorated wallet upgrades are enforced).
+ * - Never overwrites users.role on existing accounts.
+ * - Uses parameterized filters (no interpolated .or()).
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -19,97 +26,71 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ success: false, error: "Invalid request body" }, { status: 400 });
+    }
+
     const {
       studentId,
       fullName,
       campusId,
       campus,
-      department,
       semester,
       classId,
-      className,
       zoneCode,
       phone,
       primaryStopId,
       emergencyContact,
-    } = body;
+    } = body as Record<string, any>;
 
     const cleanEmail = (session.email || "").toLowerCase().trim();
     const userId = session.userId;
-    // Cloudflare Security Audit: Only verified session role can perform administrative updates
+    if (!isSafeId(userId)) {
+      return NextResponse.json({ success: false, error: "Invalid session." }, { status: 401 });
+    }
     const isStaffOrAdmin = isManageRole(session.role || "");
 
-    // 1. Check if student already exists by user_id or email and inspect photo/campus lock status
-    let existingStudentId: string | null = null;
-    let existingPhotoUrl: string | null = null;
-    let existingCampusId: string | null = null;
-    let existingCampus: string | null = null;
-    let existingPaymentStatus: string | null = null;
-    let existingStudentIdCode: string | null = null;
-
-    const { data: existingStudents } = await supabaseAdmin
-      .from("students_full")
-      .select("id, photo_url, photo_locked, campus_id, campus, payment_status, student_id_code")
-      .or(`user_id.eq.${userId},id.eq.stud-${userId}`)
-      .limit(1);
-
-    const existingStudent = existingStudents?.[0];
-    if (existingStudent?.id) {
-      existingStudentId = existingStudent.id;
-      existingPhotoUrl = existingStudent.photo_url;
-      existingCampusId = existingStudent.campus_id;
-      existingCampus = existingStudent.campus;
-      existingPaymentStatus = existingStudent.payment_status;
-      existingStudentIdCode = existingStudent.student_id_code || null;
+    // 1. Check existing student row using safe parameterized eq filters.
+    const selectCols =
+      "id, photo_url, photo_locked, campus_id, campus, payment_status, has_active_subscription, subscription_expiry_date, transport_access_suspended, student_id_code, primary_stop_id";
+    let existingStudent: any = null;
+    const byUser = await supabaseAdmin.from("students_full").select(selectCols).eq("user_id", userId).limit(1).maybeSingle();
+    existingStudent = byUser.data ?? null;
+    if (!existingStudent && isSafeId(`stud-${userId}`)) {
+      const byId = await supabaseAdmin.from("students_full").select(selectCols).eq("id", `stud-${userId}`).limit(1).maybeSingle();
+      existingStudent = byId.data ?? null;
     }
 
-    // Subscription is considered active if payment has been approved
-    const hasActiveSubscription = existingPaymentStatus === "APPROVED";
+    const existingStudentId: string | null = existingStudent?.id || null;
+    const existingCampusId: string | null = existingStudent?.campus_id || null;
+    const existingCampus: string | null = existingStudent?.campus || null;
+    const existingPaymentStatus: string | null = existingStudent?.payment_status || null;
+    const existingStudentIdCode: string | null = existingStudent?.student_id_code || null;
 
+    const hasActiveSubscription = existingStudent ? isSubscriptionRowActive(existingStudent) : false;
+    const isPendingOrPartial =
+      !hasActiveSubscription && (existingPaymentStatus === "PENDING_APPROVAL" || existingPaymentStatus === "PARTIALLY_PAID");
+    const isLocked = !isStaffOrAdmin && (hasActiveSubscription || isPendingOrPartial);
 
-    // Campus Lock Guardrail: Only lock campus AFTER payment is approved
-    const effectiveCampusId = (!isStaffOrAdmin && hasActiveSubscription && existingCampusId) ? existingCampusId : (campusId || existingCampusId || null);
-    const effectiveCampus = (!isStaffOrAdmin && hasActiveSubscription && existingCampus) ? existingCampus : (campus || existingCampus || session.campus || "").trim() || null;
+    // Campus lock: non-staff cannot switch campus once assigned to a student row (or when locked).
+    const effectiveCampusId =
+      !isStaffOrAdmin && existingCampusId ? existingCampusId : campusId || existingCampusId || null;
+    const effectiveCampus =
+      !isStaffOrAdmin && existingCampus ? existingCampus : (campus || existingCampus || session.campus || "").trim() || null;
 
-    const finalStudentId =
-      existingStudentId ||
-      studentId ||
-      createStudentId();
+    const finalStudentId = existingStudentId || (typeof studentId === "string" && isSafeId(studentId) ? studentId : null) || createStudentId();
 
-    // 2. Validate classId as UUID if provided
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const validClassId = classId && uuidRegex.test(classId) ? classId : null;
 
-    // 3. Resolve transit zone and prepare student row for upsert
-    let resolvedZoneId: string | null = null;
-    let feeDue: number | null = null;
-    if (zoneCode && effectiveCampusId) {
-      const { data: zone } = await supabaseAdmin.from("transit_zones").select("id, semester_fee").eq("code", zoneCode).eq("campus_id", effectiveCampusId).maybeSingle();
-      if (zone?.id) resolvedZoneId = zone.id;
-      if (zone?.semester_fee) feeDue = Number(zone.semester_fee);
-    } else if (zoneCode) {
-      const { data: zone } = await supabaseAdmin.from("transit_zones").select("id, semester_fee").eq("code", zoneCode).limit(1).maybeSingle();
-      if (zone?.id) resolvedZoneId = zone.id;
-      if (zone?.semester_fee) feeDue = Number(zone.semester_fee);
-    }
-
-    const rawStudentIdCode = (
-      body.studentIdCode ||
-      body.studentId ||
-      body.student_id ||
-      ""
-    ).trim().toUpperCase();
-
-    // Auto-extract Student ID from college email if not explicitly provided
-    // (e.g. adityapandey.230111075@gehu.ac.in -> 230111075)
+    const rawStudentIdCode = (body.studentIdCode || body.studentId || body.student_id || "").trim().toUpperCase();
     let autoExtractedStudentId = "";
     if (cleanEmail) {
       const localPart = cleanEmail.split("@")[0] || "";
       const match = localPart.match(/\b\d{7,10}\b/) || localPart.match(/([a-zA-Z]{1,4}-\d{6,10})/i);
       if (match) autoExtractedStudentId = match[0].toUpperCase();
     }
-
     const effectiveStudentIdCode = rawStudentIdCode || autoExtractedStudentId || existingStudentIdCode || null;
 
     const studentData: Record<string, any> = {
@@ -120,70 +101,101 @@ export async function POST(req: NextRequest) {
       campus: effectiveCampus,
       semester: (semester || "").trim() || null,
     };
-    // Never clear zone, stop or emergency contact just because a caller left them out.
-    if (resolvedZoneId) studentData.zone_id = resolvedZoneId;
-    if (primaryStopId) studentData.primary_stop_id = primaryStopId;
     if (emergencyContact) studentData.emergency_contact = emergencyContact;
+    if (effectiveStudentIdCode) studentData.student_id_code = effectiveStudentIdCode;
+    if (validClassId) studentData.class_id = validClassId;
 
-    if (effectiveStudentIdCode) {
-      studentData.student_id_code = effectiveStudentIdCode;
+    // Never accept raw zoneCode / primaryStopId / autoAssignedStopId updates from existing student accounts.
+    // Managers or brand-new students with no stop yet go through server-side pickup validation.
+    if (isStaffOrAdmin && primaryStopId && isSafeId(String(primaryStopId))) {
+      const pickup = await resolveChosenPickup(
+        { latitude: Number(body.homeLatitude) || 0, longitude: Number(body.homeLongitude) || 0 },
+        effectiveCampusId,
+        String(primaryStopId)
+      );
+      if (pickup && pickup.routeId) {
+        studentData.primary_stop_id = pickup.stopId;
+        studentData.primary_route_id = pickup.routeId;
+        studentData.auto_assigned_stop_id = pickup.stopId;
+        if (pickup.zoneId) studentData.zone_id = pickup.zoneId;
+      }
+    } else if (!existingStudent?.primary_stop_id && !isLocked && primaryStopId && isSafeId(String(primaryStopId))) {
+      const pickup = await resolveChosenPickup(
+        { latitude: Number(body.homeLatitude) || 0, longitude: Number(body.homeLongitude) || 0 },
+        effectiveCampusId,
+        String(primaryStopId)
+      );
+      if (!pickup || !pickup.routeId) {
+        return NextResponse.json({ success: false, error: "Choose a valid pickup stop served by a bus route." }, { status: 400 });
+      }
+      studentData.primary_stop_id = pickup.stopId;
+      studentData.primary_route_id = pickup.routeId;
+      studentData.auto_assigned_stop_id = pickup.stopId;
+      if (pickup.zoneId) studentData.zone_id = pickup.zoneId;
+    } else if (isStaffOrAdmin && zoneCode && effectiveCampusId) {
+      const { data: zone } = await supabaseAdmin
+        .from("transit_zones")
+        .select("id")
+        .eq("code", String(zoneCode))
+        .eq("campus_id", effectiveCampusId)
+        .maybeSingle();
+      if (zone?.id) studentData.zone_id = zone.id;
     }
 
-    if (body.homeLatitude !== undefined && body.homeLatitude !== null && !isNaN(Number(body.homeLatitude))) {
-      studentData.home_latitude = Number(body.homeLatitude);
+    if (body.homeLatitude !== undefined && body.homeLatitude !== null && Number.isFinite(Number(body.homeLatitude))) {
+      const lat = Number(body.homeLatitude);
+      if (Math.abs(lat) <= 90) studentData.home_latitude = lat;
     }
-    if (body.homeLongitude !== undefined && body.homeLongitude !== null && !isNaN(Number(body.homeLongitude))) {
-      studentData.home_longitude = Number(body.homeLongitude);
+    if (body.homeLongitude !== undefined && body.homeLongitude !== null && Number.isFinite(Number(body.homeLongitude))) {
+      const lng = Number(body.homeLongitude);
+      if (Math.abs(lng) <= 180) studentData.home_longitude = lng;
     }
     if (body.homeAddress) {
-      studentData.home_address = String(body.homeAddress).trim();
-    }
-    if (body.autoAssignedStopId) {
-      studentData.auto_assigned_stop_id = body.autoAssignedStopId;
+      studentData.home_address = String(body.homeAddress).trim().slice(0, 300);
     }
 
     let finalPhotoUrl = null;
     let finalPhotoLocked = false;
-    // Students set their pass photo only through the live camera (/api/students/portrait or
-    // /api/biometrics/enroll-v2). A photoUrl sent here by a student is ignored, so a stale client copy
-    // or a base64 data URL can never overwrite the stored portrait.
     if (body.photoUrl && isStaffOrAdmin) {
       finalPhotoUrl = body.photoUrl;
-      // Only lock photo if student already has an approved subscription
       finalPhotoLocked = hasActiveSubscription;
       studentData.photo_locked = finalPhotoLocked;
     }
 
-    if (validClassId) {
-      studentData.class_id = validClassId;
-    }
-
-    // Note: Fee and payment status are normalized in transit_zones and payments tables,
-    // and dynamically computed by the students_full view based on zone_id.
-
-    // 4. Guarantee users table entry exists FIRST (without dropped 'campus' column)
-    // to satisfy foreign key constraint fk_students_users on students table
-    const userUpsertPayload: Record<string, any> = {
-      id: userId,
-      email: cleanEmail,
-      full_name: studentData.full_name,
-      phone: (phone || "").trim() || null,
-      campus_id: studentData.campus_id,
-      role: "student",
-      provider: "Institutional SSO",
-    };
-    if (finalPhotoUrl) {
-      userUpsertPayload.photo_url = finalPhotoUrl;
-      userUpsertPayload.photo_locked = finalPhotoLocked;
-    }
-
-    const { error: userErr } = await supabaseAdmin
-      .from("users")
-      .upsert(userUpsertPayload, { onConflict: "id" });
-
-    if (userErr) {
-      console.error("Supabase user profile upsert error:", userErr);
-      return NextResponse.json({ success: false, error: userErr.message }, { status: 500 });
+    // 4. Guarantee users table entry exists FIRST without overwriting existing users.role!
+    const { data: existingUserRow } = await supabaseAdmin.from("users").select("id, role").eq("id", userId).maybeSingle();
+    if (existingUserRow) {
+      const userUpdate: Record<string, any> = {
+        full_name: studentData.full_name,
+        phone: (phone || "").trim() || null,
+      };
+      if (!existingCampusId && studentData.campus_id && existingUserRow.role === "student") {
+        userUpdate.campus_id = studentData.campus_id;
+      }
+      if (finalPhotoUrl) {
+        userUpdate.photo_url = finalPhotoUrl;
+        userUpdate.photo_locked = finalPhotoLocked;
+      }
+      const { error: userErr } = await supabaseAdmin.from("users").update(userUpdate).eq("id", userId);
+      if (userErr) {
+        console.error("Supabase user profile update error:", userErr);
+        return NextResponse.json({ success: false, error: "Could not update user profile." }, { status: 500 });
+      }
+    } else {
+      const { error: userErr } = await supabaseAdmin.from("users").insert({
+        id: userId,
+        email: cleanEmail,
+        full_name: studentData.full_name,
+        phone: (phone || "").trim() || null,
+        campus_id: studentData.campus_id,
+        role: "student",
+        provider: "Institutional SSO",
+        ...(finalPhotoUrl ? { photo_url: finalPhotoUrl, photo_locked: finalPhotoLocked } : {}),
+      });
+      if (userErr) {
+        console.error("Supabase user profile insert error:", userErr);
+        return NextResponse.json({ success: false, error: "Could not create user profile." }, { status: 500 });
+      }
     }
 
     // 5. Upsert student record
@@ -195,10 +207,9 @@ export async function POST(req: NextRequest) {
 
     if (studentErr) {
       console.error("Supabase student profile upsert error:", studentErr);
-      return NextResponse.json({ success: false, error: studentErr.message }, { status: 500 });
+      return NextResponse.json({ success: false, error: "Could not save student profile." }, { status: 500 });
     }
 
-    // 6. Update Redis cache for instant UI resolution
     await invalidateCachedStudentProfile([userId, finalStudentId, cleanEmail]);
     if (finalPhotoUrl) {
       await cacheSet(`student:photo:${userId}`, finalPhotoUrl, 300);
@@ -210,10 +221,7 @@ export async function POST(req: NextRequest) {
       student: savedStudent,
     });
   } catch (err: any) {
-    console.error("Error in POST /api/students/profile:", err);
-    return NextResponse.json(
-      { success: false, error: err?.message || "Internal server error" },
-      { status: 500 }
-    );
+    console.error("Error in POST /api/students/profile:", err?.message || err);
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { db } from "@/lib/supabaseClient";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { getOrFetchWithCache } from "@/lib/redis";
+import { isCampusTerminalStop } from "@/lib/maps/corridor-stops";
 
 /**
  * Pickup stop options for a home location. Used by onboarding (GET /api/students/pickup-options)
@@ -49,9 +50,11 @@ export interface StopRoute {
   stopId: string;
   routeId: string;
   routeName: string | null;
+  campusId?: string | null;
 }
 export interface CampusPoint {
   id: string;
+  code?: string | null;
   latitude: number;
   longitude: number;
 }
@@ -76,7 +79,7 @@ export function resolveZone(stop: StopRow, zones: ZoneRow[], campusId: string | 
   return null;
 }
 
-/** Pure ranking: nearest stops for `home` that belong to `campus`, with zone, fee and route. */
+/** Pure ranking: nearest boardable stops for `home` that belong to `campus`, excluding campus terminals. */
 export function rankPickupStops(
   home: { latitude: number; longitude: number },
   stops: StopRow[],
@@ -86,12 +89,18 @@ export function rankPickupStops(
   limit = 6
 ): PickupOption[] {
   const routeByStop = new Map<string, StopRoute>();
-  for (const sr of stopRoutes) if (!routeByStop.has(sr.stopId)) routeByStop.set(sr.stopId, sr);
+  for (const sr of stopRoutes) {
+    if (campus && sr.campusId && sr.campusId !== campus.id) continue;
+    if (!routeByStop.has(sr.stopId)) routeByStop.set(sr.stopId, sr);
+  }
 
   return stops
     .filter((s) => typeof s.latitude === "number" && typeof s.longitude === "number")
     .filter((s) => {
       if (!campus) return true;
+      if (isCampusTerminalStop({ id: s.id, latitude: s.latitude!, longitude: s.longitude! }, { id: campus.id, code: campus.code ?? undefined, latitude: campus.latitude, longitude: campus.longitude })) {
+        return false;
+      }
       if (s.campus_id) return s.campus_id === campus.id;
       return calculateHaversineDistanceKm(campus.latitude, campus.longitude, s.latitude!, s.longitude!) <= CAMPUS_RADIUS_KM;
     })
@@ -128,7 +137,7 @@ interface Catalog {
   stops: StopRow[];
   zones: ZoneRow[];
   stopRoutes: StopRoute[];
-  campuses: (CampusPoint & { name: string | null; isPrimary: boolean })[];
+  campuses: (CampusPoint & { name: string | null; code: string | null; isPrimary: boolean })[];
 }
 
 /** Stops, zones, active route membership and campuses. Cached for 2 minutes. */
@@ -141,20 +150,25 @@ export async function loadPickupCatalog(): Promise<Catalog> {
         db.from("stops").select("id, name, landmark, latitude, longitude, zone_id, zone_code, campus_id"),
         db.from("transit_zones").select("id, code, name, semester_fee, campus_id, is_active"),
         db.from("route_stops").select("route_id, stop_id, stop_order"),
-        db.from("routes").select("id, name, is_active"),
-        db.from("campuses").select("id, name, latitude, longitude, is_active"),
+        db.from("routes").select("id, name, is_active, campus_id"),
+        db.from("campuses").select("id, code, name, latitude, longitude, is_active"),
       ]);
       for (const r of [stops, zones, rs, routes, campuses]) if (r.error) throw r.error;
-      const activeRoutes = new Map((routes.data || []).filter((r) => r.is_active !== false).map((r) => [r.id, r.name]));
+      const activeRoutes = new Map(
+        (routes.data || []).filter((r) => r.is_active !== false).map((r) => [r.id, { name: r.name, campusId: r.campus_id ?? null }])
+      );
       return {
         stops: (stops.data || []) as StopRow[],
         zones: (zones.data || []) as ZoneRow[],
         stopRoutes: (rs.data || [])
           .filter((x) => x.stop_id && x.route_id && activeRoutes.has(x.route_id))
-          .map((x) => ({ stopId: x.stop_id!, routeId: x.route_id!, routeName: activeRoutes.get(x.route_id!) ?? null })),
+          .map((x) => {
+            const rt = activeRoutes.get(x.route_id!)!;
+            return { stopId: x.stop_id!, routeId: x.route_id!, routeName: rt.name ?? null, campusId: rt.campusId };
+          }),
         campuses: (campuses.data || [])
           .filter((c) => c.is_active !== false && c.latitude != null && c.longitude != null)
-          .map((c) => ({ id: c.id, name: c.name, latitude: Number(c.latitude), longitude: Number(c.longitude), isPrimary: false })),
+          .map((c) => ({ id: c.id, code: c.code ?? null, name: c.name, latitude: Number(c.latitude), longitude: Number(c.longitude), isPrimary: false })),
       };
     },
   });

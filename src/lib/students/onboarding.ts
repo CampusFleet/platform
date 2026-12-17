@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/supabaseClient";
 import { createStudentId } from "@/lib/id";
 import { cacheDel, invalidateCachedStudentProfile } from "@/lib/redis";
-import { findPickupOptions, resolveChosenPickup, type PickupOption } from "./pickup";
+import { resolveChosenPickup, type PickupOption } from "./pickup";
 
 /**
  * Onboarding save (POST /api/students/onboarding). Server-only.
@@ -69,8 +69,6 @@ export async function saveOnboarding(user: { userId: string; email?: string }, i
   if (pickup.zoneId == null || pickup.semesterFee == null) {
     throw new OnboardingError("The fee for this stop is not set yet. Choose another stop or contact the transport office.", 400, "NO_ZONE");
   }
-  const nearest = await findPickupOptions(home, campus.id, 3);
-
   const studentId = (existing as { id?: string } | null)?.id || createStudentId();
   const row = {
     id: studentId,
@@ -83,7 +81,8 @@ export async function saveOnboarding(user: { userId: string; email?: string }, i
     zone_id: pickup.zoneId,
     primary_stop_id: pickup.stopId,
     primary_route_id: pickup.routeId,
-    auto_assigned_stop_id: nearest.defaultStopId || pickup.stopId,
+    // Keep auto_assigned_stop_id aligned with the chosen stop and route (prevents cross-route mismatches).
+    auto_assigned_stop_id: pickup.stopId,
     home_latitude: home.latitude,
     home_longitude: home.longitude,
     home_address: input.home.address,

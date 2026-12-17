@@ -59,6 +59,8 @@ export function ledgerLabel(kind: string, note?: string | null): string {
       return note === "Booking removed" ? "Ride removed, money back" : "Ride cancelled, money back";
     case "PASS":
       return "Semester pass bought";
+    case "ZONE_UPGRADE":
+      return "Zone upgrade paid";
     case "CHARGE":
       if (note === "No-show") return "Ride charged (did not board)";
       if (note === "Cancelled after the cutoff") return "Ride charged (cancelled late)";
@@ -78,7 +80,7 @@ export function ledgerLabel(kind: string, note?: string | null): string {
 /** Does this history row add money (+), take it out (−), or only set it aside (no sign)? */
 export function ledgerSign(kind: string): "+" | "-" | "" {
   if (kind === "TOPUP") return "+";
-  if (kind === "CHARGE" || kind === "REFUND" || kind === "PASS") return "-";
+  if (kind === "CHARGE" || kind === "REFUND" || kind === "PASS" || kind === "ZONE_UPGRADE") return "-";
   return "";
 }
 

@@ -1910,14 +1910,14 @@ isOneToOne: false
                   ]
                 },"routes": {
                   Row: {
-                    "campus_id": string | null,"code": string | null,"color": string | null,"created_at": string | null,"description": string | null,"destination_campus_id": string | null,"direction": string | null,"estimated_duration_mins": number | null,"id": string,"is_active": boolean | null,"name": string | null,"origin_campus_id": string | null,"rest_zone_id": string | null,"route_kind": string,"total_distance_km": number | null
+                    "campus_id": string | null,"code": string | null,"color": string | null,"created_at": string | null,"description": string | null,"destination_campus_id": string | null,"estimated_duration_mins": number | null,"id": string,"is_active": boolean | null,"name": string | null,"origin_campus_id": string | null,"rest_zone_id": string | null,"route_kind": string,"total_distance_km": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "campus_id"?: string | null,"code"?: string | null,"color"?: string | null,"created_at"?: string | null,"description"?: string | null,"destination_campus_id"?: string | null,"direction"?: string | null,"estimated_duration_mins"?: number | null,"id": string,"is_active"?: boolean | null,"name"?: string | null,"origin_campus_id"?: string | null,"rest_zone_id"?: string | null,"route_kind"?: string,"total_distance_km"?: number | null
+                    "campus_id"?: string | null,"code"?: string | null,"color"?: string | null,"created_at"?: string | null,"description"?: string | null,"destination_campus_id"?: string | null,"estimated_duration_mins"?: number | null,"id": string,"is_active"?: boolean | null,"name"?: string | null,"origin_campus_id"?: string | null,"rest_zone_id"?: string | null,"route_kind"?: string,"total_distance_km"?: number | null
                   }
                   Update: {
-                    "campus_id"?: string | null,"code"?: string | null,"color"?: string | null,"created_at"?: string | null,"description"?: string | null,"destination_campus_id"?: string | null,"direction"?: string | null,"estimated_duration_mins"?: number | null,"id"?: string,"is_active"?: boolean | null,"name"?: string | null,"origin_campus_id"?: string | null,"rest_zone_id"?: string | null,"route_kind"?: string,"total_distance_km"?: number | null
+                    "campus_id"?: string | null,"code"?: string | null,"color"?: string | null,"created_at"?: string | null,"description"?: string | null,"destination_campus_id"?: string | null,"estimated_duration_mins"?: number | null,"id"?: string,"is_active"?: boolean | null,"name"?: string | null,"origin_campus_id"?: string | null,"rest_zone_id"?: string | null,"route_kind"?: string,"total_distance_km"?: number | null
                   }
                   Relationships: [
                     {

@@ -66,7 +66,10 @@ describe("pickScanBooking", () => {
 });
 
 describe("endStopIndex", () => {
-  it("is the campus for a morning run and the far end for an evening run on a to-campus route", () => {
+  it("is the campus for a morning run and the far end for an evening run on a commuter route", () => {
+    expect(endStopIndex(5, "HOME_TO_CAMPUS", "COMMUTER")).toBe(4);
+    expect(endStopIndex(5, "CAMPUS_TO_HOME", "COMMUTER")).toBe(0);
+    expect(endStopIndex(5, "CAMPUS_TO_HOME", "INTER_CAMPUS")).toBe(4);
     expect(endStopIndex(5, "HOME_TO_CAMPUS", "HOME_TO_CAMPUS")).toBe(4);
     expect(endStopIndex(5, "CAMPUS_TO_HOME", "HOME_TO_CAMPUS")).toBe(0);
     expect(endStopIndex(5, "CAMPUS_TO_HOME", "CAMPUS_TO_HOME")).toBe(4);

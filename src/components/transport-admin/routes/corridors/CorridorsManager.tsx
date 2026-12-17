@@ -14,8 +14,8 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { store } from "@/lib/client-store";
 import dynamic from "next/dynamic";
-import { Route, Stop, Bus, Campus, Student } from "@/lib/types";
-import { resolveCampusTerminalStop } from "@/lib/maps/corridor-stops";
+import { Route, RouteKind, Stop, Bus, Campus, Student } from "@/lib/types";
+import { resolveCampusTerminalStop, selectNearestCampusDepot } from "@/lib/maps/corridor-stops";
 import { WhereIsMyBusFlowchart } from "@/components/transit/WhereIsMyBusFlowchart";
 
 // Dynamic import for Leaflet map with no SSR
@@ -134,7 +134,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   // Handler for Save Corridor from Fullscreen Transit Studio (GTFS-aligned: revenue stops only, depot on rest_zone_id)
   const handleSaveCorridorFromStudio = async (data: {
     routeId: string | null;
-    direction: Route["direction"];
+    routeKind: RouteKind;
     name: string;
     code: string;
     campusId: string;
@@ -151,14 +151,13 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       }
       const campusTerminalInfo = resolveCampusTerminalStop(campus, stops);
       const campusTerminal = campusTerminalInfo.stop;
-      const isToHome = data.direction === "CAMPUS_TO_HOME";
-      const isC2C = data.direction === "CAMPUS_TO_CAMPUS";
+      const isInterCampus = data.routeKind === "INTER_CAMPUS";
 
       const existingStopMap = new Map(stops.map((s) => [s.id, s]));
       const newStops: Array<Record<string, unknown>> = [];
       const stopUpdates: Array<Record<string, unknown>> = [];
 
-      if (!isC2C && campusTerminalInfo.isDraft) {
+      if (!isInterCampus && campusTerminalInfo.isDraft) {
         newStops.push({
           tempId: campusTerminal.id,
           name: campusTerminal.name,
@@ -221,7 +220,9 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         stopOrder: idx + 1,
         arrivalOffsetMinutes:
           data.durationMins != null && data.stops.length > 0
-            ? Math.round(((idx + (isToHome ? 1 : 0)) / (data.stops.length + 1)) * data.durationMins)
+            ? Math.round(
+                (idx / Math.max(1, isInterCampus ? data.stops.length - 1 : data.stops.length + 1)) * data.durationMins
+              )
             : 0,
         bufferTimeMinutes: Number(s.dwellMinutes) > 0 ? Number(s.dwellMinutes) : 2,
         stop: {
@@ -240,31 +241,21 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       }));
 
       // Build ordered revenue stops: depot is NEVER added as a stop row (stored on routes.rest_zone_id).
-      const formattedStops = isC2C
+      // Commuter corridors are stored canonically Outer -> Campus; evening runs reverse at dispatch/render time.
+      const formattedStops = isInterCampus
         ? revenueStops
-        : isToHome
-          ? [
-              {
-                stopId: campusTerminal.id,
-                stopOrder: 1,
-                arrivalOffsetMinutes: 0,
-                bufferTimeMinutes: 2,
-                stop: campusTerminal,
-              },
-              ...revenueStops.map((s, idx) => ({ ...s, stopOrder: idx + 2 })),
-            ]
-          : [
-              ...revenueStops,
-              {
-                stopId: campusTerminal.id,
-                stopOrder: revenueStops.length + 1,
-                arrivalOffsetMinutes: data.durationMins ?? 0,
-                bufferTimeMinutes: 2,
-                stop: campusTerminal,
-              },
-            ];
+        : [
+            ...revenueStops,
+            {
+              stopId: campusTerminal.id,
+              stopOrder: revenueStops.length + 1,
+              arrivalOffsetMinutes: data.durationMins ?? 0,
+              bufferTimeMinutes: 2,
+              stop: campusTerminal,
+            },
+          ];
 
-      const restZoneId = data.restZone?.id ?? null;
+      const restZoneId = isInterCampus ? null : (data.restZone?.id ?? null);
       const metricsPatch = {
         ...(data.distanceKm != null ? { totalDistanceKm: data.distanceKm } : {}),
         ...(data.durationMins != null ? { estimatedDurationMins: data.durationMins } : {}),
@@ -274,7 +265,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         await store.updateRoute(data.routeId, {
           name: data.name,
           code: data.code,
-          direction: data.direction,
+          routeKind: data.routeKind,
           campusId: campus.id,
           restZoneId,
           ...metricsPatch,
@@ -289,7 +280,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
           name: data.name,
           code: data.code,
           description: data.stops.map((s) => s.name).join(", "),
-          direction: data.direction || "HOME_TO_CAMPUS",
+          routeKind: data.routeKind || "COMMUTER",
           campusId: campus.id,
           restZoneId,
           color: "#2563EB",
@@ -340,7 +331,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     name: string;
     code: string;
     description: string;
-    direction: "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | "CIRCULAR" | "CAMPUS_TO_CAMPUS";
+    routeKind: RouteKind;
     color: string;
     startStopId: string;
     endStopId: string;
@@ -351,7 +342,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     name: "",
     code: "",
     description: "Main Academic Transit Corridor",
-    direction: "HOME_TO_CAMPUS",
+    routeKind: "COMMUTER",
     color: "#2563EB",
     startStopId: "",
     endStopId: "",
@@ -560,7 +551,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       name: startStop && primaryCampus ? `${startStop.name} → ${primaryCampus.name} Corridor` : "New Academic Transit Corridor",
       code: `RT-${nextRouteNum}`,
       description: "University Transit Corridor with Multiple Stations",
-      direction: "HOME_TO_CAMPUS",
+      routeKind: "COMMUTER",
       color: "#2563EB",
       startStopId: startStop?.id || "",
       endStopId: defaultCampusId,
@@ -583,17 +574,20 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     const firstStopObj = r.stops[0]?.stop;
     const lastStopObj = r.stops[r.stops.length - 1]?.stop;
 
-    const resolvedOriginCampusId = r.originCampusId || campuses.find(c => c.id === startId || firstStopObj?.campusId === c.id || firstStopObj?.code === c.code)?.id || (r.direction === "CAMPUS_TO_HOME" || r.direction === "CAMPUS_TO_CAMPUS" ? r.campusId : undefined);
-    const resolvedDestCampusId = r.destinationCampusId || campuses.find(c => c.id === endId || lastStopObj?.campusId === c.id || lastStopObj?.code === c.code)?.id || (r.direction === "HOME_TO_CAMPUS" || r.direction === "CAMPUS_TO_CAMPUS" ? r.campusId : undefined);
+    const isInterCampus = r.routeKind === "INTER_CAMPUS";
+    const resolvedOriginCampusId = isInterCampus
+      ? (r.originCampusId || campuses.find(c => c.id === startId || firstStopObj?.campusId === c.id || firstStopObj?.code === c.code)?.id || r.campusId)
+      : undefined;
+    const resolvedDestCampusId = r.destinationCampusId || campuses.find(c => c.id === endId || lastStopObj?.campusId === c.id || lastStopObj?.code === c.code)?.id || r.campusId;
 
     setRouteBuilderData({
       name: r.name,
       code: r.code,
       description: r.description,
-      direction: r.direction,
+      routeKind: isInterCampus ? "INTER_CAMPUS" : "COMMUTER",
       color: r.color || "#2563EB",
-      startStopId: (r.direction === "CAMPUS_TO_HOME" || r.direction === "CAMPUS_TO_CAMPUS") ? (resolvedOriginCampusId || startId) : startId,
-      endStopId: (r.direction === "HOME_TO_CAMPUS" || r.direction === "CAMPUS_TO_CAMPUS") ? (resolvedDestCampusId || endId) : endId,
+      startStopId: isInterCampus ? (resolvedOriginCampusId || startId) : startId,
+      endStopId: resolvedDestCampusId || endId,
       originCampusId: resolvedOriginCampusId,
       destinationCampusId: resolvedDestCampusId,
       intermediateStopIds: intermediates,
@@ -690,20 +684,19 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
 
   const handleReverseRoute = () => {
     setRouteBuilderData(prev => {
-      const nextDir =
-        prev.direction === "HOME_TO_CAMPUS"
-          ? "CAMPUS_TO_HOME"
-          : prev.direction === "CAMPUS_TO_HOME"
-            ? "HOME_TO_CAMPUS"
-            : prev.direction;
+      if (prev.routeKind === "INTER_CAMPUS") {
+        return {
+          ...prev,
+          startStopId: prev.endStopId,
+          endStopId: prev.startStopId,
+          originCampusId: prev.destinationCampusId,
+          destinationCampusId: prev.originCampusId,
+          intermediateStopIds: [...prev.intermediateStopIds].reverse(),
+        };
+      }
       return {
         ...prev,
-        startStopId: prev.endStopId,
-        endStopId: prev.startStopId,
-        originCampusId: prev.destinationCampusId,
-        destinationCampusId: prev.originCampusId,
         intermediateStopIds: [...prev.intermediateStopIds].reverse(),
-        direction: nextDir,
       };
     });
   };
@@ -718,8 +711,8 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       toastError("Choose a start stop and an end stop");
       return;
     }
-    if (routeBuilderData.startStopId === routeBuilderData.endStopId && routeBuilderData.direction !== "CIRCULAR") {
-      toastError("Start and end must differ unless the direction is a circular loop");
+    if (routeBuilderData.startStopId === routeBuilderData.endStopId) {
+      toastError("Start and end stops must differ");
       return;
     }
 
@@ -745,15 +738,16 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     const originCampus = campuses.find(c => c.id === routeBuilderData.originCampusId || c.id === routeBuilderData.startStopId);
     const destCampus = campuses.find(c => c.id === routeBuilderData.destinationCampusId || c.id === routeBuilderData.endStopId);
     const primaryCampus = selectedCampus;
-    const resolvedCampusId = (routeBuilderData.direction === "HOME_TO_CAMPUS" ? destCampus?.id : (routeBuilderData.direction === "CAMPUS_TO_HOME" ? originCampus?.id : (destCampus?.id || originCampus?.id))) || primaryCampus?.id;
+    const resolvedCampusId = destCampus?.id || originCampus?.id || primaryCampus?.id;
 
     if (editingRouteId) {
       await store.updateRoute(editingRouteId, {
         name: routeBuilderData.name,
         code: routeBuilderData.code,
         description: routeBuilderData.description,
-        direction: routeBuilderData.direction,
+        routeKind: routeBuilderData.routeKind,
         campusId: resolvedCampusId,
+        restZoneId: routeBuilderData.routeKind === "INTER_CAMPUS" ? null : undefined,
         originCampusId: originCampus?.id,
         destinationCampusId: destCampus?.id,
         color: routeBuilderData.color,
@@ -763,12 +757,19 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       });
       setSelectedRouteId(editingRouteId);
     } else {
+      const autoDepot = selectNearestCampusDepot(
+        builderStops.filter((st) => st.id !== resolvedCampusId && st.id !== originCampus?.id && st.id !== destCampus?.id),
+        routeBuilderData.routeKind,
+        restZones,
+        resolvedCampusId
+      );
       const newRoute = await store.createRoute({
         name: routeBuilderData.name,
         code: routeBuilderData.code,
         description: routeBuilderData.description,
-        direction: routeBuilderData.direction,
+        routeKind: routeBuilderData.routeKind,
         campusId: resolvedCampusId,
+        restZoneId: autoDepot?.id ?? null,
         originCampusId: originCampus?.id,
         destinationCampusId: destCampus?.id,
         color: routeBuilderData.color,

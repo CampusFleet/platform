@@ -49,7 +49,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
     name: "",
     code: "",
     description: "",
-    direction: "HOME_TO_CAMPUS",
+    routeKind: "COMMUTER",
     color: "#2563EB",
     startStopId: "",
     endStopId: "",
@@ -237,20 +237,19 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
 
   const handleReverseRoute = () => {
     setRouteBuilderData(prev => {
-      const nextDir =
-        prev.direction === "HOME_TO_CAMPUS"
-          ? "CAMPUS_TO_HOME"
-          : prev.direction === "CAMPUS_TO_HOME"
-            ? "HOME_TO_CAMPUS"
-            : prev.direction;
+      if (prev.routeKind === "INTER_CAMPUS") {
+        return {
+          ...prev,
+          startStopId: prev.endStopId,
+          endStopId: prev.startStopId,
+          originCampusId: prev.destinationCampusId,
+          destinationCampusId: prev.originCampusId,
+          intermediateStopIds: [...prev.intermediateStopIds].reverse(),
+        };
+      }
       return {
         ...prev,
-        startStopId: prev.endStopId,
-        endStopId: prev.startStopId,
-        originCampusId: prev.destinationCampusId,
-        destinationCampusId: prev.originCampusId,
         intermediateStopIds: [...prev.intermediateStopIds].reverse(),
-        direction: nextDir,
       };
     });
   };
@@ -287,15 +286,16 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
     const originCampus = campuses.find(c => c.id === routeBuilderData.originCampusId || c.id === routeBuilderData.startStopId);
     const destCampus = campuses.find(c => c.id === routeBuilderData.destinationCampusId || c.id === routeBuilderData.endStopId);
     const primaryCampus = campuses[0];
-    const resolvedCampusId = (routeBuilderData.direction === "HOME_TO_CAMPUS" ? destCampus?.id : (routeBuilderData.direction === "CAMPUS_TO_HOME" ? originCampus?.id : (destCampus?.id || originCampus?.id))) || primaryCampus?.id;
+    const resolvedCampusId = destCampus?.id || originCampus?.id || primaryCampus?.id;
 
     try {
       await store.updateRoute(activeRoute.id, {
         name: routeBuilderData.name,
         code: routeBuilderData.code,
         description: routeBuilderData.description,
-        direction: routeBuilderData.direction,
+        routeKind: routeBuilderData.routeKind,
         campusId: resolvedCampusId,
+        restZoneId: routeBuilderData.routeKind === "INTER_CAMPUS" ? null : undefined,
         originCampusId: originCampus?.id,
         destinationCampusId: destCampus?.id,
         color: routeBuilderData.color,
@@ -384,7 +384,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                 <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
                   {activeRoute.totalDistanceKm || activeRoute.distanceKm || 0} km
                   {activeRoute.estimatedDurationMins ? ` · about ${activeRoute.estimatedDurationMins} min` : ""}
-                  {activeRoute.direction ? ` · ${String(activeRoute.direction).replace(/_/g, " ").toLowerCase()}` : ""}
+                  {activeRoute.routeKind === "INTER_CAMPUS" ? " · Inter-campus shuttle" : " · Depot ⇄ Campus corridor"}
                 </p>
               </div>
               <div className="flex items-center gap-2">

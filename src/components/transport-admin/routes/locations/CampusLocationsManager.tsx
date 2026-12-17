@@ -4,7 +4,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { store } from "@/lib/client-store";
 import dynamic from "next/dynamic";
-import { Route, Stop, Bus, Campus } from "@/lib/types";
+import { Route, RouteKind, Stop, Bus, Campus } from "@/lib/types";
 import { WhereIsMyBusFlowchart } from "@/components/transit/WhereIsMyBusFlowchart";
 
 // Dynamic import for Leaflet map with no SSR
@@ -80,7 +80,7 @@ export default function CampusLocationsManager() {
     name: string;
     code: string;
     description: string;
-    direction: "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | "CIRCULAR" | "CAMPUS_TO_CAMPUS";
+    routeKind: RouteKind;
     color: string;
     startStopId: string;
     endStopId: string;
@@ -91,7 +91,7 @@ export default function CampusLocationsManager() {
     name: "",
     code: "",
     description: "Main Academic Transit Corridor",
-    direction: "HOME_TO_CAMPUS",
+    routeKind: "COMMUTER",
     color: "#2563EB",
     startStopId: "",
     endStopId: "",

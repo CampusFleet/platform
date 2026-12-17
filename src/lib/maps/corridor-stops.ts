@@ -7,9 +7,9 @@
  * - Depot deadhead = pull-out / pull-in leg between depot and outer stop, never mixed into revenue km/min.
  */
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
-import type { Campus, Route, Stop } from "@/lib/types";
+import type { Campus, Route, RouteKind, Stop } from "@/lib/types";
 
-export type RouteDirection = Route["direction"];
+export type RouteDirection = "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | "CAMPUS_TO_CAMPUS" | "CIRCULAR";
 
 export interface CoordPoint {
   latitude: number;
@@ -101,7 +101,7 @@ export function filterDepotsForCampus<T extends { campusId?: string | null }>(de
  * any legacy synthetic depot stop rows) and resolves the route's real assigned depot (never defaulting to depots[0]).
  */
 export function normalizeStudioRouteStops<D extends StudioDepotLike>(
-  route: Pick<Route, "direction" | "stops" | "restZoneId" | "destinationCampusId" | "campusId">,
+  route: Pick<Route, "routeKind" | "stops" | "restZoneId" | "destinationCampusId" | "campusId">,
   catalogStops: Stop[],
   campus: Pick<Campus, "id" | "code" | "latitude" | "longitude">,
   campusDepots: D[]
@@ -150,7 +150,7 @@ export function normalizeStudioRouteStops<D extends StudioDepotLike>(
 
   let intermediates = mapped;
   let legacyDepot: D | null = null;
-  const isC2C = route.direction === "CAMPUS_TO_CAMPUS";
+  const isC2C = route.routeKind === "INTER_CAMPUS";
 
   // Strip legacy synthetic depot stops and terminal campus stop from either end
   // (depot first so a campus stop sitting just inside a legacy depot stop is also stripped).
@@ -469,4 +469,68 @@ export function suggestStopOrder<T extends StudioStopLike>(
 
   const orderedIdx = direction === "CAMPUS_TO_HOME" ? outwardIdx : [...outwardIdx].reverse();
   return orderedIdx.map((idx, pos) => ({ ...stops[idx], order: pos + 1 }));
+}
+
+export type CorridorPattern = RouteKind;
+
+/**
+ * Selects the best overnight depot (`rest_zone`) on the campus automatically:
+ * - Inter-campus shuttles do not use a local overnight depot (`null`).
+ * - Single-depot campuses immediately select that depot.
+ * - Multi-depot campuses select the depot closest to the corridor's outer terminus stop.
+ */
+export function selectNearestCampusDepot<D extends StudioDepotLike>(
+  stops: CoordPoint[],
+  previewDirectionOrKind: RouteDirection | RouteKind,
+  depots: D[],
+  campusId: string | null | undefined
+): D | null {
+  if (previewDirectionOrKind === "CAMPUS_TO_CAMPUS" || previewDirectionOrKind === "INTER_CAMPUS") return null;
+  const eligible = filterDepotsForCampus(depots, campusId);
+  if (eligible.length === 0) return null;
+  if (eligible.length === 1) return eligible[0];
+
+  const validStops = (stops || []).filter((s) => isValidCoord(s.latitude, s.longitude));
+  if (validStops.length === 0) return eligible[0];
+
+  const outerStop =
+    previewDirectionOrKind === "CAMPUS_TO_HOME"
+      ? validStops[validStops.length - 1]
+      : validStops[0];
+
+  let best = eligible[0];
+  let bestDist = Infinity;
+  for (const d of eligible) {
+    if (!isValidCoord(d.latitude, d.longitude)) continue;
+    const dist = distanceMetersBetween(outerStop, d);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Converts Studio preview state into canonical DB storage:
+ * Commuter corridors share one bidirectional row ordered Outer -> Campus (`routeKind: "COMMUTER"`),
+ * regardless of whether the admin was previewing Morning or Evening runs.
+ */
+export function canonicalizeCorridorForSave<T extends StudioStopLike>(
+  stops: T[],
+  previewDirection: RouteDirection,
+  routeKind: RouteKind
+): { routeKind: RouteKind; stops: T[] } {
+  if (routeKind === "INTER_CAMPUS") {
+    return {
+      routeKind: "INTER_CAMPUS",
+      stops: stops.map((s, idx) => ({ ...s, order: idx + 1 })),
+    };
+  }
+  // COMMUTER: canonical DB sequence is morning pickup order (Outer -> Campus)
+  const canonicalStops = previewDirection === "CAMPUS_TO_HOME" ? [...stops].reverse() : [...stops];
+  return {
+    routeKind: "COMMUTER",
+    stops: canonicalStops.map((s, idx) => ({ ...s, order: idx + 1 })),
+  };
 }

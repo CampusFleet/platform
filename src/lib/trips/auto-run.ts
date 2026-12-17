@@ -104,10 +104,10 @@ export function pickScanBooking(bookings: ScanBooking[], nowMin: number): ScanBo
   return now[0] ?? null;
 }
 
-/** The stop a run ends at: the campus for a morning run, the far end for an evening run on a to-campus route. */
-export function endStopIndex(stopCount: number, shiftDirection: string | null | undefined, routeDirection: string | null | undefined): number {
+/** The stop a run ends at: the campus for a morning run, the far end for an evening run on a commuter corridor. */
+export function endStopIndex(stopCount: number, shiftDirection: string | null | undefined, routeKindOrLegacyDir: string | null | undefined): number {
   if (stopCount <= 0) return -1;
-  const reversed = shiftDirection === "CAMPUS_TO_HOME" && routeDirection !== "CAMPUS_TO_HOME";
+  const reversed = shiftDirection === "CAMPUS_TO_HOME" && routeKindOrLegacyDir !== "INTER_CAMPUS" && routeKindOrLegacyDir !== "CAMPUS_TO_HOME";
   return reversed ? 0 : stopCount - 1;
 }
 

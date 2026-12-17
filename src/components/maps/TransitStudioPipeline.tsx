@@ -3,9 +3,9 @@
 import React, { useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, GitMerge, HelpCircle, ListOrdered, Pencil, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import type { CatalogStopAnchor, StudioMapMode, StudioRestZoneAnchor, StudioStop } from "@/lib/maps/TransitStudioMapController";
-import type { Campus, Route } from "@/lib/types";
-import type { BacktrackWarning } from "@/lib/maps/corridor-stops";
-import { Badge, Button, cn, Field, IconButton, Input } from "@/components/ui";
+import type { Campus, RouteKind } from "@/lib/types";
+import type { BacktrackWarning, RouteDirection } from "@/lib/maps/corridor-stops";
+import { Badge, Button, cn, Field, IconButton, Input, Segmented } from "@/components/ui";
 import { zoneInfo } from "./transitStudioUi";
 
 export interface TransitStudioPipelineProps {
@@ -14,7 +14,9 @@ export interface TransitStudioPipelineProps {
   top: number;
   onClose: () => void;
   campus: Campus;
-  direction: Route["direction"];
+  routeKind?: RouteKind;
+  direction: RouteDirection;
+  onDirectionChange?: (d: RouteDirection) => void;
   name: string;
   onNameChange: (v: string) => void;
   code: string;
@@ -34,6 +36,7 @@ export interface TransitStudioPipelineProps {
   onMoveDown: (index: number) => void;
   onDeleteStop: (id: string) => void;
   selectedRestZone: StudioRestZoneAnchor | null;
+  isDepotAutoSelected?: boolean;
   isDepotInspected: boolean;
   onInspectDepot: () => void;
   onManageDepots: () => void;
@@ -43,6 +46,7 @@ export interface TransitStudioPipelineProps {
 export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
   const [stopSearch, setStopSearch] = useState("");
   const isToHome = p.direction === "CAMPUS_TO_HOME";
+  const isC2C = p.routeKind === "INTER_CAMPUS" || p.direction === "CAMPUS_TO_CAMPUS";
   const assignedIds = new Set(p.studioStops.map((s) => s.id));
   const query = stopSearch.trim().toLowerCase();
   const availableCatalog = p.catalogStops
@@ -77,8 +81,8 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
     </li>
   );
 
-  const depotRow = (
-    <li className="pt-2 border-t border-dashed border-border">
+  const depotRow = !isC2C ? (
+    <li className={cn(isToHome ? "pt-2 border-t border-dashed border-border" : "pb-2 border-b border-dashed border-border")}>
       {p.selectedRestZone ? (
         <button
           type="button"
@@ -94,8 +98,9 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
             D
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-medium text-brand-700 dark:text-brand-300">
-              Overnight depot · deadhead only
+            <span className="flex items-center gap-1.5 text-xs font-medium text-brand-700 dark:text-brand-300">
+              <span>{isToHome ? "End: overnight depot · pull-in" : "Start: overnight depot · pull-out"}</span>
+              {p.isDepotAutoSelected && <Badge tone="info">Auto</Badge>}
             </span>
             <span className="block text-sm font-semibold text-foreground truncate">{p.selectedRestZone.name}</span>
           </span>
@@ -111,7 +116,7 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
         </div>
       )}
     </li>
-  );
+  ) : null;
 
   return (
     <aside
@@ -148,13 +153,26 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
         </div>
       </div>
 
-      <div className="p-3 bg-subtle border-b border-border grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
-        <Field label="Corridor name">
-          <Input type="text" autoComplete="off" value={p.name} onChange={(e) => p.onNameChange(e.target.value)} />
-        </Field>
-        <Field label="Route code">
-          <Input type="text" autoComplete="off" value={p.code} onChange={(e) => p.onCodeChange(e.target.value)} />
-        </Field>
+      <div className="p-3 bg-subtle border-b border-border space-y-2.5">
+        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+          <Field label="Corridor name">
+            <Input type="text" autoComplete="off" value={p.name} onChange={(e) => p.onNameChange(e.target.value)} />
+          </Field>
+          <Field label="Route code">
+            <Input type="text" autoComplete="off" value={p.code} onChange={(e) => p.onCodeChange(e.target.value)} />
+          </Field>
+        </div>
+        {!isC2C && p.onDirectionChange && (
+          <Segmented
+            label="Trip preview (same shared route)"
+            value={isToHome ? "CAMPUS_TO_HOME" : "HOME_TO_CAMPUS"}
+            onChange={(val) => p.onDirectionChange?.(val)}
+            options={[
+              { value: "HOME_TO_CAMPUS", label: "Morning · From depot" },
+              { value: "CAMPUS_TO_HOME", label: "Evening · From campus" },
+            ]}
+          />
+        )}
       </div>
 
       {p.catalogStops.length > 0 && (
@@ -210,7 +228,7 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
       )}
 
       <ol className="flex-1 overflow-y-auto p-3 space-y-2">
-        {isToHome && campusRow}
+        {!isC2C && (isToHome ? campusRow : depotRow)}
 
         {p.studioStops.map((stop, idx) => {
           const selected = p.inspectedStopId === stop.id;
@@ -260,9 +278,7 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
           );
         })}
 
-        {!isToHome && campusRow}
-
-        {depotRow}
+        {!isC2C && (isToHome ? depotRow : campusRow)}
       </ol>
 
       <div className="p-3 border-t border-border bg-subtle text-xs text-muted-foreground flex items-start gap-2">

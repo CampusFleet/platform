@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { busLabel, crewScanDecision, managerScanDecision, pickTodaysBooking, type TodaysBooking } from "@/lib/attendance/scan-scope";
+import {
+  busLabel,
+  crewScanDecision,
+  isLeavingCampusTrip,
+  managerScanDecision,
+  pickTodaysBooking,
+  resolveEffectiveTripDirection,
+  type TodaysBooking,
+} from "@/lib/attendance/scan-scope";
 
 const b = (o: Partial<TodaysBooking>): TodaysBooking => ({
   tripId: "t1", busId: 1, busNumber: "12", seat: null, tripStatus: "SCHEDULED", startTime: "07:30:00", ...o,
@@ -63,5 +71,15 @@ describe("busLabel", () => {
     expect(busLabel("37")).toBe("Bus 37");
     expect(busLabel("Bus 4")).toBe("Bus 4");
     expect(busLabel(null)).toBe("another bus");
+  });
+});
+
+describe("resolveEffectiveTripDirection and isLeavingCampusTrip", () => {
+  it("uses shift direction for evening Campus -> Home lock even when route has no direction", () => {
+    expect(resolveEffectiveTripDirection("CAMPUS_TO_HOME", null)).toBe("CAMPUS_TO_HOME");
+    expect(resolveEffectiveTripDirection("CAMPUS_TO_HOME", "HOME_TO_CAMPUS")).toBe("CAMPUS_TO_HOME");
+    expect(isLeavingCampusTrip("CAMPUS_TO_HOME", null)).toBe(true);
+    expect(isLeavingCampusTrip("HOME_TO_CAMPUS", null)).toBe(false);
+    expect(isLeavingCampusTrip(null, null)).toBe(false);
   });
 });

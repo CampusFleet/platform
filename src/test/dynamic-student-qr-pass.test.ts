@@ -135,7 +135,8 @@ describe("Dynamic 1-Minute Student QR Pass & Anti-Screenshot Verification", () =
               id: "trip-test-1",
               bus_id: 1,
               buses: { id: 1, bus_number: "Bus 12", capacity: 40, status: "ACTIVE" },
-              routes: { id: "r-1", name: "Main Route", direction: "HOME_TO_CAMPUS" },
+              routes: { id: "r-1", name: "Main Route", route_kind: "COMMUTER" },
+              shifts: { id: "sh-1", name: "Morning", direction: "HOME_TO_CAMPUS" },
             },
           });
         }

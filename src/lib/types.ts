@@ -119,12 +119,14 @@ export interface EnrichedPickupStop {
   isZoneMatching?: boolean;
 }
 
+export type RouteKind = "COMMUTER" | "INTER_CAMPUS";
+
 export interface Route {
   id: string;
   code: string;
   name: string;
   description: string;
-  direction: "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME" | "CIRCULAR" | "CAMPUS_TO_CAMPUS";
+  routeKind: RouteKind;
   color: string;
   isActive: boolean;
   stops: RouteStop[];

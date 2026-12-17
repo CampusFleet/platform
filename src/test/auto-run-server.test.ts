@@ -48,7 +48,7 @@ beforeEach(() => {
 describe("autoRunTick", () => {
   it("starts the bus's run when its recorder is online in the window", async () => {
     state.tables.mdvr_device_config = [{ bus_id: 4, offline_since: null, last_latitude: 29.3, last_longitude: 79.5 }];
-    state.tables.trips = [{ id: "t1", bus_id: 4, route_id: "r1", status: "SCHEDULED", started_at: null, shifts: shift, routes: { direction: "HOME_TO_CAMPUS" } }];
+    state.tables.trips = [{ id: "t1", bus_id: 4, route_id: "r1", status: "SCHEDULED", started_at: null, shifts: shift, routes: { route_kind: "COMMUTER" } }];
     const r = await autoRunTick([{ busId: 4, online: true }], at(7, 20));
     expect(r.started).toBe(1);
     expect(state.rpc[0]).toMatchObject({ p_trip_id: "t1", p_action: "START", p_source: "AUTO_LAGAAM" });

@@ -88,7 +88,7 @@ async function roadTimes(points: Map<string, Coordinate>): Promise<((a: string, 
 export async function combineDueShifts(now = getCurrentMinutesIST(), date = getTodayIST()): Promise<{ groups: number; absorbed: number }> {
   const { data: trips, error } = await db
     .from("trips")
-    .select("id, route_id, bus_id, shift_id, driver_id, conductor_id, status, manifest_locked, shift:shifts(name, start_time, end_time, direction), bus:buses(bus_number, capacity, home_rest_zone_id), route:routes(campus_id, destination_campus_id, origin_campus_id, rest_zone_id, direction)")
+    .select("id, route_id, bus_id, shift_id, driver_id, conductor_id, status, manifest_locked, shift:shifts(name, start_time, end_time, direction), bus:buses(bus_number, capacity, home_rest_zone_id), route:routes(campus_id, destination_campus_id, origin_campus_id, rest_zone_id, route_kind)")
     .eq("trip_date", date)
     .eq("status", "SCHEDULED")
     .eq("manifest_locked", true)
@@ -182,9 +182,8 @@ async function combineGroup(
   const runs: CombineRun[] = [];
   for (const t of list) {
     const rawOrder = (rs || []).filter((x: any) => x.route_id === t.route_id).map((x: any) => x.stop_id);
-    const routeDir = String(t.route?.direction || "");
-    // Morning HOME_TO_CAMPUS routes list stops outer -> campus; outgoing CAMPUS_TO_HOME shifts visit them campus -> outer.
-    const order = routeDir !== "CAMPUS_TO_HOME" && routeDir !== "CAMPUS_TO_CAMPUS" ? [...rawOrder].reverse() : rawOrder;
+    // Commuter corridors are stored Outer -> Campus; outgoing CAMPUS_TO_HOME shifts visit them Campus -> Outer.
+    const order = t.route?.route_kind === "INTER_CAMPUS" ? rawOrder : [...rawOrder].reverse();
     const drops = dropOff.get(t.id) || new Map();
     const stops = order.filter((s: string) => drops.has(s)).map((s: string) => ({ stopId: `stop:${s}`, riders: drops.get(s) || 0 }));
     // Riders whose stop is not on this route (rare): keep their run as it is.

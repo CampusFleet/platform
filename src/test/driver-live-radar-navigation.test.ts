@@ -44,7 +44,7 @@ describe("Driver Live Radar Navigation (Uber & Rapido Inspired)", () => {
     code: "RT-HLD-BHT",
     name: "Haldwani - Bhimtal Express",
     description: "Express corridor from Haldwani to Bhimtal Campus",
-    direction: "HOME_TO_CAMPUS",
+    routeKind: "COMMUTER",
     color: "#1a73e8",
     totalDistanceKm: 28.5,
     estimatedDurationMins: 55,

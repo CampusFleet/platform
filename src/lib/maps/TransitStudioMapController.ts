@@ -16,9 +16,9 @@
 import { BaseMapController, MapCoordinates } from "./BaseMapController";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { DARK_MAP_STYLES } from "@/components/maps/google/mapStyles";
-import { Campus, Route, Stop, Student } from "@/lib/types";
+import { Campus, Stop, Student } from "@/lib/types";
 import type { DemandCandidateStop, DemandScope } from "./demand-scope";
-import { buildStudioPathPoints, escapeHtml } from "./corridor-stops";
+import { buildStudioPathPoints, escapeHtml, type RouteDirection } from "./corridor-stops";
 
 export interface StudioCampusAnchor {
   id: string;
@@ -235,7 +235,7 @@ export class TransitStudioMapController extends BaseMapController {
   private roadGlowPolyline: any = null;
   private depotLegPolyline: any = null;
   private cachedRoadPath: any[] = [];
-  private routeDirection: Route["direction"] = "HOME_TO_CAMPUS";
+  private routeDirection: RouteDirection = "HOME_TO_CAMPUS";
   private showDepotLeg = true;
   private routeRequestId = 0;
   private routeAbortController: AbortController | null = null;
@@ -369,7 +369,7 @@ export class TransitStudioMapController extends BaseMapController {
   /**
    * Sets the corridor direction so revenue polyline and deadhead leg orient accurately.
    */
-  public setRouteDirection(direction: Route["direction"]): void {
+  public setRouteDirection(direction: RouteDirection): void {
     if (this.routeDirection === direction) return;
     this.routeDirection = direction;
     this.recalculateRoutePath();

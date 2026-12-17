@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildStopRouteCountMap,
   buildStudioPathPoints,
+  canonicalizeCorridorForSave,
   detectBacktrackStops,
   escapeHtml,
   filterDepotsForCampus,
@@ -9,6 +10,7 @@ import {
   normalizeStudioRouteStops,
   reorderStopToPosition,
   resolveCampusTerminalStop,
+  selectNearestCampusDepot,
   suggestStopOrder,
 } from "@/lib/maps/corridor-stops";
 import type { Campus, Route, Stop } from "@/lib/types";
@@ -47,10 +49,10 @@ describe("corridor-stops", () => {
     expect(filterDepotsForCampus(depots, null)).toEqual([]);
   });
 
-  it("strips trailing campus terminal on HOME_TO_CAMPUS and never falls back to depots[0]", () => {
+  it("strips trailing campus terminal on COMMUTER routes and never falls back to depots[0]", () => {
     const campusDepots = filterDepotsForCampus(depots, bhimtal.id);
-    const route: Pick<Route, "direction" | "stops" | "restZoneId" | "destinationCampusId" | "campusId"> = {
-      direction: "HOME_TO_CAMPUS",
+    const route: Pick<Route, "routeKind" | "stops" | "restZoneId" | "destinationCampusId" | "campusId"> = {
+      routeKind: "COMMUTER",
       campusId: bhimtal.id,
       restZoneId: null,
       stops: [
@@ -66,8 +68,8 @@ describe("corridor-stops", () => {
 
   it("rejects cross-campus restZoneId when normalizing a route", () => {
     const campusDepots = filterDepotsForCampus(depots, bhimtal.id);
-    const route: Pick<Route, "direction" | "stops" | "restZoneId" | "destinationCampusId" | "campusId"> = {
-      direction: "HOME_TO_CAMPUS",
+    const route: Pick<Route, "routeKind" | "stops" | "restZoneId" | "destinationCampusId" | "campusId"> = {
+      routeKind: "COMMUTER",
       campusId: bhimtal.id,
       restZoneId: "depot-dehradun-isbt",
       stops: [{ stopId: "stop-gaulapar", stopOrder: 1, arrivalOffsetMinutes: 0, bufferTimeMinutes: 2, stop: stops[0] }],
@@ -78,8 +80,8 @@ describe("corridor-stops", () => {
 
   it("strips legacy synthetic depot stop by identity without removing nearby real stops", () => {
     const campusDepots = filterDepotsForCampus(depots, bhimtal.id);
-    const route: Pick<Route, "direction" | "stops" | "restZoneId" | "destinationCampusId" | "campusId"> = {
-      direction: "HOME_TO_CAMPUS",
+    const route: Pick<Route, "routeKind" | "stops" | "restZoneId" | "destinationCampusId" | "campusId"> = {
+      routeKind: "COMMUTER",
       campusId: bhimtal.id,
       restZoneId: null,
       stops: [
@@ -196,6 +198,36 @@ describe("corridor-stops", () => {
     ]);
     expect(counts.get("stop-kathgodam")).toBe(2);
     expect(counts.get("stop-gaulapar")).toBe(1);
+  });
+
+  it("auto-selects campus depot for single/multi-depot COMMUTER corridors and skips INTER_CAMPUS", () => {
+    const multiDepots = [
+      ...depots,
+      { id: "depot-bhowali-hill", name: "Bhowali Hill", code: "BWL-DEPOT", latitude: 29.383, longitude: 79.518, campusId: bhimtal.id },
+    ];
+    // Single campus depot immediately selected
+    expect(selectNearestCampusDepot([stops[0]], "COMMUTER", depots, bhimtal.id)?.id).toBe("depot-haldwani-central");
+    // Multi-depot chooses closest to outer terminus (stop-gaulapar is near Haldwani; stop-bhowali is near Bhowali Hill)
+    expect(selectNearestCampusDepot([stops[0], stops[2]], "HOME_TO_CAMPUS", multiDepots, bhimtal.id)?.id).toBe("depot-haldwani-central");
+    expect(selectNearestCampusDepot([stops[3], stops[2]], "HOME_TO_CAMPUS", multiDepots, bhimtal.id)?.id).toBe("depot-bhowali-hill");
+    // Evening preview inspects the last stop as the outer stop
+    expect(selectNearestCampusDepot([stops[2], stops[3]], "CAMPUS_TO_HOME", multiDepots, bhimtal.id)?.id).toBe("depot-bhowali-hill");
+    // Inter-campus shuttles never auto-assign an overnight depot
+    expect(selectNearestCampusDepot([stops[0]], "INTER_CAMPUS", multiDepots, bhimtal.id)).toBeNull();
+  });
+
+  it("canonicalizes COMMUTER corridors from Evening preview back to Outer -> Campus without affecting INTER_CAMPUS", () => {
+    const studioStops = [
+      { id: "stop-kathgodam", order: 1, name: "KGM", code: "KGM", latitude: 29.26, longitude: 79.54 },
+      { id: "stop-gaulapar", order: 2, name: "GLP", code: "GLP", latitude: 29.23, longitude: 79.55 },
+    ];
+    const fromEvening = canonicalizeCorridorForSave(studioStops, "CAMPUS_TO_HOME", "COMMUTER");
+    expect(fromEvening.routeKind).toBe("COMMUTER");
+    expect(fromEvening.stops.map((s) => `${s.id}:${s.order}`)).toEqual(["stop-gaulapar:1", "stop-kathgodam:2"]);
+
+    const inter = canonicalizeCorridorForSave(studioStops, "CAMPUS_TO_CAMPUS", "INTER_CAMPUS");
+    expect(inter.routeKind).toBe("INTER_CAMPUS");
+    expect(inter.stops.map((s) => `${s.id}:${s.order}`)).toEqual(["stop-kathgodam:1", "stop-gaulapar:2"]);
   });
 });
 

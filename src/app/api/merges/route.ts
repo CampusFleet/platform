@@ -266,7 +266,7 @@ export async function POST(req: NextRequest) {
         code: r.code,
         name: r.name,
         description: r.description || "",
-        direction: r.direction || "CAMPUS_TO_HOME",
+        routeKind: r.route_kind === "INTER_CAMPUS" ? "INTER_CAMPUS" : "COMMUTER",
         color: r.color || "#3b82f6",
         isActive: r.is_active,
         totalDistanceKm: Number(r.total_distance_km) || 24,

@@ -50,7 +50,7 @@ const stops: Stop[] = [
 // Route A: s4 → s3 → s2 → s1 (city → campus via hub)
 const routeA: Route = {
   id: "rA", code: "R-A", name: "City to Campus",
-  description: "", direction: "HOME_TO_CAMPUS", color: "#1D4ED8",
+  description: "", routeKind: "COMMUTER", color: "#1D4ED8",
   isActive: true, totalDistanceKm: 30, estimatedDurationMins: 60,
   stops: [
     makeRouteStop("s4", 1, stops[3]),
@@ -63,7 +63,7 @@ const routeA: Route = {
 // Route B: s6 → s2 → s1 (lake → campus via hub)
 const routeB: Route = {
   id: "rB", code: "R-B", name: "Lake to Campus",
-  description: "", direction: "HOME_TO_CAMPUS", color: "#059669",
+  description: "", routeKind: "COMMUTER", color: "#059669",
   isActive: true, totalDistanceKm: 25, estimatedDurationMins: 45,
   stops: [
     makeRouteStop("s6", 1, stops[5]),
@@ -75,7 +75,7 @@ const routeB: Route = {
 // Route C: s5 → s3 → s2 → s1 (east → campus via railway)
 const routeC: Route = {
   id: "rC", code: "R-C", name: "East to Campus",
-  description: "", direction: "HOME_TO_CAMPUS", color: "#DC2626",
+  description: "", routeKind: "COMMUTER", color: "#DC2626",
   isActive: true, totalDistanceKm: 28, estimatedDurationMins: 55,
   stops: [
     makeRouteStop("s5", 1, stops[4]),
@@ -88,7 +88,7 @@ const routeC: Route = {
 // Route D: s7 → s3 → s2 → s1 (south → campus via railway)
 const routeD: Route = {
   id: "rD", code: "R-D", name: "South to Campus",
-  description: "", direction: "HOME_TO_CAMPUS", color: "#7C3AED",
+  description: "", routeKind: "COMMUTER", color: "#7C3AED",
   isActive: true, totalDistanceKm: 32, estimatedDurationMins: 65,
   stops: [
     makeRouteStop("s7", 1, stops[6]),

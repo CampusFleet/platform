@@ -51,7 +51,7 @@ export function stopsIncludingCampuses({ stops, campuses }: NetworkInput): Stop[
   return [...stops, ...campuses.filter((c) => !existingIds.has(c.id)).map(campusAsStop)];
 }
 
-/** Home-to-campus routes get their destination campus appended as the last stop. */
+/** Commuter corridors end at their campus terminal; inter-campus shuttles manage both campus nodes explicitly. */
 export function routesWithCampusTerminus({ routes, campuses }: NetworkInput): Route[] {
   const fallback = defaultCampusOf(campuses);
   return routes.map((r) => {
@@ -61,7 +61,7 @@ export function routesWithCampusTerminus({ routes, campuses }: NetworkInput): Ro
       ((r as any).campusId ? campuses.find((c) => c.id === (r as any).campusId) : null) ||
       fallback;
     if (!target) return r;
-    if (r.direction !== "HOME_TO_CAMPUS" && r.direction) return r;
+    if (r.routeKind === "INTER_CAMPUS") return r;
     const sorted = [...r.stops].sort((a, b) => a.stopOrder - b.stopOrder);
     const last = sorted[sorted.length - 1];
     if (!last || last.stopId === target.id) return r;

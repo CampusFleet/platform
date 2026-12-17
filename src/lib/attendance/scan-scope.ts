@@ -72,3 +72,21 @@ export function managerScanDecision(bookings: TodaysBooking[], nowMinutes: numbe
   if (!booking) return { ok: false, code: "NO_BUS_TODAY", message: "No bus booked today for this student." };
   return { ok: true, booking };
 }
+
+/**
+ * Class-time early-leave rules apply strictly on Campus -> Home departures.
+ * Bidirectional corridors store route.direction as HOME_TO_CAMPUS, so shift.direction is authoritative.
+ */
+export function resolveEffectiveTripDirection(
+  shiftDirection: string | null | undefined,
+  routeDirection: string | null | undefined
+): string {
+  return shiftDirection || routeDirection || "HOME_TO_CAMPUS";
+}
+
+export function isLeavingCampusTrip(
+  shiftDirection: string | null | undefined,
+  routeDirection: string | null | undefined
+): boolean {
+  return resolveEffectiveTripDirection(shiftDirection, routeDirection) === "CAMPUS_TO_HOME";
+}

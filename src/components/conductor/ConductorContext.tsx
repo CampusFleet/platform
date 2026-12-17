@@ -163,7 +163,7 @@ export function toRoute(t: DutyTrip): Route | undefined {
     code: "",
     name: t.route.name,
     description: "",
-    direction: (t.route.direction || "HOME_TO_CAMPUS") as Route["direction"],
+    routeKind: (t.route.routeKind || "COMMUTER") as Route["routeKind"],
     color: "#2563EB",
     isActive: true,
     totalDistanceKm: 0,

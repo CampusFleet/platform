@@ -148,7 +148,7 @@ function routePayload(r: RouteWritePayload, withStops = true) {
     code: r.code ?? null,
     name: r.name,
     description: r.description ?? null,
-    direction: (r as any).direction ?? null,
+    routeKind: (r as any).routeKind ?? "COMMUTER",
     color: r.color ?? null,
     totalDistanceKm: r.totalDistanceKm ?? null,
     estimatedDurationMins: r.estimatedDurationMins ?? null,

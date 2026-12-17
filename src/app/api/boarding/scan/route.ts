@@ -7,7 +7,7 @@ import { verifyStudentPass } from "@/lib/security/student-pass";
 import { isSafeId } from "@/lib/security/safe-id";
 import { isManageRole } from "@/lib/security/actor";
 import { crewsBusToday } from "@/lib/gate/ingest";
-import { crewScanDecision, managerScanDecision, type TodaysBooking } from "@/lib/attendance/scan-scope";
+import { crewScanDecision, isLeavingCampusTrip, managerScanDecision, type TodaysBooking } from "@/lib/attendance/scan-scope";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { waitUntil } from "@vercel/functions";
 import { COMMUTER_ROLES, studentRecipientUserIds } from "@/lib/notifications/recipients";
@@ -190,7 +190,7 @@ export async function POST(req: NextRequest) {
 
     const { data: trip } = await supabaseAdmin
       .from("trips")
-      .select("*, buses(*), routes(id, name, direction)")
+      .select("*, buses(*), routes(id, name, route_kind), shifts(id, name, direction)")
       .eq("id", tripId)
       .maybeSingle();
 
@@ -220,7 +220,7 @@ export async function POST(req: NextRequest) {
 
     const bus = trip?.buses;
     const resolvedBusId = bus?.id || busId || null;
-    const routeDirection = (trip as any)?.routes?.direction || "HOME_TO_CAMPUS";
+    const shiftDirection = (trip as any)?.shifts?.direction ?? null;
     
     // Check roaming
     const isRoaming = student.primary_route_id !== trip?.route_id;
@@ -289,7 +289,7 @@ export async function POST(req: NextRequest) {
     // ─────────────────────────────────────────────────────────────
     // 5. CRITICAL BUSINESS RULE: CLASS-TIME BUS ENTRY RESTRICTION
     // ─────────────────────────────────────────────────────────────
-    const isLeavingCampus = routeDirection === "CAMPUS_TO_HOME";
+    const isLeavingCampus = isLeavingCampusTrip(shiftDirection, null);
 
     if (isLeavingCampus && student.class_id) {
       const currentDay = getDayOfWeekIST().toUpperCase();

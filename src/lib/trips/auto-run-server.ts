@@ -70,7 +70,7 @@ export async function autoRunTick(buses: BusSignal[], nowMs = Date.now()): Promi
 
   const { data: trips, error: tErr } = await db
     .from("trips")
-    .select("id, bus_id, route_id, status, started_at, shifts(start_time, end_time, direction), routes(direction)")
+    .select("id, bus_id, route_id, status, started_at, shifts(start_time, end_time, direction), routes(route_kind)")
     .in("bus_id", busIds)
     .eq("trip_date", todayIst(nowMs))
     .in("status", ["SCHEDULED", "DELAYED", "IN_PROGRESS"]);
@@ -107,7 +107,7 @@ export async function autoRunTick(buses: BusSignal[], nowMs = Date.now()): Promi
       for (const t of runs.filter((r: any) => r.status === "IN_PROGRESS")) {
         const w = windowOf(t);
         const stops = stopsByRoute.get(String(t.route_id)) || [];
-        const idx = endStopIndex(stops.length, t.shifts?.direction, t.routes?.direction);
+        const idx = endStopIndex(stops.length, t.shifts?.direction, t.routes?.route_kind);
         const last = idx >= 0 ? stops[idx] : null;
         const meters =
           last && c?.last_latitude != null && c?.last_longitude != null

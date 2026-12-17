@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
         routeId: route.id,
         routeCode: route.code,
         routeName: route.name,
-        direction: route.direction || "HOME_TO_CAMPUS",
+        routeKind: route.route_kind || "COMMUTER",
         totalDistanceKm: Number(route.total_distance_km ?? 0),
         registeredStudents: routeStudents.length,
         paidStudents: paidStudents.length,

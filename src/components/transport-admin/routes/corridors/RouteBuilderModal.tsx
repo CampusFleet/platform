@@ -5,6 +5,7 @@ import React from "react";
 import { ArrowDown, ArrowUp, Building2, Check, GitBranch, MapPin, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Button, Field, IconButton, Input, Select, Sheet, cn } from "@/components/ui";
+import type { RouteKind } from "@/lib/types";
 
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), {
   ssr: false,
@@ -115,8 +116,8 @@ export function RouteBuilderModal({
 
   const title = editingRouteId ? `Edit corridor: ${routeBuilderData.name || "route"}` : "Build a corridor";
 
-  const onDirectionChange = (val: string) => {
-    const newDir = val as any;
+  const onRouteKindChange = (val: string) => {
+    const newKind = (val === "INTER_CAMPUS" ? "INTER_CAMPUS" : "COMMUTER") as RouteKind;
     setRouteBuilderData((prev: any) => {
       const primary = campuses[0];
       const nonCampusStops = stops;
@@ -125,25 +126,15 @@ export function RouteBuilderModal({
       let origCampId = prev.originCampusId;
       let destCampId = prev.destinationCampusId;
 
-      if (newDir === "HOME_TO_CAMPUS") {
-        // Destination must be a campus terminal
+      if (newKind === "COMMUTER") {
+        // Canonical sequence: outer stop -> intermediate stops -> campus terminal (reversed for evening runs)
         destCampId = destCampId || primary?.id || campuses[0]?.id || "";
         endId = destCampId;
         origCampId = undefined;
-        // If start was a campus, reset to first stop
         if (campuses.some((c) => c.id === startId)) {
           startId = nonCampusStops[0]?.id || "";
         }
-      } else if (newDir === "CAMPUS_TO_HOME") {
-        // Origin must be a campus terminal
-        origCampId = origCampId || primary?.id || campuses[0]?.id || "";
-        startId = origCampId;
-        destCampId = undefined;
-        // If end was a campus, reset to first stop
-        if (campuses.some((c) => c.id === endId)) {
-          endId = nonCampusStops[nonCampusStops.length - 1]?.id || nonCampusStops[0]?.id || "";
-        }
-      } else if (newDir === "CAMPUS_TO_CAMPUS") {
+      } else {
         origCampId = origCampId || primary?.id || campuses[0]?.id || "";
         startId = origCampId;
         const otherCampus = campuses.find((c) => c.id !== origCampId) || primary || campuses[0];
@@ -153,7 +144,7 @@ export function RouteBuilderModal({
 
       return {
         ...prev,
-        direction: newDir,
+        routeKind: newKind,
         startStopId: startId,
         endStopId: endId,
         originCampusId: origCampId,
@@ -174,12 +165,13 @@ export function RouteBuilderModal({
     </option>
   ));
 
-  const isOriginCampus = routeBuilderData.direction === "CAMPUS_TO_HOME" || routeBuilderData.direction === "CAMPUS_TO_CAMPUS";
+  const routeKind: RouteKind = routeBuilderData.routeKind === "INTER_CAMPUS" ? "INTER_CAMPUS" : "COMMUTER";
+  const isOriginCampus = routeKind === "INTER_CAMPUS";
   const originCampusObj = campuses.find((c) => c.id === routeBuilderData.startStopId || c.id === routeBuilderData.originCampusId);
   const originStopObj = stops.find((s) => s.id === routeBuilderData.startStopId);
   const originName = isOriginCampus ? originCampusObj?.name || "Choose origin campus" : originStopObj?.name || "Choose starting stop";
 
-  const isDestCampus = routeBuilderData.direction === "HOME_TO_CAMPUS" || routeBuilderData.direction === "CAMPUS_TO_CAMPUS";
+  const isDestCampus = true;
   const destCampusObj = campuses.find((c) => c.id === routeBuilderData.endStopId || c.id === routeBuilderData.destinationCampusId);
   const destStopObj = stops.find((s) => s.id === routeBuilderData.endStopId);
   const destName = isDestCampus ? destCampusObj?.name || "Choose destination campus" : destStopObj?.name || "Choose final stop";
@@ -203,7 +195,7 @@ export function RouteBuilderModal({
           <p className="text-sm text-muted-foreground">Set the start and end, then insert stops between them.</p>
           <Button variant="secondary" onClick={handleReverseRoute}>
             <RotateCcw aria-hidden className="w-4 h-4" />
-            Reverse direction
+            Reverse stop order
           </Button>
         </div>
 
@@ -214,12 +206,10 @@ export function RouteBuilderModal({
           <Field label="Code" required>
             <Input type="text" required autoComplete="off" placeholder="RT-105" value={routeBuilderData.code} onChange={(e) => setRouteBuilderData({ ...routeBuilderData, code: e.target.value })} className="font-mono" />
           </Field>
-          <Field label="Direction">
-            <Select value={routeBuilderData.direction} onChange={(e) => onDirectionChange(e.target.value)}>
-              <option value="HOME_TO_CAMPUS">Home → Campus (inbound)</option>
-              <option value="CAMPUS_TO_HOME">Campus → Home (outbound)</option>
-              <option value="CAMPUS_TO_CAMPUS">Campus ⇄ Campus</option>
-              <option value="CIRCULAR">Circular loop</option>
+          <Field label="Route kind">
+            <Select value={routeKind} onChange={(e) => onRouteKindChange(e.target.value)}>
+              <option value="COMMUTER">Depot ⇄ Campus corridor (Morning &amp; Evening)</option>
+              <option value="INTER_CAMPUS">Campus ⇄ Campus shuttle</option>
             </Select>
           </Field>
         </div>

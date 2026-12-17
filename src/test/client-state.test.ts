@@ -37,7 +37,7 @@ beforeEach(() => {
   for (const k of Object.keys(tables)) delete tables[k];
   tables.campuses = [{ id: "c1", name: "Main", code: "MN", latitude: 29, longitude: 79, geofence_radius: 100, is_primary: true }];
   tables.stops = [{ id: "s1", name: "Stop 1", code: "S1", latitude: 29.1, longitude: 79.1, geofence_radius: 80, campus_id: "c1" }];
-  tables.routes = [{ id: "r1", name: "Corridor", is_active: true, direction: "HOME_TO_CAMPUS" }];
+  tables.routes = [{ id: "r1", name: "Corridor", is_active: true, route_kind: "COMMUTER" }];
   tables.route_stops = [{ route_id: "r1", stop_id: "s1", stop_order: 1 }];
   tables.shifts = [{ id: "sh1", name: "Morning", type: "MORNING", start_time: "07:30:00", end_time: "09:00:00" }];
   tables.buses = [{ id: 1, bus_number: 37, registration_no: "UK-01", capacity: 40, gps_device_id: "gps-secret" }];
@@ -81,11 +81,15 @@ describe("getClientState role scoping", () => {
 describe("client-store graph helpers", () => {
   const campuses = [{ id: "c1", name: "Main", code: "MN", latitude: 29, longitude: 79, geofenceRadiusMeters: 100, isPrimary: true }];
   const stop = { id: "s1", name: "Stop 1", code: "S1", latitude: 29.1, longitude: 79.1, landmark: "", geofenceRadiusMeters: 80 };
-  const routes = [{ id: "r1", name: "Corridor", isActive: true, direction: "HOME_TO_CAMPUS", stops: [{ stopId: "s1", stopOrder: 1, arrivalOffsetMinutes: 0, bufferTimeMinutes: 0, stop }] }] as any[];
+  const routes = [{ id: "r1", name: "Corridor", isActive: true, routeKind: "COMMUTER", stops: [{ stopId: "s1", stopOrder: 1, arrivalOffsetMinutes: 0, bufferTimeMinutes: 0, stop }] }] as any[];
 
-  it("appends the campus as the terminus of home-to-campus routes", () => {
+  it("appends the campus as the terminus of commuter routes and skips inter-campus routes", () => {
     const [r] = routesWithCampusTerminus({ stops: [stop], routes, campuses });
     expect(r.stops.map((rs) => rs.stopId)).toEqual(["s1", "c1"]);
+
+    const inter = [{ id: "r2", name: "Campus Shuttle", isActive: true, routeKind: "INTER_CAMPUS", stops: [{ stopId: "s1", stopOrder: 1, arrivalOffsetMinutes: 0, bufferTimeMinutes: 0, stop }] }] as any[];
+    const [r2] = routesWithCampusTerminus({ stops: [stop], routes: inter, campuses });
+    expect(r2.stops.map((rs) => rs.stopId)).toEqual(["s1"]);
   });
 
   it("returns no recommendation when no campus is known (no fallback campus)", () => {

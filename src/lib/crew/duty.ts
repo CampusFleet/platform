@@ -5,7 +5,7 @@ import type { SessionPayload } from "@/lib/jwt";
 import { isManageRole } from "@/lib/security/actor";
 import { getTodayIST, getCurrentMinutesIST, timeStringToMinutes } from "@/lib/time-manager";
 import { getPastStopAlertsForTrip } from "@/lib/gate/cibo";
-import { getRunPlans } from "@/lib/trips/run-plan";
+import { getRunPlans, type RunPlan } from "@/lib/trips/run-plan";
 
 /**
  * Crew duty: which trip a driver / conductor works today and who is on it.
@@ -35,7 +35,7 @@ export interface DutyTrip {
   currentStopIndex: number;
   manifestLocked: boolean;
   bus: { id: number; busNumber: number; registrationNo: string; capacity: number; seatLayout: string; totalRows: number | null; teacherSeatsCount: number; seatMap: SeatMap | null };
-  route: { id: string; name: string; direction: string; stops: DutyStop[] } | null;
+  route: { id: string; name: string; routeKind: "COMMUTER" | "INTER_CAMPUS"; direction: string; stops: DutyStop[] } | null;
   shift: { id: string; name: string; direction: string; startTime: string; endTime: string; cutoffMinutes: number } | null;
   driverName: string | null;
   conductorName: string | null;
@@ -111,7 +111,7 @@ export async function getStaffIdForUser(userId: string): Promise<string | null> 
 async function loadRoutes(routeIds: string[]) {
   if (routeIds.length === 0) return new Map<string, DutyTrip["route"]>();
   const [{ data: routes }, { data: rs }] = await Promise.all([
-    supabaseAdmin.from("routes").select("id, name, direction").in("id", routeIds),
+    supabaseAdmin.from("routes").select("id, name, route_kind").in("id", routeIds),
     supabaseAdmin
       .from("route_stops")
       .select("route_id, stop_order, arrival_offset_minutes, stop:stops(id, name, latitude, longitude)")
@@ -130,7 +130,14 @@ async function loadRoutes(routeIds: string[]) {
         longitude: Number(x.stop.longitude),
         arrivalOffsetMinutes: Number(x.arrival_offset_minutes || 0),
       }));
-    map.set(r.id, { id: r.id, name: r.name || "Route", direction: r.direction || "HOME_TO_CAMPUS", stops });
+    const routeKind = (r as any).route_kind === "INTER_CAMPUS" ? "INTER_CAMPUS" : "COMMUTER";
+    map.set(r.id, {
+      id: r.id,
+      name: r.name || "Route",
+      routeKind,
+      direction: routeKind === "INTER_CAMPUS" ? "CAMPUS_TO_CAMPUS" : "HOME_TO_CAMPUS",
+      stops,
+    });
   }
   return map;
 }
@@ -158,6 +165,38 @@ export async function loadTripById(tripId: string): Promise<(DutyTrip & { routeI
   return t ? { ...t, routeId: (data as any).route_id ?? null, tripDate: (data as any).trip_date ?? null } : null;
 }
 
+/** Orients bidirectional route stops for the trip's shift (reverses evening drops so Campus Terminal comes first). */
+export function orientDutyRouteForShift(
+  route: NonNullable<DutyTrip["route"]> | undefined,
+  shiftDirection: string | null | undefined,
+  plan: RunPlan | undefined,
+  known: Map<string, DutyStop>
+): DutyTrip["route"] {
+  if (!route) return null;
+  const effectiveDirection = shiftDirection || (route.routeKind === "INTER_CAMPUS" ? "CAMPUS_TO_CAMPUS" : "HOME_TO_CAMPUS");
+  const flipStops = effectiveDirection === "CAMPUS_TO_HOME" && route.routeKind !== "INTER_CAMPUS";
+  const baseStops = flipStops
+    ? [...route.stops].reverse().map((st, idx) => ({ ...st, order: idx + 1 }))
+    : route.stops;
+
+  if (!plan) {
+    return { ...route, direction: effectiveDirection, stops: baseStops };
+  }
+  if (plan.consolidated && plan.sequence.length) {
+    // Campus first (index 0 after flip when evening runs share a HOME_TO_CAMPUS route), then combined stops in planned order.
+    const first = baseStops[0] ? [{ ...baseStops[0], riders: null, skipped: false }] : [];
+    const seq = plan.sequence
+      .map((id, i) => known.get(id) && { ...known.get(id)!, order: i + 2, riders: plan.riders.get(id) ?? null, skipped: false })
+      .filter(Boolean) as DutyStop[];
+    return { ...route, direction: effectiveDirection, name: `${route.name} (combined)`, stops: [...first, ...seq] };
+  }
+  return {
+    ...route,
+    direction: effectiveDirection,
+    stops: baseStops.map((st) => ({ ...st, riders: plan.riders.get(st.stopId) ?? null, skipped: plan.skipped.has(st.stopId) })),
+  };
+}
+
 async function toDutyTrips(rows: any[]): Promise<DutyTrip[]> {
   const [routes, names, plans] = await Promise.all([
     loadRoutes(Array.from(new Set(rows.map((t) => t.route_id).filter(Boolean)))),
@@ -173,20 +212,8 @@ async function toDutyTrips(rows: any[]): Promise<DutyTrip[]> {
     for (const s of ex || []) known.set(s.id, { stopId: s.id, order: 0, name: s.name || "Stop", latitude: Number(s.latitude), longitude: Number(s.longitude), arrivalOffsetMinutes: 0 });
   }
   // The run's plan marks stops nobody uses (the bus may skip them); no plan yet = every stop served.
-  const withPlan = (tripId: string, route: DutyTrip["route"] | undefined): DutyTrip["route"] => {
-    if (!route) return null;
-    const plan = plans.get(tripId);
-    if (!plan) return route;
-    if (plan.consolidated && plan.sequence.length) {
-      // Campus first, then the combined stops in the planned order.
-      const first = route.stops[0] ? [{ ...route.stops[0], riders: null, skipped: false }] : [];
-      const seq = plan.sequence
-        .map((id, i) => known.get(id) && { ...known.get(id)!, order: i + 2, riders: plan.riders.get(id) ?? null, skipped: false })
-        .filter(Boolean) as DutyStop[];
-      return { ...route, name: `${route.name} (combined)`, stops: [...first, ...seq] };
-    }
-    return { ...route, stops: route.stops.map((st) => ({ ...st, riders: plan.riders.get(st.stopId) ?? null, skipped: plan.skipped.has(st.stopId) })) };
-  };
+  const withPlan = (tripId: string, route: DutyTrip["route"] | undefined, shiftDirection: string | null | undefined): DutyTrip["route"] =>
+    orientDutyRouteForShift(route ?? undefined, shiftDirection, plans.get(tripId), known);
   return rows
     .filter((t) => t.bus)
     .map((t) => ({
@@ -206,7 +233,7 @@ async function toDutyTrips(rows: any[]): Promise<DutyTrip[]> {
         teacherSeatsCount: Number(t.bus.teacher_seats_count ?? 0),
         seatMap: parseSeatMap(t.bus.seat_map),
       },
-      route: withPlan(String(t.id), routes.get(t.route_id)),
+      route: withPlan(String(t.id), routes.get(t.route_id), t.shift?.direction ?? null),
       shift: t.shift
         ? {
             id: t.shift.id,

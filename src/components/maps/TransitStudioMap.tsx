@@ -10,7 +10,7 @@ import {
   StudioRestZoneAnchor,
   StudioStop,
 } from "@/lib/maps/TransitStudioMapController";
-import { Campus, Stop, Student, Route, TransitZone } from "@/lib/types";
+import { Campus, Stop, Student, Route, RouteKind, TransitZone } from "@/lib/types";
 import { Button, cn, IconButton, useToast } from "@/components/ui";
 import { TransitStudioToolbar } from "./TransitStudioToolbar";
 import { TransitStudioHub } from "./TransitStudioHub";
@@ -23,6 +23,7 @@ import { deriveRestZonesFromDatabase } from "./transitStudioRestZones";
 import { networkDemandStops, type DemandScope } from "@/lib/maps/demand-scope";
 import {
   buildStopRouteCountMap,
+  canonicalizeCorridorForSave,
   detectBacktrackStops,
   distanceMetersBetween,
   filterDepotsForCampus,
@@ -30,6 +31,8 @@ import {
   isCampusTerminalStop,
   normalizeStudioRouteStops,
   reorderStopToPosition,
+  type RouteDirection,
+  selectNearestCampusDepot,
   suggestStopOrder,
 } from "@/lib/maps/corridor-stops";
 import { AlertTriangle, MapPin, X } from "lucide-react";
@@ -53,7 +56,7 @@ export interface TransitStudioMapProps {
   routeCode?: string;
   onSaveCorridor?: (data: {
     routeId: string | null;
-    direction: Route["direction"];
+    routeKind: RouteKind;
     name: string;
     code: string;
     campusId: string;
@@ -130,7 +133,8 @@ export default function TransitStudioMap({
   // Corridor Attributes
   const [name, setName] = useState(routeName);
   const [code, setCode] = useState(routeCode);
-  const [routeDirection, setRouteDirection] = useState<Route["direction"]>("HOME_TO_CAMPUS");
+  const [routeKind, setRouteKind] = useState<RouteKind>("COMMUTER");
+  const [routeDirection, setRouteDirection] = useState<RouteDirection>("HOME_TO_CAMPUS");
 
   // Only real depots belonging strictly to this campus (never synthetic fallback depots or other campuses' depots).
   const dynamicRestZones = useMemo(() => {
@@ -138,9 +142,10 @@ export default function TransitStudioMap({
     return filterDepotsForCampus(source, campus.id);
   }, [availableRestZones, campus.id]);
 
+  const [depotLockedByUser, setDepotLockedByUser] = useState<boolean>(() => Boolean(initialRestZone && initialRestZone.campusId === campus.id));
   const [selectedRestZone, setSelectedRestZone] = useState<StudioRestZoneAnchor | null>(() => {
     if (initialRestZone && initialRestZone.campusId === campus.id) return initialRestZone;
-    return null;
+    return selectNearestCampusDepot([], "HOME_TO_CAMPUS", dynamicRestZones, campus.id);
   });
 
   const {
@@ -215,7 +220,7 @@ export default function TransitStudioMap({
   studioModeRef.current = studioMode;
   const autoSequenceRef = useRef<boolean>(autoSequence);
   autoSequenceRef.current = autoSequence;
-  const directionRef = useRef<Route["direction"]>(routeDirection);
+  const directionRef = useRef<RouteDirection>(routeDirection);
   directionRef.current = routeDirection;
   const reorderPrefixRef = useRef<string[]>(reorderPrefixIds);
   reorderPrefixRef.current = reorderPrefixIds;
@@ -663,8 +668,10 @@ export default function TransitStudioMap({
 
     setName(foundRoute.name);
     setCode(foundRoute.code);
-    const direction = foundRoute.direction || "HOME_TO_CAMPUS";
-    setRouteDirection(direction);
+    const kind: RouteKind = foundRoute.routeKind === "INTER_CAMPUS" ? "INTER_CAMPUS" : "COMMUTER";
+    const previewDir: RouteDirection = kind === "INTER_CAMPUS" ? "CAMPUS_TO_CAMPUS" : "HOME_TO_CAMPUS";
+    setRouteKind(kind);
+    setRouteDirection(previewDir);
 
     // If route belongs to another campus, switch the campus hub
     const targetCampusId = foundRoute.campusId || foundRoute.originCampusId;
@@ -684,20 +691,40 @@ export default function TransitStudioMap({
       campusDepots
     );
 
+    const hasSavedDepot = Boolean(matchedDepot);
+    const resolvedDepot =
+      kind === "INTER_CAMPUS"
+        ? null
+        : matchedDepot || selectNearestCampusDepot(reordered, previewDir, campusDepots, campus.id);
+
     setStudioStops(reordered);
-    setSelectedRestZone(matchedDepot);
+    setDepotLockedByUser(hasSavedDepot);
+    setSelectedRestZone(resolvedDepot);
     // No stop is selected on load: the Stop panel opens only when the admin taps a stop.
     setInspectedStop(null);
     setInspectedDepot(null);
     setRouteMetrics({ distanceKm: null, durationMins: null });
 
     if (controllerRef.current) {
-      controllerRef.current.setRouteDirection(direction);
-      controllerRef.current.setRestZoneAnchor(matchedDepot);
+      controllerRef.current.setRouteDirection(previewDir);
+      controllerRef.current.setRestZoneAnchor(resolvedDepot);
       controllerRef.current.setStops(reordered);
       controllerRef.current.fitRouteBounds();
     }
   };
+
+  // Automatically pick the nearest active campus depot to the outer stop unless the admin manually overrode it.
+  useEffect(() => {
+    if (routeKind === "INTER_CAMPUS") {
+      if (selectedRestZone !== null) setSelectedRestZone(null);
+      return;
+    }
+    if (depotLockedByUser) return;
+    const autoDepot = selectNearestCampusDepot(studioStops, routeDirection, depotList, campus.id);
+    if ((autoDepot?.id ?? null) !== (selectedRestZone?.id ?? null)) {
+      setSelectedRestZone(autoDepot);
+    }
+  }, [studioStops, routeDirection, routeKind, depotLockedByUser, depotList, campus.id, selectedRestZone?.id]);
 
   // Synchronize when external selectedRouteId prop changes or routes change
   useEffect(() => {
@@ -710,12 +737,15 @@ export default function TransitStudioMap({
   // Route selector dropdown handler
   const handleSelectRoute = (val: string) => {
     if (val === "__NEW__") {
+      const autoDepot = selectNearestCampusDepot([], "HOME_TO_CAMPUS", depotList, campus.id);
       setActiveRouteId(null);
       if (onSelectRoute) onSelectRoute(null);
       setName(`New Corridor ${routes.length + 1}`);
       setCode(`CR-${100 + routes.length + 1}`);
+      setRouteKind("COMMUTER");
       setRouteDirection("HOME_TO_CAMPUS");
-      setSelectedRestZone(null);
+      setDepotLockedByUser(false);
+      setSelectedRestZone(autoDepot);
       setRouteMetrics({ distanceKm: null, durationMins: null });
       setStudioStops([]);
       setAutoSequence(true);
@@ -725,7 +755,7 @@ export default function TransitStudioMap({
       setStudioMode("ADD_STOP");
       if (controllerRef.current) {
         controllerRef.current.setRouteDirection("HOME_TO_CAMPUS");
-        controllerRef.current.setRestZoneAnchor(null);
+        controllerRef.current.setRestZoneAnchor(autoDepot);
         controllerRef.current.setStops([]);
         controllerRef.current.setCatalogStopsVisible(true);
       }
@@ -738,7 +768,18 @@ export default function TransitStudioMap({
     }
   };
 
-  const handleDirectionChange = (nextDir: Route["direction"]) => {
+  const handleRouteKindChange = (nextKind: RouteKind) => {
+    setRouteKind(nextKind);
+    if (nextKind === "INTER_CAMPUS") {
+      setRouteDirection("CAMPUS_TO_CAMPUS");
+      setSelectedRestZone(null);
+      return;
+    }
+    setDepotLockedByUser(false);
+    handleDirectionChange("HOME_TO_CAMPUS");
+  };
+
+  const handleDirectionChange = (nextDir: RouteDirection) => {
     const flipping =
       (routeDirection === "HOME_TO_CAMPUS" && nextDir === "CAMPUS_TO_HOME") ||
       (routeDirection === "CAMPUS_TO_HOME" && nextDir === "HOME_TO_CAMPUS");
@@ -776,14 +817,19 @@ export default function TransitStudioMap({
     setIsSaving(true);
     try {
       if (onSaveCorridor) {
+        const { routeKind: savedKind, stops: canonicalStops } = canonicalizeCorridorForSave(
+          studioStops,
+          routeDirection,
+          routeKind
+        );
         await onSaveCorridor({
           routeId: activeRouteId,
-          direction: routeDirection,
+          routeKind: savedKind,
           name,
           code,
           campusId: campus.id,
-          restZone: selectedRestZone,
-          stops: studioStops,
+          restZone: savedKind === "INTER_CAMPUS" ? null : selectedRestZone,
+          stops: canonicalStops,
           distanceKm: routeMetrics.distanceKm,
           durationMins: routeMetrics.durationMins,
         });
@@ -842,8 +888,10 @@ export default function TransitStudioMap({
             open={isHubExpanded}
             onClose={() => setIsHubExpanded(false)}
             campus={campus}
-            direction={routeDirection}
-            onDirectionChange={handleDirectionChange}
+            routeKind={routeKind}
+            onRouteKindChange={handleRouteKindChange}
+            previewDirection={routeDirection}
+            onPreviewDirectionChange={handleDirectionChange}
             routes={routes}
             activeRouteId={activeRouteId}
             onSelectRoute={handleSelectRoute}
@@ -853,7 +901,15 @@ export default function TransitStudioMap({
             onCodeChange={setCode}
             depotList={depotList}
             selectedRestZone={selectedRestZone}
-            onSelectRestZone={setSelectedRestZone}
+            isDepotAutoSelected={!depotLockedByUser && routeKind !== "INTER_CAMPUS" && Boolean(selectedRestZone)}
+            onSelectRestZone={(rz) => {
+              setDepotLockedByUser(true);
+              setSelectedRestZone(rz);
+            }}
+            onResetAutoDepot={() => {
+              setDepotLockedByUser(false);
+              setSelectedRestZone(selectNearestCampusDepot(studioStops, routeDirection, depotList, campus.id));
+            }}
             onManageDepots={openDepotManager}
             onAddDepot={() => {
               handleOpenCreateDepot();
@@ -902,7 +958,9 @@ export default function TransitStudioMap({
         top={(dockHeight || 44) + 20}
         onClose={() => setIsSidebarOpen(false)}
         campus={campus}
+        routeKind={routeKind}
         direction={routeDirection}
+        onDirectionChange={handleDirectionChange}
         name={name}
         onNameChange={setName}
         code={code}
@@ -925,6 +983,7 @@ export default function TransitStudioMap({
         onMoveDown={handleMoveStopDown}
         onDeleteStop={handleDeleteStop}
         selectedRestZone={selectedRestZone}
+        isDepotAutoSelected={!depotLockedByUser && routeKind !== "INTER_CAMPUS" && Boolean(selectedRestZone)}
         isDepotInspected={Boolean(selectedRestZone && inspectedDepot?.id === selectedRestZone.id)}
         onInspectDepot={() => {
           if (!selectedRestZone) return;

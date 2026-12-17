@@ -4,7 +4,6 @@ import { RouteBuilderModal } from './RouteBuilderModal';
 import { ArrowRight, LayoutGrid, Map as MapIcon, Truck, Eye } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, PageHeader, cn, useConfirm, useToast } from '@/components/ui';
 import { AllocateBusModal } from './AllocateBusModal';
-import { CorridorsCampusList } from './CorridorsCampusList';
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_CREATE_CORRIDOR_TOUR_ID, TA_ROUTES_TOUR_ID, taCreateCorridorTourSteps, taRoutesTourSteps } from "@/lib/tours/transport-admin";
 import TransitStudioMap from "@/components/maps/TransitStudioMap";
@@ -855,7 +854,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       <PageHeader
         title={mode === "create" ? "Create a corridor" : "Routes and corridors"}
-        description={mode === "create" ? "Set the stops in order and check the map." : "Pick a campus, then draw and manage its corridors on the map."}
+        description={mode === "create" ? "Set the stops in order and check the map." : "Draw and manage corridors for your campus on the map."}
         actions={
           <>
             {/* "Emergency override" removed: it only changed this screen (no reroute, no alerts). Planned as a real feature in docs/PLAN.md R8. */}
@@ -871,15 +870,6 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
             )}
           </>
         }
-      />
-
-      <CorridorsCampusList
-        campuses={campuses}
-        routes={routes}
-        commuterStudents={commuterStudents}
-        restZones={restZones}
-        selectedCampusId={selectedCampusId}
-        onSelect={setSelectedCampusId}
       />
 
       {mode === "create" ? (
@@ -936,17 +926,9 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         <Card>
           <EmptyState
             icon={<Building2 className="w-6 h-6" />}
-            title="No campuses yet"
-            action={
-              <Link
-                href="/transport-admin/routes/locations"
-                className="inline-flex items-center h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold text-foreground hover:bg-subtle"
-              >
-                Go to campuses
-              </Link>
-            }
+            title="No campus assigned"
           >
-            Add a campus first, or wait for campuses to load.
+            You have no campus yet. Ask your administrator to assign your campus on Accounts and roles.
           </EmptyState>
         </Card>
       )}

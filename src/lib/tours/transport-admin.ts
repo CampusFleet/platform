@@ -65,14 +65,9 @@ export const taRoutesTourSteps: TourStep[] = [
     side: "bottom",
   },
   {
-    anchor: "transport-admin-campus-card",
-    title: "Pick a campus",
-    description: "Each card shows a campus with its corridors and commuters. Tap one to see its map.",
-  },
-  {
     anchor: "transport-admin-corridor-map",
     title: "Corridor map",
-    description: "The selected campus's corridors on the road, with student demand and fare zones.",
+    description: "Your campus's corridors on the road, with student demand and fare zones.",
     side: "top",
   },
 ];

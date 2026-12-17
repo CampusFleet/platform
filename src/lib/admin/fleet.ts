@@ -5,6 +5,8 @@ import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { notifyRouteBusChange } from "@/lib/manager/route-change-notify";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { computeRouteStopDistances, type StopDistanceResult } from "@/lib/fares/stop-distances";
+import { createRouteId } from "@/lib/id";
+import { isSafeId } from "@/lib/security/safe-id";
 
 /**
  * Transport admin writes for buses, routes and special-shift allocations (server-only).
@@ -102,7 +104,7 @@ export async function deleteBus(id: number, actor: Actor) {
 
 // ── Routes ───────────────────────────────────────────────────────────────
 export const routeInput = z.object({
-  id: z.string().min(1).max(128),
+  id: z.string().trim().min(1).max(128).refine(isSafeId, "Invalid route id.").optional(),
   code: z.string().trim().max(40).optional().nullable(),
   name: z.string().trim().min(2).max(120),
   description: z.string().max(500).optional().nullable(),
@@ -120,8 +122,9 @@ export const routeInput = z.object({
 });
 
 export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor) {
+  const id = input.id || createRouteId();
   const route: Record<string, unknown> = {
-    id: input.id,
+    id,
     code: input.code ?? null,
     name: input.name,
     description: input.description ?? null,
@@ -139,6 +142,7 @@ export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor)
   const { data: raw, error } = await db.rpc("admin_save_route", { p_route: route as any, p_stops: stops, p_actor: actor.userId, p_actor_role: actor.role });
   if (error) {
     if (error.code === "PGRST202") throw new AdminError("Saving routes needs the 20261116 database update. Ask the admin to run it.", 503);
+    if (error.code === "23505") throw new AdminError("A route with that code already exists on this campus.", 409);
     console.error("[admin] save route:", error.message);
     throw new AdminError("Could not save the route.", 500);
   }

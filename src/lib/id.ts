@@ -26,7 +26,8 @@ export type EntityPrefix =
   | "halt"   // Unscheduled Halt
   | "dev"    // Hardware Device Pairing
   | "msg"    // Chat Message
-  | "conv";  // Chat Conversation
+  | "conv"   // Chat Conversation
+  | "rt";    // Transit Route
 
 /**
  * Generates a fresh TypeID for a specified entity prefix.
@@ -51,6 +52,7 @@ export const createAuditLogId = (): string => generateTypeId("aud");
 export const createHaltId = (): string => generateTypeId("halt");
 export const createMessageId = (): string => generateTypeId("msg");
 export const createConversationId = (): string => generateTypeId("conv");
+export const createRouteId = (): string => generateTypeId("rt");
 
 // ── Conversion & Utility Functions ──────────────────────────────────────────
 

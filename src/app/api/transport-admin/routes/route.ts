@@ -14,13 +14,15 @@ export async function PUT(req: NextRequest) {
   if (!s || !isManageRole(s.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const p = routeInput.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid route." }, { status: 400 });
-  // Existing route: must be on the caller's campuses. New route: its campus must be one of theirs.
+  // Existing route: must be on the caller's campuses. New route (id omitted): server generates rt_<uuidv7>.
   const scope = await getCampusScope(s);
-  const { data: existing } = await db.from("routes").select("id, campus_id").eq("id", p.data.id).maybeSingle();
+  const existing = p.data.id
+    ? (await db.from("routes").select("id, campus_id").eq("id", p.data.id).maybeSingle()).data
+    : null;
   // An edit without a campus keeps the route's campus (saveRoute writes campus_id).
   if (existing && p.data.campusId === undefined) p.data.campusId = existing.campus_id;
   if (!scope.all) {
-    if (existing && !(await getCampusFleet(s)).routeOk(p.data.id)) return NextResponse.json({ success: false, error: "Route not found." }, { status: 404 });
+    if (existing && p.data.id && !(await getCampusFleet(s)).routeOk(p.data.id)) return NextResponse.json({ success: false, error: "Route not found." }, { status: 404 });
     if (p.data.campusId && !scope.campusIds.includes(p.data.campusId)) return NextResponse.json({ success: false, error: "That campus is not yours." }, { status: 403 });
     if (!existing && !p.data.campusId) p.data.campusId = scope.campusIds[0] ?? null;
   }

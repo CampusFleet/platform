@@ -8,6 +8,7 @@ import React, { useEffect, useState, type MutableRefObject } from "react";
 import type { StudioRestZoneAnchor, TransitStudioMapController } from "@/lib/maps/TransitStudioMapController";
 import type { Campus } from "@/lib/types";
 import { useConfirm, useToast } from "@/components/ui";
+import { filterDepotsForCampus } from "@/lib/maps/corridor-stops";
 
 export function useStudioDepots({
   campus,
@@ -19,14 +20,14 @@ export function useStudioDepots({
   campus: Campus;
   dynamicRestZones: StudioRestZoneAnchor[];
   controllerRef: MutableRefObject<TransitStudioMapController | null>;
-  selectedRestZone: StudioRestZoneAnchor;
-  setSelectedRestZone: React.Dispatch<React.SetStateAction<StudioRestZoneAnchor>>;
+  selectedRestZone: StudioRestZoneAnchor | null;
+  setSelectedRestZone: React.Dispatch<React.SetStateAction<StudioRestZoneAnchor | null>>;
 }) {
   const toast = useToast();
   const confirm = useConfirm();
 
-  // Live Database Staging Depots State (Anchor 2)
-  const [depotList, setDepotList] = useState<StudioRestZoneAnchor[]>(() => dynamicRestZones);
+  // Campus-scoped overnight depots (Anchor 2). Never fall back to another campus's depot.
+  const [depotList, setDepotList] = useState<StudioRestZoneAnchor[]>(() => filterDepotsForCampus(dynamicRestZones, campus.id));
   const [isDepotManagerOpen, setIsDepotManagerOpen] = useState(false);
   const [depotModalTab, setDepotModalTab] = useState<"LIST" | "FORM">("LIST");
   const [editingDepot, setEditingDepot] = useState<StudioRestZoneAnchor | null>(null);
@@ -36,51 +37,52 @@ export function useStudioDepots({
     id: "",
     name: "",
     code: "",
-    latitude: 29.215248,
-    longitude: 79.518641,
+    latitude: 0,
+    longitude: 0,
     landmark: "",
-    fleetCapacity: 30,
+    fleetCapacity: 0,
     operatingHours: "24/7 Fleet Staging",
     campusId: campus.id,
   });
 
-  // Sync depotList from dynamicRestZones
+  // Sync depotList strictly for the active campus whenever dynamicRestZones or campus changes.
   useEffect(() => {
-    if (dynamicRestZones.length > 0) {
-      setDepotList(dynamicRestZones);
-    }
-  }, [dynamicRestZones]);
+    setDepotList(filterDepotsForCampus(dynamicRestZones, campus.id));
+  }, [dynamicRestZones, campus.id]);
 
-  // Fetch latest rest zones directly from database API on mount
+  // Fetch latest depots strictly for this campus (never overwrites selectedRestZone to depots[0]).
   useEffect(() => {
-    fetch("/api/rest-zones")
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && Array.isArray(data.restZones) && data.restZones.length > 0) {
-          setDepotList(data.restZones);
-          if (!data.restZones.some((d: any) => d.id === selectedRestZone?.id)) {
-            setSelectedRestZone(data.restZones[0]);
-          }
+    const ac = new AbortController();
+    fetch(`/api/rest-zones?campusId=${encodeURIComponent(campus.id)}`, { signal: ac.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.restZones)) {
+          const scoped = filterDepotsForCampus(data.restZones as StudioRestZoneAnchor[], campus.id);
+          setDepotList(scoped);
+          setSelectedRestZone((prev) => (prev && scoped.some((d) => d.id === prev.id) ? prev : null));
         }
       })
-      .catch(e => console.warn("Live DB rest-zones query:", e));
+      .catch((e) => {
+        if (e?.name !== "AbortError") console.warn("Live DB rest-zones query:", e);
+      });
+    return () => ac.abort();
   }, [campus.id]);
 
   const handleOpenCreateDepot = () => {
     setEditingDepot(null);
     const center = controllerRef.current?.getCenter() || {
-      lat: campus.latitude - 0.02,
-      lng: campus.longitude - 0.02,
+      lat: Number(campus.latitude) || 0,
+      lng: Number(campus.longitude) || 0,
     };
     const nextNum = depotList.length + 1;
     setDepotFormData({
       id: "",
       name: "",
-      code: `DEPOT-0${nextNum}`,
+      code: `${(campus.code || "DEPOT").replace(/[^A-Za-z0-9]/g, "").slice(0, 8)}-D0${nextNum}`,
       latitude: center.lat,
       longitude: center.lng,
-      landmark: "Fleet Staging & Maintenance Yard",
-      fleetCapacity: 30,
+      landmark: "",
+      fleetCapacity: 0,
       operatingHours: "24/7 Fleet Staging",
       campusId: campus.id,
     });
@@ -96,9 +98,9 @@ export function useStudioDepots({
       latitude: depot.latitude,
       longitude: depot.longitude,
       landmark: depot.landmark || "",
-      fleetCapacity: depot.fleetCapacity || 25,
+      fleetCapacity: depot.fleetCapacity || 0,
       operatingHours: (depot as any).operatingHours || "24/7 Fleet Staging",
-      campusId: (depot as any).campusId || campus.id,
+      campusId: depot.campusId || campus.id,
     });
     setDepotModalTab("FORM");
   };
@@ -119,11 +121,15 @@ export function useStudioDepots({
           body: JSON.stringify(depotFormData),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || "Failed to update depot.");
+        if (!res.ok) throw new Error(data.error || data.message || "Failed to update depot.");
 
-        setDepotList(prev => prev.map(d => (d.id === data.restZone.id ? data.restZone : d)));
-        if (selectedRestZone?.id === data.restZone.id) {
-          setSelectedRestZone(data.restZone);
+        const updated: StudioRestZoneAnchor = data.restZone;
+        if (updated.campusId && updated.campusId !== campus.id) {
+          setDepotList((prev) => prev.filter((d) => d.id !== updated.id));
+          if (selectedRestZone?.id === updated.id) setSelectedRestZone(null);
+        } else {
+          setDepotList((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+          if (selectedRestZone?.id === updated.id) setSelectedRestZone(updated);
         }
       } else {
         const res = await fetch("/api/rest-zones", {
@@ -132,10 +138,13 @@ export function useStudioDepots({
           body: JSON.stringify(depotFormData),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || "Failed to create depot.");
+        if (!res.ok) throw new Error(data.error || data.message || "Failed to create depot.");
 
-        setDepotList(prev => [...prev, data.restZone]);
-        setSelectedRestZone(data.restZone);
+        const created: StudioRestZoneAnchor = data.restZone;
+        if (!created.campusId || created.campusId === campus.id) {
+          setDepotList((prev) => [...prev, created]);
+          setSelectedRestZone(created);
+        }
       }
 
       setDepotModalTab("LIST");
@@ -148,10 +157,6 @@ export function useStudioDepots({
   };
 
   const handleDeleteDepot = async (depot: StudioRestZoneAnchor) => {
-    if (depotList.length <= 1) {
-      toast("Keep at least one depot: every corridor must end at one.", { tone: "error" });
-      return;
-    }
     const ok = await confirm({
       title: `Delete ${depot.name}?`,
       message: "The depot is removed permanently.",
@@ -171,21 +176,14 @@ export function useStudioDepots({
 
       const nextList = depotList.filter(d => d.id !== depot.id);
       setDepotList(nextList);
-      if (selectedRestZone?.id === depot.id && nextList.length > 0) {
-        setSelectedRestZone(nextList[0]);
+      if (selectedRestZone?.id === depot.id) {
+        setSelectedRestZone(null);
       }
       toast("Depot deleted.");
     } catch (err: any) {
       toast("Could not delete the depot: " + (err?.message || "Unknown error"), { tone: "error" });
     }
   };
-
-  // Sync selectedRestZone when dynamicRestZones update
-  useEffect(() => {
-    if (depotList.length > 0 && (!selectedRestZone || !depotList.some(d => d.id === selectedRestZone.id))) {
-      setSelectedRestZone(depotList[0]);
-    }
-  }, [depotList]);
 
   return {
     depotList,

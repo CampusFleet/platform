@@ -94,6 +94,7 @@ export function mapRouteRows(dbRoutes: any[], dbRouteStops: any[], stopMap: Map<
       campusId: r.campus_id,
       originCampusId: r.origin_campus_id,
       destinationCampusId: r.destination_campus_id,
+      restZoneId: r.rest_zone_id ?? null,
       stops: routeStops,
     };
   });

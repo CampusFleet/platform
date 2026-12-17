@@ -19,6 +19,12 @@ import { useElementHeight, useIsPhone } from "./transitStudioUi";
 import { useStudioDepots } from "./useStudioDepots";
 import { deriveRestZonesFromDatabase } from "./transitStudioRestZones";
 import { networkDemandStops, type DemandScope } from "@/lib/maps/demand-scope";
+import {
+  detectBacktrackStops,
+  filterDepotsForCampus,
+  normalizeStudioRouteStops,
+  suggestStopOrder,
+} from "@/lib/maps/corridor-stops";
 
 export { deriveRestZonesFromDatabase };
 
@@ -37,13 +43,15 @@ export interface TransitStudioMapProps {
   routeName?: string;
   routeCode?: string;
   onSaveCorridor?: (data: {
+    routeId: string | null;
+    direction: Route["direction"];
     name: string;
     code: string;
     campusId: string;
-    restZone: StudioRestZoneAnchor;
+    restZone: StudioRestZoneAnchor | null;
     stops: StudioStop[];
-    distanceKm: number;
-    durationMins: number;
+    distanceKm: number | null;
+    durationMins: number | null;
   }) => Promise<void>;
   onClose?: () => void;
 }
@@ -73,7 +81,8 @@ export default function TransitStudioMap({
   const toast = useToast();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [studioMode, setStudioMode] = useState<"ADD_STOP" | "INSPECT" | "VIEW">("VIEW");
+  const [studioMode, setStudioMode] = useState<"ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW">("VIEW");
+  const [showDepotLeg, setShowDepotLeg] = useState(true);
   const [isDemandVisible, setIsDemandVisible] = useState(true);
   const [demandScope, setDemandScope] = useState<DemandScope>("ROUTE");
   // Stops of every route of this campus, used by the Students "All routes" scope.
@@ -102,31 +111,18 @@ export default function TransitStudioMap({
   // Corridor Attributes
   const [name, setName] = useState(routeName);
   const [code, setCode] = useState(routeCode);
+  const [routeDirection, setRouteDirection] = useState<Route["direction"]>("HOME_TO_CAMPUS");
 
-  // Dynamically resolve rest zones from database (stops & campuses)
+  // Only real depots belonging strictly to this campus (never synthetic fallback depots or other campuses' depots).
   const dynamicRestZones = useMemo(() => {
-    if (availableRestZones && availableRestZones.length > 0) {
-      return availableRestZones;
-    }
-    const derived = deriveRestZonesFromDatabase(stops, campuses, campus.id);
-    if (derived.length > 0) return derived;
-    // Fallback based on campus coordinates if database has no secondary stops yet
-    return [
-      {
-        id: `depot-staging-${campus.id}`,
-        name: `${campus.name} Fleet Staging & Overnight Yard`,
-        code: `${campus.code}-DEPOT`,
-        latitude: campus.latitude - 0.02,
-        longitude: campus.longitude - 0.02,
-        landmark: `${campus.name} Perimeter Depot Bay`,
-        fleetCapacity: campus.fleetCapacity || 20,
-      },
-    ];
-  }, [availableRestZones, stops, campuses, campus]);
+    const source = availableRestZones && availableRestZones.length > 0 ? availableRestZones : [];
+    return filterDepotsForCampus(source, campus.id);
+  }, [availableRestZones, campus.id]);
 
-  const [selectedRestZone, setSelectedRestZone] = useState<StudioRestZoneAnchor>(
-    () => initialRestZone || dynamicRestZones[0]
-  );
+  const [selectedRestZone, setSelectedRestZone] = useState<StudioRestZoneAnchor | null>(() => {
+    if (initialRestZone && initialRestZone.campusId === campus.id) return initialRestZone;
+    return null;
+  });
 
   const {
     depotList,
@@ -169,15 +165,31 @@ export default function TransitStudioMap({
   const [inspectedDepot, setInspectedDepot] = useState<StudioRestZoneAnchor | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Real-time Metrics
-  const [routeMetrics, setRouteMetrics] = useState({ distanceKm: 28, durationMins: 55 });
-  const [demandMetrics, setDemandMetrics] = useState({
-    total: students.length,
-    walkable: Math.round(students.length * 0.8),
-    moderate: Math.round(students.length * 0.15),
-    underserved: Math.round(students.length * 0.05),
-    walkablePercent: 80,
+  // Real-time Metrics (never seeded with placeholder numbers)
+  const [routeMetrics, setRouteMetrics] = useState<{ distanceKm: number | null; durationMins: number | null }>({
+    distanceKm: null,
+    durationMins: null,
   });
+  const [demandMetrics, setDemandMetrics] = useState({
+    total: 0,
+    walkable: 0,
+    moderate: 0,
+    underserved: 0,
+    walkablePercent: 0,
+  });
+  const backtrackWarnings = useMemo(
+    () => detectBacktrackStops(studioStops, campus, routeDirection),
+    [studioStops, campus, routeDirection]
+  );
+  // Keep latest depot accessible inside controller callbacks registered once per campus.
+  const selectedRestZoneRef = useRef<StudioRestZoneAnchor | null>(selectedRestZone);
+  selectedRestZoneRef.current = selectedRestZone;
+  const depotListRef = useRef<StudioRestZoneAnchor[]>(depotList);
+  depotListRef.current = depotList;
+  const routesRef = useRef<Route[]>(routes);
+  routesRef.current = routes;
+  const stopsRef = useRef<Stop[]>(stops);
+  stopsRef.current = stops;
 
   // Campus Anchor
   const campusAnchor: StudioCampusAnchor = useMemo(() => ({
@@ -257,15 +269,17 @@ export default function TransitStudioMap({
       longitude: campus.longitude,
     }).then(() => {
       controller.setCampusAnchor(campusAnchor);
-      controller.setRestZoneAnchor(selectedRestZone);
+      controller.setRouteDirection(routeDirection);
+      controller.setShowDepotLeg(showDepotLeg);
       controller.setDemandStudents(students);
       controller.setDemandLayerVisibility(isDemandVisible);
       controller.setDemandScope(demandScope, networkStops);
 
-      const targetRouteId = selectedRouteId || activeRouteId || routes[0]?.id;
+      const targetRouteId = selectedRouteId || activeRouteId || routesRef.current[0]?.id;
       if (targetRouteId) {
         loadRouteIntoStudio(targetRouteId);
       } else {
+        controller.setRestZoneAnchor(selectedRestZoneRef.current);
         controller.setStops(studioStops);
         controller.fitRouteBounds();
       }
@@ -292,6 +306,20 @@ export default function TransitStudioMap({
       controllerRef.current.setCampusAnchor(campusAnchor);
     }
   }, [campusAnchor]);
+
+  // Sync Route Direction
+  useEffect(() => {
+    if (controllerRef.current) {
+      controllerRef.current.setRouteDirection(routeDirection);
+    }
+  }, [routeDirection]);
+
+  // Sync Depot Deadhead Leg Visibility
+  useEffect(() => {
+    if (controllerRef.current) {
+      controllerRef.current.setShowDepotLeg(showDepotLeg);
+    }
+  }, [showDepotLeg]);
 
   // Sync Rest Zone Updates
   useEffect(() => {
@@ -382,136 +410,101 @@ export default function TransitStudioMap({
   };
 
   const handleMoveDepot = async (lat: number, lng: number) => {
-    setSelectedRestZone(prev => ({ ...prev, latitude: lat, longitude: lng }));
-    setDepotList(prev => prev.map(d => (d.id === selectedRestZone.id ? { ...d, latitude: lat, longitude: lng } : d)));
-    if (inspectedDepot && inspectedDepot.id === selectedRestZone.id) {
-      setInspectedDepot(prev => prev ? { ...prev, latitude: lat, longitude: lng } : null);
+    const prevDepot = selectedRestZoneRef.current;
+    if (!prevDepot) return;
+    const nextDepot = { ...prevDepot, latitude: lat, longitude: lng };
+    setSelectedRestZone(nextDepot);
+    setDepotList(prev => prev.map(d => (d.id === prevDepot.id ? nextDepot : d)));
+    if (inspectedDepot && inspectedDepot.id === prevDepot.id) {
+      setInspectedDepot(nextDepot);
     }
-    // Persist new coordinates to database if it's a real depot entity
-    if (selectedRestZone.id && !selectedRestZone.id.startsWith("depot-staging-")) {
-      try {
-        await fetch("/api/rest-zones", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: selectedRestZone.id,
-            latitude: lat,
-            longitude: lng,
-          }),
-        });
-      } catch (e) {
-        console.warn("Failed to persist moved depot coordinates:", e);
+    try {
+      const res = await fetch("/api/rest-zones", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: prevDepot.id, latitude: lat, longitude: lng }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || "Failed to move depot.");
       }
+      toast("Depot location saved.");
+    } catch (e: any) {
+      setSelectedRestZone(prevDepot);
+      setDepotList(prev => prev.map(d => (d.id === prevDepot.id ? prevDepot : d)));
+      if (inspectedDepot && inspectedDepot.id === prevDepot.id) {
+        setInspectedDepot(prevDepot);
+      }
+      toast("Could not save depot position: " + (e?.message || "Unknown error"), { tone: "error" });
     }
   };
 
   const handleUpdateInspectedDepot = async (updates: Partial<StudioRestZoneAnchor>) => {
     if (!inspectedDepot) return;
-    const updated = { ...inspectedDepot, ...updates };
+    const prevDepot = inspectedDepot;
+    const updated = { ...prevDepot, ...updates };
     setInspectedDepot(updated);
-    setSelectedRestZone(prev => (prev.id === updated.id ? updated : prev));
+    setSelectedRestZone(prev => (prev && prev.id === updated.id ? updated : prev));
     setDepotList(prev => prev.map(d => (d.id === updated.id ? updated : d)));
 
-    // Persist to database API
     try {
-      await fetch("/api/rest-zones", {
+      const res = await fetch("/api/rest-zones", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updated),
       });
-    } catch (e) {
-      console.warn("Failed to persist updated depot details:", e);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || "Failed to update depot.");
+      }
+    } catch (e: any) {
+      setInspectedDepot(prevDepot);
+      setSelectedRestZone(prev => (prev && prev.id === prevDepot.id ? prevDepot : prev));
+      setDepotList(prev => prev.map(d => (d.id === prevDepot.id ? prevDepot : d)));
+      toast("Could not update depot: " + (e?.message || "Unknown error"), { tone: "error" });
     }
   };
 
   // Load an existing corridor route from database into the studio map
   const loadRouteIntoStudio = (routeId: string) => {
-    const foundRoute = routes.find(r => r.id === routeId);
+    const foundRoute = routesRef.current.find(r => r.id === routeId);
     if (!foundRoute) return;
 
     setName(foundRoute.name);
     setCode(foundRoute.code);
+    const direction = foundRoute.direction || "HOME_TO_CAMPUS";
+    setRouteDirection(direction);
 
     // If route belongs to another campus, switch the campus hub
-    if (foundRoute.campusId || foundRoute.originCampusId) {
-      const targetCampusId = foundRoute.campusId || foundRoute.originCampusId;
+    const targetCampusId = foundRoute.campusId || foundRoute.originCampusId;
+    if (targetCampusId && targetCampusId !== campus.id) {
       const matchedCampus = campuses.find(c => c.id === targetCampusId);
-      if (matchedCampus && matchedCampus.id !== campus.id && onSelectCampus) {
+      if (matchedCampus && onSelectCampus) {
         onSelectCampus(matchedCampus);
+        return;
       }
     }
 
-    if (foundRoute.stops && foundRoute.stops.length > 0) {
-      // Map stops to StudioStop format
-      // Stops without a known position are left out (never placed at made-up coordinates).
-      const known = foundRoute.stops
-        .map((rs: any) => ({ rs, stopObj: rs.stop || stops.find(s => s.id === rs.stopId) || (Number.isFinite(Number(rs.latitude)) && Number.isFinite(Number(rs.longitude)) && rs.latitude ? { id: rs.stopId, name: rs.name || "Stop", code: rs.code || "", latitude: Number(rs.latitude), longitude: Number(rs.longitude), landmark: "", zoneCode: "" } : null) }))
-        .filter((x: any) => x.stopObj);
-      const mapped = known.map(({ rs, stopObj }: any, idx: number) => {
-        return {
-          id: stopObj.id,
-          name: stopObj.name,
-          code: stopObj.code,
-          latitude: stopObj.latitude,
-          longitude: stopObj.longitude,
-          landmark: stopObj.landmark || "",
-          zoneCode: stopObj.zoneCode || "",
-          isBusMergeStop: Boolean(stopObj.isBusMergeStop || rs.isBusMergeStop),
-          dwellMinutes: 2,
-          order: idx + 1,
-        };
-      });
+    const campusDepots = filterDepotsForCampus(depotListRef.current, campus.id);
+    const { stops: reordered, matchedDepot } = normalizeStudioRouteStops(
+      foundRoute,
+      stopsRef.current,
+      campus,
+      campusDepots
+    );
 
-      // Filter terminal/depot anchors if already in anchor positions
-      let intermediates = mapped;
-      if (intermediates.length > 1 && (
-        intermediates[0].id === campus.id ||
-        intermediates[0].name.toLowerCase().includes("terminal") ||
-        intermediates[0].name.toLowerCase().includes(campus.name.toLowerCase().slice(0, 4))
-      )) {
-        intermediates = intermediates.slice(1);
-      }
+    setStudioStops(reordered);
+    setSelectedRestZone(matchedDepot);
+    // No stop is selected on load: the Stop panel opens only when the admin taps a stop.
+    setInspectedStop(null);
+    setInspectedDepot(null);
+    setRouteMetrics({ distanceKm: null, durationMins: null });
 
-      let targetDepot = selectedRestZone;
-      const lastCandidate = intermediates[intermediates.length - 1];
-      if (lastCandidate) {
-        const matchingDepot = depotList.find(d =>
-          d.id === lastCandidate.id ||
-          d.id === `depot-${lastCandidate.id}` ||
-          (Math.abs(d.latitude - lastCandidate.latitude) < 0.005 && Math.abs(d.longitude - lastCandidate.longitude) < 0.005)
-        );
-        if (matchingDepot) {
-          targetDepot = matchingDepot;
-          setSelectedRestZone(matchingDepot);
-          if (intermediates.length > 1) {
-            intermediates = intermediates.slice(0, -1);
-          }
-        }
-      }
-
-      if (foundRoute.destinationCampusId) {
-        const matchingCampusDepot = depotList.find(d =>
-          d.id === `depot-${foundRoute.destinationCampusId}` ||
-          d.id === foundRoute.destinationCampusId
-        );
-        if (matchingCampusDepot) {
-          targetDepot = matchingCampusDepot;
-          setSelectedRestZone(matchingCampusDepot);
-        }
-      }
-
-      const reordered = intermediates.map((s, i) => ({ ...s, order: i + 1 }));
-      setStudioStops(reordered);
-      // No stop is selected on load: the Stop panel opens only when the admin taps a stop.
-      setInspectedStop(null);
-
-      if (controllerRef.current) {
-        if (targetDepot) {
-          controllerRef.current.setRestZoneAnchor(targetDepot);
-        }
-        controllerRef.current.setStops(reordered);
-        controllerRef.current.fitRouteBounds();
-      }
+    if (controllerRef.current) {
+      controllerRef.current.setRouteDirection(direction);
+      controllerRef.current.setRestZoneAnchor(matchedDepot);
+      controllerRef.current.setStops(reordered);
+      controllerRef.current.fitRouteBounds();
     }
   };
 
@@ -530,23 +523,15 @@ export default function TransitStudioMap({
       if (onSelectRoute) onSelectRoute(null);
       setName(`New Corridor ${routes.length + 1}`);
       setCode(`CR-${100 + routes.length + 1}`);
-      const draft = stops.slice(0, 2).map((s, idx) => ({
-        id: s.id,
-        name: s.name,
-        code: s.code,
-        latitude: s.latitude,
-        longitude: s.longitude,
-        landmark: s.landmark,
-        zoneCode: s.zoneCode || "ZONE_A",
-        isBusMergeStop: Boolean(s.isBusMergeStop),
-        dwellMinutes: 2,
-        order: idx + 1,
-      }));
-      setStudioStops(draft);
+      setRouteDirection("HOME_TO_CAMPUS");
+      setSelectedRestZone(null);
+      setRouteMetrics({ distanceKm: null, durationMins: null });
+      setStudioStops([]);
       setStudioMode("ADD_STOP");
       if (controllerRef.current) {
-        controllerRef.current.setStops(draft);
-        controllerRef.current.fitRouteBounds();
+        controllerRef.current.setRouteDirection("HOME_TO_CAMPUS");
+        controllerRef.current.setRestZoneAnchor(null);
+        controllerRef.current.setStops([]);
       }
     } else {
       setActiveRouteId(val);
@@ -571,7 +556,7 @@ export default function TransitStudioMap({
       return;
     }
     if (studioStops.length === 0) {
-      toast("Add at least one stop between the campus and the depot.", { tone: "error" });
+      toast("Add at least one stop for this corridor.", { tone: "error" });
       return;
     }
 
@@ -579,6 +564,8 @@ export default function TransitStudioMap({
     try {
       if (onSaveCorridor) {
         await onSaveCorridor({
+          routeId: activeRouteId,
+          direction: routeDirection,
           name,
           code,
           campusId: campus.id,
@@ -591,6 +578,10 @@ export default function TransitStudioMap({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleFixStopOrder = () => {
+    setStudioStops((prev) => suggestStopOrder(prev, campus, routeDirection));
   };
 
   const getMapCenter = () => controllerRef.current?.getCenter();
@@ -644,6 +635,9 @@ export default function TransitStudioMap({
         setIsToolsExpanded={setIsToolsExpanded}
         studioMode={studioMode}
         setStudioMode={setStudioMode}
+        hasDepot={Boolean(selectedRestZone)}
+        showDepotLeg={showDepotLeg}
+        setShowDepotLeg={setShowDepotLeg}
         isDemandVisible={isDemandVisible}
         demandScope={demandScope}
         setDemandScope={setDemandScope}
@@ -665,12 +659,15 @@ export default function TransitStudioMap({
         top={(dockHeight || 44) + 20}
         onClose={() => setIsSidebarOpen(false)}
         campus={campus}
+        direction={routeDirection}
         name={name}
         onNameChange={setName}
         code={code}
         onCodeChange={setCode}
         routeMetrics={routeMetrics}
         studioStops={studioStops}
+        backtrackWarnings={backtrackWarnings}
+        onFixStopOrder={handleFixStopOrder}
         inspectedStopId={inspectedStop?.id}
         onInspectStop={(stop) => {
           setInspectedDepot(null);
@@ -680,11 +677,13 @@ export default function TransitStudioMap({
         onMoveDown={handleMoveStopDown}
         onDeleteStop={handleDeleteStop}
         selectedRestZone={selectedRestZone}
-        isDepotInspected={inspectedDepot?.id === selectedRestZone.id}
+        isDepotInspected={Boolean(selectedRestZone && inspectedDepot?.id === selectedRestZone.id)}
         onInspectDepot={() => {
+          if (!selectedRestZone) return;
           setInspectedStop(null);
           setInspectedDepot(selectedRestZone);
         }}
+        onManageDepots={openDepotManager}
       />
 
       {inspectedStop && (
@@ -721,6 +720,7 @@ export default function TransitStudioMap({
           setIsDepotManagerOpen(false);
         }}
         depotList={depotList}
+        campuses={campuses}
         selectedRestZoneId={selectedRestZone?.id}
         editingDepot={editingDepot}
         form={depotFormData}

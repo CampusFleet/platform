@@ -3,7 +3,8 @@
 import React from "react";
 import { Check, Crosshair, Pencil, Trash2, Truck } from "lucide-react";
 import type { StudioRestZoneAnchor } from "@/lib/maps/TransitStudioMapController";
-import { Badge, Button, cn, EmptyState, Field, IconButton, Input, Segmented, Sheet } from "@/components/ui";
+import type { Campus } from "@/lib/types";
+import { Badge, Button, cn, EmptyState, Field, IconButton, Input, Segmented, Select, Sheet } from "@/components/ui";
 
 export interface DepotFormData {
   id: string;
@@ -27,7 +28,8 @@ export interface TransitStudioDepotManagerProps {
   onDelete: (depot: StudioRestZoneAnchor) => void;
   onSelect: (depot: StudioRestZoneAnchor) => void;
   depotList: StudioRestZoneAnchor[];
-  selectedRestZoneId?: string;
+  selectedRestZoneId?: string | null;
+  campuses: Campus[];
   editingDepot: StudioRestZoneAnchor | null;
   form: DepotFormData;
   setForm: React.Dispatch<React.SetStateAction<DepotFormData>>;
@@ -72,6 +74,11 @@ export function TransitStudioDepotManager(p: TransitStudioDepotManagerProps) {
                         <p className="text-sm font-semibold text-foreground break-words">{depot.name}</p>
                         <div className="mt-1 flex flex-wrap gap-1">
                           <Badge tone="brand">{depot.code}</Badge>
+                          {depot.campusId && (
+                            <Badge tone="neutral">
+                              {p.campuses.find((c) => c.id === depot.campusId)?.name || depot.campusId}
+                            </Badge>
+                          )}
                           {isSelected && (
                             <Badge tone="success">
                               <Check aria-hidden className="w-3 h-3" /> In use
@@ -120,11 +127,29 @@ export function TransitStudioDepotManager(p: TransitStudioDepotManagerProps) {
                   type="number"
                   inputMode="numeric"
                   min="1"
-                  value={p.form.fleetCapacity}
-                  onChange={(e) => set("fleetCapacity", Number(e.target.value))}
+                  placeholder="Not set"
+                  value={p.form.fleetCapacity || ""}
+                  onChange={(e) => set("fleetCapacity", Number(e.target.value) || 0)}
                 />
               </Field>
             </div>
+            <Field label="Campus" required>
+              {p.campuses.length > 1 ? (
+                <Select required value={p.form.campusId} onChange={(e) => set("campusId", e.target.value)}>
+                  {p.campuses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Input
+                  type="text"
+                  readOnly
+                  value={p.campuses.find((c) => c.id === p.form.campusId)?.name || p.campuses[0]?.name || "Not set"}
+                />
+              )}
+            </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Latitude">
                 <Input type="number" inputMode="decimal" step="any" required value={p.form.latitude} onChange={(e) => set("latitude", Number(e.target.value))} />

@@ -112,6 +112,7 @@ export const routeInput = z.object({
   estimatedDurationMins: z.number().int().min(0).max(1440).optional().nullable(),
   isActive: z.boolean().optional(),
   campusId: z.string().max(128).optional().nullable(),
+  restZoneId: z.string().max(128).optional().nullable(),
   stops: z
     .array(z.object({ stopId: z.string().min(1).max(128), stopOrder: z.number().int().optional(), arrivalOffsetMinutes: z.number().int().optional(), bufferTimeMinutes: z.number().int().optional() }))
     .max(200)
@@ -119,22 +120,23 @@ export const routeInput = z.object({
 });
 
 export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor) {
-  const route = {
+  const route: Record<string, unknown> = {
     id: input.id,
     code: input.code ?? null,
     name: input.name,
     description: input.description ?? null,
     direction: input.direction ?? null,
     color: input.color ?? null,
-    total_distance_km: input.totalDistanceKm ?? null,
-    estimated_duration_mins: input.estimatedDurationMins ?? null,
     is_active: input.isActive ?? null,
     campus_id: input.campusId ?? null,
   };
+  if (input.totalDistanceKm !== undefined) route.total_distance_km = input.totalDistanceKm;
+  if (input.estimatedDurationMins !== undefined) route.estimated_duration_mins = input.estimatedDurationMins;
+  if (input.restZoneId !== undefined) route.rest_zone_id = input.restZoneId;
   const stops = input.stops
     ? input.stops.map((s, i) => ({ stop_id: s.stopId, stop_order: s.stopOrder ?? i + 1, arrival_offset_minutes: s.arrivalOffsetMinutes ?? 0, buffer_time_minutes: s.bufferTimeMinutes ?? 0 }))
     : null;
-  const { data: raw, error } = await db.rpc("admin_save_route", { p_route: route, p_stops: stops, p_actor: actor.userId, p_actor_role: actor.role });
+  const { data: raw, error } = await db.rpc("admin_save_route", { p_route: route as any, p_stops: stops, p_actor: actor.userId, p_actor_role: actor.role });
   if (error) {
     if (error.code === "PGRST202") throw new AdminError("Saving routes needs the 20261116 database update. Ask the admin to run it.", 503);
     console.error("[admin] save route:", error.message);
@@ -143,6 +145,7 @@ export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor)
   const data = raw as { ok?: boolean; error?: string; id?: string } | null;
   if (!data?.ok) throw new AdminError(data?.error || "Could not save the route.");
   await bust();
+  await cacheDel("fleet:areas:v1").catch(() => {});
   // Road distance of each stop to campus, for per-trip fares. A failure here does not undo the save.
   let distances: StopDistanceResult | null = null;
   if (stops) distances = await computeRouteStopDistances(data.id as string).catch(() => ({ ok: false as const, error: "Could not work out the stop distances." }));

@@ -117,11 +117,11 @@ export function DepotInspector({
     <section aria-label="Depot details" className={FLOATING_PANEL}>
       <div className="flex items-center gap-3 border-b border-border pb-2 min-w-0">
         <span aria-hidden className="w-7 h-7 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">
-          A2
+          D
         </span>
         <div className="flex-1 min-w-0">
           <h2 className="text-base font-semibold text-foreground truncate">Overnight depot</h2>
-          <p className="text-xs text-muted-foreground">End of the corridor</p>
+          <p className="text-xs text-muted-foreground">Deadhead only · excluded from route km</p>
         </div>
         <IconButton label="Close depot details" icon={<X className="w-5 h-5" />} onClick={onClose} />
       </div>
@@ -152,7 +152,7 @@ export function DepotInspector({
         <p className="tabular-nums">
           Location: {Number(depot.latitude).toFixed(4)}, {Number(depot.longitude).toFixed(4)}
         </p>
-        <p>Drag the depot pin on the map, or move it to the centre of the map.</p>
+        <p>Turn on “Move pins” to drag the depot pin, or move it to the centre of the map.</p>
         <Button
           variant="secondary"
           block

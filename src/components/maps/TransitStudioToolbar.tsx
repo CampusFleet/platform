@@ -2,14 +2,14 @@
 
 import React from "react";
 import {
-  Check, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2, Minimize2, Navigation, Plus,
-  RotateCcw, Route as RouteIcon, Sliders, X,
+  Check, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2, Minimize2, Move, Navigation, Plus,
+  RotateCcw, Route as RouteIcon, Sliders, Truck, X,
 } from "lucide-react";
 import { Button, cn, IconButton, Segmented } from "@/components/ui";
 import type { DemandScope } from "@/lib/maps/demand-scope";
 
 type SetBool = React.Dispatch<React.SetStateAction<boolean>>;
-type StudioMode = "ADD_STOP" | "INSPECT" | "VIEW";
+type StudioMode = "ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW";
 
 export interface TransitStudioToolbarProps {
   dockRef: React.RefObject<HTMLDivElement>;
@@ -19,7 +19,7 @@ export interface TransitStudioToolbarProps {
   setIsHubExpanded: SetBool;
   name: string;
   code: string;
-  routeMetrics: { distanceKm: number; durationMins: number };
+  routeMetrics: { distanceKm: number | null; durationMins: number | null };
   isSidebarOpen: boolean;
   setIsSidebarOpen: SetBool;
   studioStops: unknown[];
@@ -27,6 +27,9 @@ export interface TransitStudioToolbarProps {
   setIsToolsExpanded: SetBool;
   studioMode: StudioMode;
   setStudioMode: React.Dispatch<React.SetStateAction<StudioMode>>;
+  hasDepot: boolean;
+  showDepotLeg: boolean;
+  setShowDepotLeg: SetBool;
   isDemandVisible: boolean;
   setIsDemandVisible: SetBool;
   /** Students measured against this route's stops or every route of the campus. */
@@ -57,6 +60,9 @@ export function TransitStudioToolbar({
   setIsToolsExpanded,
   studioMode,
   setStudioMode,
+  hasDepot,
+  showDepotLeg,
+  setShowDepotLeg,
   isDemandVisible,
   setIsDemandVisible,
   demandScope,
@@ -84,7 +90,9 @@ export function TransitStudioToolbar({
           <span className="truncate max-w-[9rem] sm:max-w-[14rem]">
             {name} ({code})
           </span>
-          <span className="text-xs font-medium tabular-nums opacity-80">{routeMetrics.distanceKm} km</span>
+          <span className="text-xs font-medium tabular-nums opacity-80">
+            {routeMetrics.distanceKm != null ? `${routeMetrics.distanceKm} km` : "— km"}
+          </span>
           <ChevronDown aria-hidden className={cn("w-4 h-4 shrink-0 transition-transform duration-200", isHubExpanded && "rotate-180")} />
         </Button>
 
@@ -119,6 +127,26 @@ export function TransitStudioToolbar({
               <Plus aria-hidden className="w-4 h-4" />
               {studioMode === "ADD_STOP" ? "Tap a road to add" : "Add stops"}
             </Button>
+
+            <Button
+              variant={studioMode === "EDIT_PINS" ? "primary" : "ghost"}
+              aria-pressed={studioMode === "EDIT_PINS"}
+              onClick={() => setStudioMode((prev) => (prev === "EDIT_PINS" ? "VIEW" : "EDIT_PINS"))}
+            >
+              <Move aria-hidden className="w-4 h-4" />
+              {studioMode === "EDIT_PINS" ? "Moving pins" : "Move pins"}
+            </Button>
+
+            {hasDepot && (
+              <Button
+                variant={showDepotLeg ? "secondary" : "ghost"}
+                aria-pressed={showDepotLeg}
+                onClick={() => setShowDepotLeg((prev) => !prev)}
+              >
+                <Truck aria-hidden className={cn("w-4 h-4", showDepotLeg && "text-primary")} />
+                Depot leg
+              </Button>
+            )}
 
             <Button variant="ghost" aria-pressed={isDemandVisible} onClick={() => setIsDemandVisible((prev) => !prev)}>
               {isDemandVisible ? <Eye aria-hidden className="w-4 h-4 text-success" /> : <EyeOff aria-hidden className="w-4 h-4" />}

@@ -20,8 +20,8 @@ export interface TransitStudioHubProps {
   code: string;
   onCodeChange: (v: string) => void;
   depotList: StudioRestZoneAnchor[];
-  selectedRestZone: StudioRestZoneAnchor;
-  onSelectRestZone: (rz: StudioRestZoneAnchor) => void;
+  selectedRestZone: StudioRestZoneAnchor | null;
+  onSelectRestZone: (rz: StudioRestZoneAnchor | null) => void;
   onManageDepots: () => void;
   onAddDepot: () => void;
 }
@@ -63,7 +63,7 @@ function HubFields(p: TransitStudioHubProps) {
       <div className="p-3 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950 space-y-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <Truck aria-hidden className="w-4 h-4 shrink-0 text-brand-700 dark:text-brand-300" />
-          <p className="flex-1 min-w-0 text-xs font-medium text-brand-700 dark:text-brand-300 truncate">End: overnight depot</p>
+          <p className="flex-1 min-w-0 text-xs font-medium text-brand-700 dark:text-brand-300 truncate">Overnight depot (deadhead only)</p>
           <Button variant="secondary" onClick={p.onManageDepots}>
             Manage
           </Button>
@@ -71,12 +71,17 @@ function HubFields(p: TransitStudioHubProps) {
         </div>
         <Field label="Depot">
           <Select
-            value={p.selectedRestZone?.id}
+            value={p.selectedRestZone?.id || ""}
             onChange={(e) => {
+              if (!e.target.value) {
+                p.onSelectRestZone(null);
+                return;
+              }
               const rz = p.depotList.find((d) => d.id === e.target.value);
-              if (rz) p.onSelectRestZone(rz);
+              p.onSelectRestZone(rz || null);
             }}
           >
+            <option value="">No depot assigned</option>
             {p.depotList.map((rz) => (
               <option key={rz.id} value={rz.id}>
                 {rz.name} ({rz.code})

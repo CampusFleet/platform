@@ -446,7 +446,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /api/stops/[id] | PATCH, DELETE | MW write MANAGE | same |
 | /api/zones, /api/zones/[id] | GET, POST, PATCH, DELETE | MW write MANAGE + H | transit_zones, stops |
 | /api/campus | GET, POST, PATCH, DELETE | MW write MANAGE | campuses, stops, audit_logs |
-| /api/rest-zones | GET, POST, PATCH, DELETE | MW write MANAGE | rest_zones |
+| /api/rest-zones | GET, POST, PATCH, DELETE | MW write MANAGE + H (session + `isManageRole` + `getCampusScope` on all methods, Zod bounds, `isSafeId`, `writeAudit`, clears `fleet:areas:v1`) | rest_zones, audit_logs |
 | /api/fleet/settings | GET, POST | MW write MANAGE + H | transport_settings, users, audit_logs |
 | /api/client-state | GET | session; `?fresh=1` honoured for MANAGE only | Data for `src/lib/client-store`: MANAGE → admin data set; others → master data + own student/staff row (no trips, bookings, trip codes, other people, device ids). See §18 |
 | /api/staff/route-analytics | GET | MW MANAGE | bus_reservations, buses, route_stops, routes, students_full, trips |
@@ -850,7 +850,7 @@ Tables for `/api/telematics/devices`: buses, audit_logs.
 
 | Route | Methods | What it does |
 |---|---|---|
-| /api/geo/directions | GET | Google directions (L112) |
+| /api/geo/directions | GET | Session required, coordinate bounds + max 50 waypoints, Redis cache `geo:dir:v1:<sha256>` (24 h), rate limit `geo:dir:rl:<userId>` (90/min) |
 | /api/geo/geocode | GET | Geocoding (L93) |
 | /api/geo/reverse-geocode | GET | Google with a fallback (L8-36) |
 
@@ -858,7 +858,10 @@ All three use GOOGLE_MAPS_API_KEY, falling back to NEXT_PUBLIC_GOOGLE_MAPS_API_K
 
 **Lib:**
 - `src/lib/road-distance.ts`: `getRoadDistance`, `getRoute`, `getDistanceMatrix`, `getProviderInfo`. ROUTING_PROVIDER is google, osrm (OSRM_BASE_URL) or haversine.
-- `src/lib/maps/*`: `BaseMapController`, `CommuterCorridorController`, `OnboardingPinController`, `TransitStudioMapController`.
+- `src/lib/maps/corridor-stops.ts`: pure helpers `isValidCoord`, `escapeHtml`, `distanceMetersBetween`, `isCampusTerminalStop`, `filterDepotsForCampus`, `normalizeStudioRouteStops` (strips terminal campus and legacy synthetic depot stops by identity; resolves `routes.rest_zone_id` strictly within the active campus, never falls back to `depots[0]`), `buildStudioPathPoints` (separates solid revenue polyline from dashed depot deadhead leg by direction), `detectBacktrackStops`, `suggestStopOrder`.
+- `src/lib/maps/*`: `BaseMapController`, `CommuterCorridorController`, `OnboardingPinController`, `TransitStudioMapController` (GTFS separation: revenue corridor solid blue, depot leg dashed & excluded from km/min and walkability; `AbortController` + request sequence ID; drag locked to `EDIT_PINS` mode; `InfoWindow` HTML escaping; no placeholder coords/metrics).
+- Migration `20270112_admin_save_route_rest_zone.sql`: extends `admin_save_route` to persist `routes.rest_zone_id` (nullable) and reject depots belonging to another campus; `mapRouteRows`, `Route`, `client-store` `routePayload`, `routeInput`, and `saveRoute` now carry `restZoneId`. `CorridorsManager.handleSaveCorridorFromStudio` saves revenue stops in true order (updating existing routes via `store.updateRoute`, no synthetic depot stop, no dead `POST /api/routes`).
+- `TransitStudioDepotManager`: campus badge on depot rows, campus selector for multi-campus roles (`campuses.length > 1`), read-only campus for single-campus staff. `useStudioDepots` queries `/api/rest-zones?campusId=...` and filters strictly to the active campus.
 - `src/lib/maps/demand-scope.ts`: `networkDemandStops`, `DemandScope`. The corridor map's Students layer has a "This route" / "All routes" switch (`TransitStudioToolbar`, `TransitStudioMapController.setDemandScope`). "All routes" adds the stops of every active route of the campus to the walk-distance candidates; the road-corridor distance still uses the open route only (other routes have no snapped road path on the map). Default is "This route".
 - `src/lib/utils.ts`: `calculateDistanceKm`, `calculateExactDistanceMeters`, `calculateProximityToBus`.
 - Components: `src/components/maps/*` (`CampusFleetMap`, `CommuterCorridorMap`, `GoogleTransitMap`, `OnboardingPinMap`, `TransitStudioMap`, `google/*`), `WhereIsMyBusFlowchart`.

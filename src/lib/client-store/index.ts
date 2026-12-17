@@ -148,6 +148,7 @@ function routePayload(r: Route, withStops = true) {
     estimatedDurationMins: r.estimatedDurationMins ?? null,
     isActive: r.isActive,
     campusId: (r as any).campusId ?? null,
+    ...(r.restZoneId !== undefined ? { restZoneId: r.restZoneId } : {}),
     ...(withStops
       ? {
           stops: (r.stops || []).map((rs, i) => ({

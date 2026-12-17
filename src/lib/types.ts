@@ -132,6 +132,7 @@ export interface Route {
   campusId?: string;
   originCampusId?: string;
   destinationCampusId?: string;
+  restZoneId?: string | null;
 }
 
 export interface BusSeat {

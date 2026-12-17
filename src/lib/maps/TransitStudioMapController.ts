@@ -16,8 +16,9 @@
 import { BaseMapController, MapCoordinates } from "./BaseMapController";
 import { calculateHaversineDistanceKm } from "@/lib/eta-calculator";
 import { DARK_MAP_STYLES } from "@/components/maps/google/mapStyles";
-import { Campus, Stop, Student } from "@/lib/types";
+import { Campus, Route, Stop, Student } from "@/lib/types";
 import type { DemandCandidateStop, DemandScope } from "./demand-scope";
+import { buildStudioPathPoints, escapeHtml } from "./corridor-stops";
 
 export interface StudioCampusAnchor {
   id: string;
@@ -36,6 +37,7 @@ export interface StudioRestZoneAnchor {
   longitude: number;
   landmark?: string;
   fleetCapacity?: number;
+  campusId?: string;
 }
 
 export interface StudioStop {
@@ -82,7 +84,7 @@ export interface TransitStudioMapConfig {
     underserved: number;
     walkablePercent: number;
   }) => void;
-  onRouteMetricsCalculated?: (metrics: { distanceKm: number; durationMins: number }) => void;
+  onRouteMetricsCalculated?: (metrics: { distanceKm: number | null; durationMins: number | null }) => void;
 }
 
 // Crisp inline SVGs for studio markers
@@ -192,13 +194,18 @@ export class TransitStudioMapController extends BaseMapController {
   private demandScope: DemandScope = "ROUTE";
   private networkDemandStops: DemandCandidateStop[] = [];
 
-  // Road Polyline
+  // Road Polyline (revenue corridor) & optional dashed depot deadhead leg
   private roadPolyline: any = null;
   private roadGlowPolyline: any = null;
+  private depotLegPolyline: any = null;
   private cachedRoadPath: any[] = [];
+  private routeDirection: Route["direction"] = "HOME_TO_CAMPUS";
+  private showDepotLeg = true;
+  private routeRequestId = 0;
+  private routeAbortController: AbortController | null = null;
 
-  // Studio Mode: ADD_STOP | INSPECT | VIEW
-  private studioMode: "ADD_STOP" | "INSPECT" | "VIEW" = "VIEW";
+  // Studio Mode: ADD_STOP | EDIT_PINS | INSPECT | VIEW
+  private studioMode: "ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW" = "VIEW";
 
   constructor(private config: TransitStudioMapConfig) {
     super({ zoom: config.zoom ?? 13 });
@@ -270,12 +277,15 @@ export class TransitStudioMapController extends BaseMapController {
   /**
    * Returns current map center coordinates
    */
-  public getCenter(): { lat: number; lng: number } {
+  public getCenter(): { lat: number; lng: number } | null {
     if (this.mapInstance && typeof this.mapInstance.getCenter === "function") {
       const c = this.mapInstance.getCenter();
       return { lat: Number(c.lat().toFixed(6)), lng: Number(c.lng().toFixed(6)) };
     }
-    return { lat: this.campusAnchor?.latitude || 29.375015, lng: this.campusAnchor?.longitude || 79.529479 };
+    if (this.campusAnchor) {
+      return { lat: this.campusAnchor.latitude, lng: this.campusAnchor.longitude };
+    }
+    return null;
   }
 
   /**
@@ -308,8 +318,8 @@ export class TransitStudioMapController extends BaseMapController {
         pos,
         `<div style="font-family: sans-serif; padding: 4px;">
           <div style="font-size: 10px; font-weight: 800; color: #059669; text-transform: uppercase;">Campus Terminal (Fixed Anchor)</div>
-          <div style="font-size: 13px; font-weight: 800; color: #111827; margin-top: 2px;">${campus.name}</div>
-          <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">Code: ${campus.code} • ${campus.landmark || "Fleet Hub"}</div>
+          <div style="font-size: 13px; font-weight: 800; color: #111827; margin-top: 2px;">${escapeHtml(campus.name)}</div>
+          <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">Code: ${escapeHtml(campus.code)} • ${escapeHtml(campus.landmark || "Fleet Hub")}</div>
         </div>`
       );
     });
@@ -320,23 +330,54 @@ export class TransitStudioMapController extends BaseMapController {
   }
 
   /**
-   * Sets the Fixed Rest Zone / Depot Anchor (Corridor Destination)
+   * Sets the corridor direction so revenue polyline and deadhead leg orient accurately.
    */
-  public setRestZoneAnchor(restZone: StudioRestZoneAnchor): void {
+  public setRouteDirection(direction: Route["direction"]): void {
+    if (this.routeDirection === direction) return;
+    this.routeDirection = direction;
+    this.recalculateRoutePath();
+  }
+
+  /**
+   * Shows or hides the dashed depot deadhead leg (never counted in revenue km/min).
+   */
+  public setShowDepotLeg(visible: boolean): void {
+    if (this.showDepotLeg === visible) return;
+    this.showDepotLeg = visible;
+    if (!visible && this.depotLegPolyline) {
+      this.depotLegPolyline.setMap(null);
+      this.depotLegPolyline = null;
+      return;
+    }
+    this.recalculateRoutePath();
+  }
+
+  /**
+   * Sets the optional Rest Zone / Depot Anchor (drawn as a separate dashed deadhead leg, never mixed into revenue km/min).
+   * Pass null to clear when no depot is assigned to the route.
+   */
+  public setRestZoneAnchor(restZone: StudioRestZoneAnchor | null): void {
     if (this.isDestroyed || !this.mapInstance || !this.googleMaps) return;
-    this.restZoneAnchor = restZone;
+    this.restZoneAnchor = restZone ? { ...restZone } : null;
 
     if (this.restZoneMarker) {
       this.restZoneMarker.setMap(null);
       this.restZoneMarker = null;
     }
+    if (!this.restZoneAnchor) {
+      this.clearDepotLegPolyline();
+      this.recalculateRoutePath();
+      return;
+    }
 
-    const pos = { lat: restZone.latitude, lng: restZone.longitude };
+    const activeDepot = this.restZoneAnchor;
+    const pos = { lat: activeDepot.latitude, lng: activeDepot.longitude };
+    const isDraggable = this.studioMode === "EDIT_PINS";
     const marker = new this.googleMaps.maps.Marker({
       position: pos,
       map: this.mapInstance,
-      title: `${restZone.name} (Fleet Rest Depot)`,
-      draggable: true,
+      title: `${activeDepot.name} (Overnight Depot)`,
+      draggable: isDraggable,
       icon: {
         url: createRestZoneAnchorSvg(),
         scaledSize: new this.googleMaps.maps.Size(46, 46),
@@ -347,15 +388,16 @@ export class TransitStudioMapController extends BaseMapController {
 
     marker.addListener("click", () => {
       if (this.config.onRestZoneClick) {
-        this.config.onRestZoneClick(restZone);
+        this.config.onRestZoneClick({ ...activeDepot });
       } else {
+        const capLabel = activeDepot.fleetCapacity ? `${escapeHtml(activeDepot.fleetCapacity)} Vehicles` : "Capacity not set";
         this.showInfoWindow(
           marker.getPosition(),
           `<div style="font-family: -apple-system, sans-serif; padding: 4px;">
-            <div style="font-size: 10px; font-weight: 800; color: #4F46E5; text-transform: uppercase;">Fleet Rest Zone & Depot (Fixed Anchor)</div>
-            <div style="font-size: 13px; font-weight: 800; color: #111827; margin-top: 2px;">${restZone.name}</div>
-            <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">Capacity: ${restZone.fleetCapacity || 25} Vehicles • ${restZone.landmark || "Overnight Depot"}</div>
-            <div style="margin-top: 4px; font-size: 10px; color: #4F46E5; font-weight: 600;">Drag marker to relocate depot</div>
+            <div style="font-size: 10px; font-weight: 800; color: #4F46E5; text-transform: uppercase;">Overnight Depot (Deadhead Anchor)</div>
+            <div style="font-size: 13px; font-weight: 800; color: #111827; margin-top: 2px;">${escapeHtml(activeDepot.name)}</div>
+            <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">${capLabel} • ${escapeHtml(activeDepot.landmark || "Overnight Depot")}</div>
+            <div style="margin-top: 4px; font-size: 10px; color: #4F46E5; font-weight: 600;">Turn on Move pins to relocate depot</div>
           </div>`
         );
       }
@@ -364,18 +406,15 @@ export class TransitStudioMapController extends BaseMapController {
     marker.addListener("dragend", (e: any) => {
       const newLat = Number(e.latLng.lat().toFixed(6));
       const newLng = Number(e.latLng.lng().toFixed(6));
-      restZone.latitude = newLat;
-      restZone.longitude = newLng;
+      this.restZoneAnchor = { ...activeDepot, latitude: newLat, longitude: newLng };
       if (this.config.onRestZoneMoved) {
         this.config.onRestZoneMoved(newLat, newLng);
       }
       this.recalculateRoutePath();
-      this.recalculateDemandWalkability();
     });
 
     this.restZoneMarker = marker;
     this.recalculateRoutePath();
-    this.recalculateDemandWalkability();
   }
 
   /**
@@ -384,14 +423,16 @@ export class TransitStudioMapController extends BaseMapController {
   public setStops(stops: StudioStop[], selectedStopId?: string | null): void {
     if (this.isDestroyed || !this.mapInstance || !this.googleMaps) return;
 
-    this.studioStops = [...stops].sort((a, b) => a.order - b.order);
+    this.studioStops = [...stops].sort((a, b) => a.order - b.order).map((s) => ({ ...s }));
     this.selectedStopId = selectedStopId || null;
 
     // Remove existing markers
     this.stopMarkersMap.forEach(marker => marker.setMap(null));
     this.stopMarkersMap.clear();
 
-    // Create fresh draggable markers
+    const isDraggable = this.studioMode === "EDIT_PINS";
+
+    // Create fresh markers (draggable only when Move pins is active)
     this.studioStops.forEach((stop, idx) => {
       const pos = { lat: stop.latitude, lng: stop.longitude };
       const isSelected = stop.id === this.selectedStopId;
@@ -400,7 +441,7 @@ export class TransitStudioMapController extends BaseMapController {
         position: pos,
         map: this.mapInstance,
         title: `${idx + 1}. ${stop.name}`,
-        draggable: true,
+        draggable: isDraggable,
         icon: {
           url: createStudioStopMarkerSvg(idx + 1, stop.zoneCode, isSelected, Boolean(stop.isBusMergeStop)),
           scaledSize: new this.googleMaps.maps.Size(40, 40),
@@ -412,16 +453,17 @@ export class TransitStudioMapController extends BaseMapController {
       // Stop Click -> Inspector
       marker.addListener("click", () => {
         if (this.config.onStopClick) {
-          this.config.onStopClick(stop);
+          this.config.onStopClick({ ...stop });
         }
       });
 
-      // Stop Drag End -> Relocate Stop on Road
+      // Stop Drag End -> Relocate Stop on Road (never mutates external prop objects)
       marker.addListener("dragend", (e: any) => {
         const newLat = Number(e.latLng.lat().toFixed(6));
         const newLng = Number(e.latLng.lng().toFixed(6));
-        stop.latitude = newLat;
-        stop.longitude = newLng;
+        this.studioStops = this.studioStops.map((s) =>
+          s.id === stop.id ? { ...s, latitude: newLat, longitude: newLng } : s
+        );
         if (this.config.onStopMoved) {
           this.config.onStopMoved(stop.id, newLat, newLng);
         }
@@ -507,8 +549,11 @@ export class TransitStudioMapController extends BaseMapController {
   /**
    * Sets Studio mode (ADD_STOP, INSPECT, VIEW)
    */
-  public setStudioMode(mode: "ADD_STOP" | "INSPECT" | "VIEW"): void {
+  public setStudioMode(mode: "ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW"): void {
     this.studioMode = mode;
+    const isDraggable = mode === "EDIT_PINS";
+    this.stopMarkersMap.forEach((marker) => marker.setDraggable(isDraggable));
+    if (this.restZoneMarker) this.restZoneMarker.setDraggable(isDraggable);
     this.updateMapCursor();
   }
 
@@ -583,7 +628,7 @@ export class TransitStudioMapController extends BaseMapController {
   private recalculateDemandWalkability(): void {
     if (!this.googleMaps || !this.mapInstance) return;
 
-    // Collect all candidate stops (campus terminal + intermediate stops + rest zone depot)
+    // Collect boardable candidate stops only (campus terminal + route stops; depots are non-revenue).
     const candidateStops: DemandCandidateStop[] = [];
     if (this.campusAnchor) {
       candidateStops.push({ name: `${this.campusAnchor.name} Terminal`, lat: this.campusAnchor.latitude, lng: this.campusAnchor.longitude });
@@ -591,9 +636,6 @@ export class TransitStudioMapController extends BaseMapController {
     this.studioStops.forEach(s => {
       candidateStops.push({ name: s.name, lat: s.latitude, lng: s.longitude });
     });
-    if (this.restZoneAnchor) {
-      candidateStops.push({ name: this.restZoneAnchor.name, lat: this.restZoneAnchor.latitude, lng: this.restZoneAnchor.longitude });
-    }
     if (this.demandScope === "ALL") {
       candidateStops.push(...this.networkDemandStops);
     }
@@ -620,11 +662,9 @@ export class TransitStudioMapController extends BaseMapController {
             closestStopName = st.routeName ? `${st.name} (${st.routeName})` : st.name;
           }
         }
-      } else {
-        minStopDistanceKm = 2.5;
       }
 
-      const stopDistMeters = Math.round(minStopDistanceKm * 1000);
+      const stopDistMeters = Number.isFinite(minStopDistanceKm) ? Math.round(minStopDistanceKm * 1000) : Infinity;
       const routeDistMeters = this.getDistanceToPathMeters(student.latitude, student.longitude);
 
       // Effective access distance is the closer of nearest stop or active road corridor proximity
@@ -674,21 +714,32 @@ export class TransitStudioMapController extends BaseMapController {
               ? `<span style="background: #FEF3C7; color: #92400E; padding: 2px 7px; border-radius: 6px; font-weight: 800; font-size: 10px;">🟡 MODERATE (500m-1km)</span>`
               : `<span style="background: #FEE2E2; color: #991B1B; padding: 2px 7px; border-radius: 6px; font-weight: 800; font-size: 10px;">🔴 UNDERSERVED (&gt;1km)</span>`;
 
+          const routeDistLabel = !Number.isFinite(routeDistMeters)
+            ? "Not set"
+            : routeDistMeters < 1000
+              ? `~${routeDistMeters}m (Along Active Corridor)`
+              : `${(routeDistMeters / 1000).toFixed(1)} km`;
+          const stopDistLabel = !Number.isFinite(stopDistMeters)
+            ? "Not set"
+            : stopDistMeters < 1000
+              ? `~${stopDistMeters}m`
+              : `~${(stopDistMeters / 1000).toFixed(1)} km`;
+          const metaLine = [student.department, student.semester].filter(Boolean).join(" • ") || "Details not set";
           const content = `
             <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 4px; min-width: 220px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 4px;">
                 <span style="font-size: 10px; font-weight: 800; color: #6B7280; text-transform: uppercase;">Student Demand Pin</span>
                 ${statusBadge}
               </div>
-              <div style="font-size: 13px; font-weight: 900; color: #111827;">${student.name}</div>
-              <div style="font-size: 11px; color: #6B7280; margin-top: 1px;">${student.department} • ${student.semester}</div>
+              <div style="font-size: 13px; font-weight: 900; color: #111827;">${escapeHtml(student.name)}</div>
+              <div style="font-size: 11px; color: #6B7280; margin-top: 1px;">${escapeHtml(metaLine)}</div>
               <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #E5E7EB; font-size: 11px; color: #374151; display: flex; flex-direction: column; gap: 3px;">
-                <div>Corridor Proximity: <strong style="${isDirectlyOnRoute ? 'color: #059669;' : ''}">${!Number.isFinite(routeDistMeters) ? "Not set" : routeDistMeters < 1000 ? `~${routeDistMeters}m (Along Active Corridor)` : `${(routeDistMeters / 1000).toFixed(1)} km`}</strong></div>
-                <div>Nearest Stop: <strong>${student.nearestStopName}</strong> (~${stopDistMeters < 1000 ? `${stopDistMeters}m` : `${(stopDistMeters / 1000).toFixed(1)} km`})</div>
+                <div>Corridor Proximity: <strong style="${isDirectlyOnRoute ? 'color: #059669;' : ''}">${escapeHtml(routeDistLabel)}</strong></div>
+                <div>Nearest Stop: <strong>${escapeHtml(student.nearestStopName || "Not set")}</strong> (${escapeHtml(stopDistLabel)})</div>
               </div>
-              ${isDirectlyOnRoute && stopDistMeters > 500 ? `
+              ${isDirectlyOnRoute && Number.isFinite(stopDistMeters) && stopDistMeters > 500 ? `
                 <div style="margin-top: 6px; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 8px; padding: 5px 8px; font-size: 10px; color: #065F46; line-height: 1.35;">
-                  💡 <strong>Direct Corridor Access:</strong> Bus travels along this road! Click <strong>"Place Stops"</strong> to formalize a boarding stop here.
+                  <strong>Direct Corridor Access:</strong> Bus travels along this road! Click <strong>"Add stops"</strong> to place a boarding stop here.
                 </div>
               ` : ''}
             </div>
@@ -723,58 +774,82 @@ export class TransitStudioMapController extends BaseMapController {
   }
 
   /**
-   * Recalculates road geometry along Google Maps road network
-   * from Campus Terminal -> Stop 1 -> ... -> Stop N -> Rest Depot
+   * Recalculates road geometry along Google Maps road network.
+   * Revenue corridor (solid blue) and optional depot deadhead leg (dashed muted) are fetched and drawn separately.
+   * AbortController + request ID prevent stale responses from overwriting newer routes.
    */
   public async recalculateRoutePath(): Promise<void> {
-    if (!this.googleMaps || !this.mapInstance) return;
+    if (!this.googleMaps || !this.mapInstance || this.isDestroyed) return;
 
-    const points: { lat: number; lng: number }[] = [];
-    if (this.campusAnchor) {
-      points.push({ lat: this.campusAnchor.latitude, lng: this.campusAnchor.longitude });
-    }
-    this.studioStops.forEach(s => {
-      points.push({ lat: s.latitude, lng: s.longitude });
-    });
-    if (this.restZoneAnchor) {
-      points.push({ lat: this.restZoneAnchor.latitude, lng: this.restZoneAnchor.longitude });
-    }
+    this.routeAbortController?.abort();
+    const abortController = new AbortController();
+    this.routeAbortController = abortController;
+    const reqId = ++this.routeRequestId;
 
-    if (points.length < 2) {
+    const { revenuePoints, depotLegPoints } = buildStudioPathPoints(
+      this.campusAnchor,
+      this.studioStops,
+      this.routeDirection,
+      this.showDepotLeg ? this.restZoneAnchor : null
+    );
+
+    if (revenuePoints.length < 2) {
       this.clearPolylines();
+      if (this.config.onRouteMetricsCalculated) {
+        this.config.onRouteMetricsCalculated({ distanceKm: null, durationMins: null });
+      }
       return;
     }
 
-    const origin = points[0];
-    const destination = points[points.length - 1];
-    const waypoints = points.slice(1, -1).map(p => ({
+    // Fetch optional depot deadhead leg independently (never affects routeMetrics or walkability).
+    if (this.showDepotLeg && depotLegPoints.length === 2) {
+      void this.renderDepotDeadheadLeg(depotLegPoints, reqId, abortController.signal);
+    } else {
+      this.clearDepotLegPolyline();
+    }
+
+    const origin = revenuePoints[0];
+    const destination = revenuePoints[revenuePoints.length - 1];
+    const waypoints = revenuePoints.slice(1, -1).map(p => ({
       location: new this.googleMaps.maps.LatLng(p.lat, p.lng),
       stopover: true,
     }));
+    const coordsParam = revenuePoints.map(p => `${p.lat},${p.lng}`).join(";");
 
-    const coordsParam = points.map(p => `${p.lat},${p.lng}`).join(";");
+    const isStale = () => this.isDestroyed || reqId !== this.routeRequestId;
 
-    // 1. Primary: High-precision road snapper using official Google Routes API via /api/geo/directions
+    // 1. Primary: Google Routes API via /api/geo/directions
     try {
-      const res = await fetch(`/api/geo/directions?mode=drive&coords=${encodeURIComponent(coordsParam)}`);
+      const res = await fetch(`/api/geo/directions?mode=drive&coords=${encodeURIComponent(coordsParam)}`, {
+        signal: abortController.signal,
+      });
+      if (isStale()) return;
       if (res.ok) {
         const data = await res.json();
+        if (isStale()) return;
         if (data.success && Array.isArray(data.coordinates) && data.coordinates.length >= 2 && data.provider !== "fallback_waypoints") {
           const roadLatLngs = data.coordinates.map((c: [number, number]) => new this.googleMaps.maps.LatLng(c[0], c[1]));
           this.renderOverviewPath(roadLatLngs);
-          if (this.config.onRouteMetricsCalculated && data.distanceMeters) {
-            const distanceKm = parseFloat((data.distanceMeters / 1000).toFixed(1));
-            const durationMins = Math.round((data.durationSeconds || 1800) / 60) + (this.studioStops.length * 2);
+          if (this.config.onRouteMetricsCalculated) {
+            const distanceKm = Number.isFinite(Number(data.distanceMeters)) && Number(data.distanceMeters) > 0
+              ? parseFloat((Number(data.distanceMeters) / 1000).toFixed(1))
+              : null;
+            const durationMins = Number.isFinite(Number(data.durationSeconds)) && Number(data.durationSeconds) > 0
+              ? Math.round(Number(data.durationSeconds) / 60) + (this.studioStops.length * 2)
+              : null;
             this.config.onRouteMetricsCalculated({ distanceKm, durationMins });
           }
           return;
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError" || isStale()) return;
       console.warn("[TransitStudioMapController] Server road geometry error:", err);
     }
 
-    // 2. Secondary: Client-side DirectionsService fallback if server route unavailable or returned fallback
+    if (isStale()) return;
+
+    // 2. Secondary: Client-side DirectionsService fallback if server route unavailable
     if (this.directionsService) {
       try {
         this.directionsService.route(
@@ -785,6 +860,7 @@ export class TransitStudioMapController extends BaseMapController {
             travelMode: this.googleMaps.maps.TravelMode.DRIVING,
           },
           (result: any, status: any) => {
+            if (isStale()) return;
             if (status === "OK" && result?.routes?.[0]?.overview_path) {
               this.renderOverviewPath(result.routes[0].overview_path);
 
@@ -795,14 +871,17 @@ export class TransitStudioMapController extends BaseMapController {
                 totalSecs += leg.duration?.value || 0;
               });
 
-              const distanceKm = parseFloat((totalMeters / 1000).toFixed(1));
-              const durationMins = Math.round(totalSecs / 60) + (this.studioStops.length * 2);
+              const distanceKm = totalMeters > 0 ? parseFloat((totalMeters / 1000).toFixed(1)) : null;
+              const durationMins = totalSecs > 0 ? Math.round(totalSecs / 60) + (this.studioStops.length * 2) : null;
 
               if (this.config.onRouteMetricsCalculated) {
                 this.config.onRouteMetricsCalculated({ distanceKm, durationMins });
               }
             } else {
-              this.renderOverviewPath(points.map(p => new this.googleMaps.maps.LatLng(p.lat, p.lng)));
+              this.renderOverviewPath(revenuePoints.map(p => new this.googleMaps.maps.LatLng(p.lat, p.lng)));
+              if (this.config.onRouteMetricsCalculated) {
+                this.config.onRouteMetricsCalculated({ distanceKm: null, durationMins: null });
+              }
             }
           }
         );
@@ -812,12 +891,55 @@ export class TransitStudioMapController extends BaseMapController {
       }
     }
 
-    // 3. Fallback to direct path if server route unavailable
-    this.renderOverviewPath(points.map(p => new this.googleMaps.maps.LatLng(p.lat, p.lng)));
+    if (isStale()) return;
+
+    // 3. Fallback to direct line (no fake metrics reported)
+    this.renderOverviewPath(revenuePoints.map(p => new this.googleMaps.maps.LatLng(p.lat, p.lng)));
+    if (this.config.onRouteMetricsCalculated) {
+      this.config.onRouteMetricsCalculated({ distanceKm: null, durationMins: null });
+    }
+  }
+
+  private async renderDepotDeadheadLeg(
+    points: { lat: number; lng: number }[],
+    reqId: number,
+    signal: AbortSignal
+  ): Promise<void> {
+    const isStale = () => this.isDestroyed || reqId !== this.routeRequestId || !this.showDepotLeg;
+    let path = points.map((p) => new this.googleMaps.maps.LatLng(p.lat, p.lng));
+    try {
+      const coordsParam = points.map((p) => `${p.lat},${p.lng}`).join(";");
+      const res = await fetch(`/api/geo/directions?mode=drive&coords=${encodeURIComponent(coordsParam)}`, { signal });
+      if (isStale()) return;
+      if (res.ok) {
+        const data = await res.json();
+        if (isStale()) return;
+        if (data.success && Array.isArray(data.coordinates) && data.coordinates.length >= 2 && data.provider !== "fallback_waypoints") {
+          path = data.coordinates.map((c: [number, number]) => new this.googleMaps.maps.LatLng(c[0], c[1]));
+        }
+      }
+    } catch (err: any) {
+      if (err?.name === "AbortError" || isStale()) return;
+    }
+    if (isStale() || !this.mapInstance) return;
+    this.clearDepotLegPolyline();
+    this.depotLegPolyline = new this.googleMaps.maps.Polyline({
+      path,
+      strokeOpacity: 0,
+      icons: [
+        {
+          icon: { path: "M 0,-1 0,1", strokeOpacity: 0.75, strokeColor: "#6366F1", strokeWeight: 3, scale: 3 },
+          offset: "0",
+          repeat: "14px",
+        },
+      ],
+      map: this.mapInstance,
+      zIndex: 1,
+    });
   }
 
   private renderOverviewPath(path: any[]): void {
-    this.clearPolylines();
+    this.clearRevenuePolylines();
     this.cachedRoadPath = path || [];
 
     // High-visibility road casing polyline
@@ -844,7 +966,7 @@ export class TransitStudioMapController extends BaseMapController {
     this.recalculateDemandWalkability();
   }
 
-  private clearPolylines(): void {
+  private clearRevenuePolylines(): void {
     this.cachedRoadPath = [];
     if (this.roadPolyline) {
       this.roadPolyline.setMap(null);
@@ -854,6 +976,18 @@ export class TransitStudioMapController extends BaseMapController {
       this.roadGlowPolyline.setMap(null);
       this.roadGlowPolyline = null;
     }
+  }
+
+  private clearDepotLegPolyline(): void {
+    if (this.depotLegPolyline) {
+      this.depotLegPolyline.setMap(null);
+      this.depotLegPolyline = null;
+    }
+  }
+
+  private clearPolylines(): void {
+    this.clearRevenuePolylines();
+    this.clearDepotLegPolyline();
   }
 
   private showInfoWindow(position: any, content: string): void {
@@ -875,7 +1009,7 @@ export class TransitStudioMapController extends BaseMapController {
       bounds.extend({ lat: this.campusAnchor.latitude, lng: this.campusAnchor.longitude });
       hasPoints = true;
     }
-    if (this.restZoneAnchor) {
+    if (this.showDepotLeg && this.restZoneAnchor) {
       bounds.extend({ lat: this.restZoneAnchor.latitude, lng: this.restZoneAnchor.longitude });
       hasPoints = true;
     }
@@ -894,6 +1028,8 @@ export class TransitStudioMapController extends BaseMapController {
    */
   public destroy(): void {
     this.isDestroyed = true;
+    this.routeAbortController?.abort();
+    this.routeAbortController = null;
     this.clearPolylines();
 
     if (this.campusMarker) {

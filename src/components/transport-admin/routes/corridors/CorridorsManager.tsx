@@ -130,15 +130,17 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   useAutoTour(TA_ROUTES_TOUR_ID, taRoutesTourSteps, mode === "view" && Boolean(selectedCampus));
   useAutoTour(TA_CREATE_CORRIDOR_TOUR_ID, taCreateCorridorTourSteps, mode === "create");
 
-  // Handler for Deploy Corridor from Fullscreen Transit Studio
+  // Handler for Save Corridor from Fullscreen Transit Studio (GTFS-aligned: revenue stops only, depot on rest_zone_id)
   const handleSaveCorridorFromStudio = async (data: {
+    routeId: string | null;
+    direction: Route["direction"];
     name: string;
     code: string;
     campusId: string;
-    restZone: any;
+    restZone: any | null;
     stops: any[];
-    distanceKm: number;
-    durationMins: number;
+    distanceKm: number | null;
+    durationMins: number | null;
   }) => {
     try {
       const campus = campuses.find(c => c.id === data.campusId) || selectedCampus;
@@ -147,84 +149,91 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         return;
       }
       const campusTerminal = getTerminalStopForCampus(campus, stops);
+      const isToHome = data.direction === "CAMPUS_TO_HOME";
+      const isC2C = data.direction === "CAMPUS_TO_CAMPUS";
 
-      let restZoneStop = stops.find(s => s.code === data.restZone.code);
-      if (!restZoneStop) {
-        restZoneStop = {
-          id: `stop-${data.restZone.id}`,
-          name: data.restZone.name,
-          code: data.restZone.code,
-          latitude: data.restZone.latitude,
-          longitude: data.restZone.longitude,
-          landmark: data.restZone.landmark || "Fleet Depot Rest Area",
-          geofenceRadiusMeters: 120,
-          campusId: "",
-          zoneCode: "ZONE_A",
-        };
-        await store.createStop(restZoneStop);
-      }
-
-      const totalStopsCount = data.stops.length + 2;
-      const formattedStops = [
-        {
-          stopId: campusTerminal.id,
-          stopOrder: 1,
-          arrivalOffsetMinutes: 0,
-          bufferTimeMinutes: 2,
-          stop: campusTerminal,
+      const revenueStops = data.stops.map((s, idx) => ({
+        stopId: s.id,
+        stopOrder: idx + 1,
+        arrivalOffsetMinutes:
+          data.durationMins != null && data.stops.length > 0
+            ? Math.round(((idx + (isToHome ? 1 : 0)) / (data.stops.length + 1)) * data.durationMins)
+            : 0,
+        bufferTimeMinutes: Number(s.dwellMinutes) > 0 ? Number(s.dwellMinutes) : 2,
+        stop: {
+          id: s.id,
+          name: s.name,
+          code: s.code,
+          latitude: s.latitude,
+          longitude: s.longitude,
+          landmark: s.landmark || "",
+          geofenceRadiusMeters: 80,
+          campusId: campus.id,
+          zoneCode: s.zoneCode || "ZONE_A",
+          isBusMergeStop: Boolean(s.isBusMergeStop),
         },
-        ...data.stops.map((s, idx) => ({
-          stopId: s.id,
-          stopOrder: idx + 2,
-          arrivalOffsetMinutes: Math.round(((idx + 1) / totalStopsCount) * data.durationMins),
-          bufferTimeMinutes: s.dwellMinutes || 2,
-          stop: {
-            id: s.id,
-            name: s.name,
-            code: s.code,
-            latitude: s.latitude,
-            longitude: s.longitude,
-            landmark: s.landmark || "",
-            geofenceRadiusMeters: 80,
-            campusId: "",
-            zoneCode: s.zoneCode || "ZONE_A",
-            isBusMergeStop: Boolean(s.isBusMergeStop),
-          },
-        })),
-        {
-          stopId: restZoneStop.id,
-          stopOrder: totalStopsCount,
-          arrivalOffsetMinutes: data.durationMins,
-          bufferTimeMinutes: 5,
-          stop: restZoneStop,
-        },
-      ];
+      }));
 
-      const newRoute = await store.createRoute({
-        name: data.name,
-        code: data.code,
-        description: `Corridor connecting ${campus.name} and ${data.restZone.name}`,
-        direction: "HOME_TO_CAMPUS",
-        campusId: campus.id,
-        color: "#2563EB",
-        totalDistanceKm: data.distanceKm,
-        estimatedDurationMins: data.durationMins,
-        stops: formattedStops,
-        isActive: true,
-      });
+      // Build ordered revenue stops: depot is NEVER added as a stop row (stored on routes.rest_zone_id).
+      const formattedStops = isC2C
+        ? revenueStops
+        : isToHome
+          ? [
+              {
+                stopId: campusTerminal.id,
+                stopOrder: 1,
+                arrivalOffsetMinutes: 0,
+                bufferTimeMinutes: 2,
+                stop: campusTerminal,
+              },
+              ...revenueStops.map((s, idx) => ({ ...s, stopOrder: idx + 2 })),
+            ]
+          : [
+              ...revenueStops,
+              {
+                stopId: campusTerminal.id,
+                stopOrder: revenueStops.length + 1,
+                arrivalOffsetMinutes: data.durationMins ?? 0,
+                bufferTimeMinutes: 2,
+                stop: campusTerminal,
+              },
+            ];
 
-      try {
-        await fetch("/api/routes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(newRoute),
+      const restZoneId = data.restZone?.id ?? null;
+      const metricsPatch = {
+        ...(data.distanceKm != null ? { totalDistanceKm: data.distanceKm } : {}),
+        ...(data.durationMins != null ? { estimatedDurationMins: data.durationMins } : {}),
+      };
+
+      if (data.routeId) {
+        await store.updateRoute(data.routeId, {
+          name: data.name,
+          code: data.code,
+          direction: data.direction,
+          campusId: campus.id,
+          restZoneId,
+          ...metricsPatch,
+          stops: formattedStops,
         });
-      } catch (e) {
-        console.warn("Failed to persist corridor to DB:", e);
+        toast(`Corridor "${data.name}" updated`);
+        setSelectedRouteId(data.routeId);
+      } else {
+        const newRoute = await store.createRoute({
+          name: data.name,
+          code: data.code,
+          description: data.stops.map((s) => s.name).join(", "),
+          direction: data.direction || "HOME_TO_CAMPUS",
+          campusId: campus.id,
+          restZoneId,
+          color: "#2563EB",
+          totalDistanceKm: data.distanceKm ?? 0,
+          estimatedDurationMins: data.durationMins ?? 0,
+          stops: formattedStops,
+          isActive: true,
+        });
+        toast(`Corridor "${data.name}" created`);
+        setSelectedRouteId(newRoute.id);
       }
-
-      toast(`Corridor "${data.name}" created`);
-      setSelectedRouteId(newRoute.id);
     } catch (err: any) {
       toastError("Could not save the corridor: " + (err?.message || "Unknown error"));
     }

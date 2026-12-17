@@ -130,7 +130,7 @@ export function TransitStudioHub(p: TransitStudioHubProps) {
     <div
       role="dialog"
       aria-label="Corridor settings"
-      className="absolute top-full left-0 mt-2 z-50 w-96 max-w-[calc(100vw-2rem)] max-h-[70dvh] overflow-y-auto rounded-2xl bg-card border border-border shadow-lg p-4 space-y-3"
+      className="pointer-events-auto absolute top-full left-0 mt-2 z-50 w-96 max-w-[calc(100vw-2rem)] max-h-[68dvh] overflow-y-auto rounded-2xl bg-card border border-border shadow-lg p-4 space-y-3"
     >
       <h2 className="text-base font-semibold text-foreground">Corridor settings</h2>
       <HubFields {...p} />

@@ -87,13 +87,19 @@ export function TransitStudioToolbar({
   // Wraps on narrow screens; the stops drawer sits below its measured height (see dockRef).
   return (
     <div ref={dockRef} className="absolute top-3 inset-x-3 z-30 flex flex-wrap items-start gap-2 pointer-events-none">
-      <div className="pointer-events-auto relative flex flex-wrap items-center gap-2 min-w-0">
+      <div className="pointer-events-auto flex flex-wrap items-center gap-2 min-w-0">
         <Button
           variant={isHubExpanded ? "primary" : "secondary"}
           className="shadow-sm max-w-full"
           aria-expanded={isHubExpanded}
           aria-haspopup="dialog"
-          onClick={() => setIsHubExpanded((prev) => !prev)}
+          onClick={() =>
+            setIsHubExpanded((prev) => {
+              const next = !prev;
+              if (next) setIsSidebarOpen(false);
+              return next;
+            })
+          }
         >
           <RouteIcon aria-hidden className="w-4 h-4 shrink-0" />
           <span className="truncate max-w-[9rem] sm:max-w-[14rem]">
@@ -109,14 +115,17 @@ export function TransitStudioToolbar({
           variant={isSidebarOpen ? "primary" : "secondary"}
           className="shadow-sm"
           aria-pressed={isSidebarOpen}
-          onClick={() => setIsSidebarOpen((prev) => !prev)}
+          onClick={() => {
+            setIsHubExpanded(false);
+            setIsSidebarOpen((prev) => !prev);
+          }}
         >
           <Navigation aria-hidden className="w-4 h-4" />
           Stops ({studioStops.length})
         </Button>
-
-        {hub}
       </div>
+
+      {hub}
 
       {/* Map tools */}
       <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-card border border-border shadow-sm p-1 min-w-0">

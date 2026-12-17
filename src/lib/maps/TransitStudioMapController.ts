@@ -1039,12 +1039,31 @@ export class TransitStudioMapController extends BaseMapController {
       zIndex: 2,
     });
 
-    // Core transit corridor polyline
+    const arrowSymbol = this.googleMaps?.maps?.SymbolPath?.FORWARD_CLOSED_ARROW;
+    // Core transit corridor polyline with directional travel arrows
     this.roadPolyline = new this.googleMaps.maps.Polyline({
       path,
       strokeColor: "#2563EB",
       strokeOpacity: 0.95,
       strokeWeight: 5,
+      ...(arrowSymbol
+        ? {
+            icons: [
+              {
+                icon: {
+                  path: arrowSymbol,
+                  scale: 2.8,
+                  strokeColor: "#FFFFFF",
+                  strokeWeight: 1.5,
+                  fillColor: "#1D4ED8",
+                  fillOpacity: 1,
+                },
+                offset: "40px",
+                repeat: "110px",
+              },
+            ],
+          }
+        : {}),
       map: this.mapInstance,
       zIndex: 3,
     });

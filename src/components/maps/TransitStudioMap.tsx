@@ -32,7 +32,7 @@ import {
   reorderStopToPosition,
   suggestStopOrder,
 } from "@/lib/maps/corridor-stops";
-import { MapPin, X } from "lucide-react";
+import { AlertTriangle, MapPin, X } from "lucide-react";
 
 export { deriveRestZonesFromDatabase };
 
@@ -93,6 +93,7 @@ export default function TransitStudioMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [studioMode, setStudioMode] = useState<StudioMapMode>("VIEW");
   const [showCatalogStops, setShowCatalogStops] = useState(false);
+  const [autoSequence, setAutoSequence] = useState(false);
   const [reorderPrefixIds, setReorderPrefixIds] = useState<string[]>([]);
   const [pendingRoadTap, setPendingRoadTap] = useState<{
     lat: number;
@@ -212,6 +213,10 @@ export default function TransitStudioMap({
   studioStopsRef.current = studioStops;
   const studioModeRef = useRef<StudioMapMode>(studioMode);
   studioModeRef.current = studioMode;
+  const autoSequenceRef = useRef<boolean>(autoSequence);
+  autoSequenceRef.current = autoSequence;
+  const directionRef = useRef<Route["direction"]>(routeDirection);
+  directionRef.current = routeDirection;
   const reorderPrefixRef = useRef<string[]>(reorderPrefixIds);
   reorderPrefixRef.current = reorderPrefixIds;
 
@@ -296,7 +301,13 @@ export default function TransitStudioMap({
     };
 
     setPendingRoadTap(null);
-    setStudioStops((prev) => [...prev, newStop]);
+    setIsHubExpanded(false);
+    setStudioStops((prev) => {
+      const next = [...prev, { ...newStop, order: prev.length + 1 }];
+      return autoSequenceRef.current
+        ? suggestStopOrder(next, campus, directionRef.current, selectedRestZoneRef.current)
+        : next;
+    });
     setInspectedDepot(null);
     setInspectedStop(newStop);
   };
@@ -323,8 +334,15 @@ export default function TransitStudioMap({
       order: nextOrder,
     };
     setPendingRoadTap(null);
-    setStudioStops((prev) => (prev.some((s) => s.id === cs.id) ? prev : [...prev, { ...appended, order: prev.length + 1 }]));
-    toast(`Added ${cs.name} as Stop #${nextOrder}`);
+    setIsHubExpanded(false);
+    setStudioStops((prev) => {
+      if (prev.some((s) => s.id === cs.id)) return prev;
+      const next = [...prev, { ...appended, order: prev.length + 1 }];
+      return autoSequenceRef.current
+        ? suggestStopOrder(next, campus, directionRef.current, selectedRestZoneRef.current)
+        : next;
+    });
+    toast(`Added ${cs.name}${autoSequenceRef.current ? " (auto-ordered along road)" : ` as Stop #${nextOrder}`}`);
   };
 
   // Campus Anchor
@@ -361,6 +379,7 @@ export default function TransitStudioMap({
               return found ? { ...found, order: i + 1 } : null;
             })
             .filter(Boolean) as StudioStop[];
+          setAutoSequence(false);
           setStudioStops(reordered);
           if (nextPrefix.length >= curStops.length) {
             setReorderPrefixIds([]);
@@ -390,6 +409,7 @@ export default function TransitStudioMap({
         );
       },
       onMapClickAddStop: async (lat, lng) => {
+        setIsHubExpanded(false);
         const excluded = new Set(studioStopsRef.current.map((s) => s.id));
         const nearby = findNearbyCatalogStops(
           { latitude: lat, longitude: lng },
@@ -520,6 +540,7 @@ export default function TransitStudioMap({
   // Stop Reordering Handlers
   const handleMoveStopUp = (index: number) => {
     if (index <= 0) return;
+    setAutoSequence(false);
     const next = [...studioStops];
     const temp = next[index];
     next[index] = next[index - 1];
@@ -530,6 +551,7 @@ export default function TransitStudioMap({
 
   const handleMoveStopDown = (index: number) => {
     if (index >= studioStops.length - 1) return;
+    setAutoSequence(false);
     const next = [...studioStops];
     const temp = next[index];
     next[index] = next[index + 1];
@@ -696,7 +718,9 @@ export default function TransitStudioMap({
       setSelectedRestZone(null);
       setRouteMetrics({ distanceKm: null, durationMins: null });
       setStudioStops([]);
+      setAutoSequence(true);
       setShowCatalogStops(true);
+      setIsHubExpanded(false);
       setIsSidebarOpen(true);
       setStudioMode("ADD_STOP");
       if (controllerRef.current) {
@@ -707,13 +731,30 @@ export default function TransitStudioMap({
       }
     } else {
       setActiveRouteId(val);
+      setAutoSequence(false);
+      setIsHubExpanded(false);
       if (onSelectRoute) onSelectRoute(val);
       loadRouteIntoStudio(val);
     }
   };
 
+  const handleDirectionChange = (nextDir: Route["direction"]) => {
+    const flipping =
+      (routeDirection === "HOME_TO_CAMPUS" && nextDir === "CAMPUS_TO_HOME") ||
+      (routeDirection === "CAMPUS_TO_HOME" && nextDir === "HOME_TO_CAMPUS");
+    setRouteDirection(nextDir);
+    if (flipping && studioStops.length >= 2) {
+      setStudioStops((prev) =>
+        autoSequence
+          ? suggestStopOrder(prev, campus, nextDir, selectedRestZone)
+          : [...prev].reverse().map((s, idx) => ({ ...s, order: idx + 1 }))
+      );
+    }
+  };
+
   // Reverse Route
   const handleReverseRoute = () => {
+    setAutoSequence(false);
     const reversed = [...studioStops].reverse().map((s, idx) => ({
       ...s,
       order: idx + 1,
@@ -771,6 +812,7 @@ export default function TransitStudioMap({
   };
 
   const handleReorderStopToPosition = (stopId: string, nextOrder: number) => {
+    setAutoSequence(false);
     setStudioStops((prev) => {
       const next = reorderStopToPosition(prev, stopId, nextOrder);
       const updated = next.find((s) => s.id === stopId);
@@ -801,7 +843,7 @@ export default function TransitStudioMap({
             onClose={() => setIsHubExpanded(false)}
             campus={campus}
             direction={routeDirection}
-            onDirectionChange={setRouteDirection}
+            onDirectionChange={handleDirectionChange}
             routes={routes}
             activeRouteId={activeRouteId}
             onSelectRoute={handleSelectRoute}
@@ -891,6 +933,20 @@ export default function TransitStudioMap({
         }}
         onManageDepots={openDepotManager}
       />
+
+      {studioMode !== "REORDER_CLICK" && backtrackWarnings.length > 0 && !isHubExpanded && (
+        <div
+          style={{ top: (dockHeight || 44) + 14 }}
+          className="absolute right-3 z-30 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-card border border-warning/60 shadow-lg px-3 py-2 flex flex-wrap items-center gap-2"
+        >
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <AlertTriangle aria-hidden className="w-4 h-4 text-warning shrink-0" />
+            Stops loop back ~{backtrackWarnings[0].jumpKm} km
+          </span>
+          <Button variant="secondary" onClick={handleReverseRoute}>Reverse</Button>
+          <Button variant="primary" onClick={handleFixStopOrder}>Optimize order</Button>
+        </div>
+      )}
 
       {studioMode === "REORDER_CLICK" && (
         <div

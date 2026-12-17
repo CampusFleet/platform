@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/jwt";
+import { chatSession } from "@/lib/chat/access";
 import { getBusGroupNotice, getUserConversations } from "@/lib/chat/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
-    const userId = session.userId;
-    const userRole = session.role;
+    const auth = await chatSession(req);
+    if ("error" in auth) return auth.error;
+    const userId = auth.session.userId;
+    const userRole = auth.liveRole;
 
     const conversations = await getUserConversations(userId, userRole);
     // "You now ride Bus 37, so you left Bus 44" (bus groups follow the current bus).

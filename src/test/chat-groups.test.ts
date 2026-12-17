@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabaseClient", () => ({ db: {}, supabaseAdmin: {} }));
 vi.mock("@/lib/redis", () => ({ cacheGet: vi.fn(), cacheSet: vi.fn(), cacheDel: vi.fn(), CACHE_TTL: {} }));
-import { busGroupChange } from "@/lib/chat/store";
-import { formatChatTime, senderColor, startsRun } from "@/components/chat/chatFormat";
+vi.mock("@/lib/notifications/notify", () => ({ notifyUsers: vi.fn(async () => {}) }));
+import { busGroupChange, campusOpsChannelIds, chatChannelsCacheKey } from "@/lib/chat/store";
+import { MENTION_ROLES, formatChatTime, senderColor, startsRun } from "@/components/chat/chatFormat";
+import { audienceOfType } from "@/lib/notifications/audience";
 
 describe("bus groups follow the current bus", () => {
   it("first look: nothing to tell", () => {
@@ -17,6 +19,23 @@ describe("bus groups follow the current bus", () => {
   it("one-day replacement bus is added, then dropped", () => {
     expect(busGroupChange(["44"], ["37", "44"])).toEqual({ left: [], joined: ["37"] });
     expect(busGroupChange(["37", "44"], ["44"])).toEqual({ left: ["37"], joined: [] });
+  });
+});
+
+describe("single-campus chat rules and @developer", () => {
+  it("builds per-campus ops, emergency, and maintenance channel ids", () => {
+    expect(campusOpsChannelIds("campus-a")).toEqual([
+      "ops-dispatch-campus-a",
+      "emergency-sos-campus-a",
+      "fleet-maintenance-campus-a",
+    ]);
+  });
+  it("uses a role-independent cache key so role/campus invalidation clears it directly", () => {
+    expect(chatChannelsCacheKey("u1")).toBe("chat:user:channels:v2:u1");
+  });
+  it("exposes @developer mention and maps DEV_FEEDBACK to the staff inbox", () => {
+    expect(MENTION_ROLES.some((r) => r.tag === "@developer" && r.role === "developer")).toBe(true);
+    expect(audienceOfType("DEV_FEEDBACK")).toBe("staff");
   });
 });
 

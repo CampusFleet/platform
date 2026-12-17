@@ -1,5 +1,5 @@
 import React from "react";
-import { BusFront, Compass, GraduationCap, Heart, Shield, ThumbsUp, Ticket } from "lucide-react";
+import { BusFront, Code2, Compass, GraduationCap, Heart, Shield, ThumbsUp, Ticket } from "lucide-react";
 
 /** Shared chat display helpers (used by ChatPortalView, ChatMessageBubble, ChatComposer). */
 
@@ -22,6 +22,7 @@ export const MENTION_ROLES = [
   { tag: "@teacher", role: "teacher", label: "Class teacher", icon: GraduationCap },
   { tag: "@driver", role: "driver", label: "Bus driver", icon: BusFront },
   { tag: "@conductor", role: "conductor", label: "Bus conductor", icon: Ticket },
+  { tag: "@developer", role: "developer", label: "Developer (bugs & suggestions)", icon: Code2 },
 ];
 
 /** Message text with @mentions highlighted. `onPrimary` is true inside the sender's own (violet) bubble. */

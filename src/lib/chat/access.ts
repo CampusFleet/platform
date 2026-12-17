@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest, type SessionPayload } from "@/lib/jwt";
+import { currentRoleOf } from "@/lib/admin/user-directory";
 import { canAccessConversation, getMessageConversationId } from "@/lib/chat/store";
 
 /**
- * Chat route guards. Identity always comes from the session (never from the request body), and every
- * read or write is checked against the user's own conversation list (same rules as the sidebar).
+ * Chat route guards. Identity comes from the session (never from the request body), role comes live
+ * from the database (so role/campus changes apply immediately even before the 24 h cookie refreshes),
+ * and every read or write is checked against the user's own conversation list.
  */
-export async function chatSession(req: NextRequest): Promise<{ session: SessionPayload } | { error: NextResponse }> {
+export async function chatSession(req: NextRequest): Promise<{ session: SessionPayload; liveRole: string } | { error: NextResponse }> {
   const session = await getSessionFromRequest(req);
   if (!session) return { error: NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 }) };
-  return { session };
+  const liveRole = await currentRoleOf(session.userId, session.role);
+  return { session: { ...session, role: liveRole }, liveRole };
 }
 
 export async function requireConversation(session: SessionPayload, conversationId: string | null | undefined) {

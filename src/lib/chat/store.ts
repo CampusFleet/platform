@@ -1,26 +1,37 @@
 import { db as typedDb } from "@/lib/supabaseClient";
 import { createMessageId } from "@/lib/id";
 import { cacheGet, cacheSet, cacheDel, CACHE_TTL } from "@/lib/redis";
+import { notifyUsers } from "@/lib/notifications/notify";
 import { getInitials, type ChatConversation, type ChatMessage, type ChatPoll, type ChatTemplate, type ChatUserSettings } from "@/types/chat";
 
 /**
  * Chat store on Postgres (migration 20261223_chat_postgres.sql; replaced MongoDB in Dec 2026). Server-only.
  * Tables: chat_conversations, chat_messages, chat_user_settings. Multi-step writes are rpcs:
- * chat_sync_channels, chat_enroll, chat_send_message, chat_toggle_reaction, chat_vote_poll.
+ * chat_sync_channels, chat_enroll, chat_leave, chat_send_message, chat_toggle_reaction, chat_vote_poll.
  *
- * Who sees what (same rules as before):
- * - everyone: the main group and their own direct messages;
- * - students: their campus, class and bus channels; teachers: their classes and campus; crew: their buses,
- *   campus and the operations / emergency / maintenance channels;
- * - transport admins, managers and administrators: every campus and bus channel plus the operations channels.
- * Lists are cached 30 s per user in Redis, messages 60 s per conversation.
+ * Single-campus rules (Dec 2026):
+ * - everyone: CampusFleet Main Group (`campusfleet-main`) and their own direct messages;
+ * - owner & developer: ONLY `campusfleet-main` and their DMs (tagging @developer in ANY chat notifies
+ *   developers for bug reports / app suggestions without exposing every campus chat);
+ * - admin, transport_admin, transport_manager, transport_engineer: their own single campus's campus, bus,
+ *   and ops / emergency / maintenance channels;
+ * - students: their single campus (`students.campus_id || users.campus_id`), class and current bus channel;
+ * - teachers: their single campus and assigned classes;
+ * - crew (driver, conductor): their bus(es), campus, and their campus's ops / emergency / maintenance channels.
+ * Lists are cached 30 s per user in Redis (`chat:user:channels:v2:<userId>`), cleared on role/campus changes.
  */
 const db = typedDb as any;
 
 export type { ChatConversation, ChatMessage, ChatPoll, ChatTemplate, ChatUserSettings };
 
-const SUPERVISORS = ["transport_admin", "transport_manager", "admin"];
-const OPS_CHANNELS = ["ops-dispatch", "emergency-sos", "fleet-maintenance"];
+const CAMPUS_OFFICE_ROLES = ["transport_admin", "transport_manager", "transport_engineer", "admin"];
+const GLOBAL_MAIN_ONLY_ROLES = ["owner", "developer"];
+
+export function campusOpsChannelIds(campusId: string): string[] {
+  return [`ops-dispatch-${campusId}`, `emergency-sos-${campusId}`, `fleet-maintenance-${campusId}`];
+}
+
+export const chatChannelsCacheKey = (userId: string) => `chat:user:channels:v2:${userId}`;
 
 const toConversation = (r: any): ChatConversation =>
   ({
@@ -66,36 +77,49 @@ const toMessage = (r: any): ChatMessage =>
     updatedAt: r.updated_at ?? undefined,
   }) as ChatMessage;
 
-/** Institutional channels from the database: operations lines, every campus, bus and class. */
+/** Institutional channels from the database: per-campus operations lines, every campus, bus and class. */
 export async function syncConversationsFromDatabase(): Promise<void> {
-  const rows: Record<string, unknown>[] = [
-    { id: "ops-dispatch", category: "ops", name: "Operations and dispatch", description: "Route changes, relief drivers and schedule changes for crew and the transport office.", avatarInitials: "OD", avatarBg: "bg-brand-600 text-white", welcome: "Operations channel for crew and the transport office.", welcomeFrom: "Transport office" },
-    { id: "emergency-sos", category: "emergency", name: "Emergencies", description: "SOS alerts, breakdowns and accidents.", avatarInitials: "SOS", avatarBg: "bg-rose-600 text-white", welcome: "Emergency channel. Use SOS in the app for an emergency.", welcomeFrom: "Transport office" },
-    { id: "fleet-maintenance", category: "maintenance", name: "Maintenance", description: "Defects, repairs and servicing.", avatarInitials: "FM", avatarBg: "bg-amber-600 text-white", welcome: "Report bus defects and repairs here.", welcomeFrom: "Transport office" },
-  ];
+  const rows: Record<string, unknown>[] = [];
   const [{ data: campuses }, { data: buses }, { data: classes }] = await Promise.all([
     db.from("campuses").select("id, name, code"),
-    db.from("buses").select("id, bus_number, routes(campus_id)").order("bus_number"),
-    db.from("classes").select("id, name").order("name"),
+    db.from("buses").select("id, bus_number, campus_id, routes(campus_id)").order("bus_number"),
+    db.from("classes").select("id, name, campus_id").order("name"),
   ]);
   for (const c of (campuses || []) as any[]) {
-    rows.push({
-      id: c.id, category: "campus", name: c.name, description: `Transport channel for ${c.name}.`,
-      avatarInitials: c.code ? String(c.code).replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() : getInitials(c.name),
-      avatarBg: "bg-emerald-600 text-white", campusId: c.id, welcome: `Transport channel for ${c.name}. Tag @transportadmin with questions.`, welcomeFrom: "Transport office",
-    });
+    const label = c.name || c.id;
+    rows.push(
+      {
+        id: c.id, category: "campus", name: label, description: `Transport channel for ${label}.`,
+        avatarInitials: c.code ? String(c.code).replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() : getInitials(label),
+        avatarBg: "bg-emerald-600 text-white", campusId: c.id, welcome: `Transport channel for ${label}. Tag @transportadmin with questions, or @developer for app bugs & suggestions.`, welcomeFrom: "Transport office",
+      },
+      {
+        id: `ops-dispatch-${c.id}`, category: "ops", name: `Operations · ${label}`, description: `Route changes, relief drivers and schedule changes for ${label}.`,
+        avatarInitials: "OD", avatarBg: "bg-brand-600 text-white", campusId: c.id, welcome: `Operations channel for ${label} crew and transport office.`, welcomeFrom: "Transport office",
+      },
+      {
+        id: `emergency-sos-${c.id}`, category: "emergency", name: `Emergencies · ${label}`, description: `SOS alerts, breakdowns and accidents for ${label}.`,
+        avatarInitials: "SOS", avatarBg: "bg-rose-600 text-white", campusId: c.id, welcome: `Emergency channel for ${label}. Use SOS in the app for an emergency.`, welcomeFrom: "Transport office",
+      },
+      {
+        id: `fleet-maintenance-${c.id}`, category: "maintenance", name: `Maintenance · ${label}`, description: `Defects, repairs and servicing for ${label}.`,
+        avatarInitials: "FM", avatarBg: "bg-amber-600 text-white", campusId: c.id, welcome: `Report bus defects and repairs for ${label} here.`, welcomeFrom: "Transport office",
+      }
+    );
   }
   for (const b of (buses || []) as any[]) {
+    const routeCampus = Array.isArray(b.routes) ? b.routes[0]?.campus_id : b.routes?.campus_id;
+    const busCampus = b.campus_id ?? routeCampus ?? null;
     rows.push({
       id: `bus-${b.bus_number}`, category: "bus", name: `Bus ${b.bus_number}`, description: `Riders and crew of Bus ${b.bus_number}.`,
       avatarInitials: String(b.bus_number).padStart(2, "0"), avatarBg: "bg-amber-600 text-white", busId: String(b.id), busNumber: String(b.bus_number),
-      campusId: b.routes?.campus_id ?? null, welcome: `Bus ${b.bus_number} channel. Tag @driver or @conductor.`, welcomeFrom: "Transport office",
+      campusId: busCampus, welcome: `Bus ${b.bus_number} channel. Tag @driver or @conductor.`, welcomeFrom: "Transport office",
     });
   }
   for (const k of (classes || []) as any[]) {
     rows.push({
       id: `class-${k.id}`, category: "class", name: k.name, description: `Transport channel for ${k.name}.`,
-      avatarInitials: getInitials(k.name), avatarBg: "bg-brand-600 text-white", classId: k.id,
+      avatarInitials: getInitials(k.name), avatarBg: "bg-brand-600 text-white", classId: k.id, campusId: k.campus_id ?? null,
       welcome: `Class channel for ${k.name}. Tag @teacher for leave-early requests.`, welcomeFrom: "Transport office",
     });
   }
@@ -108,22 +132,27 @@ const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice
 const LIVE_BOOKING = ["ASSIGNED", "SEAT_SELECTED", "BOARDED", "ALIGHTED", "COMPLETED"];
 
 /**
- * Campuses, classes and buses this person belongs to now (from their own records). Bus groups follow the
- * current bus, like dynamic membership groups: a student's bookings for today and later, else the bus on
- * their route; crew: the bus they are assigned to, plus today's runs (a one-day swap adds that bus for the
- * day). busKnown = false when a bus lookup failed, so nobody is taken out of a group because of an error.
+ * Single campus, classes and buses this person belongs to now (from their own live DB records).
+ * - busKnown / scopeKnown = false when a lookup failed, so nobody is removed from a group because of an error.
  */
 async function userAttributes(userId: string, role: string) {
   const campusIds = new Set<string>();
   const classIds = new Set<string>();
   const busNumbers = new Set<string>();
   let busKnown = true;
-  const { data: user } = await db.from("users").select("campus_id").eq("id", userId).maybeSingle();
-  if (user?.campus_id) campusIds.add(user.campus_id);
+  let scopeKnown = true;
+
+  const { data: user, error: userErr } = await db.from("users").select("campus_id").eq("id", userId).maybeSingle();
+  if (userErr) scopeKnown = false;
+  const userCampusId: string | null = user?.campus_id || null;
+
   if (role === "student") {
-    const { data: s } = await db.from("students").select("id, campus_id, class_id, primary_route_id").eq("user_id", userId).maybeSingle();
+    const { data: s, error: sErr } = await db.from("students").select("id, campus_id, class_id, primary_route_id").eq("user_id", userId).maybeSingle();
+    if (sErr) scopeKnown = false;
+    // Students keep exactly one campus: their onboarding row takes precedence over users.campus_id.
+    const studentCampus = s?.campus_id || userCampusId;
+    if (studentCampus) campusIds.add(studentCampus);
     if (s) {
-      if (s.campus_id) campusIds.add(s.campus_id);
       if (s.class_id) classIds.add(s.class_id);
       const { data: bookings, error: bErr } = await db
         .from("bus_reservations")
@@ -140,32 +169,51 @@ async function userAttributes(userId: string, role: string) {
         if (rb?.bus_number != null) busNumbers.add(String(rb.bus_number));
       }
     }
+  } else {
+    if (userCampusId) campusIds.add(userCampusId);
   }
+
   if (role === "teacher") {
-    const { data: tc } = await db.from("class_teachers").select("class_id").eq("teacher_id", userId);
+    const { data: tc, error: tcErr } = await db.from("class_teachers").select("class_id").eq("teacher_id", userId);
+    if (tcErr) scopeKnown = false;
     for (const r of (tc || []) as any[]) classIds.add(r.class_id);
   }
+
   if (role === "driver" || role === "conductor") {
-    const { data: staff } = await db.from("staff").select("id").eq("user_id", userId).maybeSingle();
+    const { data: staff, error: stErr } = await db.from("staff").select("id").eq("user_id", userId).maybeSingle();
+    if (stErr) busKnown = false;
     if (staff?.id) {
       const col = role === "driver" ? "driver_id" : "conductor_id";
       const [assigned, today] = await Promise.all([
-        db.from("bus_crew_assignments").select("buses(bus_number, routes(campus_id))").eq(col, staff.id),
-        db.from("trips").select("buses(bus_number), routes(campus_id)").eq(col, staff.id).eq("trip_date", todayIst()).neq("status", "CANCELLED"),
+        db.from("bus_crew_assignments").select("buses(bus_number, campus_id, routes(campus_id))").eq(col, staff.id),
+        db.from("trips").select("buses(bus_number, campus_id), routes(campus_id)").eq(col, staff.id).eq("trip_date", todayIst()).neq("status", "CANCELLED"),
       ]);
       if (assigned.error || today.error) busKnown = false;
       for (const a of (assigned.data || []) as any[]) {
         if (a?.buses?.bus_number != null) busNumbers.add(String(a.buses.bus_number));
-        const camp = Array.isArray(a?.buses?.routes) ? a.buses.routes[0]?.campus_id : a?.buses?.routes?.campus_id;
-        if (camp) campusIds.add(camp);
+        if (!userCampusId && campusIds.size === 0) {
+          const rCamp = Array.isArray(a?.buses?.routes) ? a.buses.routes[0]?.campus_id : a?.buses?.routes?.campus_id;
+          const camp = a?.buses?.campus_id || rCamp;
+          if (camp) campusIds.add(camp);
+        }
       }
       for (const t of (today.data || []) as any[]) {
         if (t?.buses?.bus_number != null) busNumbers.add(String(t.buses.bus_number));
-        if (t?.routes?.campus_id) campusIds.add(t.routes.campus_id);
+        if (!userCampusId && campusIds.size === 0) {
+          const camp = t?.buses?.campus_id || t?.routes?.campus_id;
+          if (camp) campusIds.add(camp);
+        }
       }
     }
   }
-  return { campusIds: Array.from(campusIds), classIds: Array.from(classIds), busNumbers: Array.from(busNumbers), busKnown };
+
+  return {
+    campusIds: Array.from(campusIds),
+    classIds: Array.from(classIds),
+    busNumbers: Array.from(busNumbers),
+    busKnown,
+    scopeKnown,
+  };
 }
 
 export interface BusGroupNotice {
@@ -175,7 +223,7 @@ export interface BusGroupNotice {
   at: string;
 }
 
-/** What changed between the bus groups someone was in and the ones they belong to now. Pure (tested). */
+/** Pure diff between previous and current dynamic group ids (tested). */
 export function busGroupChange(prev: string[] | null | undefined, now: string[]): { left: string[]; joined: string[] } | null {
   if (!Array.isArray(prev)) return null; // first time: nothing to tell
   const left = prev.filter((b) => !now.includes(b));
@@ -184,27 +232,54 @@ export function busGroupChange(prev: string[] | null | undefined, now: string[])
 }
 
 /**
- * Bus groups follow the person's current bus: when it changes they leave the old group automatically
- * (taken off its member list, rpc chat_leave from migration 20261231) and a notice is kept for the chat
- * list. Remembered in chat_user_settings.settings.autoBusGroups / busGroupNotice (server-only keys: not in
- * SETTINGS_FIELDS, so the person cannot overwrite them).
+ * Keeps dynamic memberships in sync in `chat_conversations.member_ids`:
+ * - `autoBusGroups` tracks bus switches (shows the "you moved buses" notice for 3 days).
+ * - `autoScopeGroups` tracks campus / class / ops / emergency / maintenance / bus groups so a campus transfer
+ *   or role change removes stale `member_ids` entries cleanly via `chat_leave`.
+ * Both keys are server-only (not in `SETTINGS_FIELDS`).
  */
-async function trackBusGroups(userId: string, busNumbers: string[]) {
+async function trackDynamicGroups(
+  userId: string,
+  busNumbers: string[] | null,
+  scopeGroupIds: string[] | null
+) {
   const { data, error } = await db.from("chat_user_settings").select("settings").eq("user_id", userId).maybeSingle();
   if (error) return;
   const settings = (data?.settings || {}) as Record<string, any>;
-  const prev = settings.autoBusGroups as string[] | undefined;
-  const change = busGroupChange(prev, busNumbers);
-  if (Array.isArray(prev) && !change) return;
-  if (change?.left.length) {
-    await db.rpc("chat_leave", { p_user: userId, p_ids: change.left.map((b) => `bus-${b}`) }).then(() => null, () => null);
+  let dirty = false;
+  const next: Record<string, any> = { ...settings };
+  const toLeave = new Set<string>();
+
+  if (busNumbers !== null) {
+    const prevBus = settings.autoBusGroups as string[] | undefined;
+    const busDiff = busGroupChange(prevBus, busNumbers);
+    if (!Array.isArray(prevBus) || busDiff) {
+      for (const b of busDiff?.left || []) toLeave.add(`bus-${b}`);
+      next.autoBusGroups = busNumbers;
+      if (busDiff && busDiff.left.length) next.busGroupNotice = { ...busDiff, at: new Date().toISOString() } satisfies BusGroupNotice;
+      dirty = true;
+    }
   }
-  const next: Record<string, any> = { ...settings, autoBusGroups: busNumbers };
-  if (change && change.left.length) next.busGroupNotice = { ...change, at: new Date().toISOString() } satisfies BusGroupNotice;
-  await db
-    .from("chat_user_settings")
-    .upsert({ user_id: userId, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
-    .then(() => null, () => null);
+
+  if (scopeGroupIds !== null) {
+    const prevScope = settings.autoScopeGroups as string[] | undefined;
+    const scopeDiff = busGroupChange(prevScope, scopeGroupIds);
+    if (!Array.isArray(prevScope) || scopeDiff) {
+      for (const id of scopeDiff?.left || []) toLeave.add(id);
+      next.autoScopeGroups = scopeGroupIds;
+      dirty = true;
+    }
+  }
+
+  if (toLeave.size) {
+    await db.rpc("chat_leave", { p_user: userId, p_ids: Array.from(toLeave) }).then(() => null, () => null);
+  }
+  if (dirty) {
+    await db
+      .from("chat_user_settings")
+      .upsert({ user_id: userId, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+      .then(() => null, () => null);
+  }
 }
 
 /** The latest "you moved to another bus" notice (shown for 3 days), or null. */
@@ -217,43 +292,67 @@ export async function getBusGroupNotice(userId: string): Promise<BusGroupNotice 
 
 export async function getUserConversations(userId: string, userRole: string): Promise<ChatConversation[]> {
   if (!userId) return [];
-  const cacheKey = `chat:user:channels:${userId}:${userRole || "student"}`;
+  const cacheKey = chatChannelsCacheKey(userId);
   const cached = await cacheGet<ChatConversation[]>(cacheKey);
   if (cached && Array.isArray(cached) && cached.length > 0) return cached;
 
-  // Channel refresh at most every 10 minutes.
-  if (!(await cacheGet<string>("chat:sync:channels_last_run"))) {
+  // Channel refresh at most every 10 minutes (v2 key triggers immediate resync with per-campus ops & bus campus_id).
+  if (!(await cacheGet<string>("chat:sync:channels_v2_last_run"))) {
     try {
       await syncConversationsFromDatabase();
-      await cacheSet("chat:sync:channels_last_run", "1", 600);
+      await cacheSet("chat:sync:channels_v2_last_run", "1", 600);
     } catch (e) {
       console.warn("[chat] channel sync failed:", (e as Error).message);
     }
   }
 
-  const supervisor = SUPERVISORS.includes(userRole);
-  const crew = userRole === "driver" || userRole === "conductor";
-  const attrs = supervisor ? { campusIds: [], classIds: [], busNumbers: [], busKnown: false } : await userAttributes(userId, userRole);
-  if (attrs.busKnown && (userRole === "student" || crew)) await trackBusGroups(userId, attrs.busNumbers.slice().sort()).catch(() => undefined);
-  const ids = [
-    "campusfleet-main",
-    ...(supervisor || crew ? OPS_CHANNELS : []),
-    ...attrs.campusIds,
-    ...attrs.classIds.map((c) => `class-${c}`),
-    ...attrs.busNumbers.map((b) => `bus-${b}`),
-  ];
-  // Join the person's own channels (no-op when already a member).
-  await db.rpc("chat_enroll", { p_user: userId, p_ids: ids.filter((i) => i !== "campusfleet-main") }).then(() => null, () => null);
+  const isGlobalMainOnly = GLOBAL_MAIN_ONLY_ROLES.includes(userRole);
+  const isCampusOffice = CAMPUS_OFFICE_ROLES.includes(userRole);
+  const isCrew = userRole === "driver" || userRole === "conductor";
+
+  const attrs = isGlobalMainOnly
+    ? { campusIds: [], classIds: [], busNumbers: [], busKnown: true, scopeKnown: true }
+    : await userAttributes(userId, userRole);
+
+  const opsIds = (isCampusOffice || isCrew) ? attrs.campusIds.flatMap(campusOpsChannelIds) : [];
+  const dynamicIds = Array.from(
+    new Set([
+      ...attrs.campusIds,
+      ...opsIds,
+      ...attrs.classIds.map((c) => `class-${c}`),
+      ...attrs.busNumbers.map((b) => `bus-${b}`),
+    ])
+  );
+
+  // Sync memberships: drop stale campus/ops/bus groups cleanly when role or campus changes.
+  const trackBus = !isGlobalMainOnly && attrs.busKnown && (userRole === "student" || isCrew) ? attrs.busNumbers.slice().sort() : null;
+  const trackScope = attrs.scopeKnown && (!isCrew || attrs.busKnown) ? dynamicIds.slice().sort() : null;
+  await trackDynamicGroups(userId, trackBus, isGlobalMainOnly ? [] : trackScope).catch(() => undefined);
+
+  const ids = ["campusfleet-main", ...dynamicIds];
+  if (dynamicIds.length) {
+    await db.rpc("chat_enroll", { p_user: userId, p_ids: dynamicIds }).then(() => null, () => null);
+  }
 
   const cols = "*";
   const queries = [
     db.from("chat_conversations").select(cols).in("id", ids),
     db.from("chat_conversations").select(cols).eq("type", "DIRECT").contains("member_ids", [userId]),
   ];
-  if (supervisor) queries.push(db.from("chat_conversations").select(cols).in("category", ["campus", "bus"]));
-  if (!supervisor && attrs.campusIds.length) queries.push(db.from("chat_conversations").select(cols).eq("category", "campus").in("campus_id", attrs.campusIds));
-  if (!supervisor && attrs.classIds.length) queries.push(db.from("chat_conversations").select(cols).eq("category", "class").in("class_id", attrs.classIds));
-  if (!supervisor && attrs.busNumbers.length) queries.push(db.from("chat_conversations").select(cols).eq("category", "bus").in("bus_number", attrs.busNumbers));
+  // Campus-scoped office roles (admin, transport_admin, transport_manager, transport_engineer) see ONLY their campus's buses.
+  if (isCampusOffice && attrs.campusIds.length) {
+    queries.push(db.from("chat_conversations").select(cols).in("category", ["campus", "bus", "ops", "emergency", "maintenance"]).in("campus_id", attrs.campusIds));
+  }
+  if (!isCampusOffice && !isGlobalMainOnly && attrs.campusIds.length) {
+    queries.push(db.from("chat_conversations").select(cols).eq("category", "campus").in("campus_id", attrs.campusIds));
+  }
+  if (!isCampusOffice && !isGlobalMainOnly && attrs.classIds.length) {
+    queries.push(db.from("chat_conversations").select(cols).eq("category", "class").in("class_id", attrs.classIds));
+  }
+  if (!isCampusOffice && !isGlobalMainOnly && attrs.busNumbers.length) {
+    queries.push(db.from("chat_conversations").select(cols).eq("category", "bus").in("bus_number", attrs.busNumbers));
+  }
+
   const results = await Promise.all(queries);
   if (results.some((r: any) => r.error)) return [];
   const byId = new Map<string, any>();
@@ -282,7 +381,36 @@ export async function getConversationMessages(conversationId: string, limit = 60
   return messages;
 }
 
-const ROLE_TAGS = ["transportadmin", "transportmanager", "teacher", "driver", "conductor", "admin"];
+const ROLE_TAGS = ["transportadmin", "transportmanager", "teacher", "driver", "conductor", "admin", "developer"];
+
+/** Notifies developers when someone mentions @developer in any chat (rate-limited per sender). */
+async function notifyDevelopersOnMention(params: {
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  text: string;
+}): Promise<void> {
+  if (params.senderRole === "developer") return;
+  const rlKey = `chat:dev-mention-rl:${params.senderId}`;
+  if (await cacheGet<string>(rlKey).catch(() => null)) return;
+  await cacheSet(rlKey, "1", 10).catch(() => {});
+
+  const [{ data: devs }, { data: conv }] = await Promise.all([
+    db.from("users").select("id").eq("role", "developer"),
+    db.from("chat_conversations").select("name").eq("id", params.conversationId).maybeSingle(),
+  ]);
+  const devIds = ((devs || []) as { id: string }[]).map((d) => d.id).filter((id) => id !== params.senderId);
+  if (!devIds.length) return;
+  const where = conv?.name || "Chat";
+  const snippet = params.text.trim().slice(0, 220);
+  await notifyUsers(devIds, {
+    title: `@developer from ${params.senderName} (${where})`,
+    message: snippet,
+    url: "/chat",
+    type: "DEV_FEEDBACK",
+  });
+}
 
 export async function sendChatMessage(params: {
   conversationId: string;
@@ -327,6 +455,16 @@ export async function sendChatMessage(params: {
   const cached = await cacheGet<ChatMessage[]>(cacheKey);
   if (cached && Array.isArray(cached)) await cacheSet(cacheKey, [...cached, msg].slice(-100), CACHE_TTL.CHAT_MESSAGES);
   else await cacheDel(cacheKey);
+
+  if (mentions.some((x) => x.type === "ROLE" && x.role === "developer")) {
+    notifyDevelopersOnMention({
+      conversationId: params.conversationId,
+      senderId: params.senderId,
+      senderName: params.senderName,
+      senderRole: params.senderRole,
+      text: preview,
+    }).catch(() => {});
+  }
   return msg;
 }
 

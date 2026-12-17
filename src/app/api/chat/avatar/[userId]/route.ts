@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { readEvidence } from "@/lib/gate/evidence";
 import { isSafeId } from "@/lib/security/safe-id";
 import { portraitKeyFromUrl } from "@/lib/students/portrait";
+import { chatSession } from "@/lib/chat/access";
 import { canAccessConversation } from "@/lib/chat/store";
 export const dynamic = "force-dynamic";
 const HEADERS = { "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" };
@@ -14,8 +14,9 @@ const HEADERS = { "cache-control": "private, max-age=3600", "x-content-type-opti
  * (private storage or an old inline data URL). 404 → the app shows initials.
  */
 export async function GET(req: NextRequest, { params }: { params: { userId: string } }) {
-  const session = await getSessionFromRequest(req);
-  if (!session) return new NextResponse(null, { status: 401 });
+  const auth = await chatSession(req);
+  if ("error" in auth) return new NextResponse(null, { status: 401 });
+  const { session } = auth;
   const userId = params.userId;
   const conv = req.nextUrl.searchParams.get("c") || "";
   if (!isSafeId(userId) || !isSafeId(conv)) return new NextResponse(null, { status: 400 });

@@ -15,6 +15,7 @@ export { isAllCampusRole, scopeAllows, scopeAllowsAny } from "./campus-rules";
 
 const KEY = (userId: string) => `campus-scope:${userId}`;
 const CAMPUS_OF_USER_KEY = (userId: string) => `campus-of:user:${userId}`;
+const CHAT_CHANNELS_KEY = (userId: string) => `chat:user:channels:v2:${userId}`;
 const ENGINEER_CAMPUS_KEY = (campusId: string) => `engineer-present:campus:${campusId}`;
 const db = supabaseAdmin as any;
 
@@ -22,7 +23,7 @@ export async function invalidateUserCampusCaches(
   userId: string,
   opts: { campusIds?: (string | null | undefined)[]; newRole?: string; invalidateRole?: boolean } = {}
 ): Promise<void> {
-  const keys = [KEY(userId), CAMPUS_OF_USER_KEY(userId)];
+  const keys = [KEY(userId), CAMPUS_OF_USER_KEY(userId), CHAT_CHANNELS_KEY(userId)];
   for (const cid of opts.campusIds || []) {
     if (cid) keys.push(ENGINEER_CAMPUS_KEY(cid));
   }

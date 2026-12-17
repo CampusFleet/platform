@@ -12,6 +12,9 @@ function categoryLabel(conv: ChatConversation): string | null {
   if (conv.category === "bus" || conv.name.startsWith("Bus ")) return "Bus";
   if (conv.category === "class" || conv.id.startsWith("class-")) return "Class";
   if (conv.category === "campus" || conv.id.startsWith("campus-")) return "Campus";
+  if (conv.category === "ops") return "Ops";
+  if (conv.category === "emergency") return "Emergency";
+  if (conv.category === "maintenance") return "Maintenance";
   if (conv.id === "campusfleet-main") return "Main";
   return null;
 }

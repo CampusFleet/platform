@@ -5,7 +5,7 @@ export interface ChatConversation {
   description?: string;
   avatarInitials?: string;
   avatarBg?: string;
-  category?: "main" | "campus" | "bus" | "class" | "direct";
+  category?: "main" | "campus" | "bus" | "class" | "ops" | "emergency" | "maintenance" | "direct";
   campusId?: string | null;
   busId?: string | null;
   busNumber?: number | string | null;

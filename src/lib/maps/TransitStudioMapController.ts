@@ -105,15 +105,15 @@ export interface TransitStudioMapConfig {
 }
 
 // Crisp inline SVGs for studio markers
-function createCampusAnchorSvg(): string {
+function createCampusAnchorSvg(fillColor = "#059669", haloColor = "#047857"): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
     <defs>
       <filter id="cs" x="-25%" y="-25%" width="150%" height="150%">
         <feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity="0.45"/>
       </filter>
     </defs>
-    <circle cx="24" cy="24" r="22" fill="#047857" fill-opacity="0.2"/>
-    <circle cx="24" cy="24" r="17" fill="#059669" stroke="#FFFFFF" stroke-width="2.5" filter="url(#cs)"/>
+    <circle cx="24" cy="24" r="22" fill="${haloColor}" fill-opacity="0.2"/>
+    <circle cx="24" cy="24" r="17" fill="${fillColor}" stroke="#FFFFFF" stroke-width="2.5" filter="url(#cs)"/>
     <g transform="translate(13, 13) scale(0.9)" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
     </g>
@@ -210,8 +210,10 @@ export class TransitStudioMapController extends BaseMapController {
 
   // Anchors
   private campusAnchor: StudioCampusAnchor | null = null;
+  private destinationCampusAnchor: StudioCampusAnchor | null = null;
   private restZoneAnchor: StudioRestZoneAnchor | null = null;
   private campusMarker: any = null;
+  private destinationCampusMarker: any = null;
   private restZoneMarker: any = null;
 
   // Stops
@@ -335,6 +337,10 @@ export class TransitStudioMapController extends BaseMapController {
       this.campusMarker.setMap(null);
       this.campusMarker = null;
     }
+    if (this.destinationCampusMarker) {
+      this.destinationCampusMarker.setMap(null);
+      this.destinationCampusMarker = null;
+    }
 
     const pos = { lat: campus.latitude, lng: campus.longitude };
     const marker = new this.googleMaps.maps.Marker({
@@ -364,6 +370,52 @@ export class TransitStudioMapController extends BaseMapController {
     this.renderCatalogStopMarkers();
     this.recalculateRoutePath();
     this.recalculateDemandWalkability();
+  }
+
+  /**
+   * Sets the optional Destination Campus Anchor for inter-campus routes.
+   */
+  public setDestinationCampusAnchor(campus: StudioCampusAnchor | null): void {
+    if (this.isDestroyed || !this.mapInstance || !this.googleMaps) return;
+    this.destinationCampusAnchor = campus ? { ...campus } : null;
+
+    if (this.destinationCampusMarker) {
+      this.destinationCampusMarker.setMap(null);
+      this.destinationCampusMarker = null;
+    }
+
+    if (!this.destinationCampusAnchor) {
+      this.recalculateRoutePath();
+      return;
+    }
+
+    const dest = this.destinationCampusAnchor;
+    const pos = { lat: dest.latitude, lng: dest.longitude };
+    const marker = new this.googleMaps.maps.Marker({
+      position: pos,
+      map: this.mapInstance,
+      title: `${dest.name} (Destination Campus)`,
+      icon: {
+        url: createCampusAnchorSvg("#7C3AED", "#6D28D9"),
+        scaledSize: new this.googleMaps.maps.Size(46, 46),
+        anchor: new this.googleMaps.maps.Point(23, 23),
+      },
+      zIndex: 100,
+    });
+
+    marker.addListener("click", () => {
+      this.showInfoWindow(
+        pos,
+        `<div style="font-family: sans-serif; padding: 4px;">
+          <div style="font-size: 10px; font-weight: 800; color: #7C3AED; text-transform: uppercase;">Destination Campus</div>
+          <div style="font-size: 13px; font-weight: 800; color: #111827; margin-top: 2px;">${escapeHtml(dest.name)}</div>
+          <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">Code: ${escapeHtml(dest.code)} • ${escapeHtml(dest.landmark || "Fleet Hub")}</div>
+        </div>`
+      );
+    });
+
+    this.destinationCampusMarker = marker;
+    this.recalculateRoutePath();
   }
 
   /**
@@ -877,7 +929,8 @@ export class TransitStudioMapController extends BaseMapController {
       this.campusAnchor,
       this.studioStops,
       this.routeDirection,
-      this.showDepotLeg ? this.restZoneAnchor : null
+      this.showDepotLeg ? this.restZoneAnchor : null,
+      this.destinationCampusAnchor
     );
 
     if (revenuePoints.length < 2) {
@@ -1115,6 +1168,10 @@ export class TransitStudioMapController extends BaseMapController {
       bounds.extend({ lat: this.campusAnchor.latitude, lng: this.campusAnchor.longitude });
       hasPoints = true;
     }
+    if (this.destinationCampusAnchor) {
+      bounds.extend({ lat: this.destinationCampusAnchor.latitude, lng: this.destinationCampusAnchor.longitude });
+      hasPoints = true;
+    }
     if (this.showDepotLeg && this.restZoneAnchor) {
       bounds.extend({ lat: this.restZoneAnchor.latitude, lng: this.restZoneAnchor.longitude });
       hasPoints = true;
@@ -1141,6 +1198,10 @@ export class TransitStudioMapController extends BaseMapController {
     if (this.campusMarker) {
       this.campusMarker.setMap(null);
       this.campusMarker = null;
+    }
+    if (this.destinationCampusMarker) {
+      this.destinationCampusMarker.setMap(null);
+      this.destinationCampusMarker = null;
     }
     if (this.restZoneMarker) {
       this.restZoneMarker.setMap(null);

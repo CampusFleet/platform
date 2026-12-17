@@ -10,7 +10,21 @@ import { isSafeId } from "@/lib/security/safe-id";
  * Works before that migration is applied: if the actor columns are missing, it re-reads without them.
  */
 
-const AUDIT_ROLES = ["admin", "transport_admin", "transport_manager", "conductor", "driver", "teacher", "student", "system", "unknown"] as const;
+const AUDIT_ROLES = [
+  "super_admin",
+  "owner", // historical immutable audit rows written before role rename
+  "admin",
+  "transport_admin",
+  "transport_manager",
+  "transport_engineer",
+  "developer",
+  "conductor",
+  "driver",
+  "teacher",
+  "student",
+  "system",
+  "unknown",
+] as const;
 
 const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

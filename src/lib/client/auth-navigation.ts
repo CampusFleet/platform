@@ -6,18 +6,10 @@
  * sign-out never shows a cached portal page.
  */
 import type { UserRole } from "@/lib/types";
-
-const ROLE_HOME: Record<string, string> = {
-  admin: "/admin",
-  transport_admin: "/transport-admin",
-  transport_manager: "/transport-manager",
-  driver: "/driver",
-  conductor: "/conductor",
-  teacher: "/teacher",
-};
+import { homeForRoleName } from "@/lib/security/roles";
 
 export function homeForRole(role: UserRole | string | null | undefined): string {
-  return (role && ROLE_HOME[role]) || "/portal";
+  return homeForRoleName(role);
 }
 
 /** Leave the current page without keeping it in history (full page load). */

@@ -24,7 +24,7 @@ const PROTECTED_PREFIXES = [
   "/conductor",
   "/teacher",
   "/chat",
-  "/owner",
+  "/super-admin",
   "/engineer",
   "/developer",
 ];
@@ -135,10 +135,16 @@ export async function middleware(req: NextRequest) {
     redirectUrl.pathname = "/transport-admin/demand";
     return NextResponse.redirect(redirectUrl, { status: 308 });
   }
-  // Owner approvals moved to the owner portal (older notifications link here).
+  // Legacy /owner portal moved to /super-admin.
+  if (pathname === "/owner" || pathname.startsWith("/owner/")) {
+    const redirectUrl = req.nextUrl.clone();
+    redirectUrl.pathname = pathname.replace(/^\/owner/, "/super-admin");
+    return NextResponse.redirect(redirectUrl, { status: 308 });
+  }
+  // Super-admin approvals moved to the super-admin portal (older notifications link here).
   if (pathname === "/admin/approvals") {
     const redirectUrl = req.nextUrl.clone();
-    redirectUrl.pathname = "/owner/approvals";
+    redirectUrl.pathname = "/super-admin/approvals";
     return NextResponse.redirect(redirectUrl, { status: 308 });
   }
 
@@ -164,9 +170,11 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // Validate JWT from cookie if present
+  // Validate JWT from cookie if present; invalidate legacy "owner" role tokens so users re-issue a clean super_admin JWT.
   const token = req.cookies.get(COOKIE_NAME)?.value;
-  const session = token ? await verifyToken(token) : null;
+  const rawSession = token ? await verifyToken(token) : null;
+  const isLegacyOwnerSession = rawSession?.role === "owner";
+  const session = isLegacyOwnerSession ? null : rawSession;
 
   // ── API authentication & role gate (deny by default) ────────────────
   if (pathname.startsWith("/api")) {
@@ -183,14 +191,18 @@ export async function middleware(req: NextRequest) {
       const isRead = req.method === "GET" || req.method === "HEAD";
       const sessionAllowed = session && (isRead || roleSatisfies(session.role, STAFF));
       if (!isDevice && !sessionAllowed) {
-        return NextResponse.json(
+        const res = NextResponse.json(
           { success: false, error: session ? "Forbidden." : "Authentication required." },
           { status: session ? 403 : 401 }
         );
+        if (isLegacyOwnerSession) res.cookies.delete(COOKIE_NAME);
+        return res;
       }
     } else if (access.kind === "session") {
       if (!session) {
-        return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+        const res = NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+        if (isLegacyOwnerSession) res.cookies.delete(COOKIE_NAME);
+        return res;
       }
       if (access.roles && !roleSatisfies(session.role, access.roles)) {
         return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
@@ -229,7 +241,9 @@ export async function middleware(req: NextRequest) {
       return NextResponse.redirect(new URL("/login", req.url));
     }
 
-    return withNoStore(NextResponse.next());
+    const res = withNoStore(NextResponse.next());
+    if (isLegacyOwnerSession) res.cookies.delete(COOKIE_NAME);
+    return res;
   }
 
   // Check if the route is protected

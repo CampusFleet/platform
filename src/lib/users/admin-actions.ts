@@ -23,7 +23,7 @@ export const InviteUserSchema = z.object({
     .optional()
     .or(z.literal("")),
   role: z.enum(INVITABLE_ROLES),
-  // Used only by owner inviting an admin; ignored for admin / transport_admin (DB stamps actor's campus).
+  // Used only by super_admin inviting an admin; ignored for admin / transport_admin (DB stamps actor's campus).
   campusId: z.string().trim().max(64).optional().or(z.literal("")),
 });
 export type InviteUserInput = z.infer<typeof InviteUserSchema>;
@@ -54,7 +54,7 @@ export async function inviteUser(
   });
   if (error) {
     if (error.code === "PGRST202") {
-      return { ok: false, status: 503, error: "This needs the 20270111 database update. Ask the owner to run it." };
+      return { ok: false, status: 503, error: "This needs the 20270111 database update. Ask a super admin to run it." };
     }
     return { ok: false, status: 500, error: "Could not create the account." };
   }

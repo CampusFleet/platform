@@ -6,7 +6,7 @@ import { emptyDriveMinutes, type DayStep, type Place } from "./bus-day";
  * - Night load: buses that end the day at each depot, against rest_zones.fleet_capacity.
  * - Campus parking load: the most buses waiting (PARK) at a campus at the same time, against parking_bays.
  * - Over capacity → a suggested fix per extra bus (a depot: sleep at another depot of the campus with room,
- *   least extra empty driving), or only a warning when nothing fits (owner decision: warn, never block).
+ *   least extra empty driving), or only a warning when nothing fits (platform policy: warn, never block).
  */
 export interface PlaceInfo {
   place: Place;

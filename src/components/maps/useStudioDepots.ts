@@ -16,12 +16,14 @@ export function useStudioDepots({
   controllerRef,
   selectedRestZone,
   setSelectedRestZone,
+  enabled = true,
 }: {
   campus: Campus;
   dynamicRestZones: StudioRestZoneAnchor[];
   controllerRef: MutableRefObject<TransitStudioMapController | null>;
   selectedRestZone: StudioRestZoneAnchor | null;
   setSelectedRestZone: React.Dispatch<React.SetStateAction<StudioRestZoneAnchor | null>>;
+  enabled?: boolean;
 }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -47,11 +49,16 @@ export function useStudioDepots({
 
   // Sync depotList strictly for the active campus whenever dynamicRestZones or campus changes.
   useEffect(() => {
+    if (!enabled) {
+      setDepotList([]);
+      return;
+    }
     setDepotList(filterDepotsForCampus(dynamicRestZones, campus.id));
-  }, [dynamicRestZones, campus.id]);
+  }, [dynamicRestZones, campus.id, enabled]);
 
   // Fetch latest depots strictly for this campus (never overwrites selectedRestZone to depots[0]).
   useEffect(() => {
+    if (!enabled) return;
     const ac = new AbortController();
     fetch(`/api/rest-zones?campusId=${encodeURIComponent(campus.id)}`, { signal: ac.signal })
       .then((res) => (res.ok ? res.json() : null))
@@ -66,7 +73,7 @@ export function useStudioDepots({
         if (e?.name !== "AbortError") console.warn("Live DB rest-zones query:", e);
       });
     return () => ac.abort();
-  }, [campus.id]);
+  }, [campus.id, enabled]);
 
   const handleOpenCreateDepot = () => {
     setEditingDepot(null);

@@ -2,9 +2,9 @@
  * Account roles, their portal, and who may give which role (edge-, client- and server-safe; tests in
  * src/test/roles.test.ts and src/test/portal-access.test.ts).
  *
- * One role, one portal (owner decision, Dec 2026): every role uses only its own portal and the APIs that
- * portal calls. No role passes another role's checks (the owner no longer passes admin checks).
- * - owner: /owner. Creates campuses, gives them to administrators, makes owners / administrators / developers,
+ * One role, one portal (platform policy, Dec 2026): every role uses only its own portal and the APIs that
+ * portal calls. No role passes another role's checks (super_admin no longer passes admin checks).
+ * - super_admin: /super-admin. Creates campuses, gives them to administrators, makes super admins / administrators / developers,
  *   approves campus-to-campus special shifts.
  * - admin: /admin. Accounts below administrator, campuses to engineers and transport staff, campus details and
  *   fee zones, payroll, repairs, audit log.
@@ -13,7 +13,7 @@
  * Nobody changes their own role.
  */
 export const ALL_ROLES = [
-  "owner",
+  "super_admin",
   "admin",
   "transport_admin",
   "transport_manager",
@@ -27,7 +27,7 @@ export const ALL_ROLES = [
 export type AppRole = (typeof ALL_ROLES)[number];
 
 export const ROLE_LABELS: Record<AppRole, string> = {
-  owner: "Owner",
+  super_admin: "Super Admin",
   admin: "Administrator",
   transport_admin: "Transport admin",
   transport_manager: "Transport manager",
@@ -41,7 +41,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 
 export const isAppRole = (r: unknown): r is AppRole => typeof r === "string" && (ALL_ROLES as readonly string[]).includes(r);
 
-/** True for administrators only (the owner has its own portal and checks). */
+/** True for administrators only (super_admin has its own portal and checks). */
 export const isAdminRole = (role: string | null | undefined): boolean => role === "admin";
 
 /** Is `role` one of `allowed`? (No role passes another role's checks.) */
@@ -49,9 +49,9 @@ export function roleSatisfies(role: string | null | undefined, allowed: readonly
   return Boolean(role) && allowed.includes(role as string);
 }
 
-/** Roles each role may give to other people. The owner makes the top roles; administrators the rest. */
+/** Roles each role may give to other people. Super admins make the top roles; administrators the rest. */
 const GRANTS: Record<AppRole, readonly AppRole[]> = {
-  owner: ["owner", "admin", "developer"],
+  super_admin: ["super_admin", "admin", "developer"],
   admin: ["transport_engineer", "transport_admin", "transport_manager", "teacher", "driver", "conductor", "student"],
   transport_admin: ["transport_manager", "teacher", "driver", "conductor", "student"],
   transport_manager: ["driver", "conductor"],
@@ -75,14 +75,14 @@ export function grantableRoles(actorRole: string | null | undefined): AppRole[] 
 }
 
 /**
- * Choices in the "Change role" menu for one person (same rule as canChangeRole). The owner sees the top roles
- * (and the person's current role); for an owner / administrator / developer also Student, to take the role away.
+ * Choices in the "Change role" menu for one person (same rule as canChangeRole). Super admins see the top roles
+ * (and the person's current role); for a super admin / administrator / developer also Student, to take the role away.
  */
 export function roleChoices(actorRole: string | null | undefined, currentRole: string | null | undefined): AppRole[] {
   const current = isAppRole(currentRole) ? currentRole : "student";
-  if (actorRole === "owner") {
-    const extra: AppRole[] = canGrantRole("owner", current) ? ["student"] : [current];
-    return [...GRANTS.owner, ...extra].filter((r, i, a) => a.indexOf(r) === i);
+  if (actorRole === "super_admin") {
+    const extra: AppRole[] = canGrantRole("super_admin", current) ? ["student"] : [current];
+    return [...GRANTS.super_admin, ...extra].filter((r, i, a) => a.indexOf(r) === i);
   }
   return grantableRoles(actorRole);
 }
@@ -99,11 +99,11 @@ export function canChangeRole(
   if (actor.userId === target.userId) return { ok: false, reason: "You cannot change your own role. Ask someone above you." };
   if (!isAppRole(targetRole)) return { ok: false, reason: "You cannot give this role." };
   const current = target.currentRole || "student";
-  if (actor.role === "owner") {
-    // The owner gives only the top roles (owner, administrator, developer). To take a top role away the owner
-    // sets the person back to Student; an administrator of their campus then gives them any other role.
-    if (canGrantRole("owner", targetRole)) return { ok: true };
-    if (targetRole === "student" && canGrantRole("owner", current)) return { ok: true };
+  if (actor.role === "super_admin") {
+    // Super admins give only the top roles (super_admin, administrator, developer). To take a top role away,
+    // a super admin sets the person back to Student; an administrator of their campus then gives them any other role.
+    if (canGrantRole("super_admin", targetRole)) return { ok: true };
+    if (targetRole === "student" && canGrantRole("super_admin", current)) return { ok: true };
     return { ok: false, reason: "Administrators give this role. Ask an administrator of their campus." };
   }
   if (!canGrantRole(actor.role, targetRole)) return { ok: false, reason: "You cannot give this role." };
@@ -113,7 +113,7 @@ export function canChangeRole(
 
 /** The one portal of each role (URL prefix). Unknown roles use the student portal. */
 export const PORTAL_OF_ROLE: Record<AppRole, string> = {
-  owner: "/owner",
+  super_admin: "/super-admin",
   admin: "/admin",
   transport_admin: "/transport-admin",
   transport_manager: "/transport-manager",
@@ -141,8 +141,8 @@ export function canOpenPath(role: string | null | undefined, pathname: string): 
 /** Home page of each role's portal. */
 export function homeForRoleName(role: string | null | undefined): string {
   switch (role) {
-    case "owner":
-      return "/owner";
+    case "super_admin":
+      return "/super-admin";
     case "admin":
       return "/admin";
     case "transport_admin":

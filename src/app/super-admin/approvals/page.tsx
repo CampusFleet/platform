@@ -7,10 +7,10 @@ import { ApprovalsView } from "@/components/admin/ApprovalsView";
 export const metadata: Metadata = { title: "Approvals | CampusFleet" };
 export const dynamic = "force-dynamic";
 
-/** Owner: students on special shifts between campuses, waiting for approval. */
+/** Super Admin: students on special shifts between campuses, waiting for approval. */
 export default async function ApprovalsPage() {
   const session = await getSession();
-  if (!session) redirect("/login?redirect=/owner/approvals");
-  if (session.role !== "owner") redirect("/");
+  if (!session) redirect("/login?redirect=/super-admin/approvals");
+  if (session.role !== "super_admin") redirect("/");
   return <ApprovalsView initial={await listPendingApprovals()} />;
 }

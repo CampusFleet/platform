@@ -3,7 +3,7 @@
 The transport office chooses which boarding methods are on. The setting is stored in
 `transport_settings.validation_locks` (`{ faceId, dynamicQr, rfid, staticQr }`), edited in
 `/engineer/transit` (transport engineers only) and served by `GET /api/fleet/settings`.
-`dynamicQr` is retired (owner decision, Dec 2026): the rotating QR pass is a permanent backup in every case,
+`dynamicQr` is retired (platform policy, Dec 2026): the rotating QR pass is a permanent backup in every case,
 scanned only by staff. `resolveValidationLocks` always returns `dynamicQr: false` (stored values and the legacy
 "ALL"/"DYNAMIC_QR" modes are ignored); the field stays in the type for compatibility. Never gate the pass on it.
 

@@ -299,7 +299,7 @@ export function TransportAdminTripAllocationSheet({
                           <span className="truncate">{student.fullName}</span>
                           {isAllocated &&
                             (allocation?.status === "PENDING" ? (
-                              <Badge tone="blue">Waiting for owner</Badge>
+                              <Badge tone="blue">Waiting for Super Admin</Badge>
                             ) : allocation?.status === "REJECTED" ? (
                               <Badge tone="red">Rejected</Badge>
                             ) : (
@@ -313,7 +313,7 @@ export function TransportAdminTripAllocationSheet({
                           {student.semester ? ` (Sem ${student.semester})` : ""}
                         </p>
                         {allocation?.status === "REJECTED" && allocation.decisionReason && (
-                          <p className="text-xs text-danger break-words">Owner: {allocation.decisionReason}</p>
+                          <p className="text-xs text-danger break-words">Super Admin: {allocation.decisionReason}</p>
                         )}
                       </div>
                     </div>
@@ -340,7 +340,7 @@ export function TransportAdminTripAllocationSheet({
                           const added = all.find((a) => a.shiftId === allocatingTrip.shiftId && a.studentId === student.id);
                           showToast(
                             added?.status === "PENDING"
-                              ? `${student.fullName} travels between campuses: sent to the owner for approval`
+                              ? `${student.fullName} travels between campuses: sent to Super Admin for approval`
                               : `Allocated ${student.fullName} to ${tripShift?.name || "the shift"}`
                           );
                         }}

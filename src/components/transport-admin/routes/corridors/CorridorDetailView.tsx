@@ -387,19 +387,23 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
                   {activeRoute.routeKind === "INTER_CAMPUS" ? " · Inter-campus shuttle" : " · Depot ⇄ Campus corridor"}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" onClick={handleOpenEditRoute} data-tour="transport-admin-corridor-edit">
-                  <Edit3 aria-hidden className="w-4 h-4" />
-                  Edit
-                </Button>
-                <IconButton
-                  label={`Delete ${activeRoute.name}`}
-                  icon={<Trash2 className="w-4 h-4" />}
-                  variant="secondary"
-                  className="text-danger hover:bg-danger-soft"
-                  onClick={handleDeleteRoute}
-                />
-              </div>
+              {activeRoute.routeKind === "INTER_CAMPUS" ? (
+                <Badge tone="info">Super Admin managed</Badge>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" onClick={handleOpenEditRoute} data-tour="transport-admin-corridor-edit">
+                    <Edit3 aria-hidden className="w-4 h-4" />
+                    Edit
+                  </Button>
+                  <IconButton
+                    label={`Delete ${activeRoute.name}`}
+                    icon={<Trash2 className="w-4 h-4" />}
+                    variant="secondary"
+                    className="text-danger hover:bg-danger-soft"
+                    onClick={handleDeleteRoute}
+                  />
+                </div>
+              )}
             </div>
 
             <Segmented

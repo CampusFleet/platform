@@ -14,7 +14,7 @@ import { decideMerge, UNDO_SECONDS, type LiveRun } from "./live-merge";
  * 1. A running incoming bus reaches a merge stop (GPS, zone-tracker → checkLiveMerge).
  * 2. Another running incoming bus of the same day whose route has that stop is inside the stop's area too.
  * 3. decideMerge says one can go → PENDING merge, executes in 2 minutes; both crews are told to hold, the campus's
- *    managers get an Undo link (owner decision: automatic, 2-minute undo).
+ *    managers get an Undo link (platform policy: automatic, 2-minute undo).
  * 4. executeDueMerges (next GPS reading or the 5-minute cron) moves the riders with move_riders_between_runs
  *    (trip + bus, teachers, notifications); the bus taken off drives on empty to campus parking (day plan updated).
  */

@@ -55,7 +55,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.targets) setTargets(data.targets);
         if (!which && data.targets) {
-          // First load: the owner starts on the shared settings, everyone else on their first campus.
+          // First load: global roles start on the shared settings, everyone else on their first campus.
           const first = data.targets.canEditDefault ? "default" : data.targets.campuses[0]?.id ?? "default";
           setTarget(first);
           if (first !== "default") return fetchSettings(first);

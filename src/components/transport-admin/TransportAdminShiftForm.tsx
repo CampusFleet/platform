@@ -14,8 +14,8 @@ const TIME_PRESETS: Record<TripDirection, string[]> = {
 };
 
 const DIRECTIONS = [
-  { id: "HOME_TO_CAMPUS", label: "Home → Campus", icon: Home, desc: "Morning pick-up" },
-  { id: "CAMPUS_TO_HOME", label: "Campus → Home", icon: Building2, desc: "Evening return" },
+  { id: "HOME_TO_CAMPUS", label: "Home → Campus", icon: Home, desc: "Incoming pick-up" },
+  { id: "CAMPUS_TO_HOME", label: "Campus → Home", icon: Building2, desc: "Outgoing return" },
   { id: "CAMPUS_TO_CAMPUS", label: "Campus ⇄ Campus", icon: Shuffle, desc: "Inter-campus / special" },
 ] as const;
 
@@ -71,7 +71,7 @@ export function TransportAdminShiftForm({
               type="text"
               required
               autoComplete="off"
-              placeholder="Morning pick-up"
+              placeholder="Incoming pick-up"
               value={editingShift.name || ""}
               onChange={(e) => setEditingShift((prev) => ({ ...(prev || {}), name: e.target.value }))}
             />

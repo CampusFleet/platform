@@ -7,7 +7,7 @@ import { join, dirname, resolve } from "node:path";
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, "src");
-export const PORTAL_DIRS = ["owner", "admin", "transport-admin", "transport-manager", "engineer", "developer", "teacher", "driver", "conductor", "portal"];
+export const PORTAL_DIRS = ["super-admin", "admin", "transport-admin", "transport-manager", "engineer", "developer", "teacher", "driver", "conductor", "portal"];
 
 function walk(dir) {
   const out = [];

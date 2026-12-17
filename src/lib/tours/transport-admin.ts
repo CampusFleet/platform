@@ -77,7 +77,7 @@ export const taCreateCorridorTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-route-details",
     title: "Name the route",
-    description: "Enter the “Route name” and “Code”, and choose the “Direction”.",
+    description: "Enter the “Route name” and “Code”.",
   },
   {
     anchor: "transport-admin-route-stops",

@@ -22,7 +22,7 @@ interface MemberItem {
   id: string;
   name: string;
   role: string;
-  roleBadge: "OWNER" | "ADMIN" | "DISPATCHER" | "TEACHER" | "DRIVER" | "CONDUCTOR" | "MEMBER";
+  roleBadge: "SUPER_ADMIN" | "ADMIN" | "DISPATCHER" | "TEACHER" | "DRIVER" | "CONDUCTOR" | "MEMBER";
   initials: string;
   avatarBg: string;
   lastSeen: string;

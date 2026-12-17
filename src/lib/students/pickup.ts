@@ -150,12 +150,14 @@ export async function loadPickupCatalog(): Promise<Catalog> {
         db.from("stops").select("id, name, landmark, latitude, longitude, zone_id, zone_code, campus_id"),
         db.from("transit_zones").select("id, code, name, semester_fee, campus_id, is_active"),
         db.from("route_stops").select("route_id, stop_id, stop_order"),
-        db.from("routes").select("id, name, is_active, campus_id"),
+        db.from("routes").select("id, name, is_active, campus_id, route_kind"),
         db.from("campuses").select("id, code, name, latitude, longitude, is_active"),
       ]);
       for (const r of [stops, zones, rs, routes, campuses]) if (r.error) throw r.error;
       const activeRoutes = new Map(
-        (routes.data || []).filter((r) => r.is_active !== false).map((r) => [r.id, { name: r.name, campusId: r.campus_id ?? null }])
+        (routes.data || [])
+          .filter((r) => r.is_active !== false && r.route_kind !== "INTER_CAMPUS")
+          .map((r) => [r.id, { name: r.name, campusId: r.campus_id ?? null }])
       );
       return {
         stops: (stops.data || []) as StopRow[],

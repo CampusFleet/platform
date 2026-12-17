@@ -46,7 +46,7 @@ export default function CampusLocationsManager() {
   const confirmDialog = useConfirm();
 
 
-  // Campuses are added and edited in the owner / admin portals; this page lists them and their stops.
+  // Campuses are added and edited in the super-admin / admin portals; this page lists them and their stops.
 
 
 
@@ -114,7 +114,7 @@ export default function CampusLocationsManager() {
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       <PageHeader
         title="Campus locations"
-        description="Your campuses and bus depots. The owner adds campuses; administrators edit their details."
+        description="Your campuses and bus depots. A super admin adds campuses; administrators edit their details."
       />
 
       {campuses.length === 0 ? (

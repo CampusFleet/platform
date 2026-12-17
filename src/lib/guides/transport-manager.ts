@@ -48,8 +48,8 @@ export const transportManagerGuide: Guide = {
         "Trips shows each shift as “Every run has a bus” or where a bus is short.",
         "A depot or the parking over capacity shows a fix: tap Approve, or Keep plan.",
         "An hour before a run you get an alert if its bus is not where the run starts.",
-        "Morning: two buses at a merge stop with room merge after 2 minutes. Tap Undo to stop it.",
-        "Evening: after the chart locks, runs are combined when no rider is over 25% later.",
+        "Incoming: two buses at a merge stop with room merge after 2 minutes. Tap Undo to stop it.",
+        "Outgoing: after the chart locks, runs are combined when no rider is over 25% later.",
       ],
     },
     {

@@ -8,7 +8,7 @@ import { AuditLogItem, type AuditRow } from "./AuditLogItem";
 
 /**
  * Audit log viewer: who changed what, by name and role. Data from GET /api/audit-logs (manage roles).
- * Used by /owner/audit, /admin/audit and /transport-admin/audit.
+ * Used by /super-admin/audit, /admin/audit and /transport-admin/audit.
  */
 
 interface Filters {

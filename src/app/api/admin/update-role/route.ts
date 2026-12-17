@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const body = z.object({
   userId: z.string().min(1).max(128),
   role: z.enum(ALL_ROLES),
-  // Used only by owner when promoting to admin; ignored for admin / transport_admin (DB stamps actor's campus).
+  // Used only by super_admin when promoting to admin; ignored for admin / transport_admin (DB stamps actor's campus).
   campusId: z.string().trim().max(64).optional().nullable(),
 });
 

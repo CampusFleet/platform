@@ -101,6 +101,7 @@ export function RouteBuilderModal({
   builderOrderedStopIds,
   builderMetrics,
   asModal = false,
+  allowInterCampus = false,
 }: any) {
   const saveAction = handleSaveRouteFromBuilder || handleSaveRoute;
 
@@ -165,7 +166,7 @@ export function RouteBuilderModal({
     </option>
   ));
 
-  const routeKind: RouteKind = routeBuilderData.routeKind === "INTER_CAMPUS" ? "INTER_CAMPUS" : "COMMUTER";
+  const routeKind: RouteKind = allowInterCampus && routeBuilderData.routeKind === "INTER_CAMPUS" ? "INTER_CAMPUS" : "COMMUTER";
   const isOriginCampus = routeKind === "INTER_CAMPUS";
   const originCampusObj = campuses.find((c) => c.id === routeBuilderData.startStopId || c.id === routeBuilderData.originCampusId);
   const originStopObj = stops.find((s) => s.id === routeBuilderData.startStopId);
@@ -199,19 +200,21 @@ export function RouteBuilderModal({
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-subtle rounded-xl border border-border" data-tour="transport-admin-route-details">
+        <div className={cn("grid grid-cols-1 gap-3 p-3 bg-subtle rounded-xl border border-border", allowInterCampus ? "sm:grid-cols-3" : "sm:grid-cols-2")} data-tour="transport-admin-route-details">
           <Field label="Route name" required>
             <Input type="text" required autoComplete="off" placeholder="Express inbound" value={routeBuilderData.name} onChange={(e) => setRouteBuilderData({ ...routeBuilderData, name: e.target.value })} />
           </Field>
           <Field label="Code" required>
             <Input type="text" required autoComplete="off" placeholder="RT-105" value={routeBuilderData.code} onChange={(e) => setRouteBuilderData({ ...routeBuilderData, code: e.target.value })} className="font-mono" />
           </Field>
-          <Field label="Route kind">
-            <Select value={routeKind} onChange={(e) => onRouteKindChange(e.target.value)}>
-              <option value="COMMUTER">Depot ⇄ Campus corridor (Morning &amp; Evening)</option>
-              <option value="INTER_CAMPUS">Campus ⇄ Campus shuttle</option>
-            </Select>
-          </Field>
+          {allowInterCampus && (
+            <Field label="Route kind">
+              <Select value={routeKind} onChange={(e) => onRouteKindChange(e.target.value)}>
+                <option value="COMMUTER">Depot ⇄ Campus corridor (Incoming &amp; Outgoing)</option>
+                <option value="INTER_CAMPUS">Campus ⇄ Campus shuttle</option>
+              </Select>
+            </Field>
+          )}
         </div>
 
         <ol className="space-y-2 lg:max-h-[60dvh] lg:overflow-y-auto lg:pr-1" aria-label="Stops in order" data-tour="transport-admin-route-stops">

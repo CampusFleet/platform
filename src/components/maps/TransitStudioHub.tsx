@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, Building2, Check, Plus, Search, Settings, Truck, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowLeftRight, Building2, Check, Eye, Lock, Plus, Search, Settings, Trash2, Truck, X } from "lucide-react";
 import type { StudioRestZoneAnchor } from "@/lib/maps/TransitStudioMapController";
 import type { RouteDirection } from "@/lib/maps/corridor-stops";
 import type { Campus, Route, RouteKind } from "@/lib/types";
-import { Badge, Button, cn, Field, IconButton, Input, Segmented, Select, Sheet } from "@/components/ui";
+import { Alert, Badge, Button, cn, Field, IconButton, Input, Segmented, Select, Sheet } from "@/components/ui";
 
 export type StudioHubView = "LIST" | "SETTINGS";
 
@@ -17,7 +17,15 @@ export interface TransitStudioHubProps {
   onBackToList: () => void;
   onOpenRouteSettings: (routeId: string | null) => void;
   onClose: () => void;
+  studioRole?: "transport_admin" | "super_admin";
   campus: Campus;
+  campuses?: Campus[];
+  originCampusId?: string;
+  destinationCampusId?: string;
+  onOriginCampusChange?: (id: string) => void;
+  onDestinationCampusChange?: (id: string) => void;
+  onSwapCampuses?: () => void;
+  onDeleteRoute?: (routeId: string) => void;
   routeKind: RouteKind;
   onRouteKindChange: (k: RouteKind) => void;
   previewDirection: RouteDirection;
@@ -99,7 +107,11 @@ function CorridorsListBody(p: TransitStudioHubProps) {
       <ul className="space-y-1.5" aria-label="Saved corridors">
         {filteredRoutes.map((r) => {
           const isSelected = p.activeRouteId === r.id;
-          const kindLabel = r.routeKind === "INTER_CAMPUS" ? "Campus ⇄ Campus" : "Depot ⇄ Campus";
+          const isInter = r.routeKind === "INTER_CAMPUS";
+          const isReadOnlyRow = p.studioRole !== "super_admin" && isInter;
+          const kindLabel = isInter ? "Campus ⇄ Campus" : "Depot ⇄ Campus";
+          const originName = isInter && p.campuses?.find((c) => c.id === (r.originCampusId || r.campusId))?.name;
+          const destName = isInter && p.campuses?.find((c) => c.id === r.destinationCampusId)?.name;
           return (
             <li
               key={r.id}
@@ -117,12 +129,15 @@ function CorridorsListBody(p: TransitStudioHubProps) {
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-sm font-semibold text-foreground leading-snug break-words">{r.name}</span>
-                  {isSelected && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-primary shrink-0">
-                      <Check aria-hidden className="w-3.5 h-3.5" />
-                      Active
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    {isReadOnlyRow && <Badge tone="info">Super Admin</Badge>}
+                    {isSelected && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                        <Check aria-hidden className="w-3.5 h-3.5" />
+                        Active
+                      </span>
+                    )}
+                  </span>
                 </div>
                 <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 tabular-nums">
                   <span className="font-mono">{r.code}</span>
@@ -131,19 +146,29 @@ function CorridorsListBody(p: TransitStudioHubProps) {
                   <span aria-hidden>·</span>
                   <span>{r.stops?.length ?? 0} stops</span>
                   <span aria-hidden>·</span>
-                  <span>{kindLabel}</span>
+                  <span>{originName && destName ? `${originName} → ${destName}` : kindLabel}</span>
                 </p>
               </button>
-              <div className="shrink-0 pr-2 py-2">
+              <div className="shrink-0 pr-2 py-2 flex items-center gap-1">
+                {p.studioRole === "super_admin" && p.onDeleteRoute && (
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    className="text-danger hover:bg-danger-soft"
+                    label={`Delete ${r.name}`}
+                    icon={<Trash2 className="w-4 h-4" />}
+                    onClick={() => p.onDeleteRoute?.(r.id)}
+                  />
+                )}
                 <Button
                   size="sm"
                   variant={isSelected ? "primary" : "secondary"}
-                  aria-label={`Settings for ${r.name}`}
+                  aria-label={`${isReadOnlyRow ? "Details" : "Settings"} for ${r.name}`}
                   onClick={() => p.onOpenRouteSettings(r.id)}
                   className="h-11 sm:h-9 px-2.5 gap-1.5"
                 >
-                  <Settings aria-hidden className="w-4 h-4 shrink-0" />
-                  <span>Settings</span>
+                  {isReadOnlyRow ? <Eye aria-hidden className="w-4 h-4 shrink-0" /> : <Settings aria-hidden className="w-4 h-4 shrink-0" />}
+                  <span>{isReadOnlyRow ? "View" : "Settings"}</span>
                 </Button>
               </div>
             </li>
@@ -160,8 +185,34 @@ function CorridorsListBody(p: TransitStudioHubProps) {
 }
 
 function SettingsFieldsBody(p: TransitStudioHubProps) {
-  const isInterCampus = p.routeKind === "INTER_CAMPUS";
-  const isEveningPreview = !isInterCampus && p.previewDirection === "CAMPUS_TO_HOME";
+  const isInterCampus = p.routeKind === "INTER_CAMPUS" || p.studioRole === "super_admin";
+  const isReadOnlyInterCampus = p.studioRole !== "super_admin" && isInterCampus;
+  const isOutgoingPreview = !isInterCampus && p.previewDirection === "CAMPUS_TO_HOME";
+  const originCampusObj = p.campuses?.find((c) => c.id === p.originCampusId) || p.campus;
+  const destCampusObj = p.campuses?.find((c) => c.id === p.destinationCampusId);
+
+  if (isReadOnlyInterCampus) {
+    return (
+      <div className="space-y-3">
+        <Alert tone="info" title="Managed by Super Admin">
+          Inter-campus routes are created and edited by Super Admin. You can inspect stops on the map or assign your campus buses in Bus routes.
+        </Alert>
+        <div className="p-3 rounded-xl border border-border bg-subtle space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-foreground truncate">{p.name || "Inter-campus shuttle"}</span>
+            <Badge tone="info">
+              <Lock aria-hidden className="w-3 h-3" /> Read only
+            </Badge>
+          </div>
+          <p className="text-xs font-mono text-muted-foreground">{p.code || "—"}</p>
+          <p className="text-xs text-muted-foreground">
+            {originCampusObj.name}
+            {destCampusObj ? ` → ${destCampusObj.name}` : ""}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -174,15 +225,43 @@ function SettingsFieldsBody(p: TransitStudioHubProps) {
         </Field>
       </div>
 
-      <Segmented
-        label="Route type"
-        value={p.routeKind}
-        onChange={(val) => p.onRouteKindChange(val)}
-        options={[
-          { value: "COMMUTER", label: "Depot ⇄ Campus" },
-          { value: "INTER_CAMPUS", label: "Campus ⇄ Campus" },
-        ]}
-      />
+      {isInterCampus && p.studioRole === "super_admin" && p.campuses && (
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-1 gap-2.5">
+            <Field label="Origin campus">
+              <Select
+                value={p.originCampusId || originCampusObj.id}
+                onChange={(e) => p.onOriginCampusChange?.(e.target.value)}
+              >
+                {p.campuses.map((c) => (
+                  <option key={c.id} value={c.id} disabled={c.id === p.destinationCampusId}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Destination campus">
+              <Select
+                value={p.destinationCampusId || ""}
+                onChange={(e) => p.onDestinationCampusChange?.(e.target.value)}
+              >
+                <option value="">Choose destination campus</option>
+                {p.campuses.map((c) => (
+                  <option key={c.id} value={c.id} disabled={c.id === (p.originCampusId || originCampusObj.id)}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          {p.onSwapCampuses && p.destinationCampusId && (
+            <Button size="sm" variant="secondary" onClick={p.onSwapCampuses} className="h-9">
+              <ArrowLeftRight aria-hidden className="w-3.5 h-3.5" />
+              Swap origin and destination
+            </Button>
+          )}
+        </div>
+      )}
 
       {!isInterCampus && (
         <Segmented
@@ -190,8 +269,8 @@ function SettingsFieldsBody(p: TransitStudioHubProps) {
           value={p.previewDirection === "CAMPUS_TO_HOME" ? "CAMPUS_TO_HOME" : "HOME_TO_CAMPUS"}
           onChange={(val) => p.onPreviewDirectionChange(val)}
           options={[
-            { value: "HOME_TO_CAMPUS", label: "Morning · From depot" },
-            { value: "CAMPUS_TO_HOME", label: "Evening · From campus" },
+            { value: "HOME_TO_CAMPUS", label: "Incoming · From depot" },
+            { value: "CAMPUS_TO_HOME", label: "Outgoing · From campus" },
           ]}
         />
       )}
@@ -199,17 +278,25 @@ function SettingsFieldsBody(p: TransitStudioHubProps) {
       {/* Operational Start -> End card matching active trip preview */}
       <div className="p-3 rounded-xl border border-success/30 bg-success-soft space-y-2 min-w-0">
         {isInterCampus ? (
-          <div className="flex items-center gap-3 min-w-0">
-            <div aria-hidden className="w-9 h-9 shrink-0 rounded-xl bg-success text-white dark:text-black flex items-center justify-center">
-              <Building2 className="w-4 h-4" />
+          <>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div aria-hidden className="w-7 h-7 shrink-0 rounded-lg bg-success text-white dark:text-black flex items-center justify-center">
+                <Building2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-success">Origin campus</p>
+                <p className="text-sm font-semibold text-foreground truncate">{originCampusObj.name}</p>
+              </div>
+              <Badge tone="info">Inter-campus</Badge>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-success">Campus shuttle hub</p>
-              <p className="text-sm font-semibold text-foreground truncate">{p.campus.name}</p>
+            <div className="flex items-center gap-2.5 pl-1 text-xs text-foreground min-w-0">
+              <ArrowDown aria-hidden className="w-3.5 h-3.5 shrink-0 text-primary" />
+              <span className="truncate font-medium">
+                Destination: {destCampusObj ? destCampusObj.name : "Select destination campus"}
+              </span>
             </div>
-            <Badge tone="info">Inter-campus</Badge>
-          </div>
-        ) : isEveningPreview ? (
+          </>
+        ) : isOutgoingPreview ? (
           <>
             <div className="flex items-center gap-2.5 min-w-0">
               <span aria-hidden className="w-7 h-7 shrink-0 rounded-lg bg-success text-white dark:text-black flex items-center justify-center">
@@ -219,7 +306,7 @@ function SettingsFieldsBody(p: TransitStudioHubProps) {
                 <p className="text-xs font-medium text-success">Start: campus gate</p>
                 <p className="text-sm font-semibold text-foreground truncate">{p.campus.name}</p>
               </div>
-              <Badge tone="success">Evening</Badge>
+              <Badge tone="success">Outgoing</Badge>
             </div>
             <div className="flex items-center gap-2.5 pl-1 text-xs text-muted-foreground min-w-0">
               <ArrowDown aria-hidden className="w-3.5 h-3.5 shrink-0" />
@@ -241,7 +328,7 @@ function SettingsFieldsBody(p: TransitStudioHubProps) {
                 </p>
               </div>
               <Badge tone={p.isDepotAutoSelected ? "info" : "brand"}>
-                {p.isDepotAutoSelected ? "Auto" : "Depot"}
+                {p.isDepotAutoSelected ? "Incoming · Auto" : "Incoming"}
               </Badge>
             </div>
             <div className="flex items-center gap-2.5 pl-1 text-xs text-success min-w-0">

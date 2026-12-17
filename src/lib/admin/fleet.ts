@@ -26,8 +26,14 @@ type Actor = Omit<AuditActor, "userId"> & { userId: string };
 const audit = (actor: Actor, action: string, entity: string, id: string, value?: unknown) =>
   writeAudit(actor, { action, entity, entityId: id, newValue: value ?? null });
 
-// Caches built from these tables (pickup options, master catalog, areas) must not serve stale buses/routes.
-const bust = () => bustStopAndRouteCaches();
+// Caches built from these tables (pickup options, master catalog, areas, admin state) must not serve stale buses/routes.
+const bust = async () => {
+  await bustStopAndRouteCaches();
+  await Promise.all([
+    cacheDel("staff:transport_admin_raw_tables_v4"),
+    cacheDel("client-state:admin-extra:v1"),
+  ]).catch(() => {});
+};
 
 // ── Buses ────────────────────────────────────────────────────────────────
 export const busInput = z.object({
@@ -41,7 +47,7 @@ export const busInput = z.object({
   status: z.string().trim().min(2).max(20).optional(),
   gpsDeviceId: z.string().trim().max(80).optional().nullable(),
   currentRouteId: z.string().max(128).optional().nullable(),
-  /** Set on create only (moving a bus later is the owner's move_bus_to_campus). */
+  /** Set on create only (moving a bus later is super_admin's move_bus_to_campus). */
   campusId: z.string().max(64).optional().nullable(),
 });
 const busRow = (b: Partial<z.infer<typeof busInput>>) => {
@@ -114,7 +120,9 @@ export const routeInput = z.object({
   totalDistanceKm: z.number().min(0).max(1000).optional().nullable(),
   estimatedDurationMins: z.number().int().min(0).max(1440).optional().nullable(),
   isActive: z.boolean().optional(),
-  campusId: z.string().max(128).optional().nullable(),
+  campusId: z.string().trim().min(1).max(128).refine(isSafeId, "Invalid campus id.").optional().nullable(),
+  originCampusId: z.string().trim().min(1).max(128).refine(isSafeId, "Invalid origin campus id.").optional().nullable(),
+  destinationCampusId: z.string().trim().min(1).max(128).refine(isSafeId, "Invalid destination campus id.").optional().nullable(),
   restZoneId: z.string().max(128).optional().nullable(),
   stops: z
     .array(z.object({ stopId: z.string().min(1).max(128), stopOrder: z.number().int().optional(), arrivalOffsetMinutes: z.number().int().optional(), bufferTimeMinutes: z.number().int().optional() }))
@@ -152,6 +160,8 @@ export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor)
     color: input.color ?? null,
     is_active: input.isActive ?? null,
     campus_id: input.campusId ?? null,
+    origin_campus_id: input.originCampusId ?? null,
+    destination_campus_id: input.destinationCampusId ?? null,
   };
   if (input.totalDistanceKm !== undefined) route.total_distance_km = input.totalDistanceKm;
   if (input.estimatedDurationMins !== undefined) route.estimated_duration_mins = input.estimatedDurationMins;
@@ -222,8 +232,11 @@ export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor)
     console.error("[admin] save route:", error.message);
     throw new AdminError("Could not save the route.", 500);
   }
-  const data = raw as { ok?: boolean; error?: string; id?: string } | null;
-  if (!data?.ok) throw new AdminError(data?.error || "Could not save the route.");
+  const data = raw as { ok?: boolean; status?: number; code?: string; error?: string; id?: string } | null;
+  if (!data?.ok) {
+    const status = data?.status === 403 || data?.code === "FORBIDDEN" || /only (?:a super admin|the owner)/i.test(data?.error || "") ? 403 : 400;
+    throw new AdminError(data?.error || "Could not save the route.", status);
+  }
   await bust();
   // Road distance of each stop to campus, for per-trip fares. A failure here does not undo the save.
   let distances: StopDistanceResult | null = null;
@@ -241,15 +254,18 @@ export async function deleteRoute(id: string, actor: Actor) {
     if (error.code === "PGRST202") throw new AdminError("Deleting routes needs the 20261116 database update. Ask the admin to run it.", 503);
     throw new AdminError("Could not delete the route.", 500);
   }
-  const data = raw as { ok?: boolean; error?: string; deleted?: boolean; deactivated?: boolean } | null;
-  if (!data?.ok) throw new AdminError(data?.error || "Could not delete the route.", 409);
+  const data = raw as { ok?: boolean; status?: number; code?: string; error?: string; deleted?: boolean; deactivated?: boolean } | null;
+  if (!data?.ok) {
+    const status = data?.status === 403 || data?.code === "FORBIDDEN" || /only (?:a super admin|the owner)/i.test(data?.error || "") ? 403 : 409;
+    throw new AdminError(data?.error || "Could not delete the route.", status);
+  }
   await bust();
   return { deleted: data.deleted, deactivated: data.deactivated };
 }
 
 // ── Special-shift allocations (placement drives, events) ─────────────────
 export async function allocateSpecial(input: { shiftId: string; studentId: string; tripId?: string | null; notes?: string | null }, actor: Actor) {
-  // Between campuses needs the owner's approval (rpc request_special_allocation, migration 20261218).
+  // Between campuses needs super_admin approval (rpc request_special_allocation, migration 20261218).
   const rpc = await (db as any).rpc("request_special_allocation", {
     p_actor: actor.userId,
     p_shift_id: input.shiftId,
@@ -260,7 +276,7 @@ export async function allocateSpecial(input: { shiftId: string; studentId: strin
   if (!rpc.error) {
     if (!rpc.data?.ok) throw new AdminError(String(rpc.data?.error || "Could not add the student."), 409);
     if (rpc.data.already) return { already: true };
-    if (rpc.data.status === "PENDING") await notifyOwnersOfRequest(input.shiftId, input.studentId);
+    if (rpc.data.status === "PENDING") await notifySuperAdminsOfRequest(input.shiftId, input.studentId);
     return { added: rpc.data.status === "APPROVED", pending: rpc.data.status === "PENDING" };
   }
   if (rpc.error.code !== "PGRST202") throw new AdminError("Could not add the student.", 500);
@@ -273,17 +289,17 @@ export async function allocateSpecial(input: { shiftId: string; studentId: strin
   return { added: true };
 }
 
-async function notifyOwnersOfRequest(shiftId: string, studentId: string) {
-  const [{ data: owners }, { data: shift }, { data: student }] = await Promise.all([
-    db.from("users").select("id").eq("role", "owner"),
+async function notifySuperAdminsOfRequest(shiftId: string, studentId: string) {
+  const [{ data: superAdmins }, { data: shift }, { data: student }] = await Promise.all([
+    db.from("users").select("id").eq("role", "super_admin"),
     db.from("shifts").select("name").eq("id", shiftId).maybeSingle(),
     db.from("students").select("full_name").eq("id", studentId).maybeSingle(),
   ]);
-  await notifyUsers((owners || []).map((o) => o.id), {
+  await notifyUsers((superAdmins || []).map((sa) => sa.id), {
     title: "Approval needed: student between campuses",
     message: `${student?.full_name || "A student"} was added to ${shift?.name || "a special shift"} that travels between campuses. Approve or reject it.`,
     type: "SPECIAL_SHIFT_APPROVAL",
-    url: "/owner/approvals",
+    url: "/super-admin/approvals",
   });
 }
 export async function removeSpecial(shiftId: string, studentId: string, actor: Actor) {

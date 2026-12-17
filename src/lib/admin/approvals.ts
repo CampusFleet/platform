@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { notifyUsers } from "@/lib/notifications/notify";
 
 /**
- * Owner approvals (server-only): students added to a special shift that travels between campuses
+ * Super Admin approvals (server-only): students added to a special shift that travels between campuses
  * (rpc request_special_allocation marks them PENDING; migration 20261218).
  */
 export interface PendingApproval {
@@ -60,9 +60,9 @@ export const decisionInput = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 
-export async function decideApproval(ownerId: string, input: z.infer<typeof decisionInput>) {
+export async function decideApproval(superAdminId: string, input: z.infer<typeof decisionInput>) {
   const { data, error } = await db.rpc("decide_special_allocation", {
-    p_actor: ownerId,
+    p_actor: superAdminId,
     p_id: input.id,
     p_approve: input.approve,
     p_reason: input.reason ?? "",
@@ -80,7 +80,7 @@ export async function decideApproval(ownerId: string, input: z.infer<typeof deci
     ]);
     const who = s?.full_name || "The student";
     await notifyUsers([data.requestedBy], {
-      title: input.approve ? "Approved by the owner" : "Rejected by the owner",
+      title: input.approve ? "Approved by Super Admin" : "Rejected by Super Admin",
       message: input.approve
         ? `${who} can now travel on ${sh?.name || "the special shift"}.`
         : `${who} was not approved for ${sh?.name || "the special shift"}: ${input.reason}`,

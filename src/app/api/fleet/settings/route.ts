@@ -20,7 +20,7 @@ const ALL_LOCKS = { faceId: true, dynamicQr: false, rfid: true, staticQr: true }
  *   (students, teachers, crew), so boarding screens follow their campus. Staff also get `targets`:
  *   the campuses they may edit and whether they may edit the shared default.
  * POST { campusId?: <id>|"default", ...settings } — engineers save only their campuses; the shared default
- *   only the owner (or an admin who works on every campus while no engineer is appointed).
+ *   only super_admin (or an admin who works on every campus while no engineer is appointed).
  * DELETE ?campusId=<id> — the campus goes back to the shared default.
  */
 export async function GET(req: NextRequest) {
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     const targets = await settingsTargets(session);
     const refused = target
       ? (!isSafeId(target) || !targets.campuses.some((c) => c.id === target)) && "That campus is not one of yours."
-      : !targets.canEditDefault && "Only the owner can change the shared settings. Pick your campus.";
+      : !targets.canEditDefault && "Only a super admin can change the shared settings. Pick your campus.";
     if (refused) return NextResponse.json({ success: false, error: refused, message: refused }, { status: 403 });
     // Actor comes from the session only (never from the request body).
     const candidateUserId = session?.userId || null;

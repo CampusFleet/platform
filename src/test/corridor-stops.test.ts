@@ -122,6 +122,42 @@ describe("corridor-stops", () => {
     const c2c = buildStudioPathPoints(bhimtal, [s1, s2], "CAMPUS_TO_CAMPUS", depot);
     expect(c2c.revenuePoints).toHaveLength(2);
     expect(c2c.depotLegPoints).toEqual([]);
+
+    const dehradun: Campus = { id: "campus-geu-dehradun", name: "Dehradun Campus", code: "GEU-DDN", latitude: 30.2725, longitude: 77.9943 } as Campus;
+    const directC2c = buildStudioPathPoints(bhimtal, [], "CAMPUS_TO_CAMPUS", depot, dehradun);
+    expect(directC2c.revenuePoints).toEqual([
+      { lat: bhimtal.latitude, lng: bhimtal.longitude },
+      { lat: dehradun.latitude, lng: dehradun.longitude },
+    ]);
+    expect(directC2c.depotLegPoints).toEqual([]);
+  });
+
+  it("strips origin and destination campus terminals when normalizing INTER_CAMPUS routes", () => {
+    const dehradun: Campus = { id: "campus-geu-dehradun", name: "Dehradun Campus", code: "GEU-DDN", latitude: 30.2725, longitude: 77.9943 } as Campus;
+    const ddnTerminal: Stop = {
+      id: "stop-ddn-campus",
+      name: "Dehradun Campus Main Gate",
+      code: "DDN-CMP",
+      latitude: 30.2725,
+      longitude: 77.9943,
+      landmark: "",
+      geofenceRadiusMeters: 80,
+      campusId: dehradun.id,
+    };
+    const route: Pick<Route, "routeKind" | "stops" | "restZoneId" | "destinationCampusId" | "campusId"> = {
+      routeKind: "INTER_CAMPUS",
+      campusId: bhimtal.id,
+      destinationCampusId: dehradun.id,
+      restZoneId: null,
+      stops: [
+        { stopId: "stop-bhimtal-campus", stopOrder: 1, arrivalOffsetMinutes: 0, bufferTimeMinutes: 2, stop: stops[4] },
+        { stopId: "stop-kathgodam", stopOrder: 2, arrivalOffsetMinutes: 30, bufferTimeMinutes: 2, stop: stops[2] },
+        { stopId: "stop-ddn-campus", stopOrder: 3, arrivalOffsetMinutes: 300, bufferTimeMinutes: 2, stop: ddnTerminal },
+      ],
+    };
+    const res = normalizeStudioRouteStops(route, [...stops, ddnTerminal], bhimtal, [], dehradun);
+    expect(res.stops.map((s) => s.id)).toEqual(["stop-kathgodam"]);
+    expect(res.matchedDepot).toBeNull();
   });
 
   it("detects and fixes the route-bus-3 Amritpur/Kathgodam backtrack", () => {

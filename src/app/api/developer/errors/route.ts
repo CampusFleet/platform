@@ -4,11 +4,11 @@ import { getErrorDetail, inboxQuery, listErrorGroups, setErrorStatus, statusInpu
 
 export const dynamic = "force-dynamic";
 
-const allowed = (role?: string) => role === "developer" || role === "owner";
+const allowed = (role?: string) => role === "developer";
 
 /**
  * GET ?status=&kind=&q=&days= → error groups. GET ?fp=<fingerprint> → one group with its last 25 events.
- * PATCH { fingerprint, status } → open / fixed / ignored (audit ERROR_STATUS_SET). Developers and the owner.
+ * PATCH { fingerprint, status } → open / fixed / ignored (audit ERROR_STATUS_SET). Developers only (one role, one portal).
  */
 export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);

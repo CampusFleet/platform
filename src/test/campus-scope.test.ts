@@ -8,8 +8,8 @@ import {
 } from "@/lib/security/campus-rules";
 
 describe("single-campus scope rules", () => {
-  it("treats owner and developer as all-campus roles", () => {
-    expect(isAllCampusRole("owner")).toBe(true);
+  it("treats super_admin and developer as all-campus roles", () => {
+    expect(isAllCampusRole("super_admin")).toBe(true);
     expect(isAllCampusRole("developer")).toBe(true);
     expect(isAllCampusRole("admin")).toBe(false);
     expect(isAllCampusRole("transport_admin")).toBe(false);
@@ -26,10 +26,10 @@ describe("single-campus scope rules", () => {
     expect(scopeAllowsAny({ all: false, campusIds: ["A"] }, ["B", "A"])).toBe(true); // campus-to-campus route
   });
 
-  it("only owner assigns or transfers campuses, never self or global roles", () => {
-    expect(campusTransferAllowed({ actorId: "o1", actorRole: "owner", targetId: "a1", targetRole: "admin" }).ok).toBe(true);
-    expect(campusTransferAllowed({ actorId: "o1", actorRole: "owner", targetId: "d1", targetRole: "developer" }).ok).toBe(false);
-    expect(campusTransferAllowed({ actorId: "o1", actorRole: "owner", targetId: "o1", targetRole: "admin" }).ok).toBe(false);
+  it("only super_admin assigns or transfers campuses, never self or global roles", () => {
+    expect(campusTransferAllowed({ actorId: "sa1", actorRole: "super_admin", targetId: "a1", targetRole: "admin" }).ok).toBe(true);
+    expect(campusTransferAllowed({ actorId: "sa1", actorRole: "super_admin", targetId: "d1", targetRole: "developer" }).ok).toBe(false);
+    expect(campusTransferAllowed({ actorId: "sa1", actorRole: "super_admin", targetId: "sa1", targetRole: "admin" }).ok).toBe(false);
     expect(campusTransferAllowed({ actorId: "a1", actorRole: "admin", targetId: "t1", targetRole: "transport_admin" }).ok).toBe(false);
     expect(campusTransferAllowed({ actorId: "ta1", actorRole: "transport_admin", targetId: "d1", targetRole: "driver" }).ok).toBe(false);
   });

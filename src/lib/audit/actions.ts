@@ -88,9 +88,13 @@ export function describeAction(code: string | null | undefined): string {
 
 /** Readable role name. */
 export const ROLE_LABELS: Record<string, string> = {
+  super_admin: "Super Admin",
+  owner: "Owner (legacy)",
   admin: "Admin",
   transport_admin: "Transport admin",
   transport_manager: "Transport manager",
+  transport_engineer: "Transport engineer",
+  developer: "Developer",
   conductor: "Conductor",
   driver: "Driver",
   teacher: "Teacher",

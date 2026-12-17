@@ -162,8 +162,8 @@ async function loadOwnStaff(session: SessionPayload): Promise<Staff | null> {
  * Builds the client state for the signed-in user. `fresh` (staff data roles only, sent by the browser right
  * after an admin write) drops the cached admin and master copies first so the write shows up at once.
  */
-/** Roles whose portal screens use the full (campus-filtered) staff data: transport staff, admins, the owner. */
-const FULL_STATE_ROLES = ["owner", "admin"];
+/** Roles whose portal screens use the full (campus-filtered) staff data: transport staff, admins, super_admin. */
+const FULL_STATE_ROLES = ["super_admin", "admin"];
 
 export async function getClientState(session: SessionPayload, options: { fresh?: boolean } = {}): Promise<ClientState> {
   if (isManageRole(session.role) || FULL_STATE_ROLES.includes(session.role)) {

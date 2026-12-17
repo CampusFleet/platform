@@ -44,15 +44,15 @@ export default function AdminStaffView({
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ user: UserAccount; role: UserRole; campusId: string } | null>(null);
 
-  const isOwner = currentUser?.role === "owner";
-  const missingActorCampus = !isOwner && !myCampus;
+  const isSuperAdmin = currentUser?.role === "super_admin";
+  const missingActorCampus = !isSuperAdmin && !myCampus;
 
   const [newUser, setNewUser] = useState({
     fullName: "",
     email: "",
     phone: "",
-    role: (isOwner ? "admin" : "student") as UserRole,
-    campusId: isOwner ? (initialCampuses[0]?.id || "") : (actorCampus?.id || ""),
+    role: (isSuperAdmin ? "admin" : "student") as UserRole,
+    campusId: isSuperAdmin ? (initialCampuses[0]?.id || "") : (actorCampus?.id || ""),
   });
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export default function AdminStaffView({
 
   const countOf = (role: string) => users.filter((u) => u.role === role).length;
   const counts = [
-    { role: "owner", count: countOf("owner") },
+    { role: "super_admin", count: countOf("super_admin") },
     { role: "admin", count: countOf("admin") },
     { role: "transport_engineer", count: countOf("transport_engineer") },
     { role: "developer", count: countOf("developer") },
@@ -174,24 +174,24 @@ export default function AdminStaffView({
   };
 
   const handleRoleChange = async (user: UserAccount, newRole: UserRole) => {
-    // Owner promoting someone without a campus to Administrator must pick their campus first.
-    if (isOwner && newRole === "admin" && !user.campusId) {
+    // Super admin promoting someone without a campus to Administrator must pick their campus first.
+    if (isSuperAdmin && newRole === "admin" && !user.campusId) {
       setPendingPromotion({ user, role: newRole, campusId: campuses[0]?.id || "" });
       return;
     }
-    const campusNote = !isOwner && myCampus && !user.campusId ? ` They will be assigned to ${myCampus.name}.` : "";
+    const campusNote = !isSuperAdmin && myCampus && !user.campusId ? ` They will be assigned to ${myCampus.name}.` : "";
     const ok = await confirm({
       title: `Change ${user.fullName}'s role?`,
       message: `${user.fullName} will get ${ROLE_LABEL[newRole] ?? newRole} access the next time the page loads.${campusNote}`,
       confirmLabel: "Change role",
-      destructive: newRole === "admin" || newRole === "owner",
+      destructive: newRole === "admin" || newRole === "super_admin",
     });
     if (!ok) return;
     await executeRoleChange(user.id, newRole, user.fullName);
   };
 
-  const handleOwnerCampusChange = async (user: UserAccount, nextCampusId: string) => {
-    if (!isOwner || !nextCampusId || nextCampusId === user.campusId) return;
+  const handleSuperAdminCampusChange = async (user: UserAccount, nextCampusId: string) => {
+    if (!isSuperAdmin || !nextCampusId || nextCampusId === user.campusId) return;
     const nextName = campuses.find((c) => c.id === nextCampusId)?.name || nextCampusId;
     const ok = await confirm({
       title: `Assign ${user.fullName} to ${nextName}?`,
@@ -203,7 +203,7 @@ export default function AdminStaffView({
     if (!ok) return;
     setUpdatingUserId(user.id);
     try {
-      const res = await fetch("/api/owner/user-campus", {
+      const res = await fetch("/api/super-admin/user-campus", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId: user.id, campusId: nextCampusId }),
@@ -239,7 +239,7 @@ export default function AdminStaffView({
       toast("Enter a full name and an email.", { tone: "error" });
       return;
     }
-    if (isOwner && newUser.role === "admin" && !newUser.campusId) {
+    if (isSuperAdmin && newUser.role === "admin" && !newUser.campusId) {
       toast("Choose a campus for this administrator.", { tone: "error" });
       return;
     }
@@ -254,7 +254,7 @@ export default function AdminStaffView({
           email: newUser.email,
           phone: newUser.phone,
           role: newUser.role,
-          campusId: isOwner && newUser.role === "admin" ? newUser.campusId : "",
+          campusId: isSuperAdmin && newUser.role === "admin" ? newUser.campusId : "",
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -268,8 +268,8 @@ export default function AdminStaffView({
         fullName: "",
         email: "",
         phone: "",
-        role: (isOwner ? "admin" : "student") as UserRole,
-        campusId: isOwner ? (campuses[0]?.id || "") : (myCampus?.id || ""),
+        role: (isSuperAdmin ? "admin" : "student") as UserRole,
+        campusId: isSuperAdmin ? (campuses[0]?.id || "") : (myCampus?.id || ""),
       });
       const where = data.user.campusName ? ` · ${data.user.campusName}` : isAllCampus(data.user.role) ? " · All campuses" : "";
       toast(`Invited ${data.user.fullName} (${ROLE_LABEL[data.user.role] ?? data.user.role}${where}).`, { tone: "success" });
@@ -290,7 +290,7 @@ export default function AdminStaffView({
       (r) => r !== u.role && canChangeRole({ userId: currentUser?.id || "", role: currentUser?.role || "" }, { userId: u.id, currentRole: u.role }, r).ok
     );
   const canClaimUser = (u: UserAccount) =>
-    !isOwner &&
+    !isSuperAdmin &&
     !missingActorCampus &&
     !u.campusId &&
     u.id !== currentUser?.id &&
@@ -312,14 +312,14 @@ export default function AdminStaffView({
     if (isAllCampus(user.role)) {
       return <Badge tone="blue">All campuses</Badge>;
     }
-    if (isOwner && user.id !== currentUser?.id && campuses.length > 0) {
+    if (isSuperAdmin && user.id !== currentUser?.id && campuses.length > 0) {
       return (
         <div className="w-48 max-w-full">
           <CustomDropdown
             disabled={updatingUserId === user.id}
             aria-label={`Assign campus for ${user.fullName}`}
             value={user.campusId || ""}
-            onChange={(val) => handleOwnerCampusChange(user, val)}
+            onChange={(val) => handleSuperAdminCampusChange(user, val)}
             size="sm"
             options={[
               ...(!user.campusId ? [{ value: "", label: "No campus" }] : []),
@@ -359,8 +359,8 @@ export default function AdminStaffView({
       <PageHeader
         title="Accounts and roles"
         description={
-          isOwner
-            ? "Manage owners, administrators and developers, and assign each administrator their campus."
+          isSuperAdmin
+            ? "Manage super admins, administrators and developers, and assign each administrator their campus."
             : myCampus
             ? `People on ${myCampus.name} (and new accounts without a campus). Adding or changing a role sets them to ${myCampus.name}.`
             : "Find people and change what they can open."
@@ -375,7 +375,7 @@ export default function AdminStaffView({
 
       {missingActorCampus && (
         <Alert tone="warning" title="No campus assigned yet">
-          Ask the owner to assign your campus before adding users or changing roles.
+          Ask a super admin to assign your campus before adding users or changing roles.
         </Alert>
       )}
 
@@ -584,7 +584,7 @@ export default function AdminStaffView({
             </div>
             <div className="space-y-1.5 min-w-0">
               <span className="block text-xs font-medium text-foreground">Campus</span>
-              {isOwner && newUser.role === "admin" ? (
+              {isSuperAdmin && newUser.role === "admin" ? (
                 <CustomDropdown
                   aria-label="Campus"
                   value={newUser.campusId}
@@ -593,12 +593,12 @@ export default function AdminStaffView({
                 />
               ) : (
                 <div className="min-h-[44px] px-3 rounded-xl border border-border bg-subtle flex items-center text-sm text-muted-foreground">
-                  {isOwner ? "All campuses" : myCampus?.name || "Not assigned"}
+                  {isSuperAdmin ? "All campuses" : myCampus?.name || "Not assigned"}
                 </div>
               )}
             </div>
           </div>
-          {!isOwner && myCampus && (
+          {!isSuperAdmin && myCampus && (
             <p className="text-xs text-muted-foreground">
               New accounts added by you are automatically assigned to {myCampus.name}.
             </p>
@@ -649,10 +649,10 @@ export default function AdminStaffView({
   );
 }
 
-const isAllCampus = (role: string) => role === "owner" || role === "developer";
+const isAllCampus = (role: string) => role === "super_admin" || role === "developer";
 
 const ROLE_LABEL: Record<string, string> = {
-  owner: "Owner",
+  super_admin: "Super Admin",
   transport_engineer: "Transport engineer",
   developer: "Developer",
   admin: "Administrator",
@@ -666,7 +666,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 function RoleBadge({ role }: { role: UserRole }) {
   const map: Record<string, { tone: "red" | "blue" | "green" | "amber" | "neutral"; Icon: typeof Shield }> = {
-    owner: { tone: "red", Icon: Shield },
+    super_admin: { tone: "red", Icon: Shield },
     admin: { tone: "red", Icon: Shield },
     transport_engineer: { tone: "blue", Icon: ShieldCheck },
     developer: { tone: "neutral", Icon: ShieldCheck },

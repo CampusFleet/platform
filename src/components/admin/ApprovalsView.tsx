@@ -6,7 +6,7 @@ import type { PendingApproval } from "@/lib/admin/approvals";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { ADMIN_APPROVALS_TOUR_ID, adminApprovalsTourSteps } from "@/lib/tours/admin";
 
-/** Owner approvals (/owner/approvals): students added to special shifts that travel between campuses. */
+/** Super Admin approvals (/super-admin/approvals): students added to special shifts that travel between campuses. */
 export function ApprovalsView({ initial }: { initial: { ready: boolean; items: PendingApproval[] } }) {
   const toast = useToast();
   const [data, setData] = useState(initial);
@@ -18,7 +18,7 @@ export function ApprovalsView({ initial }: { initial: { ready: boolean; items: P
   const decide = async (item: PendingApproval, approve: boolean, why?: string) => {
     setBusy(item.id);
     try {
-      const res = await fetch("/api/owner/approvals", {
+      const res = await fetch("/api/super-admin/approvals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item.id, approve, reason: why }),

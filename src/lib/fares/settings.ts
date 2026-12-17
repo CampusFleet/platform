@@ -146,7 +146,7 @@ export async function saveFares(session: Session, input: z.infer<typeof fareInpu
   const { data: before } = await db.from("fare_settings").select("*").eq("campus_id", input.campusId).maybeSingle();
   const { error } = await db.from("fare_settings").upsert(row, { onConflict: "campus_id" });
   if (error) {
-    if (error.code === "42P01" || error.code === "PGRST205") return { ok: false, status: 503, error: "Fares need the 20261220 database update. Ask the owner to run it." };
+    if (error.code === "42P01" || error.code === "PGRST205") return { ok: false, status: 503, error: "Fares need the 20261220 database update. Ask a super admin to run it." };
     console.error("[fares] save:", error.message);
     return { ok: false, status: 500, error: "Could not save the fares." };
   }

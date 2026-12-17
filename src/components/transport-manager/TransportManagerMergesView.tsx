@@ -331,14 +331,14 @@ export default function TransportManagerMergesView({
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat
-          label="Morning check-ins"
+          label="Incoming check-ins"
           value={latestRecon ? latestRecon.total_incoming_attendees : "Not checked"}
           hint="Students on campus"
         />
         <Stat
           label="Absent students removed"
           value={latestRecon ? latestRecon.total_absentees_pruned : "Not checked"}
-          hint="From the evening list"
+          hint="From the outgoing list"
         />
         <Stat
           label="Possible merges"

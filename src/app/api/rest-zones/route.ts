@@ -61,7 +61,7 @@ const bustAreas = () => cacheDel("fleet:areas:v1").catch(() => {});
 
 /**
  * GET /api/rest-zones?campusId=...
- * Session required. Non-owner/developer callers strictly see only their own campus's depots.
+ * Session required. Non-super_admin/developer callers strictly see only their own campus's depots.
  */
 export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/rest-zones
- * Creates a campus-scoped overnight depot. Manage roles only; non-owner/dev locked to own campus.
+ * Creates a campus-scoped overnight depot. Manage roles only; non-super_admin/dev locked to own campus.
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);

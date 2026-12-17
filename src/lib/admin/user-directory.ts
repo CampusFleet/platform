@@ -21,9 +21,9 @@ export interface DirectoryContext {
 }
 
 /**
- * People for Accounts and roles (/owner/accounts, /admin/users, /transport-admin/system/users and
+ * People for Accounts and roles (/super-admin/accounts, /admin/users, /transport-admin/system/users and
  * GET /api/admin/users), limited to the caller's campus.
- * - owner / developer: "All campuses" (users.campus_id = NULL)
+ * - super_admin / developer: "All campuses" (users.campus_id = NULL)
  * - students: students_full.campus_id, else users.campus_id
  * - everyone else: users.campus_id (single source of truth, migration 20270111)
  * People with no campus yet stay visible so an admin / transport admin can claim them. Server-only.
@@ -78,7 +78,7 @@ export async function listDirectoryContext(session: { userId: string; role: stri
   };
 
   const visibleCampuses = scope.all ? campuses : campuses.filter((c) => scope.campusIds.includes(c.id));
-  const gapRoles: CampusGap["role"][] = session.role === "owner" ? ["admin"] : session.role === "admin" ? ["transport_admin", "transport_engineer"] : [];
+  const gapRoles: CampusGap["role"][] = session.role === "super_admin" ? ["admin"] : session.role === "admin" ? ["transport_admin", "transport_engineer"] : [];
   const gaps: CampusGap[] = gapRoles.flatMap((role) =>
     visibleCampuses
       .filter((c) => !users.some((u) => u.role === role && u.campus_id === c.id))

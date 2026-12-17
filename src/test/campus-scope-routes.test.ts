@@ -89,4 +89,30 @@ describe("shifts of runs in scope", () => {
     const f = filterStaffRaw(raw as any, { all: false, campusIds: ["A"] });
     expect(f.dbShifts!.map((s: any) => s.id)).toEqual(["sh1"]);
   });
+
+  it("shows a transport admin only INTER_CAMPUS routes touching their campus", () => {
+    const raw = {
+      dbCampuses: [{ id: "A" }, { id: "B" }, { id: "C" }],
+      dbRoutes: [
+        { id: "rA", route_kind: "COMMUTER", campus_id: "A" },
+        { id: "ic-ab", route_kind: "INTER_CAMPUS", campus_id: "A", origin_campus_id: "A", destination_campus_id: "B" },
+        { id: "ic-bc-stale", route_kind: "INTER_CAMPUS", campus_id: "A", origin_campus_id: "B", destination_campus_id: "C" },
+      ],
+      dbRouteStops: [],
+      dbStops: [],
+      dbStudents: [],
+      dbClasses: [],
+      dbRestZones: [],
+      dbBuses: [],
+      dbShifts: [],
+      dbTrips: [],
+      dbBookings: [],
+      dbUsers: [],
+      dbStaff: [],
+    };
+    const scopeA = filterStaffRaw(raw as any, { all: false, campusIds: ["A"] });
+    expect(scopeA.dbRoutes!.map((r: any) => r.id)).toEqual(["rA", "ic-ab"]);
+    const scopeB = filterStaffRaw(raw as any, { all: false, campusIds: ["B"] });
+    expect(scopeB.dbRoutes!.map((r: any) => r.id)).toEqual(["ic-ab", "ic-bc-stale"]);
+  });
 });

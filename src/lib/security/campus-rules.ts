@@ -3,14 +3,14 @@
  * The same rules are enforced in Postgres by change_user_role_and_campus, set_user_campus, and
  * invite_user_scoped (migration 20270111_single_campus_per_user.sql).
  *
- * - owner, developer: all campuses (users.campus_id = NULL).
- * - admin: exactly one campus, assigned by the owner.
+ * - super_admin, developer: all campuses (users.campus_id = NULL).
+ * - admin: exactly one campus, assigned by a super admin.
  * - all other roles: exactly one campus; admin / transport_admin add or role-change stamps their own campus.
  */
 export type CampusScope = { all: true } | { all: false; campusIds: string[] };
 
-/** Roles that see every campus: the owner, and developers (errors are not tied to a campus). */
-export const ALL_CAMPUS_ROLES = ["owner", "developer"] as const;
+/** Roles that see every campus: super admins, and developers (errors are not tied to a campus). */
+export const ALL_CAMPUS_ROLES = ["super_admin", "developer"] as const;
 
 export function isAllCampusRole(role: string | null | undefined): boolean {
   return Boolean(role) && (ALL_CAMPUS_ROLES as readonly string[]).includes(role as string);
@@ -26,9 +26,21 @@ export function scopeAllowsAny(scope: CampusScope, campusIds: (string | null | u
   return scope.all || campusIds.some((c) => scopeAllows(scope, c));
 }
 
+/** True when `route` belongs to any campus in `scope` (INTER_CAMPUS with explicit endpoints checks origin/destination only). */
+export function routeInCampusScope(
+  scope: CampusScope,
+  route: { route_kind?: string | null; campus_id?: string | null; origin_campus_id?: string | null; destination_campus_id?: string | null }
+): boolean {
+  if (scope.all) return true;
+  if (route.route_kind === "INTER_CAMPUS" && (route.origin_campus_id || route.destination_campus_id)) {
+    return scopeAllowsAny(scope, [route.origin_campus_id, route.destination_campus_id]);
+  }
+  return scopeAllowsAny(scope, [route.campus_id, route.origin_campus_id, route.destination_campus_id]);
+}
+
 /**
  * May the actor change a target user's campus to `campusId`? Mirrors set_user_campus.
- * Only the owner can directly assign an admin's campus or transfer an already-assigned user.
+ * Only a super admin can directly assign an admin's campus or transfer an already-assigned user.
  */
 export function campusTransferAllowed(p: {
   actorId: string;
@@ -37,8 +49,8 @@ export function campusTransferAllowed(p: {
   targetRole: string;
 }): { ok: true } | { ok: false; reason: string } {
   if (p.actorId === p.targetId) return { ok: false, reason: "You cannot change your own campus." };
-  if (p.actorRole !== "owner") return { ok: false, reason: "Only the owner can assign or transfer campuses." };
-  if (isAllCampusRole(p.targetRole)) return { ok: false, reason: "Owners and developers always have all campuses." };
+  if (p.actorRole !== "super_admin") return { ok: false, reason: "Only a super admin can assign or transfer campuses." };
+  if (isAllCampusRole(p.targetRole)) return { ok: false, reason: "Super admins and developers always have all campuses." };
   return { ok: true };
 }
 
@@ -51,7 +63,7 @@ export function canActorManageUserCampus(p: {
   actorCampusId: string | null | undefined;
   targetCampusId: string | null | undefined;
 }): { ok: true; nextCampusId: string | null } | { ok: false; reason: string } {
-  if (p.actorRole === "owner") return { ok: true, nextCampusId: p.targetCampusId ?? null };
+  if (p.actorRole === "super_admin") return { ok: true, nextCampusId: p.targetCampusId ?? null };
   if (p.actorRole !== "admin" && p.actorRole !== "transport_admin") {
     return { ok: false, reason: "You cannot manage users." };
   }
@@ -59,12 +71,12 @@ export function canActorManageUserCampus(p: {
     return {
       ok: false,
       reason: p.actorRole === "admin"
-        ? "Ask the owner to assign your campus first."
+        ? "Ask a super admin to assign your campus first."
         : "Ask your administrator to assign your campus first.",
     };
   }
   if (p.targetCampusId && p.targetCampusId !== p.actorCampusId) {
-    return { ok: false, reason: "This person belongs to another campus. Ask the owner to transfer them." };
+    return { ok: false, reason: "This person belongs to another campus. Ask a super admin to transfer them." };
   }
   return { ok: true, nextCampusId: p.actorCampusId };
 }

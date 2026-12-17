@@ -77,7 +77,7 @@ export default function TransportManagerHubView() {
     list.push(
       {
         title: "Today's trips",
-        description: "Morning and evening trips, delays and halts.",
+        description: "Incoming and outgoing trips, delays and halts.",
         icon: Navigation,
         href: "/transport-manager/trips",
       },

@@ -79,12 +79,12 @@ describe("inviteUser", () => {
     expect(InviteUserSchema.safeParse({ fullName: "Ravi", email: "r@x.in", role: "made_up" }).success).toBe(false);
   });
 
-  it("only the owner can create owner, administrator or developer accounts", async () => {
-    for (const role of ["owner", "admin", "developer"]) {
+  it("only super_admin can create super_admin, administrator or developer accounts", async () => {
+    for (const role of ["super_admin", "admin", "developer"]) {
       expect(await inviteUser({ userId: "a", role: "admin" }, input(role))).toMatchObject({ ok: false, status: 403 });
     }
     expect(state.rpcCalls).toHaveLength(0);
-    expect((await inviteUser({ userId: "o", role: "owner" }, input("admin", "campus-a"))).ok).toBe(true);
+    expect((await inviteUser({ userId: "sa", role: "super_admin" }, input("admin", "campus-a"))).ok).toBe(true);
   });
 });
 

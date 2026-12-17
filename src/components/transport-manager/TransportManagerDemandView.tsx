@@ -111,7 +111,7 @@ export default function TransportManagerDemandView({
               <li key={item.routeId} className="min-w-0">
                 <Card className="h-full space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge tone="blue">{item.direction === "HOME_TO_CAMPUS" ? "Morning, to campus" : "Evening, from campus"}</Badge>
+                    <Badge tone="blue">{item.direction === "HOME_TO_CAMPUS" ? "Incoming, to campus" : "Outgoing, from campus"}</Badge>
                     <Badge tone={status.tone}>{status.label}</Badge>
                   </div>
                   <div className="min-w-0">

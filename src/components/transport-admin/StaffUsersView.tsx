@@ -19,7 +19,7 @@ export interface StaffStaffProps {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  owner: "Owner",
+  super_admin: "Super Admin",
   transport_engineer: "Transport engineer",
   developer: "Developer",
   admin: "Administrator",

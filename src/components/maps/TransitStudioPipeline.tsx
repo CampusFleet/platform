@@ -13,7 +13,9 @@ export interface TransitStudioPipelineProps {
   /** Distance from the top of the studio, so the drawer sits under the (wrapping) toolbar. */
   top: number;
   onClose: () => void;
+  readOnly?: boolean;
   campus: Campus;
+  destinationCampus?: Campus | null;
   routeKind?: RouteKind;
   direction: RouteDirection;
   onDirectionChange?: (d: RouteDirection) => void;
@@ -66,6 +68,34 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
     p.routeMetrics.durationMins != null ? `about ${p.routeMetrics.durationMins} min` : "time pending",
     `${p.studioStops.length} stops`,
   ].join(" · ");
+
+  const destCampusRow = isC2C && p.destinationCampus ? (
+    <li className="p-3 rounded-xl border border-primary/30 bg-brand-50/70 dark:bg-brand-950/60 flex items-center gap-3 min-w-0">
+      <span aria-hidden className="w-7 h-7 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">
+        D
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-primary">End: destination campus</p>
+        <p className="text-sm font-semibold text-foreground truncate">{p.destinationCampus.name}</p>
+      </div>
+      <span className="text-xs font-medium text-muted-foreground tabular-nums shrink-0">
+        {p.routeMetrics.distanceKm != null ? `${p.routeMetrics.distanceKm} km` : "—"}
+      </span>
+    </li>
+  ) : null;
+
+  const originCampusRow = isC2C ? (
+    <li className="p-3 rounded-xl border border-success/30 bg-success-soft flex items-center gap-3 min-w-0">
+      <span aria-hidden className="w-7 h-7 shrink-0 rounded-full bg-success text-white dark:text-black flex items-center justify-center text-xs font-bold">
+        O
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-success">Start: origin campus</p>
+        <p className="text-sm font-semibold text-foreground truncate">{p.campus.name}</p>
+      </div>
+      <span className="text-xs font-medium text-muted-foreground tabular-nums shrink-0">0.0 km</span>
+    </li>
+  ) : null;
 
   const campusRow = (
     <li className="p-3 rounded-xl border border-success/30 bg-success-soft flex items-center gap-3 min-w-0">
@@ -134,7 +164,7 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
           <p className="text-xs text-muted-foreground tabular-nums">{metricsText}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {p.studioStops.length >= 2 && (
+          {!p.readOnly && p.studioStops.length >= 2 && (
             <>
               <Button
                 variant={p.studioMode === "REORDER_CLICK" ? "primary" : "ghost"}
@@ -157,29 +187,31 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
         </div>
       </div>
 
-      <div className="p-3 bg-subtle border-b border-border space-y-2.5">
-        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
-          <Field label="Corridor name">
-            <Input type="text" autoComplete="off" value={p.name} onChange={(e) => p.onNameChange(e.target.value)} />
-          </Field>
-          <Field label="Route code">
-            <Input type="text" autoComplete="off" value={p.code} onChange={(e) => p.onCodeChange(e.target.value)} />
-          </Field>
+      {!p.readOnly && (
+        <div className="p-3 bg-subtle border-b border-border space-y-2.5">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+            <Field label="Corridor name">
+              <Input type="text" autoComplete="off" value={p.name} onChange={(e) => p.onNameChange(e.target.value)} />
+            </Field>
+            <Field label="Route code">
+              <Input type="text" autoComplete="off" value={p.code} onChange={(e) => p.onCodeChange(e.target.value)} />
+            </Field>
+          </div>
+          {!isC2C && p.onDirectionChange && (
+            <Segmented
+              label="Trip preview (same shared route)"
+              value={isToHome ? "CAMPUS_TO_HOME" : "HOME_TO_CAMPUS"}
+              onChange={(val) => p.onDirectionChange?.(val)}
+              options={[
+                { value: "HOME_TO_CAMPUS", label: "Incoming · From depot" },
+                { value: "CAMPUS_TO_HOME", label: "Outgoing · From campus" },
+              ]}
+            />
+          )}
         </div>
-        {!isC2C && p.onDirectionChange && (
-          <Segmented
-            label="Trip preview (same shared route)"
-            value={isToHome ? "CAMPUS_TO_HOME" : "HOME_TO_CAMPUS"}
-            onChange={(val) => p.onDirectionChange?.(val)}
-            options={[
-              { value: "HOME_TO_CAMPUS", label: "Morning · From depot" },
-              { value: "CAMPUS_TO_HOME", label: "Evening · From campus" },
-            ]}
-          />
-        )}
-      </div>
+      )}
 
-      {p.catalogStops.length > 0 && (
+      {!p.readOnly && p.catalogStops.length > 0 && (
         <div className="p-3 border-b border-border space-y-2 bg-card">
           <div className="relative">
             <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -232,7 +264,7 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
       )}
 
       <ol className="flex-1 overflow-y-auto p-3 space-y-2">
-        {!isC2C && (isToHome ? campusRow : depotRow)}
+        {isC2C ? originCampusRow : isToHome ? campusRow : depotRow}
 
         {p.studioStops.map((stop, idx) => {
           const selected = p.inspectedStopId === stop.id;
@@ -268,26 +300,34 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
                   </span>
                 </span>
               </button>
-              <div className="flex flex-col sm:flex-row items-center gap-0.5 shrink-0">
-                <IconButton label={`Move ${stop.name} earlier`} icon={<ArrowUp className="w-4 h-4" />} disabled={idx === 0} onClick={() => p.onMoveUp(idx)} />
-                <IconButton
-                  label={`Move ${stop.name} later`}
-                  icon={<ArrowDown className="w-4 h-4" />}
-                  disabled={idx === p.studioStops.length - 1}
-                  onClick={() => p.onMoveDown(idx)}
-                />
-                <IconButton label={`Remove ${stop.name}`} icon={<Trash2 className="w-4 h-4" />} className="text-danger" onClick={() => p.onDeleteStop(stop.id)} />
-              </div>
+              {!p.readOnly && (
+                <div className="flex flex-col sm:flex-row items-center gap-0.5 shrink-0">
+                  <IconButton label={`Move ${stop.name} earlier`} icon={<ArrowUp className="w-4 h-4" />} disabled={idx === 0} onClick={() => p.onMoveUp(idx)} />
+                  <IconButton
+                    label={`Move ${stop.name} later`}
+                    icon={<ArrowDown className="w-4 h-4" />}
+                    disabled={idx === p.studioStops.length - 1}
+                    onClick={() => p.onMoveDown(idx)}
+                  />
+                  <IconButton label={`Remove ${stop.name}`} icon={<Trash2 className="w-4 h-4" />} className="text-danger" onClick={() => p.onDeleteStop(stop.id)} />
+                </div>
+              )}
             </li>
           );
         })}
 
-        {!isC2C && (isToHome ? depotRow : campusRow)}
+        {isC2C ? destCampusRow : isToHome ? depotRow : campusRow}
       </ol>
 
       <div className="p-3 border-t border-border bg-subtle text-xs text-muted-foreground flex items-start gap-2">
         <HelpCircle aria-hidden className="w-4 h-4 text-primary shrink-0" />
-        <span>Turn on “Move pins” to drag stops or the depot. Depot deadhead is shown dashed and excluded from route km.</span>
+        <span>
+          {p.readOnly
+            ? "Inter-campus routes are managed by Super Admin (view only)."
+            : isC2C
+              ? "Add optional intermediate stops between the two campuses, or save a direct shuttle."
+              : "Turn on “Move pins” to drag stops or the depot. Depot deadhead is shown dashed and excluded from route km."}
+        </span>
       </div>
     </aside>
   );

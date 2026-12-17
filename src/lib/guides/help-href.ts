@@ -9,7 +9,7 @@ export const HELP_HREF: Record<GuideRole, string> = {
   transport_manager: "/transport-manager/help",
   transport_admin: "/transport-admin/help",
   admin: "/admin/help",
-  owner: "/owner/help",
+  super_admin: "/super-admin/help",
   transport_engineer: "/engineer/help",
   developer: "/developer/help",
 };

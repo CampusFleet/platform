@@ -1,11 +1,11 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheDel, cacheGet, cacheSet, invalidateCachedUserRole, setCachedUserRole } from "@/lib/redis";
-import { isAllCampusRole, scopeAllows, type CampusScope } from "./campus-rules";
+import { isAllCampusRole, routeInCampusScope, scopeAllows, type CampusScope } from "./campus-rules";
 import { isSafeId } from "./safe-id";
 
 /**
  * Which campus a signed-in person works on (server-only).
- * - owner and developer: all campuses ({ all: true }).
+ * - super_admin and developer: all campuses ({ all: true }).
  * - everyone else: their single users.campus_id column (migration 20270111_single_campus_per_user.sql),
  *   cached 60 s in Redis (`campus-scope:<userId>`).
  * Always fails closed ({ all: false, campusIds: [] }) on lookup errors or missing campus_id.
@@ -48,7 +48,7 @@ export async function getCampusScope(session: { userId: string; role: string }):
   return scope;
 }
 
-/** Single campus assigned to the actor (null for owner/developer or unassigned accounts). */
+/** Single campus assigned to the actor (null for super_admin/developer or unassigned accounts). */
 export async function getActorCampus(userId: string): Promise<{ id: string; name: string } | null> {
   const { data, error } = await db.from("users").select("campus_id").eq("id", userId).maybeSingle();
   if (error || !data?.campus_id) return null;
@@ -94,7 +94,7 @@ export async function changeUserRoleAndCampus(
   });
   if (error) {
     if (error.code === "PGRST202") {
-      return { ok: false, status: 503, error: "This needs the 20270111 database update. Ask the owner to run it." };
+      return { ok: false, status: 503, error: "This needs the 20270111 database update. Ask a super admin to run it." };
     }
     console.error("[campus-scope] change_user_role_and_campus failed:", error.code || error.message);
     return { ok: false, status: 500, error: "Could not change the role." };
@@ -123,7 +123,7 @@ export async function changeUserRoleAndCampus(
   };
 }
 
-/** Owner-only single-campus assignment / cross-campus transfer via rpc set_user_campus. */
+/** Super-admin-only single-campus assignment / cross-campus transfer via rpc set_user_campus. */
 export async function setUserCampus(actorId: string, targetId: string, campusId: string | null) {
   const { data, error } = await db.rpc("set_user_campus", {
     p_actor: actorId,
@@ -132,7 +132,7 @@ export async function setUserCampus(actorId: string, targetId: string, campusId:
   });
   if (error) {
     if (error.code === "PGRST202") {
-      return { ok: false as const, status: 503, error: "This needs the 20270111 database update. Ask the owner to run it." };
+      return { ok: false as const, status: 503, error: "This needs the 20270111 database update. Ask a super admin to run it." };
     }
     console.error("[campus-scope] set_user_campus failed:", error.code || error.message);
     return { ok: false as const, status: 500, error: "Could not save the campus." };
@@ -172,10 +172,14 @@ export async function getCampusFleet(session: { userId: string; role: string }):
   const list = ids.join(",");
   const [buses, routes] = await Promise.all([
     db.from("buses").select("id").in("campus_id", ids),
-    db.from("routes").select("id").or(`campus_id.in.(${list}),origin_campus_id.in.(${list}),destination_campus_id.in.(${list})`),
+    db.from("routes").select("id, route_kind, campus_id, origin_campus_id, destination_campus_id").or(`campus_id.in.(${list}),origin_campus_id.in.(${list}),destination_campus_id.in.(${list})`),
   ]);
   const busSet = buses.error ? null : new Set<number>(((buses.data || []) as { id: number }[]).map((b) => b.id));
-  const routeSet = new Set<string>(((routes.data || []) as { id: string }[]).map((r) => r.id));
+  const routeSet = new Set<string>(
+    ((routes.data || []) as { id: string; route_kind?: string | null; campus_id?: string | null; origin_campus_id?: string | null; destination_campus_id?: string | null }[])
+      .filter((r) => routeInCampusScope(scope, r))
+      .map((r) => r.id)
+  );
   return {
     all: false,
     busOk: (id) => id != null && (busSet ? busSet.has(id) : true),

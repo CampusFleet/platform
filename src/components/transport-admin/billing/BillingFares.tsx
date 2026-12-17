@@ -152,7 +152,7 @@ export function BillingFares() {
   if (!data.ready) {
     return (
       <Alert tone="warning" title="Database update needed">
-        Fares need <code className="font-mono">20261220_fares_wallet.sql</code>. Ask the owner to run it in the Supabase SQL Editor.
+        Fares need <code className="font-mono">20261220_fares_wallet.sql</code>. Ask a super admin to run it in the Supabase SQL Editor.
       </Alert>
     );
   }

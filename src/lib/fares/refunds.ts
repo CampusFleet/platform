@@ -6,7 +6,7 @@ import { razorpayAuthHeader } from "@/lib/payments/razorpay";
 import { formatRupees } from "./wallet-shared";
 
 /**
- * Wallet refunds (fares plan F7), server-only. Owner decision: money goes back to the original Razorpay
+ * Wallet refunds (fares plan F7), server-only. Platform policy: money goes back to the original Razorpay
  * payments after a transport admin approves. A request keeps the amount aside (REFUND_HOLD) so it cannot be
  * spent meanwhile. Approve: Razorpay refunds the newest payments first, then complete_wallet_refund records
  * what Razorpay accepted (a part Razorpay refused goes back to the wallet). Reject: the money goes back.

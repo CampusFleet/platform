@@ -246,7 +246,7 @@ export function TransportAdminTripsDrill({
   );
 }
 
-/** Places over capacity on this date, with the suggested fix to approve (owner decision: warn, never block). */
+/** Places over capacity on this date, with the suggested fix to approve (platform policy: warn, never block). */
 function FleetFixes({ day, onChanged }: { day: FleetDay; onChanged: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);

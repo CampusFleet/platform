@@ -7,7 +7,7 @@ import { getCampusScope } from "./campus-scope";
  * Technical setup (transit settings, RFID cards, ESP32 readers, door cameras, Bus Data Sources, bus camera
  * functions, seat marking, recorder setup) belongs to transport engineers (server-only).
  *
- * - Read: transport admins, managers, engineers (one role, one portal: not administrators or the owner).
+ * - Read: transport admins, managers, engineers (one role, one portal: not administrators or super_admin).
  * - Change: transport engineers. Transport admins (and managers where the screen allowed them before) keep
  *   changing it only while none of their campuses has a transport engineer, so nothing gets stuck before an
  *   engineer is appointed.

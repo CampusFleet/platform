@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
         currentRole = dbUser.role;
         roleChanged = true;
       }
-      // Overwrite even when NULL so cleared campuses (e.g. owner / developer / unassigned) update the JWT.
+      // Overwrite even when NULL so cleared campuses (e.g. super_admin / developer / unassigned) update the JWT.
       dbCampusId = dbUser.campus_id || "";
       if (!dbCampusId) dbCampus = "";
       if (dbUser.full_name) dbFullName = dbUser.full_name;

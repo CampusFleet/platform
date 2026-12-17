@@ -7,14 +7,14 @@ import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-sco
 export const dynamic = "force-dynamic";
 
 /**
- * Who may change campuses (one role, one portal): the owner adds and deletes campuses;
+ * Who may change campuses (one role, one portal): super_admin adds and deletes campuses;
  * an administrator edits the details of their own campuses. The middleware allows only these two roles.
  */
-async function campusWriter(req: NextRequest, need: "owner" | "edit") {
+async function campusWriter(req: NextRequest, need: "super_admin" | "edit") {
   const session = await getSessionFromRequest(req);
   if (!session) return { error: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
-  const ok = session.role === "owner" || (need === "edit" && session.role === "admin");
-  if (!ok) return { error: NextResponse.json({ error: need === "owner" ? "Only the owner can add or remove campuses." : "Not allowed." }, { status: 403 }) };
+  const ok = session.role === "super_admin" || (need === "edit" && session.role === "admin");
+  if (!ok) return { error: NextResponse.json({ error: need === "super_admin" ? "Only a super admin can add or remove campuses." : "Not allowed." }, { status: 403 }) };
   return { session };
 }
 
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const w = await campusWriter(req, "owner");
+    const w = await campusWriter(req, "super_admin");
     if (w.error) return w.error;
     const body = await req.json();
     const {
@@ -189,8 +189,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Campus ID is required." }, { status: 400 });
     }
     // An administrator edits only their own campuses.
-    const isOwner = w.session!.role === "owner";
-    if (!isOwner) {
+    const isSuperAdmin = w.session!.role === "super_admin";
+    if (!isSuperAdmin) {
       try {
         await assertCampusAccess(w.session!, String(id));
       } catch (e) {
@@ -251,7 +251,7 @@ export async function PATCH(req: NextRequest) {
  */
 export async function DELETE(req: NextRequest) {
   try {
-    const w = await campusWriter(req, "owner");
+    const w = await campusWriter(req, "super_admin");
     if (w.error) return w.error;
     const { searchParams } = new URL(req.url);
     let id = searchParams.get("id");

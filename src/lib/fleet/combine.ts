@@ -8,7 +8,7 @@
  *    assigned, then smallest capacity, then has conductor, then most riders already on board, then lowest busId;
  *    if no fitting bus has a driver, the smallest fitting bus is still picked and flagged `hasDriver: false` so
  *    the manager is notified to assign one before departure);
- *  - no rider is more than MAX_EXTRA (25%, owner decision) later at their stop than on their own route
+ *  - no rider is more than MAX_EXTRA (25%, platform policy) later at their stop than on their own route
  *    (never less than MIN_GRACE_MIN, so a 3-minute ride may become 5);
  *  - the joined run ends before the shift's end (when known).
  * Driving counted: campus → rider stops → the run's end depot, plus, for a bus taken off, the empty drive from

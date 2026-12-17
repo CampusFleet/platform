@@ -97,14 +97,15 @@ export function filterDepotsForCampus<T extends { campusId?: string | null }>(de
 }
 
 /**
- * Normalizes a route's stops into revenue-only intermediate stops (excluding terminal campus and
+ * Normalizes a route's stops into intermediate revenue stops (excluding terminal campus stops and
  * any legacy synthetic depot stop rows) and resolves the route's real assigned depot (never defaulting to depots[0]).
  */
 export function normalizeStudioRouteStops<D extends StudioDepotLike>(
   route: Pick<Route, "routeKind" | "stops" | "restZoneId" | "destinationCampusId" | "campusId">,
   catalogStops: Stop[],
   campus: Pick<Campus, "id" | "code" | "latitude" | "longitude">,
-  campusDepots: D[]
+  campusDepots: D[],
+  destinationCampus?: Pick<Campus, "id" | "code" | "latitude" | "longitude"> | null
 ): {
   stops: StudioStopLike[];
   matchedDepot: D | null;
@@ -152,9 +153,17 @@ export function normalizeStudioRouteStops<D extends StudioDepotLike>(
   let legacyDepot: D | null = null;
   const isC2C = route.routeKind === "INTER_CAMPUS";
 
-  // Strip legacy synthetic depot stops and terminal campus stop from either end
-  // (depot first so a campus stop sitting just inside a legacy depot stop is also stripped).
-  if (!isC2C) {
+  // Strip legacy synthetic depot stops and terminal campus stop(s) from ends.
+  if (isC2C) {
+    while (intermediates.length > 0 && isCampusTerminalStop(intermediates[0], campus)) {
+      intermediates = intermediates.slice(1);
+    }
+    if (destinationCampus) {
+      while (intermediates.length > 0 && isCampusTerminalStop(intermediates[intermediates.length - 1], destinationCampus)) {
+        intermediates = intermediates.slice(0, -1);
+      }
+    }
+  } else {
     let trimmed = true;
     while (trimmed && intermediates.length > 0) {
       trimmed = false;
@@ -185,11 +194,13 @@ export function normalizeStudioRouteStops<D extends StudioDepotLike>(
   }
 
   let matchedDepot: D | null = null;
-  if (route.restZoneId) {
-    matchedDepot = campusDepots.find((d) => d.id === route.restZoneId) || null;
-  }
-  if (!matchedDepot && legacyDepot) {
-    matchedDepot = legacyDepot;
+  if (!isC2C) {
+    if (route.restZoneId) {
+      matchedDepot = campusDepots.find((d) => d.id === route.restZoneId) || null;
+    }
+    if (!matchedDepot && legacyDepot) {
+      matchedDepot = legacyDepot;
+    }
   }
 
   return {
@@ -202,13 +213,14 @@ export function normalizeStudioRouteStops<D extends StudioDepotLike>(
  * Separates revenue corridor polyline points from optional depot deadhead leg points.
  * - HOME_TO_CAMPUS: revenue = [...stops, campus]; deadhead = [depot, stops[0]]
  * - CAMPUS_TO_HOME: revenue = [campus, ...stops]; deadhead = [stops[last], depot]
- * - CAMPUS_TO_CAMPUS: revenue = [...stops] (or [campus, ...stops] if < 2); no local depot deadhead
+ * - CAMPUS_TO_CAMPUS: revenue = [originCampus, ...stops, destinationCampus] (when destinationCampus given)
  */
 export function buildStudioPathPoints(
   campus: CoordPoint | null,
   stops: CoordPoint[],
   direction: RouteDirection,
-  depot: CoordPoint | null
+  depot: CoordPoint | null,
+  destinationCampus?: CoordPoint | null
 ): {
   revenuePoints: { lat: number; lng: number }[];
   depotLegPoints: { lat: number; lng: number }[];
@@ -216,11 +228,16 @@ export function buildStudioPathPoints(
   const toPt = (p: CoordPoint) => ({ lat: Number(p.latitude), lng: Number(p.longitude) });
   const validStops = stops.filter((s) => isValidCoord(s.latitude, s.longitude));
   const validCampus = campus && isValidCoord(campus.latitude, campus.longitude) ? campus : null;
+  const validDestCampus = destinationCampus && isValidCoord(destinationCampus.latitude, destinationCampus.longitude) ? destinationCampus : null;
   const validDepot = depot && isValidCoord(depot.latitude, depot.longitude) ? depot : null;
 
   let revenuePoints: { lat: number; lng: number }[] = [];
   if (direction === "CAMPUS_TO_CAMPUS") {
-    revenuePoints = validStops.length >= 2 ? validStops.map(toPt) : [...(validCampus ? [toPt(validCampus)] : []), ...validStops.map(toPt)];
+    if (validCampus && validDestCampus) {
+      revenuePoints = [toPt(validCampus), ...validStops.map(toPt), toPt(validDestCampus)];
+    } else {
+      revenuePoints = validStops.length >= 2 ? validStops.map(toPt) : [...(validCampus ? [toPt(validCampus)] : []), ...validStops.map(toPt)];
+    }
   } else if (direction === "CAMPUS_TO_HOME") {
     revenuePoints = [...(validCampus ? [toPt(validCampus)] : []), ...validStops.map(toPt)];
   } else {
@@ -514,7 +531,7 @@ export function selectNearestCampusDepot<D extends StudioDepotLike>(
 /**
  * Converts Studio preview state into canonical DB storage:
  * Commuter corridors share one bidirectional row ordered Outer -> Campus (`routeKind: "COMMUTER"`),
- * regardless of whether the admin was previewing Morning or Evening runs.
+ * regardless of whether the admin was previewing Incoming or Outgoing runs.
  */
 export function canonicalizeCorridorForSave<T extends StudioStopLike>(
   stops: T[],

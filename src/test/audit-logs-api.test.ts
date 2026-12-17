@@ -88,19 +88,21 @@ describe("GET /api/audit-logs access", () => {
     expect(state.calls).toHaveLength(0);
   });
 
-  it("lets the portals with an audit page read: owner, admin, transport admin", async () => {
+  it("lets the portals with an audit page read: super_admin, admin, transport admin", async () => {
     const { GET } = await import("@/app/api/audit-logs/route");
-    for (const role of ["owner", "admin", "transport_admin"]) {
+    for (const role of ["super_admin", "admin", "transport_admin"]) {
       session.current = { userId: "u1", role };
       expect((await GET(get())).status).toBe(200);
     }
   });
 
-  it("rejects bad filters", async () => {
+  it("rejects bad filters and accepts super_admin + legacy owner role filters", async () => {
     session.current = { userId: "u1", role: "admin" };
     const { GET } = await import("@/app/api/audit-logs/route");
     expect((await GET(get("?limit=500"))).status).toBe(400);
-    expect((await GET(get("?role=owner"))).status).toBe(400);
+    expect((await GET(get("?role=super_admin"))).status).toBe(200);
+    expect((await GET(get("?role=owner"))).status).toBe(200);
+    expect((await GET(get("?role=not_a_role"))).status).toBe(400);
     expect((await GET(get("?from=10-12-2026"))).status).toBe(400);
     expect((await GET(get("?cursor=not-a-cursor"))).status).toBe(400);
   });

@@ -74,7 +74,7 @@ export function adminMaintenanceTourSteps(): TourStep[] {
   ];
 }
 
-/** Owner approvals (/owner/approvals, ApprovalsView). */
+/** Super Admin approvals (/super-admin/approvals, ApprovalsView). */
 export const ADMIN_APPROVALS_TOUR_ID = "admin-approvals-v1";
 export const adminApprovalsTourSteps: TourStep[] = [
   {

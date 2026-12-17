@@ -5,13 +5,13 @@ import { InviteUserSchema, inviteUser } from "@/lib/users/admin-actions";
 
 export const dynamic = "force-dynamic";
 
-/** POST /api/transport-admin/users: pre-register an account by email (owner, admin, transport admin). */
+/** POST /api/transport-admin/users: pre-register an account by email (super_admin, admin, transport admin). */
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
   if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
   // Verify the live DB role rather than trusting a possibly stale JWT cookie.
   const role = await currentRoleOf(session.userId, session.role);
-  if (!["owner", "admin", "transport_admin"].includes(role)) {
+  if (!["super_admin", "admin", "transport_admin"].includes(role)) {
     return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   }
   const parsed = InviteUserSchema.safeParse(await req.json().catch(() => null));

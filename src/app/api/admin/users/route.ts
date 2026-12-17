@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/admin/users
- * People for Accounts and roles, limited to the caller's campus (owner, admin, transport admin).
+ * People for Accounts and roles, limited to the caller's campus (super_admin, admin, transport admin).
  */
 export async function GET(req: NextRequest) {
   try {
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
     // Stored role (the cookie keeps the role it was issued with), then the caller's campus.
     const role = await currentRoleOf(session.userId, session.role);
-    if (!["owner", "admin", "transport_admin"].includes(role)) {
+    if (!["super_admin", "admin", "transport_admin"].includes(role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
     const ctx = await listDirectoryContext({ userId: session.userId, role });

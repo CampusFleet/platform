@@ -130,6 +130,26 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   useAutoTour(TA_ROUTES_TOUR_ID, taRoutesTourSteps, mode === "view" && Boolean(selectedCampus));
   useAutoTour(TA_CREATE_CORRIDOR_TOUR_ID, taCreateCorridorTourSteps, mode === "create");
 
+  const scopedStudioRoutes = useMemo(() => {
+    if (!selectedCampus) return routes;
+    return routes.filter((r) => {
+      if (r.routeKind === "INTER_CAMPUS") {
+        if (r.originCampusId || r.destinationCampusId) {
+          return r.originCampusId === selectedCampus.id || r.destinationCampusId === selectedCampus.id;
+        }
+        return r.campusId === selectedCampus.id;
+      }
+      return !r.campusId || r.campusId === selectedCampus.id;
+    });
+  }, [routes, selectedCampus]);
+
+  const effectiveSelectedRouteId = useMemo(() => {
+    if (selectedRouteId && scopedStudioRoutes.some((r) => r.id === selectedRouteId)) {
+      return selectedRouteId;
+    }
+    return scopedStudioRoutes.find((r) => r.routeKind !== "INTER_CAMPUS")?.id || scopedStudioRoutes[0]?.id || "";
+  }, [selectedRouteId, scopedStudioRoutes]);
+
   // Handler for Save Corridor from Fullscreen Transit Studio (GTFS-aligned: revenue stops only, depot on rest_zone_id)
   const handleSaveCorridorFromStudio = async (data: {
     routeId: string | null;
@@ -143,6 +163,10 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     durationMins: number | null;
   }) => {
     try {
+      if (data.routeKind === "INTER_CAMPUS") {
+        toastError("Only a super admin can create or edit inter-campus routes.");
+        return;
+      }
       const campus = campuses.find(c => c.id === data.campusId) || selectedCampus;
       if (!campus) {
         toastError("Add a campus before creating a corridor");
@@ -150,7 +174,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
       }
       const campusTerminalInfo = resolveCampusTerminalStop(campus, stops);
       const campusTerminal = campusTerminalInfo.stop;
-      const isInterCampus = data.routeKind === "INTER_CAMPUS";
+      const isInterCampus = false;
 
       const existingStopMap = new Map(stops.map((s) => [s.id, s]));
       const newStops: Array<Record<string, unknown>> = [];
@@ -909,10 +933,11 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
             <p className="text-xs text-muted-foreground">Road-snapped corridors, student walking demand and fare zones</p>
           </div>
           <TransitStudioMap
+            studioRole="transport_admin"
             campus={selectedCampus}
             campuses={campuses}
-            routes={routes}
-            selectedRouteId={selectedRouteId}
+            routes={scopedStudioRoutes}
+            selectedRouteId={effectiveSelectedRouteId}
             onSelectRoute={(id) => setSelectedRouteId(id || "")}
             stops={stops}
             transitZones={store.getTransitZones(selectedCampus.id)}

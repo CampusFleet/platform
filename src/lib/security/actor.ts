@@ -7,7 +7,7 @@ export { isAdminRole, roleSatisfies };
  * Who is calling an API route, resolved from the session only.
  * Routes must never trust a studentId / userId / role sent in the request body.
  */
-/** Transport staff who manage the fleet (one role, one portal: administrators and the owner are not here). */
+/** Transport staff who manage the fleet (one role, one portal: administrators and super_admin are not here). */
 export const MANAGE_ROLES = ["transport_admin", "transport_manager"] as const;
 export const CREW_ROLES = ["conductor", "driver"] as const;
 export const STAFF_ROLES = [...MANAGE_ROLES, ...CREW_ROLES] as const;

@@ -148,8 +148,8 @@ export const transportAdminGuide: Guide = {
       summary: "A route is an ordered list of stops from a start to an end.",
       steps: [
         "Open Routes & Stops and tap “Create route”.",
-        "Enter the “Route name” and “Code”, and choose the “Direction”.",
-        "Choose the start stop (or campus) and the final stop (or campus).",
+        "Enter the “Route name” and “Code”.",
+        "Choose the start stop and your campus as the destination.",
         "Tap “Insert stop” between two stops, search, and pick a stop.",
         "Use the up and down arrows to fix the order. Check the map preview.",
         "Tap “Create corridor”.",

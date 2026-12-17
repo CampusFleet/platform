@@ -59,7 +59,7 @@ export function SettingsView() {
       pathname.startsWith("/transport-admin") ||
       pathname.startsWith("/transport-manager") ||
       pathname.startsWith("/conductor") ||
-      pathname.startsWith("/owner") ||
+      pathname.startsWith("/super-admin") ||
       pathname.startsWith("/engineer") ||
       pathname.startsWith("/developer")
     );
@@ -72,6 +72,9 @@ export function SettingsView() {
     if (pathname.startsWith("/transport-admin")) return "transport_admin";
     if (pathname.startsWith("/transport-manager")) return "transport_manager";
     if (pathname.startsWith("/admin")) return "admin";
+    if (pathname.startsWith("/super-admin")) return "super_admin";
+    if (pathname.startsWith("/engineer")) return "transport_engineer";
+    if (pathname.startsWith("/developer")) return "developer";
     return ((currentUser as any)?.role as UserRole) || "student";
   }, [pathname, currentUser]);
 

@@ -8,17 +8,23 @@ import { getCampusFleet, getCampusScope } from "@/lib/security/campus-scope";
 
 export const dynamic = "force-dynamic";
 
-/** Transport admin routes. PUT { route + stops } create-or-update in one transaction · DELETE ?id=. */
+/** Transport admin routes (COMMUTER only; INTER_CAMPUS is managed exclusively by super_admin). */
 export async function PUT(req: NextRequest) {
   const s = await getSessionFromRequest(req);
   if (!s || !isManageRole(s.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const p = routeInput.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ success: false, error: p.error.issues[0]?.message || "Invalid route." }, { status: 400 });
-  // Existing route: must be on the caller's campuses. New route (id omitted): server generates rt_<uuidv7>.
+  if (p.data.routeKind === "INTER_CAMPUS") {
+    return NextResponse.json({ success: false, error: "Only a super admin can manage inter-campus routes." }, { status: 403 });
+  }
+  // Existing route: must be on the caller's campuses and not an INTER_CAMPUS route. New route (id omitted): server generates rt_<uuidv7>.
   const scope = await getCampusScope(s);
   const existing = p.data.id
-    ? (await db.from("routes").select("id, campus_id").eq("id", p.data.id).maybeSingle()).data
+    ? (await db.from("routes").select("id, campus_id, route_kind").eq("id", p.data.id).maybeSingle()).data
     : null;
+  if (existing && (existing as { route_kind?: string | null }).route_kind === "INTER_CAMPUS") {
+    return NextResponse.json({ success: false, error: "Only a super admin can edit inter-campus routes." }, { status: 403 });
+  }
   // An edit without a campus keeps the route's campus (saveRoute writes campus_id).
   if (existing && p.data.campusId === undefined) p.data.campusId = existing.campus_id;
   if (!scope.all) {
@@ -32,8 +38,14 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Stop updates must belong to your campus." }, { status: 403 });
     }
   }
+  const normalizedData = {
+    ...p.data,
+    routeKind: "COMMUTER" as const,
+    originCampusId: null,
+    destinationCampusId: null,
+  };
   try {
-    return NextResponse.json({ success: true, ...(await saveRoute(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
+    return NextResponse.json({ success: true, ...(await saveRoute(normalizedData, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {
     return e instanceof AdminError ? NextResponse.json({ success: false, error: e.message }, { status: e.status }) : NextResponse.json({ success: false, error: "Could not save." }, { status: 500 });
   }
@@ -45,6 +57,10 @@ export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (!isSafeId(id)) return NextResponse.json({ success: false, error: "Invalid route." }, { status: 400 });
   if (!(await getCampusFleet(s)).routeOk(id)) return NextResponse.json({ success: false, error: "Route not found." }, { status: 404 });
+  const { data: existing } = await db.from("routes").select("id, route_kind").eq("id", id).maybeSingle();
+  if ((existing as { route_kind?: string | null } | null)?.route_kind === "INTER_CAMPUS") {
+    return NextResponse.json({ success: false, error: "Only a super admin can delete inter-campus routes." }, { status: 403 });
+  }
   try {
     return NextResponse.json({ success: true, ...(await deleteRoute(id, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });
   } catch (e) {

@@ -1,4 +1,4 @@
-import type { CampusScope } from "./campus-rules";
+import { routeInCampusScope, type CampusScope } from "./campus-rules";
 
 /**
  * Keeps only the rows of the admin data set that belong to the caller's campus (pure; tests in
@@ -33,7 +33,7 @@ export function filterStaffRaw<T extends StaffRaw>(raw: T, scope: CampusScope): 
   const has = (c: unknown) => typeof c === "string" && inScope.has(c);
   const keepOwned = (r: any) => r?.campus_id === undefined || r?.campus_id === null ? true : has(r.campus_id);
 
-  const routes = (raw.dbRoutes || []).filter((r) => has(r.campus_id) || has(r.origin_campus_id) || has(r.destination_campus_id));
+  const routes = (raw.dbRoutes || []).filter((r) => routeInCampusScope(scope, r));
   const routeIds = new Set(routes.map((r) => r.id));
   const routeStops = (raw.dbRouteStops || []).filter((rs) => routeIds.has(rs.route_id));
   const routeStopIds = new Set(routeStops.map((rs) => rs.stop_id));

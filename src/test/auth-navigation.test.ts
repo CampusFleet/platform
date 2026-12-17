@@ -14,8 +14,12 @@ describe("safeNextPath", () => {
 });
 
 describe("homeForRole", () => {
-  it("maps staff roles and defaults to the student portal", () => {
+  it("maps staff and executive roles and defaults to the student portal", () => {
+    expect(homeForRole("super_admin")).toBe("/super-admin");
+    expect(homeForRole("transport_engineer")).toBe("/engineer");
+    expect(homeForRole("developer")).toBe("/developer");
     expect(homeForRole("conductor")).toBe("/conductor");
+    expect(homeForRole("owner")).toBe("/portal");
     expect(homeForRole("student")).toBe("/portal");
     expect(homeForRole(null)).toBe("/portal");
   });

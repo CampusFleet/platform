@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_ROLES, canOpenPath, homeForRoleName, PORTAL_OF_ROLE, roleSatisfies } from "@/lib/security/roles";
 import { resolveApiAccess } from "@/lib/security/api-access";
 
-/** One role, one portal (owner decision, Dec 2026): pages and API rules. */
+/** One role, one portal (platform policy, Dec 2026): pages and API rules. */
 function apiAllowed(role: string, path: string, method = "GET"): boolean {
   const d = resolveApiAccess(path, method);
   if (d.kind !== "session") return true; // public / device: checked in the handler
@@ -20,14 +20,16 @@ describe("pages: each role opens only its own portal", () => {
       }
     }
   });
-  it("administrators and the owner no longer open the transport portals", () => {
-    for (const r of ["owner", "admin"]) {
+  it("administrators and super_admin no longer open the transport portals", () => {
+    for (const r of ["super_admin", "admin"]) {
       expect(canOpenPath(r, "/transport-admin")).toBe(false);
       expect(canOpenPath(r, "/transport-manager/live")).toBe(false);
       expect(canOpenPath(r, "/portal")).toBe(false);
       expect(canOpenPath(r, "/driver")).toBe(false);
     }
-    expect(canOpenPath("owner", "/admin/users")).toBe(false);
+    expect(canOpenPath("super_admin", "/super-admin/routes")).toBe(true);
+    expect(canOpenPath("transport_admin", "/super-admin/routes")).toBe(false);
+    expect(canOpenPath("super_admin", "/admin/users")).toBe(false);
     expect(canOpenPath("transport_admin", "/transport-manager")).toBe(false);
   });
   it("shared pages stay open, and a prefix is not a portal", () => {
@@ -42,25 +44,31 @@ describe("pages: each role opens only its own portal", () => {
 describe("API rules follow the portals", () => {
   it("administrators reach their portal's APIs only", () => {
     expect(apiAllowed("admin", "/api/admin/users")).toBe(true);
-    expect(apiAllowed("admin", "/api/owner/user-campus", "POST")).toBe(false);
+    expect(apiAllowed("admin", "/api/super-admin/user-campus", "POST")).toBe(false);
     expect(apiAllowed("admin", "/api/maintenance/requests", "POST")).toBe(true);
     expect(apiAllowed("admin", "/api/zones", "POST")).toBe(true);
     expect(apiAllowed("admin", "/api/campus", "PATCH")).toBe(true);
     expect(apiAllowed("admin", "/api/audit-logs")).toBe(true);
     expect(apiAllowed("admin", "/api/staff/salary/admin")).toBe(true);
-    for (const p of ["/api/transport-admin/routes", "/api/transport-manager/fleet-live", "/api/dispatch", "/api/merges", "/api/crew/duty", "/api/owner/approvals", "/api/developer/errors"]) {
+    for (const p of ["/api/transport-admin/routes", "/api/transport-manager/fleet-live", "/api/dispatch", "/api/merges", "/api/crew/duty", "/api/super-admin/approvals", "/api/developer/errors"]) {
       expect(apiAllowed("admin", p)).toBe(false);
     }
     expect(apiAllowed("admin", "/api/shifts", "POST")).toBe(false);
     expect(apiAllowed("admin", "/api/fleet/settings", "PUT")).toBe(false);
   });
-  it("the owner reaches the owner portal's APIs only", () => {
-    for (const p of ["/api/owner/approvals", "/api/owner/user-campus", "/api/admin/users", "/api/audit-logs"]) expect(apiAllowed("owner", p)).toBe(true);
-    expect(apiAllowed("owner", "/api/admin/update-role", "POST")).toBe(true);
-    expect(apiAllowed("owner", "/api/campus", "POST")).toBe(true);
-    for (const p of ["/api/transport-admin/buses", "/api/transport-manager/dispatch", "/api/developer/errors", "/api/maintenance/requests", "/api/staff/salary/admin"]) {
-      expect(apiAllowed("owner", p)).toBe(false);
+  it("super_admin reaches the super-admin portal's APIs only", () => {
+    for (const p of ["/api/super-admin/approvals", "/api/super-admin/routes", "/api/super-admin/user-campus", "/api/admin/users", "/api/audit-logs"]) expect(apiAllowed("super_admin", p)).toBe(true);
+    expect(apiAllowed("super_admin", "/api/super-admin/routes", "PUT")).toBe(true);
+    expect(apiAllowed("super_admin", "/api/super-admin/routes", "DELETE")).toBe(true);
+    expect(apiAllowed("transport_admin", "/api/super-admin/routes", "GET")).toBe(false);
+    expect(apiAllowed("transport_admin", "/api/super-admin/routes", "PUT")).toBe(false);
+    expect(apiAllowed("super_admin", "/api/admin/update-role", "POST")).toBe(true);
+    expect(apiAllowed("super_admin", "/api/campus", "POST")).toBe(true);
+    for (const p of ["/api/transport-admin/buses", "/api/transport-admin/routes", "/api/transport-manager/dispatch", "/api/developer/errors", "/api/maintenance/requests", "/api/staff/salary/admin"]) {
+      expect(apiAllowed("super_admin", p)).toBe(false);
     }
+    expect(apiAllowed("owner", "/api/super-admin/routes")).toBe(false);
+    expect(apiAllowed("owner", "/api/admin/users")).toBe(false);
   });
   it("transport roles, engineers and developers keep their APIs", () => {
     expect(apiAllowed("transport_admin", "/api/transport-manager/fleet-live")).toBe(true); // Live fleet in the TA portal

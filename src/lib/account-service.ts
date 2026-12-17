@@ -38,10 +38,10 @@ export async function findOrCreateUser({
 }: FindOrCreateUserParams): Promise<{ user: AuthUserResult; isNewUser: boolean }> {
   const cleanEmail = (email || "").trim().toLowerCase();
   // Server-only bootstrap identities (not NEXT_PUBLIC_*: they must not ship in the browser bundle).
-  // OWNER_EMAIL becomes the owner while the app has no owner; ADMIN_EMAIL (older setting) a new administrator.
-  const ownerEmail = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
+  // SUPER_ADMIN_EMAIL becomes the super admin while the app has no super admin; ADMIN_EMAIL (older setting) a new administrator.
+  const superAdminEmail = (process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
   const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-  const isOwnerEmail = Boolean(ownerEmail) && cleanEmail === ownerEmail;
+  const isSuperAdminEmail = Boolean(superAdminEmail) && cleanEmail === superAdminEmail;
 
   // For conductor security and student verification, reject casual Google OAuth avatars (lh3.googleusercontent.com)
   // Only accept genuine institutional student photos.
@@ -65,10 +65,10 @@ export async function findOrCreateUser({
   if (existingUser) {
     // Already present account: sign in as normal
     const updates: Record<string, any> = {};
-    if (isOwnerEmail && existingUser.role !== "owner" && !(await ownerExists())) {
-      updates.role = "owner";
-      existingUser.role = "owner";
-      console.info("[account] OWNER_EMAIL signed in and there was no owner: made owner.");
+    if (isSuperAdminEmail && existingUser.role !== "super_admin" && !(await superAdminExists())) {
+      updates.role = "super_admin";
+      existingUser.role = "super_admin";
+      console.info("[account] SUPER_ADMIN_EMAIL signed in and there was no super_admin: promoted to super_admin.");
     }
     if (validPhoto && !existingUser.photo_url) {
       updates.photo_url = validPhoto;
@@ -139,7 +139,7 @@ export async function findOrCreateUser({
   }
 
   // 2. First-time sign-in: automatically create user account
-  const role = isOwnerEmail && !(await ownerExists()) ? "owner" : adminEmail && cleanEmail === adminEmail ? "admin" : "student";
+  const role = isSuperAdminEmail && !(await superAdminExists()) ? "super_admin" : adminEmail && cleanEmail === adminEmail ? "admin" : "student";
   const userId = createUserId();
 
   const realName =
@@ -233,9 +233,9 @@ export async function findOrCreateUser({
   };
 }
 
-/** Is there an owner account yet? (OWNER_EMAIL only makes the first owner; later owners are made in the app.) */
-async function ownerExists(): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.from("users").select("id").eq("role", "owner").limit(1);
+/** Is there a super_admin account yet? (SUPER_ADMIN_EMAIL only creates the first super admin; later ones are promoted in the app.) */
+async function superAdminExists(): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("users").select("id").eq("role", "super_admin").limit(1);
   if (error) return true; // unsure → do not promote
   return (data || []).length > 0;
 }

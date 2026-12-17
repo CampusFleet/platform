@@ -11,7 +11,7 @@ import { getInitials, type ChatConversation, type ChatMessage, type ChatPoll, ty
  *
  * Single-campus rules (Dec 2026):
  * - everyone: CampusFleet Main Group (`campusfleet-main`) and their own direct messages;
- * - owner & developer: ONLY `campusfleet-main` and their DMs (tagging @developer in ANY chat notifies
+ * - super_admin & developer: ONLY `campusfleet-main` and their DMs (tagging @developer in ANY chat notifies
  *   developers for bug reports / app suggestions without exposing every campus chat);
  * - admin, transport_admin, transport_manager, transport_engineer: their own single campus's campus, bus,
  *   and ops / emergency / maintenance channels;
@@ -25,7 +25,7 @@ const db = typedDb as any;
 export type { ChatConversation, ChatMessage, ChatPoll, ChatTemplate, ChatUserSettings };
 
 const CAMPUS_OFFICE_ROLES = ["transport_admin", "transport_manager", "transport_engineer", "admin"];
-const GLOBAL_MAIN_ONLY_ROLES = ["owner", "developer"];
+const GLOBAL_MAIN_ONLY_ROLES = ["super_admin", "developer"];
 
 export function campusOpsChannelIds(campusId: string): string[] {
   return [`ops-dispatch-${campusId}`, `emergency-sos-${campusId}`, `fleet-maintenance-${campusId}`];

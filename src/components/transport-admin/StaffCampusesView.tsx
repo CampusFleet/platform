@@ -13,8 +13,8 @@ interface StaffCampusesViewProps {
   initialZones?: TransitZone[];
   initialStops?: Stop[];
   user?: any;
-  /** owner (/owner/campuses): add, delete and make primary, no fee zones. admin (/admin/campuses): edit their campuses and fee zones. */
-  mode?: "owner" | "admin";
+  /** super_admin (/super-admin/campuses): add and delete campuses, no fee zones. admin (/admin/campuses): edit their campuses and fee zones. */
+  mode?: "super_admin" | "admin";
 }
 
 export function StaffCampusesView({
@@ -24,7 +24,7 @@ export function StaffCampusesView({
   user,
   mode = "admin",
 }: StaffCampusesViewProps) {
-  const isOwnerMode = mode === "owner";
+  const isSuperAdminMode = mode === "super_admin";
   // Store Subscriptions
   const [campuses, setCampuses] = useState<Campus[]>(() => initialCampuses || store.getCampuses());
   const [transitZones, setTransitZones] = useState<TransitZone[]>(() => initialZones || store.getTransitZones(undefined, true));
@@ -375,14 +375,14 @@ export function StaffCampusesView({
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
       <PageHeader
-        title={isOwnerMode ? "Campuses" : "Campuses and fare zones"}
+        title={isSuperAdminMode ? "Campuses" : "Campuses and fare zones"}
         description={
-          isOwnerMode
+          isSuperAdminMode
             ? "Add and remove campuses. Administrators edit their campuses' details and fee zones."
-            : "Edit your campuses' details and depot bays, price fare zones and group stops. The owner adds new campuses."
+            : "Edit your campuses' details and depot bays, price fare zones and group stops. A super admin adds new campuses."
         }
         actions={
-          isOwnerMode ? (
+          isSuperAdminMode ? (
             <Button onClick={handleOpenCreateCampus}>
               <Plus aria-hidden className="w-4 h-4" />
               Add campus
@@ -407,7 +407,7 @@ export function StaffCampusesView({
         />
       </div>
 
-      {!isOwnerMode && (
+      {!isSuperAdminMode && (
         <Segmented
           label="Section"
           value={activeSection}
@@ -427,7 +427,7 @@ export function StaffCampusesView({
                 icon={<Building2 className="w-6 h-6" />}
                 title="No campuses yet"
                 action={
-                  isOwnerMode ? (
+                  isSuperAdminMode ? (
                     <Button onClick={handleOpenCreateCampus}>
                       <Plus aria-hidden className="w-4 h-4" />
                       Add campus
@@ -435,7 +435,7 @@ export function StaffCampusesView({
                   ) : undefined
                 }
               >
-                {isOwnerMode ? "Add your first campus." : "The owner has not given you a campus yet."}
+                {isSuperAdminMode ? "Add your first campus." : "A super admin has not given you a campus yet."}
               </EmptyState>
             </Card>
           )}
@@ -461,7 +461,7 @@ export function StaffCampusesView({
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <IconButton label={`Edit ${campus.name}`} icon={<Pencil className="w-4 h-4" />} onClick={() => handleOpenEditCampus(campus)} />
-                          {isOwnerMode && campuses.length > 1 && (
+                          {isSuperAdminMode && campuses.length > 1 && (
                             <IconButton
                               label={`Delete ${campus.name}`}
                               icon={<Trash2 className="w-4 h-4" />}
@@ -528,7 +528,7 @@ export function StaffCampusesView({
         </>
       )}
 
-      {!isOwnerMode && activeSection === "ZONES" && (
+      {!isSuperAdminMode && activeSection === "ZONES" && (
         <div className="space-y-4">
           <Card className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

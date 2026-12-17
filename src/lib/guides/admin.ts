@@ -128,7 +128,7 @@ export const adminGuide: Guide = {
     },
     {
       q: "Can I change my own role?",
-      a: "No. Nobody changes their own role. Ask the owner.",
+      a: "No. Nobody changes their own role. Ask a super admin.",
     },
     {
       q: "The vehicle number is not in the list.",

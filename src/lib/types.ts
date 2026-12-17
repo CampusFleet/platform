@@ -1,4 +1,4 @@
-export type UserRole = "owner" | "admin" | "student" | "driver" | "conductor" | "transport_manager" | "teacher" | "transport_admin" | "transport_engineer" | "developer";
+export type UserRole = "super_admin" | "admin" | "student" | "driver" | "conductor" | "transport_manager" | "teacher" | "transport_admin" | "transport_engineer" | "developer";
 
 export type BookingStatus = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "BOARDED" | "ALIGHTED" | "ABSENT" | "NO_SHOW";
 
@@ -197,7 +197,7 @@ export interface SpecialShiftAllocation {
   notes?: string;
   allocatedBy?: string;
   createdAt?: string;
-  /** PENDING = waiting for the owner (between campuses); REJECTED stays listed with the reason. */
+  /** PENDING = waiting for super admin approval (between campuses); REJECTED stays listed with the reason. */
   status?: "PENDING" | "APPROVED" | "REJECTED";
   decisionReason?: string;
 }

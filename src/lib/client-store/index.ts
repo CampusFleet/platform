@@ -154,6 +154,8 @@ function routePayload(r: RouteWritePayload, withStops = true) {
     estimatedDurationMins: r.estimatedDurationMins ?? null,
     isActive: r.isActive,
     campusId: (r as any).campusId ?? null,
+    ...((r as any).originCampusId !== undefined ? { originCampusId: (r as any).originCampusId } : {}),
+    ...((r as any).destinationCampusId !== undefined ? { destinationCampusId: (r as any).destinationCampusId } : {}),
     ...(r.restZoneId !== undefined ? { restZoneId: r.restZoneId } : {}),
     ...(Array.isArray(r.newStops) && r.newStops.length > 0 ? { newStops: r.newStops } : {}),
     ...(Array.isArray(r.stopUpdates) && r.stopUpdates.length > 0 ? { stopUpdates: r.stopUpdates } : {}),

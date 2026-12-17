@@ -4,7 +4,10 @@
  * Outgoing runs of one shift and campus all start at campus once the boarding chart is final, so they can be
  * re-planned as a capacitated vehicle routing problem from one depot (campus) with Clarke–Wright style merging:
  * repeatedly join the two runs whose joining saves the most driving, while
- *  - the riders fit the bus that stays, keeping SPARE_SEATS free;
+ *  - the riders fit the smallest eligible bus in the group with SPARE_SEATS free (preferring runs with a driver
+ *    assigned, then smallest capacity, then has conductor, then most riders already on board, then lowest busId;
+ *    if no fitting bus has a driver, the smallest fitting bus is still picked and flagged `hasDriver: false` so
+ *    the manager is notified to assign one before departure);
  *  - no rider is more than MAX_EXTRA (25%, owner decision) later at their stop than on their own route
  *    (never less than MIN_GRACE_MIN, so a 3-minute ride may become 5);
  *  - the joined run ends before the shift's end (when known).
@@ -22,6 +25,10 @@ export interface CombineRun {
   tripId: string;
   busId: number;
   capacity: number;
+  /** Whether a driver is assigned to this trip (`undefined` treated as `true` for callers without crew data). */
+  hasDriver?: boolean;
+  /** Whether a conductor is assigned to this trip (soft tie-breaker). */
+  hasConductor?: boolean;
   /** Rider stops in this run's own order with how many get off there. */
   stops: { stopId: string; riders: number }[];
   /** Where the run ends (its route's depot, or the last stop). */
@@ -34,6 +41,8 @@ export interface CombinedRun {
   /** The run that stays (its bus drives the joined run). */
   tripId: string;
   busId: number;
+  /** False when no fitting bus in the group has a driver assigned (manager must assign one). */
+  hasDriver: boolean;
   /** Runs taken off; their riders move to tripId. */
   absorbed: string[];
   stops: string[];
@@ -90,6 +99,26 @@ export interface NightNeed {
   alreadyThere?: Map<string, number>;
 }
 
+const hasAssignedDriver = (r: CombineRun) => r.hasDriver !== false;
+const runRiderCount = (r: CombineRun) => r.stops.reduce((sum, s) => sum + s.riders, 0);
+
+/** Pick the minimum-capacity fitting bus: driver first, smallest capacity, conductor, most riders, lowest busId. */
+function pickKeptBus(members: CombineRun[], riders: number): CombineRun | null {
+  const fit = members.filter((m) => m.capacity > 0 && riders <= m.capacity - SPARE_SEATS);
+  if (!fit.length) return null;
+  const crewed = fit.filter(hasAssignedDriver);
+  const pool = crewed.length ? crewed : fit;
+  return pool
+    .slice()
+    .sort(
+      (x, y) =>
+        x.capacity - y.capacity ||
+        Number(Boolean(y.hasConductor)) - Number(Boolean(x.hasConductor)) ||
+        runRiderCount(y) - runRiderCount(x) ||
+        x.busId - y.busId
+    )[0];
+}
+
 /** Empty driving of the buses taken off, and where each sleeps. */
 function nightDrives(groups: Group[], t: TimeFn, night: NightNeed): { minutes: number; sleep: Map<string, string> } | null {
   const ending = new Map<string, number>();
@@ -133,7 +162,7 @@ export function combineRuns(input: { runs: CombineRun[]; time: TimeFn; shiftMinu
     for (const [s, m] of Array.from(arr.entries())) own.set(`${r.tripId}|${s}`, m);
     const main = pathTime([CAMPUS, ...order, r.endPlace], t);
     if (main == null) continue;
-    groups.push({ keep: r, members: [r], stops: order, riders: r.stops.reduce((a, s) => a + s.riders, 0), endPlace: r.endPlace, main });
+    groups.push({ keep: r, members: [r], stops: order, riders: runRiderCount(r), endPlace: r.endPlace, main });
   }
   const startCost = totalCost(groups, t, night) ?? 0;
   let current = startCost;
@@ -166,9 +195,8 @@ export function combineRuns(input: { runs: CombineRun[]; time: TimeFn; shiftMinu
         const b = groups[j];
         const members = [...a.members, ...b.members];
         const riders = a.riders + b.riders;
-        // The bus that stays: the largest one.
-        const keep = members.slice().sort((x, y) => y.capacity - x.capacity || x.busId - y.busId)[0];
-        if (riders > keep.capacity - SPARE_SEATS) continue;
+        const keep = pickKeptBus(members, riders);
+        if (!keep) continue;
         const stops = [...a.stops, ...b.stops.filter((s) => !a.stops.includes(s))];
         const endPlace = b.endPlace;
         if (!ok(members, stops, endPlace)) continue;
@@ -195,6 +223,7 @@ export function combineRuns(input: { runs: CombineRun[]; time: TimeFn; shiftMinu
     .map((g) => ({
       tripId: g.keep.tripId,
       busId: g.keep.busId,
+      hasDriver: hasAssignedDriver(g.keep),
       absorbed: g.members.filter((m) => m.tripId !== g.keep.tripId).map((m) => m.tripId),
       stops: g.stops,
       endPlace: g.endPlace,

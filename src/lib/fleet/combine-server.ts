@@ -1,21 +1,28 @@
 import { db as typedDb } from "@/lib/supabaseClient";
-import { cacheGet, cacheSet } from "@/lib/redis";
+import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { getDistanceMatrix, type Coordinate } from "@/lib/road-distance";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { writeAudit, SYSTEM_ACTOR } from "@/lib/audit/log";
 import { getTodayIST, getCurrentMinutesIST } from "@/lib/time-manager";
 import { combineRuns, type CombineRun } from "./combine";
+
 /**
  * Outgoing combined runs (Task 10), server-only. Every 5 minutes (cron fleet-readiness) after a CAMPUS_TO_HOME
- * shift's final boarding chart locks: its runs from one campus are re-planned with combineRuns (25% limit, 2 spare
- * seats, the night empty drives). For each joined run: riders of the runs taken off move with
- * move_riders_between_runs (told "Board Bus 4 at <campus>"), the kept run's dynamic_route_plans gets the new stop
- * order (is_consolidated, merged_from_routes) so the driver sees it, the taken-off bus's day plan becomes a wait in
- * the campus parking or an empty drive home. Road times: place_road_times (Google, kept; migration 20270108).
- * Without road data nothing is combined (a guess could make a rider later than allowed).
+ * shift's final boarding chart locks: its runs from one campus are re-planned with combineRuns (smallest fitting
+ * bus preferring assigned crew, 25% delay limit, 2 spare seats, night empty drives).
+ *
+ * Safeguards:
+ * - Only marks the 36 h completion key after a valid run (transient errors use a 10 min retry backoff).
+ * - Builds dynamic_route_plans strictly from runs that actually moved (never unmoved stops on partial failure).
+ * - Invalidates ride:v2:<userId>, teacher-ride:<userId>, and trip:live:<tripId> caches after moving riders.
+ * - Flags managers explicitly when the chosen smallest bus has no driver assigned yet.
+ * - Road times come from place_road_times (Google, kept; migration 20270108); without road data nothing combines.
  */
 const db = typedDb as any;
 const LIVE = ["ASSIGNED", "SEAT_SELECTED"];
+const DONE_TTL_S = 36 * 3600;
+const RETRY_TTL_S = 600;
+
 const minutes = (t: string | null | undefined) => {
   const [h, m] = String(t || "").split(":").map(Number);
   return Number.isFinite(h) ? h * 60 + (m || 0) : null;
@@ -53,7 +60,7 @@ async function roadTimes(points: Map<string, Coordinate>): Promise<((a: string, 
 export async function combineDueShifts(now = getCurrentMinutesIST(), date = getTodayIST()): Promise<{ groups: number; absorbed: number }> {
   const { data: trips, error } = await db
     .from("trips")
-    .select("id, route_id, bus_id, shift_id, status, manifest_locked, shift:shifts(name, start_time, end_time, direction), bus:buses(bus_number, capacity, home_rest_zone_id), route:routes(campus_id, destination_campus_id, origin_campus_id, rest_zone_id)")
+    .select("id, route_id, bus_id, shift_id, driver_id, conductor_id, status, manifest_locked, shift:shifts(name, start_time, end_time, direction), bus:buses(bus_number, capacity, home_rest_zone_id), route:routes(campus_id, destination_campus_id, origin_campus_id, rest_zone_id)")
     .eq("trip_date", date)
     .eq("status", "SCHEDULED")
     .eq("manifest_locked", true)
@@ -74,27 +81,50 @@ export async function combineDueShifts(now = getCurrentMinutesIST(), date = getT
   for (const [k, list] of Array.from(groups.entries())) {
     const marker = `fleet:combine:${date}:${k}`;
     if (await cacheGet<string>(marker)) continue;
-    await cacheSet(marker, "1", 36 * 3600);
-    if (list.length < 2) continue;
+    // Short in-flight lock first so overlapping ticks don't collide, while transient errors can retry after 10 min.
+    await cacheSet(marker, "retry", RETRY_TTL_S);
+    if (list.length < 2) {
+      continue;
+    }
     const [shiftId, campusId] = k.split("|");
     const r = await combineGroup(list, campusId, shiftId, date).catch((e) => {
       console.warn("[combine]", (e as Error).message);
-      return 0;
+      return { status: "retry" as const, absorbed: 0 };
     });
-    done++;
-    absorbedTotal += r;
+    if (r.status === "done") {
+      await cacheSet(marker, "done", DONE_TTL_S);
+      done++;
+      absorbedTotal += r.absorbed;
+    }
   }
   return { groups: done, absorbed: absorbedTotal };
 }
 
-async function combineGroup(list: any[], campusId: string, shiftId: string, date: string): Promise<number> {
+async function combineGroup(
+  list: any[],
+  campusId: string,
+  shiftId: string,
+  date: string
+): Promise<{ status: "done" | "retry"; absorbed: number }> {
   const tripIds = list.map((t) => t.id);
   const [{ data: res }, { data: tres }, { data: campus }] = await Promise.all([
-    db.from("bus_reservations").select("trip_id, student_id, status, boarding_stop_id, student:students(auto_assigned_stop_id, primary_stop_id)").in("trip_id", tripIds).in("status", LIVE),
+    db.from("bus_reservations").select("trip_id, student_id, status, boarding_stop_id, student:students(user_id, auto_assigned_stop_id, primary_stop_id)").in("trip_id", tripIds).in("status", LIVE),
     db.from("teacher_reservations").select("trip_id, user_id, status, boarding_stop_id").in("trip_id", tripIds).eq("status", "ASSIGNED"),
     db.from("campuses").select("id, name, latitude, longitude, parking_latitude, parking_longitude").eq("id", campusId).maybeSingle(),
   ]);
-  if (!campus?.latitude) return 0;
+  if (!campus?.latitude) return { status: "retry", absorbed: 0 };
+
+  const studentUsersByTrip = new Map<string, Set<string>>();
+  const teacherUsersByTrip = new Map<string, Set<string>>();
+  const trackUser = (m: Map<string, Set<string>>, tripId: string, userId: string | null | undefined) => {
+    if (!userId) return;
+    const set = m.get(tripId) || new Set<string>();
+    set.add(userId);
+    m.set(tripId, set);
+  };
+  for (const r of res || []) trackUser(studentUsersByTrip, r.trip_id, r.student?.user_id);
+  for (const r of tres || []) trackUser(teacherUsersByTrip, r.trip_id, r.user_id);
+
   const teacherUsers = Array.from(new Set((tres || []).map((x: any) => x.user_id)));
   const { data: rides } = teacherUsers.length ? await db.from("teacher_rides").select("user_id, stop_id").in("user_id", teacherUsers) : { data: [] };
   const rideStop = new Map((rides || []).map((x: any) => [x.user_id, x.stop_id]));
@@ -133,11 +163,21 @@ async function combineGroup(list: any[], campusId: string, shiftId: string, date
     const home = t.bus?.home_rest_zone_id ? `depot:${t.bus.home_rest_zone_id}` : end;
     if (!points.has(end) || !points.has(home)) continue;
     const asPlanner = (p: string) => (p === campusKey ? "campus" : p);
-    runs.push({ tripId: t.id, busId: Number(t.bus_id), capacity: Number(t.bus?.capacity) || 0, stops, endPlace: asPlanner(end), homePlace: asPlanner(home) });
+    runs.push({
+      tripId: t.id,
+      busId: Number(t.bus_id),
+      capacity: Number(t.bus?.capacity) || 0,
+      hasDriver: Boolean(t.driver_id),
+      hasConductor: Boolean(t.conductor_id),
+      stops,
+      endPlace: asPlanner(end),
+      homePlace: asPlanner(home),
+    });
   }
-  if (runs.length < 2) return 0;
+  if (runs.length < 2) return { status: "done", absorbed: 0 };
   const road = await roadTimes(points);
-  if (!road) return 0;
+  // Missing / degraded road data is retryable so a single blip doesn't skip combining for the entire day.
+  if (!road) return { status: "retry", absorbed: 0 };
   // The planner calls campus "campus"; stored road times are per campus.
   const time = (a: string, b: string) => road(a === "campus" ? campusKey : a, b === "campus" ? campusKey : b);
 
@@ -158,27 +198,48 @@ async function combineGroup(list: any[], campusId: string, shiftId: string, date
   const s0 = minutes(shift?.start_time);
   const s1 = minutes(shift?.end_time);
   const { plan, savedMin, sleep } = combineRuns({ runs, time, shiftMinutes: s0 != null && s1 != null && s1 > s0 ? s1 - s0 : null, needTomorrow, alreadyThere });
-  if (!plan.length) return 0;
+  if (!plan.length) return { status: "done", absorbed: 0 };
 
   let absorbed = 0;
+  let anyNeedsDriver = false;
   const lines: string[] = [];
+  const cacheKeysToClear = new Set<string>();
+  const auditSummary: any[] = [];
+
   for (const c of plan) {
     const kept = list.find((t) => t.id === c.tripId);
     const movedOk: string[] = [];
+    const skipped: string[] = [];
     for (const from of c.absorbed) {
       const { data: r, error } = await db.rpc("move_riders_between_runs", { p_from_trip: from, p_to_trip: c.tripId, p_close_source: "CANCEL", p_where: campus.name, p_reason: "combined run", p_actor: null });
       if (error || !r?.ok) {
         console.warn("[combine] move:", error?.message || r?.error);
+        skipped.push(from);
         continue;
       }
       movedOk.push(from);
       absorbed++;
+      cacheKeysToClear.add(`trip:live:${from}`);
+      for (const uid of Array.from(studentUsersByTrip.get(from) || [])) cacheKeysToClear.add(`ride:v2:${uid}`);
+      for (const uid of Array.from(teacherUsersByTrip.get(from) || [])) cacheKeysToClear.add(`teacher-ride:${uid}`);
       const night = sleep.get(from);
       await db.from("bus_day_plans").update(night === "campus" || night === campusKey ? { kind: "PARK", to_place: campusKey } : { kind: "EMPTY" }).eq("trip_id", from).eq("kind", "RUN");
     }
     if (!movedOk.length) continue;
-    const seq = c.stops.map((s) => s.slice(5));
-    const demand = seq.map((s) => runs.filter((r) => [c.tripId, ...movedOk].includes(r.tripId)).reduce((a, r) => a + (r.stops.find((x) => x.stopId === `stop:${s}`)?.riders || 0), 0));
+    cacheKeysToClear.add(`trip:live:${c.tripId}`);
+
+    // Build stop sequence & demand strictly from runs that actually moved (never phantom stops from failed moves).
+    const usedTripIds = new Set([c.tripId, ...movedOk]);
+    const usedRuns = runs.filter((r) => usedTripIds.has(r.tripId));
+    const entries = c.stops
+      .map((s) => ({
+        id: s.slice(5),
+        demand: usedRuns.reduce((a, r) => a + (r.stops.find((x) => x.stopId === s)?.riders || 0), 0),
+      }))
+      .filter((e) => e.demand > 0);
+    const seq = entries.map((e) => e.id);
+    const demand = entries.map((e) => e.demand);
+
     await db
       .from("dynamic_route_plans")
       .upsert(
@@ -203,19 +264,36 @@ async function combineGroup(list: any[], campusId: string, shiftId: string, date
         },
         { onConflict: "trip_id" }
       );
-    lines.push(`Bus ${kept?.bus?.bus_number} takes the riders of ${movedOk.map((id) => `Bus ${list.find((t) => t.id === id)?.bus?.bus_number}`).join(", ")}`);
+
+    const needsDriver = !c.hasDriver;
+    if (needsDriver) anyNeedsDriver = true;
+    const baseLine = `Bus ${kept?.bus?.bus_number} takes the riders of ${movedOk.map((id) => `Bus ${list.find((t) => t.id === id)?.bus?.bus_number}`).join(", ")}`;
+    lines.push(needsDriver ? `${baseLine} (no driver assigned yet — assign one before departure)` : baseLine);
+    auditSummary.push({
+      tripId: c.tripId,
+      keptBusId: c.busId,
+      keptCapacity: Number(kept?.bus?.capacity) || 0,
+      hasDriver: c.hasDriver,
+      hasConductor: Boolean(kept?.conductor_id),
+      movedTrips: movedOk,
+      skippedTrips: skipped,
+    });
   }
-  if (!absorbed) return 0;
-  await writeAudit(SYSTEM_ACTOR, { action: "OUTGOING_RUNS_COMBINED", entity: "Shift", entityId: shiftId, newValue: { date, campusId, plan, savedMin } });
+
+  if (cacheKeysToClear.size) {
+    await Promise.all(Array.from(cacheKeysToClear).map((key) => cacheDel(key).catch(() => {})));
+  }
+  if (!absorbed) return { status: "done", absorbed: 0 };
+  await writeAudit(SYSTEM_ACTOR, { action: "OUTGOING_RUNS_COMBINED", entity: "Shift", entityId: shiftId, newValue: { date, campusId, plan: auditSummary, savedMin } });
   let q = db.from("users").select("id").in("role", ["transport_manager", "transport_admin"]);
   if (campusId) q = q.eq("campus_id", campusId);
   const { data: users } = await q;
   const ids = (users || []).map((u: any) => u.id);
   await notifyUsers(ids, {
-    title: `${shift?.name || "Evening shift"}: runs combined`,
+    title: anyNeedsDriver ? `${shift?.name || "Evening shift"}: assign driver for combined run` : `${shift?.name || "Evening shift"}: runs combined`,
     message: `${lines.join("; ")}. About ${savedMin} min of driving saved.`,
     url: `/transport-admin/trips?day=${date}`,
     type: "FLEET_MERGE",
   });
-  return absorbed;
+  return { status: "done", absorbed };
 }

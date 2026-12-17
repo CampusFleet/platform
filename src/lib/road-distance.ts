@@ -259,29 +259,54 @@ async function osrmRoute(waypoints: Coordinate[]): Promise<RouteResult> {
   }
 }
 
+const MAX_OSRM_MATRIX_AXIS = 40;
+const MAX_GOOGLE_MATRIX_AXIS = 25; // computeRouteMatrix caps DRIVE calls at 625 elements (25 x 25)
+
 async function osrmMatrix(origins: Coordinate[], destinations: Coordinate[]): Promise<DistanceMatrixResult> {
+  if (origins.length === 0 || destinations.length === 0) {
+    return {
+      distancesKm: origins.map(() => []),
+      durationsMins: origins.map(() => []),
+      provider: "osrm",
+      isRoadData: true,
+      sourceProvenance: "osrm_mirror",
+      isGoogleAuthoritative: false,
+      isDegradedFallback: false,
+    };
+  }
   try {
     const baseUrl = getOSRMBaseUrl();
-    const allCoords = [...origins, ...destinations];
-    const coords = allCoords.map(w => `${w.longitude},${w.latitude}`).join(";");
+    const distancesKm: number[][] = origins.map(() => destinations.map(() => 0));
+    const durationsMins: number[][] = origins.map(() => destinations.map(() => 0));
 
-    const sourceIndices = origins.map((_, i) => i).join(";");
-    const destIndices = destinations.map((_, i) => i + origins.length).join(";");
+    for (let oi = 0; oi < origins.length; oi += MAX_OSRM_MATRIX_AXIS) {
+      const oChunk = origins.slice(oi, oi + MAX_OSRM_MATRIX_AXIS);
+      for (let di = 0; di < destinations.length; di += MAX_OSRM_MATRIX_AXIS) {
+        const dChunk = destinations.slice(di, di + MAX_OSRM_MATRIX_AXIS);
+        const allCoords = [...oChunk, ...dChunk];
+        const coords = allCoords.map(w => `${w.longitude},${w.latitude}`).join(";");
+        const sourceIndices = oChunk.map((_, i) => i).join(";");
+        const destIndices = dChunk.map((_, i) => i + oChunk.length).join(";");
+        const url = `${baseUrl}/table/v1/driving/${coords}?sources=${sourceIndices}&destinations=${destIndices}&annotations=distance,duration`;
 
-    const url = `${baseUrl}/table/v1/driving/${coords}?sources=${sourceIndices}&destinations=${destIndices}&annotations=distance,duration`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error(`OSRM ${res.status}`);
 
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-    if (!res.ok) throw new Error(`OSRM ${res.status}`);
+        const data = await res.json();
+        if (data.code !== "Ok") throw new Error("OSRM table failed");
 
-    const data = await res.json();
-    if (data.code !== "Ok") throw new Error("OSRM table failed");
-
-    const distancesKm = (data.distances || []).map((row: number[]) =>
-      row.map(d => Math.round((d / 1000) * 100) / 100)
-    );
-    const durationsMins = (data.durations || []).map((row: number[]) =>
-      row.map(d => Math.round((d / 60) * 10) / 10)
-    );
+        (data.distances || []).forEach((row: number[], rIdx: number) => {
+          row.forEach((d, cIdx) => {
+            distancesKm[oi + rIdx][di + cIdx] = Math.round((d / 1000) * 100) / 100;
+          });
+        });
+        (data.durations || []).forEach((row: number[], rIdx: number) => {
+          row.forEach((d, cIdx) => {
+            durationsMins[oi + rIdx][di + cIdx] = Math.round((d / 60) * 10) / 10;
+          });
+        });
+      }
+    }
 
     return {
       distancesKm,
@@ -433,46 +458,62 @@ async function googleRoute(waypoints: Coordinate[]): Promise<RouteResult> {
 }
 
 async function googleMatrix(origins: Coordinate[], destinations: Coordinate[]): Promise<DistanceMatrixResult> {
+  if (origins.length === 0 || destinations.length === 0) {
+    return {
+      distancesKm: origins.map(() => []),
+      durationsMins: origins.map(() => []),
+      provider: "google",
+      isRoadData: true,
+      sourceProvenance: "google_routes_api",
+      isGoogleAuthoritative: true,
+      isDegradedFallback: false,
+    };
+  }
   try {
     const apiKey = getGoogleApiKey();
     if (!apiKey) throw new Error("GOOGLE_MAPS_API_KEY not set");
 
-    const payload = {
-      origins: origins.map(o => ({
-        waypoint: { location: { latLng: { latitude: o.latitude, longitude: o.longitude } } },
-      })),
-      destinations: destinations.map(d => ({
-        waypoint: { location: { latLng: { latitude: d.latitude, longitude: d.longitude } } },
-      })),
-      travelMode: "DRIVE",
-    };
-
-    const res = await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": apiKey,
-        ...getGoogleRefererHeader(),
-        "X-Goog-FieldMask": "originIndex,destinationIndex,distanceMeters,duration",
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(30000),
-    });
-
-    if (!res.ok) throw new Error(`Google Route Matrix API ${res.status}`);
-
-    const elements: any[] = await res.json();
-
-    // Initialize matrices
     const distancesKm: number[][] = origins.map(() => destinations.map(() => 0));
     const durationsMins: number[][] = origins.map(() => destinations.map(() => 0));
 
-    for (const el of elements) {
-      const oi = el.originIndex ?? 0;
-      const di = el.destinationIndex ?? 0;
-      distancesKm[oi][di] = Math.round(((el.distanceMeters || 0) / 1000) * 100) / 100;
-      const durSec = parseInt(el.duration?.replace("s", "") || "0", 10);
-      durationsMins[oi][di] = Math.round((durSec / 60) * 10) / 10;
+    // Tile requests into <= 25 x 25 (<= 625 elements) chunks per Google Routes API specification.
+    for (let oi = 0; oi < origins.length; oi += MAX_GOOGLE_MATRIX_AXIS) {
+      const oChunk = origins.slice(oi, oi + MAX_GOOGLE_MATRIX_AXIS);
+      for (let di = 0; di < destinations.length; di += MAX_GOOGLE_MATRIX_AXIS) {
+        const dChunk = destinations.slice(di, di + MAX_GOOGLE_MATRIX_AXIS);
+        const payload = {
+          origins: oChunk.map(o => ({
+            waypoint: { location: { latLng: { latitude: o.latitude, longitude: o.longitude } } },
+          })),
+          destinations: dChunk.map(d => ({
+            waypoint: { location: { latLng: { latitude: d.latitude, longitude: d.longitude } } },
+          })),
+          travelMode: "DRIVE",
+        };
+
+        const res = await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": apiKey,
+            ...getGoogleRefererHeader(),
+            "X-Goog-FieldMask": "originIndex,destinationIndex,distanceMeters,duration",
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30000),
+        });
+
+        if (!res.ok) throw new Error(`Google Route Matrix API ${res.status}`);
+
+        const elements: any[] = await res.json();
+        for (const el of elements) {
+          const rIdx = el.originIndex ?? 0;
+          const cIdx = el.destinationIndex ?? 0;
+          distancesKm[oi + rIdx][di + cIdx] = Math.round(((el.distanceMeters || 0) / 1000) * 100) / 100;
+          const durSec = parseInt(el.duration?.replace("s", "") || "0", 10);
+          durationsMins[oi + rIdx][di + cIdx] = Math.round((durSec / 60) * 10) / 10;
+        }
+      }
     }
 
     return {

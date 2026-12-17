@@ -33,10 +33,23 @@ export const STUDIO_ZONES = [
   { code: "ZONE_A", label: "Zone A", tone: "success" },
   { code: "ZONE_B", label: "Zone B", tone: "info" },
   { code: "ZONE_C", label: "Zone C", tone: "brand" },
+  { code: "ZONE_D", label: "Zone D", tone: "warning" },
 ] as const;
 
+const ZONE_TONES = ["success", "info", "brand", "warning", "neutral"] as const;
+
 export function zoneInfo(code?: string) {
-  return STUDIO_ZONES.find((z) => z.code === code) ?? STUDIO_ZONES[0];
+  const clean = (code || "").trim().toUpperCase();
+  const known = STUDIO_ZONES.find((z) => z.code === clean);
+  if (known) return known;
+  if (!clean) return { code: "", label: "Zone unset", tone: "neutral" as const };
+  const suffix = clean.replace(/^ZONE_/, "");
+  const hash = suffix.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return {
+    code: clean,
+    label: `Zone ${suffix}`,
+    tone: ZONE_TONES[hash % ZONE_TONES.length],
+  };
 }
 
 /** Floating panel over the map (non-modal): full width at the bottom on phones, a card on the right from `sm`. */

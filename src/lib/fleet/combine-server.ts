@@ -35,32 +35,60 @@ async function roadTimes(points: Map<string, Coordinate>): Promise<((a: string, 
     const { data } = await db.from("place_road_times").select("from_key, to_key, duration_min").in("from_key", keys).in("to_key", keys);
     for (const r of data || []) known.set(`${r.from_key}|${r.to_key}`, Number(r.duration_min));
   }
-  const missing = keys.some((a) => keys.some((b) => a !== b && !known.has(`${a}|${b}`)));
-  if (missing) {
-    if (keys.length > 25) return null; // one Google matrix call (25 × 25)
-    const coords = keys.map((k) => points.get(k)!);
-    const m = await getDistanceMatrix(coords, coords).catch(() => null);
+
+  // Query only origin/destination subsets that still have missing pairs, relying on tiled getDistanceMatrix (> 25 places safe).
+  const missingOriginSet = new Set<string>();
+  const missingDestSet = new Set<string>();
+  for (const a of keys) {
+    for (const b of keys) {
+      if (a !== b && !known.has(`${a}|${b}`)) {
+        missingOriginSet.add(a);
+        missingDestSet.add(b);
+      }
+    }
+  }
+
+  if (missingOriginSet.size > 0 && missingDestSet.size > 0) {
+    const origKeys = Array.from(missingOriginSet);
+    const destKeys = Array.from(missingDestSet);
+    const m = await getDistanceMatrix(
+      origKeys.map((k) => points.get(k)!),
+      destKeys.map((k) => points.get(k)!)
+    ).catch(() => null);
     if (!m || !m.isRoadData || m.isDegradedFallback) return null;
+
     const rows: any[] = [];
-    keys.forEach((a, i) =>
-      keys.forEach((b, j) => {
-        if (i === j) return;
+    origKeys.forEach((a, i) =>
+      destKeys.forEach((b, j) => {
+        if (a === b) return;
         const d = m.durationsMins?.[i]?.[j];
         const km = m.distancesKm?.[i]?.[j];
         if (!Number.isFinite(d)) return;
         known.set(`${a}|${b}`, Number(d));
-        rows.push({ from_key: a, to_key: b, duration_min: Math.round(Number(d) * 100) / 100, distance_m: Math.round((Number(km) || 0) * 1000), updated_at: new Date().toISOString() });
+        rows.push({
+          from_key: a,
+          to_key: b,
+          duration_min: Math.round(Number(d) * 100) / 100,
+          distance_m: Math.round((Number(km) || 0) * 1000),
+          updated_at: new Date().toISOString(),
+        });
       })
     );
-    if (rows.length) await db.from("place_road_times").upsert(rows, { onConflict: "from_key,to_key" }).then(() => null, () => null);
+    if (rows.length) {
+      await db.from("place_road_times").upsert(rows, { onConflict: "from_key,to_key" }).then(() => null, () => null);
+    }
   }
+
+  const stillMissing = keys.some((a) => keys.some((b) => a !== b && !known.has(`${a}|${b}`)));
+  if (stillMissing) return null;
+
   return (a, b) => (a === b ? 0 : known.get(`${a}|${b}`));
 }
 
 export async function combineDueShifts(now = getCurrentMinutesIST(), date = getTodayIST()): Promise<{ groups: number; absorbed: number }> {
   const { data: trips, error } = await db
     .from("trips")
-    .select("id, route_id, bus_id, shift_id, driver_id, conductor_id, status, manifest_locked, shift:shifts(name, start_time, end_time, direction), bus:buses(bus_number, capacity, home_rest_zone_id), route:routes(campus_id, destination_campus_id, origin_campus_id, rest_zone_id)")
+    .select("id, route_id, bus_id, shift_id, driver_id, conductor_id, status, manifest_locked, shift:shifts(name, start_time, end_time, direction), bus:buses(bus_number, capacity, home_rest_zone_id), route:routes(campus_id, destination_campus_id, origin_campus_id, rest_zone_id, direction)")
     .eq("trip_date", date)
     .eq("status", "SCHEDULED")
     .eq("manifest_locked", true)
@@ -153,7 +181,10 @@ async function combineGroup(
 
   const runs: CombineRun[] = [];
   for (const t of list) {
-    const order = (rs || []).filter((x: any) => x.route_id === t.route_id).map((x: any) => x.stop_id);
+    const rawOrder = (rs || []).filter((x: any) => x.route_id === t.route_id).map((x: any) => x.stop_id);
+    const routeDir = String(t.route?.direction || "");
+    // Morning HOME_TO_CAMPUS routes list stops outer -> campus; outgoing CAMPUS_TO_HOME shifts visit them campus -> outer.
+    const order = routeDir !== "CAMPUS_TO_HOME" && routeDir !== "CAMPUS_TO_CAMPUS" ? [...rawOrder].reverse() : rawOrder;
     const drops = dropOff.get(t.id) || new Map();
     const stops = order.filter((s: string) => drops.has(s)).map((s: string) => ({ stopId: `stop:${s}`, riders: drops.get(s) || 0 }));
     // Riders whose stop is not on this route (rare): keep their run as it is.

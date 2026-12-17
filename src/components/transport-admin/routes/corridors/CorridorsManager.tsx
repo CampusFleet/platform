@@ -15,6 +15,7 @@ import { useSearchParams } from "next/navigation";
 import { store } from "@/lib/client-store";
 import dynamic from "next/dynamic";
 import { Route, Stop, Bus, Campus, Student } from "@/lib/types";
+import { resolveCampusTerminalStop } from "@/lib/maps/corridor-stops";
 import { WhereIsMyBusFlowchart } from "@/components/transit/WhereIsMyBusFlowchart";
 
 // Dynamic import for Leaflet map with no SSR
@@ -148,9 +149,72 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
         toastError("Add a campus before creating a corridor");
         return;
       }
-      const campusTerminal = getTerminalStopForCampus(campus, stops);
+      const campusTerminalInfo = resolveCampusTerminalStop(campus, stops);
+      const campusTerminal = campusTerminalInfo.stop;
       const isToHome = data.direction === "CAMPUS_TO_HOME";
       const isC2C = data.direction === "CAMPUS_TO_CAMPUS";
+
+      const existingStopMap = new Map(stops.map((s) => [s.id, s]));
+      const newStops: Array<Record<string, unknown>> = [];
+      const stopUpdates: Array<Record<string, unknown>> = [];
+
+      if (!isC2C && campusTerminalInfo.isDraft) {
+        newStops.push({
+          tempId: campusTerminal.id,
+          name: campusTerminal.name,
+          code: campusTerminal.code,
+          latitude: campusTerminal.latitude,
+          longitude: campusTerminal.longitude,
+          landmark: campusTerminal.landmark || "",
+          geofenceRadiusMeters: campusTerminal.geofenceRadiusMeters || 100,
+          campusId: campus.id,
+          zoneCode: campusTerminal.zoneCode || "ZONE_B",
+          isBusMergeStop: false,
+        });
+      }
+
+      for (const s of data.stops) {
+        if (s.id.startsWith("studio-stop-")) {
+          newStops.push({
+            tempId: s.id,
+            name: s.name,
+            code: s.code,
+            latitude: s.latitude,
+            longitude: s.longitude,
+            landmark: s.landmark || "",
+            geofenceRadiusMeters: 80,
+            campusId: campus.id,
+            zoneId: s.zoneId || null,
+            zoneCode: s.zoneCode || "ZONE_A",
+            isBusMergeStop: Boolean(s.isBusMergeStop),
+          });
+        } else {
+          const orig = existingStopMap.get(s.id);
+          if (orig) {
+            const changed =
+              orig.name !== s.name ||
+              (orig.landmark || "") !== (s.landmark || "") ||
+              Math.abs(Number(orig.latitude) - Number(s.latitude)) > 1e-6 ||
+              Math.abs(Number(orig.longitude) - Number(s.longitude)) > 1e-6 ||
+              (orig.zoneId || "") !== (s.zoneId || "") ||
+              (orig.zoneCode || "") !== (s.zoneCode || "") ||
+              Boolean(orig.isBusMergeStop) !== Boolean(s.isBusMergeStop);
+            if (changed) {
+              stopUpdates.push({
+                id: orig.id,
+                name: s.name,
+                landmark: s.landmark || "",
+                latitude: s.latitude,
+                longitude: s.longitude,
+                campusId: orig.campusId || campus.id,
+                ...(s.zoneId ? { zoneId: s.zoneId } : {}),
+                ...(s.zoneCode ? { zoneCode: s.zoneCode } : {}),
+                isBusMergeStop: Boolean(s.isBusMergeStop),
+              });
+            }
+          }
+        }
+      }
 
       const revenueStops = data.stops.map((s, idx) => ({
         stopId: s.id,
@@ -169,6 +233,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
           landmark: s.landmark || "",
           geofenceRadiusMeters: 80,
           campusId: campus.id,
+          zoneId: s.zoneId,
           zoneCode: s.zoneCode || "ZONE_A",
           isBusMergeStop: Boolean(s.isBusMergeStop),
         },
@@ -214,6 +279,8 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
           restZoneId,
           ...metricsPatch,
           stops: formattedStops,
+          newStops,
+          stopUpdates,
         });
         toast(`Corridor "${data.name}" updated`);
         setSelectedRouteId(data.routeId);
@@ -229,6 +296,8 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
           totalDistanceKm: data.distanceKm ?? 0,
           estimatedDurationMins: data.durationMins ?? 0,
           stops: formattedStops,
+          newStops,
+          stopUpdates,
           isActive: true,
         });
         toast(`Corridor "${data.name}" created`);
@@ -445,27 +514,9 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
 
     if (editingStop) {
       await store.updateStop(editingStop.id, stopFormData);
-      try {
-        await fetch(`/api/stops/${editingStop.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(stopFormData),
-        });
-      } catch (err) {
-        console.warn(err);
-      }
       setEditingStop(null);
     } else {
-      const created = await store.createStop(stopFormData);
-      try {
-        await fetch("/api/stops", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...stopFormData, id: created.id }),
-        });
-      } catch (err) {
-        console.warn(err);
-      }
+      await store.createStop(stopFormData);
     }
 
     setIsAddStopModalOpen(false);
@@ -474,47 +525,26 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   const handleToggleStopMerge = async (st: Stop) => {
     const nextState = !st.isBusMergeStop;
     await store.updateStop(st.id, { isBusMergeStop: nextState });
-    try {
-      await fetch(`/api/stops/${st.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isBusMergeStop: nextState }),
-      });
-    } catch (e) {
-      console.error(e);
-    }
   };
 
   const handleDeleteStop = async (stopId: string, stopName: string) => {
     const ok = await confirmDialog({
       title: `Delete stop "${stopName}"?`,
-      message: "It will also be removed from every route that uses it.",
+      message: "Stops assigned to routes, active bookings, or students must be detached first.",
       confirmLabel: "Delete stop",
       destructive: true,
     });
     if (ok) {
-      await store.deleteStop(stopId);
-      toast(`Stop "${stopName}" deleted`);
+      try {
+        await store.deleteStop(stopId);
+        toast(`Stop "${stopName}" deleted`);
+      } catch (err: any) {
+        toastError(err?.message || "Could not delete stop");
+      }
     }
   };
 
-  // -------------------------------------------------------------
-  // Helper to dynamically get or create a terminal Stop representing a campus
-  const getTerminalStopForCampus = (campus: Campus, currentStops: Stop[]): Stop => {
-    const existing = currentStops.find(s => s.campusId === campus.id || s.code === campus.code);
-    if (existing) return existing;
-    return {
-      id: `campus-stop-${campus.id}`,
-      name: `${campus.name} Terminal`,
-      code: campus.code,
-      latitude: campus.latitude,
-      longitude: campus.longitude,
-      landmark: campus.landmark || campus.address || `${campus.name} Hub`,
-      geofenceRadiusMeters: campus.geofenceRadiusMeters || 100,
-      campusId: campus.id,
-      zoneCode: "ZONE_B",
-    };
-  };
+  // Helper wrapper removed in favor of shared resolveCampusTerminalStop in @/lib/maps/corridor-stops.
 
   // -------------------------------------------------------------
   // FLOWCHART ROUTE BUILDER
@@ -589,7 +619,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
   const builderStops = useMemo(() => {
     const map = new Map(stops.map(s => [s.id, s]));
     campuses.forEach(c => {
-      const cStop = getTerminalStopForCampus(c, stops);
+      const { stop: cStop } = resolveCampusTerminalStop(c, stops);
       map.set(c.id, cStop);
       map.set(cStop.id, cStop);
     });
@@ -696,7 +726,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     // Build the ordered stops data structure (including dynamic campus terminal nodes)
     const stopMap = new Map(stops.map(s => [s.id, s]));
     campuses.forEach(c => {
-      const cStop = getTerminalStopForCampus(c, stops);
+      const { stop: cStop } = resolveCampusTerminalStop(c, stops);
       stopMap.set(c.id, cStop);
       stopMap.set(cStop.id, cStop);
     });
@@ -894,6 +924,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
             selectedRouteId={selectedRouteId}
             onSelectRoute={(id) => setSelectedRouteId(id || "")}
             stops={stops}
+            transitZones={store.getTransitZones(selectedCampus.id)}
             students={commuterStudents}
             availableRestZones={restZones}
             onSelectCampus={(c) => setSelectedCampusId(c.id)}

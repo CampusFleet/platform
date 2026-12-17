@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildStopRouteCountMap,
   buildStudioPathPoints,
   detectBacktrackStops,
   escapeHtml,
   filterDepotsForCampus,
+  findNearbyCatalogStops,
   normalizeStudioRouteStops,
+  reorderStopToPosition,
+  resolveCampusTerminalStop,
   suggestStopOrder,
 } from "@/lib/maps/corridor-stops";
 import type { Campus, Route, Stop } from "@/lib/types";
@@ -133,6 +137,65 @@ describe("corridor-stops", () => {
     const fixed = suggestStopOrder(badOrder, bhimtal, "HOME_TO_CAMPUS");
     expect(fixed.map((s) => s.id)).toEqual(["stop-gaulapar", "stop-kathgodam", "stop-amritpur", "stop-bhowali"]);
     expect(detectBacktrackStops(fixed, bhimtal, "HOME_TO_CAMPUS")).toEqual([]);
+  });
+
+  it("avoids cross-road zig-zags on parallel roads via open-path Held-Karp optimization", () => {
+    const westFar = { ...stops[0], id: "w-far", name: "West Far", latitude: 29.22, longitude: 79.45, order: 1 };
+    const eastMid = { ...stops[0], id: "e-mid", name: "East Mid", latitude: 29.27, longitude: 79.58, order: 2 };
+    const westNear = { ...stops[0], id: "w-near", name: "West Near", latitude: 29.28, longitude: 79.46, order: 3 };
+    const eastNear = { ...stops[0], id: "e-near", name: "East Near", latitude: 29.33, longitude: 79.56, order: 4 };
+
+    // Shuffled radial order would jump West -> East -> West -> East.
+    const shuffled = [westNear, eastMid, eastNear, westFar].map((s, idx) => ({ ...s, order: idx + 1 }));
+    const outbound = suggestStopOrder(shuffled, bhimtal, "CAMPUS_TO_HOME");
+    // Optimal outward chain goes down one side cleanly before crossing only once (or visiting east then west), never 3 crossings.
+    const idsOut = outbound.map((s) => s.id);
+    const transitions = idsOut.slice(1).filter((id, i) => id[0] !== idsOut[i][0]).length;
+    expect(transitions).toBe(1);
+    const inbound = suggestStopOrder(shuffled, bhimtal, "HOME_TO_CAMPUS");
+    expect(inbound.map((s) => s.id)).toEqual([...idsOut].reverse());
+  });
+
+  it("detects nearby catalog stops within 250 m and excludes assigned stops", () => {
+    const nearKgm = { latitude: stops[2].latitude + 0.0008, longitude: stops[2].longitude }; // ~89 m north
+    const matches = findNearbyCatalogStops(nearKgm, stops, new Set(["stop-amritpur"]), 250);
+    expect(matches[0]?.stop.id).toBe("stop-kathgodam");
+    expect(matches[0]?.distanceMeters).toBeLessThan(150);
+
+    const excluded = findNearbyCatalogStops(nearKgm, stops, new Set(["stop-kathgodam"]), 250);
+    expect(excluded).toHaveLength(0);
+  });
+
+  it("resolves campus terminal strictly via terminal identity rather than first generic campus stop", () => {
+    const mixedOrderStops: Stop[] = [
+      stops[0], // stop-gaulapar ALSO has campusId: bhimtal.id!
+      stops[4], // stop-bhimtal-campus
+    ];
+    const resolved = resolveCampusTerminalStop(bhimtal, mixedOrderStops);
+    expect(resolved.isDraft).toBe(false);
+    expect(resolved.stop.id).toBe("stop-bhimtal-campus");
+
+    const missingTerminal = resolveCampusTerminalStop(bhimtal, [stops[0]]);
+    expect(missingTerminal.isDraft).toBe(true);
+    expect(missingTerminal.stop.id).toBe("campus-stop-campus-gehu-bhimtal");
+  });
+
+  it("reorders stops cleanly to arbitrary target # and counts shared routes", () => {
+    const seq = [
+      { id: "a", order: 1 },
+      { id: "b", order: 2 },
+      { id: "c", order: 3 },
+      { id: "d", order: 4 },
+    ];
+    expect(reorderStopToPosition(seq, "d", 1).map((s) => `${s.id}:${s.order}`)).toEqual(["d:1", "a:2", "b:3", "c:4"]);
+    expect(reorderStopToPosition(seq, "a", 99).map((s) => `${s.id}:${s.order}`)).toEqual(["b:1", "c:2", "d:3", "a:4"]);
+
+    const counts = buildStopRouteCountMap([
+      { stops: [{ stopId: "stop-kathgodam" }, { stopId: "stop-gaulapar" }] },
+      { stops: [{ stopId: "stop-kathgodam" }, { stopId: "stop-amritpur" }] },
+    ]);
+    expect(counts.get("stop-kathgodam")).toBe(2);
+    expect(counts.get("stop-gaulapar")).toBe(1);
   });
 });
 

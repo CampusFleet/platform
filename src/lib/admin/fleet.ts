@@ -5,8 +5,9 @@ import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { notifyRouteBusChange } from "@/lib/manager/route-change-notify";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { computeRouteStopDistances, type StopDistanceResult } from "@/lib/fares/stop-distances";
-import { createRouteId } from "@/lib/id";
+import { createRouteId, createStopId } from "@/lib/id";
 import { isSafeId } from "@/lib/security/safe-id";
+import { bustStopAndRouteCaches, stopCreateObject, stopUpdateObject } from "./stops";
 
 /**
  * Transport admin writes for buses, routes and special-shift allocations (server-only).
@@ -25,8 +26,8 @@ type Actor = Omit<AuditActor, "userId"> & { userId: string };
 const audit = (actor: Actor, action: string, entity: string, id: string, value?: unknown) =>
   writeAudit(actor, { action, entity, entityId: id, newValue: value ?? null });
 
-// Caches built from these tables (pickup options, rides) must not serve stale buses/routes.
-const bust = () => Promise.all([cacheDel("onboarding:pickup-catalog:v1")]).catch(() => {});
+// Caches built from these tables (pickup options, master catalog, areas) must not serve stale buses/routes.
+const bust = () => bustStopAndRouteCaches();
 
 // ── Buses ────────────────────────────────────────────────────────────────
 export const busInput = z.object({
@@ -119,6 +120,25 @@ export const routeInput = z.object({
     .array(z.object({ stopId: z.string().min(1).max(128), stopOrder: z.number().int().optional(), arrivalOffsetMinutes: z.number().int().optional(), bufferTimeMinutes: z.number().int().optional() }))
     .max(200)
     .optional(),
+  newStops: z
+    .array(
+      stopCreateObject
+        .extend({ tempId: z.string().trim().min(1).max(128) })
+        .refine((d) => !(d.latitude === 0 && d.longitude === 0), { message: "Stop coordinates cannot be 0, 0.", path: ["latitude"] })
+    )
+    .max(50)
+    .optional(),
+  stopUpdates: z
+    .array(
+      stopUpdateObject
+        .extend({ id: z.string().trim().min(1).max(128).refine(isSafeId, "Invalid stop id.") })
+        .refine((d) => !(d.latitude !== undefined && d.longitude !== undefined && d.latitude === 0 && d.longitude === 0), {
+          message: "Stop coordinates cannot be 0, 0.",
+          path: ["latitude"],
+        })
+    )
+    .max(100)
+    .optional(),
 });
 
 export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor) {
@@ -136,24 +156,83 @@ export async function saveRoute(input: z.infer<typeof routeInput>, actor: Actor)
   if (input.totalDistanceKm !== undefined) route.total_distance_km = input.totalDistanceKm;
   if (input.estimatedDurationMins !== undefined) route.estimated_duration_mins = input.estimatedDurationMins;
   if (input.restZoneId !== undefined) route.rest_zone_id = input.restZoneId;
-  const stops = input.stops
-    ? input.stops.map((s, i) => ({ stop_id: s.stopId, stop_order: s.stopOrder ?? i + 1, arrival_offset_minutes: s.arrivalOffsetMinutes ?? 0, buffer_time_minutes: s.bufferTimeMinutes ?? 0 }))
+
+  const tempIdMap = new Map<string, string>();
+  const newStopsPayload = input.newStops?.length
+    ? input.newStops.map((ns) => {
+        const realId = createStopId();
+        tempIdMap.set(ns.tempId, realId);
+        return {
+          id: realId,
+          name: ns.name.trim(),
+          code: (ns.code?.trim() || `${ns.name.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`).toUpperCase(),
+          latitude: ns.latitude,
+          longitude: ns.longitude,
+          landmark: ns.landmark ? ns.landmark.trim() : null,
+          geofence_radius: ns.geofenceRadiusMeters ?? 80,
+          campus_id: ns.campusId ?? input.campusId ?? null,
+          zone_id: ns.zoneId ?? null,
+          zone_code: ns.zoneCode ? ns.zoneCode.trim().toUpperCase() : null,
+          is_bus_merge_stop: Boolean(ns.isBusMergeStop),
+        };
+      })
     : null;
-  const { data: raw, error } = await db.rpc("admin_save_route", { p_route: route as any, p_stops: stops, p_actor: actor.userId, p_actor_role: actor.role });
+
+  const stopUpdatesPayload = input.stopUpdates?.length
+    ? input.stopUpdates.map((su) => ({
+        id: su.id,
+        ...(su.name !== undefined ? { name: su.name.trim() } : {}),
+        ...(su.code !== undefined ? { code: su.code.trim().toUpperCase() } : {}),
+        ...(su.landmark !== undefined ? { landmark: su.landmark ? su.landmark.trim() : null } : {}),
+        ...(su.latitude !== undefined ? { latitude: su.latitude } : {}),
+        ...(su.longitude !== undefined ? { longitude: su.longitude } : {}),
+        ...(su.zoneId !== undefined ? { zone_id: su.zoneId } : {}),
+        ...(su.zoneCode !== undefined ? { zone_code: su.zoneCode ? su.zoneCode.trim().toUpperCase() : null } : {}),
+        ...(su.isBusMergeStop !== undefined ? { is_bus_merge_stop: Boolean(su.isBusMergeStop) } : {}),
+      }))
+    : null;
+
+  const stops = input.stops
+    ? input.stops.map((s, i) => {
+        const resolvedStopId = tempIdMap.get(s.stopId) ?? s.stopId;
+        if (!isSafeId(resolvedStopId) || resolvedStopId.startsWith("studio-stop-")) {
+          throw new AdminError(`Draft stop "${resolvedStopId}" could not be saved. Add stop details and try again.`, 400);
+        }
+        return {
+          stop_id: resolvedStopId,
+          stop_order: s.stopOrder ?? i + 1,
+          arrival_offset_minutes: s.arrivalOffsetMinutes ?? 0,
+          buffer_time_minutes: s.bufferTimeMinutes ?? 0,
+        };
+      })
+    : null;
+
+  const { data: raw, error } = await db.rpc("admin_save_route", {
+    p_route: route as any,
+    p_stops: stops,
+    p_actor: actor.userId,
+    p_actor_role: actor.role,
+    p_new_stops: newStopsPayload,
+    p_stop_updates: stopUpdatesPayload,
+  });
   if (error) {
-    if (error.code === "PGRST202") throw new AdminError("Saving routes needs the 20261116 database update. Ask the admin to run it.", 503);
+    if (error.code === "PGRST202") throw new AdminError("Saving routes needs the 20270117 database update. Ask the admin to run it.", 503);
     if (error.code === "23505") throw new AdminError("A route with that code already exists on this campus.", 409);
+    if (error.code === "23503") throw new AdminError("One or more stops or depots on this route no longer exist.", 400);
     console.error("[admin] save route:", error.message);
     throw new AdminError("Could not save the route.", 500);
   }
   const data = raw as { ok?: boolean; error?: string; id?: string } | null;
   if (!data?.ok) throw new AdminError(data?.error || "Could not save the route.");
   await bust();
-  await cacheDel("fleet:areas:v1").catch(() => {});
   // Road distance of each stop to campus, for per-trip fares. A failure here does not undo the save.
   let distances: StopDistanceResult | null = null;
   if (stops) distances = await computeRouteStopDistances(data.id as string).catch(() => ({ ok: false as const, error: "Could not work out the stop distances." }));
-  return { id: data.id as string, distances };
+  return {
+    id: data.id as string,
+    distances,
+    createdStops: Array.from(tempIdMap.entries()).map(([tempId, stopId]) => ({ tempId, id: stopId })),
+  };
 }
 
 export async function deleteRoute(id: string, actor: Actor) {

@@ -12,6 +12,7 @@ import { RouteBuilderModal } from "./RouteBuilderModal";
 import { AllocateBusModal } from "./AllocateBusModal";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_CORRIDOR_TOUR_ID, taCorridorTourSteps } from "@/lib/tours/transport-admin";
+import { resolveCampusTerminalStop } from "@/lib/maps/corridor-stops";
 
 const CampusFleetMap = dynamic(() => import("@/components/maps/CampusFleetMap"), { ssr: false });
 import WhereIsMyBusFlowchart from "@/components/transit/WhereIsMyBusFlowchart";
@@ -30,21 +31,7 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
   return parseFloat((R * c).toFixed(2));
 }
 
-function getTerminalStopForCampus(campus: any, currentStops: any[]): any {
-  const existing = (currentStops || []).find(s => s.campusId === campus.id || s.code === campus.code);
-  if (existing) return existing;
-  return {
-    id: `campus-stop-${campus.id}`,
-    name: `${campus.name} Terminal`,
-    code: campus.code,
-    latitude: campus.latitude,
-    longitude: campus.longitude,
-    landmark: campus.landmark || campus.address || `${campus.name} Hub`,
-    geofenceRadiusMeters: campus.geofenceRadiusMeters || 100,
-    campusId: campus.id,
-    zoneCode: "ZONE_CAMPUS",
-  };
-}
+// Duplicate local getTerminalStopForCampus replaced by resolveCampusTerminalStop from corridor-stops.
 
 export default function CorridorDetailView({ routeId }: { routeId: string }) {
   const router = useRouter();
@@ -147,7 +134,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
   const builderStops = useMemo(() => {
     const map = new Map((stops || []).map(s => [s.id, s]));
     (campuses || []).forEach(c => {
-      const cStop = getTerminalStopForCampus(c, stops || []);
+      const { stop: cStop } = resolveCampusTerminalStop(c, stops || []);
       map.set(c.id, cStop);
       map.set(cStop.id, cStop);
     });
@@ -281,7 +268,7 @@ export default function CorridorDetailView({ routeId }: { routeId: string }) {
 
     const stopMap = new Map((stops || []).map(s => [s.id, s]));
     (campuses || []).forEach(c => {
-      const cStop = getTerminalStopForCampus(c, stops || []);
+      const { stop: cStop } = resolveCampusTerminalStop(c, stops || []);
       stopMap.set(c.id, cStop);
       stopMap.set(cStop.id, cStop);
     });

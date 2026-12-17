@@ -4,7 +4,7 @@ import React from "react";
 import { Building2, Plus, Truck } from "lucide-react";
 import type { StudioRestZoneAnchor } from "@/lib/maps/TransitStudioMapController";
 import type { Campus, Route } from "@/lib/types";
-import { Badge, Button, Field, IconButton, Input, Select, Sheet } from "@/components/ui";
+import { Badge, Button, Field, IconButton, Input, Segmented, Select, Sheet } from "@/components/ui";
 
 export interface TransitStudioHubProps {
   /** Phone: bottom sheet. Larger screens: popover under the toolbar button. */
@@ -12,6 +12,8 @@ export interface TransitStudioHubProps {
   open: boolean;
   onClose: () => void;
   campus: Campus;
+  direction: Route["direction"];
+  onDirectionChange: (d: Route["direction"]) => void;
   routes: Route[];
   activeRouteId: string | null;
   onSelectRoute: (value: string) => void;
@@ -49,12 +51,24 @@ function HubFields(p: TransitStudioHubProps) {
         </Field>
       </div>
 
+      <Segmented
+        label="Direction"
+        value={p.direction === "CAMPUS_TO_HOME" ? "CAMPUS_TO_HOME" : "HOME_TO_CAMPUS"}
+        onChange={(val) => p.onDirectionChange(val)}
+        options={[
+          { value: "HOME_TO_CAMPUS", label: "To campus" },
+          { value: "CAMPUS_TO_HOME", label: "From campus" },
+        ]}
+      />
+
       <div className="p-3 rounded-xl border border-success/30 bg-success-soft flex items-center gap-3 min-w-0">
         <div aria-hidden className="w-9 h-9 shrink-0 rounded-xl bg-success text-white dark:text-black flex items-center justify-center">
           <Building2 className="w-4 h-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-success">Start: campus</p>
+          <p className="text-xs font-medium text-success">
+            {p.direction === "CAMPUS_TO_HOME" ? "Start: campus" : "Destination: campus"}
+          </p>
           <p className="text-sm font-semibold text-foreground truncate">{p.campus.name}</p>
         </div>
         <Badge tone="success">Fixed</Badge>

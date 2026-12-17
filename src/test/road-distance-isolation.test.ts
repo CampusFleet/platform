@@ -115,4 +115,41 @@ describe("Road Distance Provider & Anti-Corruption Isolation", () => {
     expect(res.roadDistanceKm).toBe(24.5);
     expect(res.durationMins).toBe(35);
   });
+
+  it("tiles Google computeRouteMatrix requests into <= 25x25 chunks when places exceed 25", async () => {
+    process.env.ROUTING_PROVIDER = "google";
+    process.env.GOOGLE_MAPS_API_KEY = "mock_valid_key";
+
+    const calls: Array<{ oLen: number; dLen: number }> = [];
+    global.fetch = vi.fn().mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body || "{}"));
+      const origins = body.origins || [];
+      const destinations = body.destinations || [];
+      calls.push({ oLen: origins.length, dLen: destinations.length });
+      const elements: any[] = [];
+      origins.forEach((_: any, oi: number) => {
+        destinations.forEach((__: any, di: number) => {
+          elements.push({ originIndex: oi, destinationIndex: di, distanceMeters: 5000, duration: "600s" });
+        });
+      });
+      return { ok: true, status: 200, json: async () => elements };
+    });
+
+    const makeCoords = (n: number): Coordinate[] =>
+      Array.from({ length: n }, (_, i) => ({ latitude: 29.2 + i * 0.001, longitude: 79.5 + i * 0.001 }));
+
+    const matrix = await getDistanceMatrix(makeCoords(30), makeCoords(28));
+    expect(calls).toEqual([
+      { oLen: 25, dLen: 25 },
+      { oLen: 25, dLen: 3 },
+      { oLen: 5, dLen: 25 },
+      { oLen: 5, dLen: 3 },
+    ]);
+    expect(matrix.isGoogleAuthoritative).toBe(true);
+    expect(matrix.isDegradedFallback).toBe(false);
+    expect(matrix.distancesKm).toHaveLength(30);
+    expect(matrix.distancesKm[29]).toHaveLength(28);
+    expect(matrix.distancesKm[29][27]).toBe(5);
+    expect(matrix.durationsMins[29][27]).toBe(10);
+  });
 });

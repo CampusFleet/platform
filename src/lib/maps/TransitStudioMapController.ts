@@ -47,11 +47,27 @@ export interface StudioStop {
   latitude: number;
   longitude: number;
   landmark?: string;
+  zoneId?: string;
   zoneCode?: string;
   dwellMinutes?: number;
   order: number;
   isBusMergeStop?: boolean;
 }
+
+export interface CatalogStopAnchor {
+  id: string;
+  name: string;
+  code: string;
+  latitude: number;
+  longitude: number;
+  landmark?: string;
+  zoneId?: string;
+  zoneCode?: string;
+  isBusMergeStop?: boolean;
+  routeCount?: number;
+}
+
+export type StudioMapMode = "ADD_STOP" | "REORDER_CLICK" | "EDIT_PINS" | "INSPECT" | "VIEW";
 
 export interface StudentDemandPoint {
   id: string;
@@ -73,6 +89,7 @@ export interface TransitStudioMapConfig {
   zoom?: number;
   tileTheme?: "GOOGLE_STREETS" | "CARTO_DARK" | "GOOGLE_HYBRID";
   onStopClick?: (stop: StudioStop) => void;
+  onCatalogStopClick?: (stop: CatalogStopAnchor) => void;
   onStopMoved?: (stopId: string, lat: number, lng: number) => void;
   onRestZoneClick?: (restZone: StudioRestZoneAnchor) => void;
   onRestZoneMoved?: (lat: number, lng: number) => void;
@@ -127,6 +144,7 @@ function createStudioStopMarkerSvg(order: number, zoneCode?: string, isSelected 
     zoneCode === "ZONE_A" ? "#059669" :
     zoneCode === "ZONE_B" ? "#0284C7" :
     zoneCode === "ZONE_C" ? "#7C3AED" :
+    zoneCode === "ZONE_D" ? "#D97706" :
     "#2563EB";
 
   const ringColor = isSelected ? "#F59E0B" : isMergeStop ? "#9333EA" : zoneColor;
@@ -145,6 +163,21 @@ function createStudioStopMarkerSvg(order: number, zoneCode?: string, isSelected 
     <circle cx="21" cy="21" r="14" fill="${isMergeStop ? "#7E22CE" : zoneColor}" stroke="#FFFFFF" stroke-width="2" filter="url(#ss)"/>
     <text x="21" y="25" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="12" fill="#FFFFFF">${order}</text>
     ${mergeBadge}
+  </svg>`;
+  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg.trim());
+}
+
+function createCatalogStopMarkerSvg(zoneCode?: string): string {
+  const accent =
+    zoneCode === "ZONE_A" ? "#059669" :
+    zoneCode === "ZONE_B" ? "#0284C7" :
+    zoneCode === "ZONE_C" ? "#7C3AED" :
+    zoneCode === "ZONE_D" ? "#D97706" :
+    "#475569";
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="12" fill="#FFFFFF" fill-opacity="0.95" stroke="${accent}" stroke-width="2.5"/>
+    <path d="M16 11v10M11 16h10" stroke="${accent}" stroke-width="2.2" stroke-linecap="round"/>
   </svg>`;
   return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg.trim());
 }
@@ -185,6 +218,9 @@ export class TransitStudioMapController extends BaseMapController {
   private studioStops: StudioStop[] = [];
   private stopMarkersMap = new Map<string, any>();
   private selectedStopId: string | null = null;
+  private catalogStops: CatalogStopAnchor[] = [];
+  private catalogMarkersMap = new Map<string, any>();
+  private showCatalogStops = false;
 
   // Student Demand Layer
   private demandPoints: StudentDemandPoint[] = [];
@@ -204,8 +240,8 @@ export class TransitStudioMapController extends BaseMapController {
   private routeRequestId = 0;
   private routeAbortController: AbortController | null = null;
 
-  // Studio Mode: ADD_STOP | EDIT_PINS | INSPECT | VIEW
-  private studioMode: "ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW" = "VIEW";
+  // Studio Mode: ADD_STOP | REORDER_CLICK | EDIT_PINS | INSPECT | VIEW
+  private studioMode: StudioMapMode = "VIEW";
 
   constructor(private config: TransitStudioMapConfig) {
     super({ zoom: config.zoom ?? 13 });
@@ -325,6 +361,7 @@ export class TransitStudioMapController extends BaseMapController {
     });
 
     this.campusMarker = marker;
+    this.renderCatalogStopMarkers();
     this.recalculateRoutePath();
     this.recalculateDemandWalkability();
   }
@@ -474,8 +511,56 @@ export class TransitStudioMapController extends BaseMapController {
       this.stopMarkersMap.set(stop.id, marker);
     });
 
+    this.renderCatalogStopMarkers();
     this.recalculateRoutePath();
     this.recalculateDemandWalkability();
+  }
+
+  /**
+   * Sets reusable campus catalog stops and optionally toggles their visibility on the map.
+   */
+  public setCatalogStops(catalog: CatalogStopAnchor[], visible?: boolean): void {
+    this.catalogStops = catalog || [];
+    if (visible !== undefined) this.showCatalogStops = visible;
+    this.renderCatalogStopMarkers();
+  }
+
+  public setCatalogStopsVisible(visible: boolean): void {
+    this.showCatalogStops = visible;
+    this.renderCatalogStopMarkers();
+  }
+
+  private renderCatalogStopMarkers(): void {
+    if (this.isDestroyed || !this.mapInstance || !this.googleMaps) return;
+    this.catalogMarkersMap.forEach((m) => m.setMap(null));
+    this.catalogMarkersMap.clear();
+    if (!this.showCatalogStops) return;
+
+    const assignedIds = new Set(this.studioStops.map((s) => s.id));
+    for (const stop of this.catalogStops) {
+      if (assignedIds.has(stop.id)) continue;
+      if (!Number.isFinite(stop.latitude) || !Number.isFinite(stop.longitude)) continue;
+      const routeHint = stop.routeCount ? ` · Used on ${stop.routeCount} route${stop.routeCount === 1 ? "" : "s"}` : " · Unused stop";
+      const marker = new this.googleMaps.maps.Marker({
+        position: { lat: stop.latitude, lng: stop.longitude },
+        map: this.mapInstance,
+        title: `${stop.name}${routeHint} (Click to add)`,
+        icon: {
+          url: createCatalogStopMarkerSvg(stop.zoneCode),
+          scaledSize: new this.googleMaps.maps.Size(28, 28),
+          anchor: new this.googleMaps.maps.Point(14, 14),
+        },
+        zIndex: 35,
+      });
+
+      marker.addListener("click", () => {
+        if (this.config.onCatalogStopClick) {
+          this.config.onCatalogStopClick({ ...stop });
+        }
+      });
+
+      this.catalogMarkersMap.set(stop.id, marker);
+    }
   }
 
   /**
@@ -549,7 +634,7 @@ export class TransitStudioMapController extends BaseMapController {
   /**
    * Sets Studio mode (ADD_STOP, INSPECT, VIEW)
    */
-  public setStudioMode(mode: "ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW"): void {
+  public setStudioMode(mode: StudioMapMode): void {
     this.studioMode = mode;
     const isDraggable = mode === "EDIT_PINS";
     this.stopMarkersMap.forEach((marker) => marker.setDraggable(isDraggable));
@@ -561,6 +646,8 @@ export class TransitStudioMapController extends BaseMapController {
     if (!this.container) return;
     if (this.studioMode === "ADD_STOP") {
       this.container.style.cursor = "crosshair";
+    } else if (this.studioMode === "REORDER_CLICK") {
+      this.container.style.cursor = "pointer";
     } else {
       this.container.style.cursor = "default";
     }
@@ -1043,6 +1130,9 @@ export class TransitStudioMapController extends BaseMapController {
 
     this.stopMarkersMap.forEach(m => m.setMap(null));
     this.stopMarkersMap.clear();
+
+    this.catalogMarkersMap.forEach(m => m.setMap(null));
+    this.catalogMarkersMap.clear();
 
     this.demandMarkersMap.forEach(m => m.setMap(null));
     this.demandMarkersMap.clear();

@@ -90,4 +90,62 @@ describe("outgoing combined runs", () => {
     const valid: CombineRun = { tripId: "tv", busId: 9, capacity: 31, hasDriver: true, stops: [{ stopId: "pili", riders: 2 }], endPlace: "depot:hld", homePlace: "depot:hld" };
     expect(combineRuns({ runs: [zeroCap, valid], time, needTomorrow: new Map([["depot:hld", 1]]) }).plan[0].busId).toBe(9);
   });
+
+  it("interleaves stops along overlapping corridors when block concatenation would violate 25% slack", () => {
+    // Straight corridor along one road: campus -> s1 (10m) -> s2 (20m) -> s3 (30m) -> s4 (40m) -> depot (45m)
+    const times: Record<string, number> = {};
+    const pts = ["campus", "s1", "s2", "s3", "s4", "depot:main"];
+    const pos: Record<string, number> = { campus: 0, s1: 10, s2: 20, s3: 30, s4: 40, "depot:main": 45 };
+    for (const a of pts) {
+      for (const b of pts) {
+        if (a !== b) times[`${a}|${b}`] = Math.abs(pos[a] - pos[b]);
+      }
+    }
+    const lineTime = (a: string, b: string) => (a === b ? 0 : times[`${a}|${b}`]);
+
+    // Bus 1 has s2 (20m) + s4 (40m); Bus 2 has s1 (10m) + s3 (30m).
+    // Whole-block concat [s2, s4, s1, s3] takes 20 + 20 + 30 + 20 = 90m and violates s1 (baseline 10m vs 70m)!
+    // True interleaved order [s1, s2, s3, s4] keeps exact 10/20/30/40m arrival for ALL riders and drops a bus.
+    const rA: CombineRun = {
+      tripId: "ra",
+      busId: 4,
+      capacity: 35,
+      hasDriver: true,
+      stops: [{ stopId: "s2", riders: 4 }, { stopId: "s4", riders: 4 }],
+      endPlace: "depot:main",
+      homePlace: "depot:main",
+    };
+    const rB: CombineRun = {
+      tripId: "rb",
+      busId: 9,
+      capacity: 35,
+      hasDriver: true,
+      stops: [{ stopId: "s1", riders: 3 }, { stopId: "s3", riders: 3 }],
+      endPlace: "depot:main",
+      homePlace: "depot:main",
+    };
+
+    const res = combineRuns({
+      runs: [rA, rB],
+      time: lineTime,
+      needTomorrow: new Map([["depot:main", 1]]),
+    });
+    expect(res.plan).toHaveLength(1);
+    expect(res.plan[0].stops).toEqual(["s1", "s2", "s3", "s4"]);
+  });
+
+  it("evaluates both a.endPlace and b.endPlace to minimize total cost", () => {
+    const res = combineRuns({
+      runs: [
+        { ...r44, busId: 50, endPlace: "depot:hld", homePlace: "depot:hld" },
+        { ...r50, busId: 4, endPlace: "depot:iti", homePlace: "depot:iti" },
+      ],
+      time,
+      // Only Haldwani needs buses tomorrow (2 there: already 1? No, 1 needed at Haldwani, 0 at ITI)
+      needTomorrow: new Map([["depot:hld", 1], ["depot:iti", 0]]),
+    });
+    expect(res.plan).toHaveLength(1);
+    // Ending at depot:hld satisfies needTomorrow(depot:hld)=1 so bus 4 parks free at campus -> zero empty night drive!
+    expect(res.plan[0].endPlace).toBe("depot:hld");
+  });
 });

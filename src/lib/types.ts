@@ -84,6 +84,7 @@ export interface Stop {
   /** @deprecated Use campusId instead */
   campus?: string;
   isBusMergeStop?: boolean;
+  zoneId?: string;
   zoneCode?: string;
 }
 

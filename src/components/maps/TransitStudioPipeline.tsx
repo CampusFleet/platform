@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
-import { AlertTriangle, ArrowDown, ArrowUp, GitMerge, HelpCircle, Pencil, Trash2, X } from "lucide-react";
-import type { StudioRestZoneAnchor, StudioStop } from "@/lib/maps/TransitStudioMapController";
+import React, { useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, GitMerge, HelpCircle, ListOrdered, Pencil, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import type { CatalogStopAnchor, StudioMapMode, StudioRestZoneAnchor, StudioStop } from "@/lib/maps/TransitStudioMapController";
 import type { Campus, Route } from "@/lib/types";
 import type { BacktrackWarning } from "@/lib/maps/corridor-stops";
 import { Badge, Button, cn, Field, IconButton, Input } from "@/components/ui";
@@ -21,8 +21,13 @@ export interface TransitStudioPipelineProps {
   onCodeChange: (v: string) => void;
   routeMetrics: { distanceKm: number | null; durationMins: number | null };
   studioStops: StudioStop[];
+  catalogStops: CatalogStopAnchor[];
+  onAddCatalogStop: (stop: CatalogStopAnchor) => void;
   backtrackWarnings: BacktrackWarning[];
   onFixStopOrder: () => void;
+  studioMode: StudioMapMode;
+  onToggleReorderClick: () => void;
+  reorderNextNumber: number;
   inspectedStopId?: string;
   onInspectStop: (stop: StudioStop) => void;
   onMoveUp: (index: number) => void;
@@ -36,7 +41,21 @@ export interface TransitStudioPipelineProps {
 
 /** Left drawer: ordered revenue stops + separate optional overnight depot deadhead. */
 export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
+  const [stopSearch, setStopSearch] = useState("");
   const isToHome = p.direction === "CAMPUS_TO_HOME";
+  const assignedIds = new Set(p.studioStops.map((s) => s.id));
+  const query = stopSearch.trim().toLowerCase();
+  const availableCatalog = p.catalogStops
+    .filter((cs) => !assignedIds.has(cs.id))
+    .filter((cs) => {
+      if (!query) return true;
+      return (
+        cs.name.toLowerCase().includes(query) ||
+        cs.code.toLowerCase().includes(query) ||
+        (cs.landmark && cs.landmark.toLowerCase().includes(query))
+      );
+    })
+    .slice(0, 6);
   const metricsText = [
     p.routeMetrics.distanceKm != null ? `${p.routeMetrics.distanceKm} km` : "— km",
     p.routeMetrics.durationMins != null ? `about ${p.routeMetrics.durationMins} min` : "time pending",
@@ -108,7 +127,25 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
           <h2 className="text-base font-semibold text-foreground truncate">Stops</h2>
           <p className="text-xs text-muted-foreground tabular-nums">{metricsText}</p>
         </div>
-        <IconButton label="Hide stops" icon={<X className="w-5 h-5" />} onClick={p.onClose} />
+        <div className="flex items-center gap-1 shrink-0">
+          {p.studioStops.length >= 2 && (
+            <>
+              <Button
+                variant={p.studioMode === "REORDER_CLICK" ? "primary" : "ghost"}
+                onClick={p.onToggleReorderClick}
+                title="Click stops on the map in order 1, 2, 3..."
+              >
+                <ListOrdered aria-hidden className="w-4 h-4" />
+                {p.studioMode === "REORDER_CLICK" ? `#${p.reorderNextNumber}` : "Number"}
+              </Button>
+              <Button variant="ghost" onClick={p.onFixStopOrder} title="Optimize stop sequence along road">
+                <Sparkles aria-hidden className="w-4 h-4 text-primary" />
+                Optimize
+              </Button>
+            </>
+          )}
+          <IconButton label="Hide stops" icon={<X className="w-5 h-5" />} onClick={p.onClose} />
+        </div>
       </div>
 
       <div className="p-3 bg-subtle border-b border-border grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
@@ -119,6 +156,46 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
           <Input type="text" autoComplete="off" value={p.code} onChange={(e) => p.onCodeChange(e.target.value)} />
         </Field>
       </div>
+
+      {p.catalogStops.length > 0 && (
+        <div className="p-3 border-b border-border space-y-2 bg-card">
+          <div className="relative">
+            <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              type="search"
+              aria-label="Reuse existing campus stop"
+              placeholder="Search existing stops on road..."
+              value={stopSearch}
+              onChange={(e) => setStopSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          {(query || p.studioStops.length === 0) && availableCatalog.length > 0 && (
+            <ul className="max-h-36 overflow-y-auto space-y-1">
+              {availableCatalog.map((cs) => (
+                <li key={cs.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      p.onAddCatalogStop(cs);
+                      setStopSearch("");
+                    }}
+                    className="w-full min-h-10 px-2.5 py-1.5 rounded-xl border border-border bg-subtle hover:bg-brand-50 dark:hover:bg-brand-950 hover:border-primary/40 flex items-center justify-between gap-2 text-left transition-colors"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-foreground truncate">{cs.name}</span>
+                      <span className="block text-xs text-muted-foreground truncate">
+                        {cs.zoneCode || "No zone"}{cs.routeCount ? ` · Used on ${cs.routeCount}` : " · Unused"}
+                      </span>
+                    </span>
+                    <Plus aria-hidden className="w-4 h-4 shrink-0 text-primary" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {p.backtrackWarnings.length > 0 && (
         <div className="p-3 border-b border-warning/40 bg-warning-soft flex items-start gap-2">

@@ -1862,6 +1862,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"route_id_aliases": {
+                  Row: {
+                    "migrated_at": string,"new_id": string,"old_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "migrated_at"?: string,"new_id": string,"old_id": string
+                  }
+                  Update: {
+                    "migrated_at"?: string,"new_id"?: string,"old_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "route_id_aliases_new_id_fkey"
+      columns: ["new_id"]
+isOneToOne: false
+      referencedRelation: "routes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"route_stops": {
                   Row: {
                     "arrival_offset_minutes": number | null,"buffer_time_minutes": number | null,"distance_to_campus_m": number | null,"id": string,"route_id": string | null,"stop_id": string | null,"stop_order": number | null
@@ -2349,6 +2369,50 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"subscription_zone_upgrades": {
+                  Row: {
+                    "charged_paise": number,"created_at": string,"from_fee_paise": number,"from_stop_id": string | null,"from_zone_id": string,"id": string,"idempotency_key": string,"remaining_days": number,"student_id": string,"subscription_id": string,"to_fee_paise": number,"to_route_id": string,"to_stop_id": string,"to_zone_id": string,"total_days": number,"waived_prior_paise": number,"wallet_ref": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "charged_paise": number,"created_at"?: string,"from_fee_paise": number,"from_stop_id"?: string | null,"from_zone_id": string,"id"?: string,"idempotency_key": string,"remaining_days": number,"student_id": string,"subscription_id": string,"to_fee_paise": number,"to_route_id": string,"to_stop_id": string,"to_zone_id": string,"total_days": number,"waived_prior_paise": number,"wallet_ref": string
+                  }
+                  Update: {
+                    "charged_paise"?: number,"created_at"?: string,"from_fee_paise"?: number,"from_stop_id"?: string | null,"from_zone_id"?: string,"id"?: string,"idempotency_key"?: string,"remaining_days"?: number,"student_id"?: string,"subscription_id"?: string,"to_fee_paise"?: number,"to_route_id"?: string,"to_stop_id"?: string,"to_zone_id"?: string,"total_days"?: number,"waived_prior_paise"?: number,"wallet_ref"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "subscription_zone_upgrades_from_zone_id_fkey"
+      columns: ["from_zone_id"]
+isOneToOne: false
+      referencedRelation: "transit_zones"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscription_zone_upgrades_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscription_zone_upgrades_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscription_zone_upgrades_subscription_id_fkey"
+      columns: ["subscription_id"]
+isOneToOne: false
+      referencedRelation: "subscriptions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscription_zone_upgrades_to_zone_id_fkey"
+      columns: ["to_zone_id"]
+isOneToOne: false
+      referencedRelation: "transit_zones"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"subscriptions": {
                   Row: {
@@ -3086,7 +3150,7 @@ isOneToOne: false
 { Args: { "p_actor": string,"p_actor_role": string,"p_route_id": string }; Returns: Json
                            },
 "admin_save_route":
-{ Args: { "p_actor": string,"p_actor_role": string,"p_route": Json,"p_stops": Json }; Returns: Json
+{ Args: { "p_actor": string,"p_actor_role": string,"p_new_stops"?: Json,"p_route": Json,"p_stop_updates"?: Json,"p_stops": Json }; Returns: Json
                            },
 "auto_book_paid_rides":
 { Args: { "p_now"?: string }; Returns: Json
@@ -3108,6 +3172,9 @@ isOneToOne: false
                            },
 "cancel_seat_transaction":
 { Args: { "p_reservation_id": string,"p_student_id": string }; Returns: Json
+                           },
+"change_user_role_and_campus":
+{ Args: { "p_actor": string,"p_campus_id"?: string,"p_new_role": string,"p_target": string }; Returns: Json
                            },
 "chat_enroll":
 { Args: { "p_ids": (string)[],"p_user": string }; Returns: undefined
@@ -3150,6 +3217,9 @@ isOneToOne: false
                            },
 "fare_for":
 { Args: { "p_base": number,"p_meters": number,"p_min": number,"p_per_km": number,"p_round": number }; Returns: number
+                           },
+"invite_user_scoped":
+{ Args: { "p_actor": string,"p_campus_id"?: string,"p_email": string,"p_full_name": string,"p_id": string,"p_phone": string,"p_role": string }; Returns: Json
                            },
 "manager_add_run":
 { Args: { "p_actor": string,"p_actor_role": string,"p_bus_id": number,"p_conductor_id": string,"p_date": string,"p_driver_id": string,"p_route_id": string,"p_shift_id": string,"p_trip_id": string }; Returns: Json
@@ -3249,6 +3319,9 @@ isOneToOne: false
 "set_bus_routes":
 { Args: { "p_actor": string,"p_actor_role": string,"p_changes": Json,"p_replacements": Json }; Returns: Json
                            },
+"set_user_campus":
+{ Args: { "p_actor": string,"p_campus_id": string,"p_target": string }; Returns: Json
+                           },
 "set_user_campuses":
 { Args: { "p_actor": string,"p_campus_ids": (string)[],"p_target": string }; Returns: Json
                            },
@@ -3273,8 +3346,14 @@ isOneToOne: false
 "trigger_reconcile_payments":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"upgrade_zone_from_wallet":
+{ Args: { "p_address": string,"p_idempotency_key": string,"p_lat": number,"p_lng": number,"p_stop_id": string,"p_student_id": string }; Returns: Json
+                           },
 "wallet_dues":
 { Args: { "p_student_id": string }; Returns: number
+                           },
+"zone_upgrade_quote":
+{ Args: { "p_stop_id": string,"p_student_id": string }; Returns: Json
                            }
           }
           Enums: {

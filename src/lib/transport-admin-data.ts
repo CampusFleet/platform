@@ -44,7 +44,8 @@ export function mapStopRows(dbStops: any[], campusNameMap: Map<string, string>):
     campusId: s.campus_id,
     campus: campusNameMap.get(s.campus_id) || s.campus || "",
     isBusMergeStop: Boolean(s.is_bus_merge_stop),
-    zoneCode: s.zone_code,
+    zoneId: s.zone_id || undefined,
+    zoneCode: s.zone_code || undefined,
   }));
 }
 

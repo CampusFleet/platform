@@ -136,7 +136,13 @@ async function serverWrite(method: string, url: string, body?: unknown): Promise
 }
 
 /** Route → body for PUT /api/transport-admin/routes. Omit `id` on create so the server assigns an `rt_` TypeID. */
-function routePayload(r: Omit<Route, "id"> & { id?: string }, withStops = true) {
+type RouteWritePayload = Omit<Route, "id"> & {
+  id?: string;
+  newStops?: unknown[];
+  stopUpdates?: unknown[];
+};
+
+function routePayload(r: RouteWritePayload, withStops = true) {
   return {
     ...(r.id ? { id: r.id } : {}),
     code: r.code ?? null,
@@ -149,6 +155,8 @@ function routePayload(r: Omit<Route, "id"> & { id?: string }, withStops = true) 
     isActive: r.isActive,
     campusId: (r as any).campusId ?? null,
     ...(r.restZoneId !== undefined ? { restZoneId: r.restZoneId } : {}),
+    ...(Array.isArray(r.newStops) && r.newStops.length > 0 ? { newStops: r.newStops } : {}),
+    ...(Array.isArray(r.stopUpdates) && r.stopUpdates.length > 0 ? { stopUpdates: r.stopUpdates } : {}),
     ...(withStops
       ? {
           stops: (r.stops || []).map((rs, i) => ({
@@ -305,9 +313,9 @@ export const store = {
 
   // Stops
   async createStop(stopData: Omit<Stop, "id">): Promise<Stop> {
-    const newStop: Stop = { ...stopData, id: `stop-${Date.now()}` };
-    await serverWrite("POST", "/api/stops", newStop);
-    return state.stops.find((s) => s.id === newStop.id) || newStop;
+    const res = await serverWrite("POST", "/api/stops", stopData);
+    const createdId = String(res?.stop?.id || "");
+    return state.stops.find((s) => s.id === createdId) || (res?.stop as Stop) || { ...stopData, id: createdId };
   },
   async updateStop(id: string, updates: Partial<Stop>): Promise<void> {
     await serverWrite("PATCH", `/api/stops/${encodeURIComponent(id)}`, updates);
@@ -382,12 +390,12 @@ export const store = {
   },
 
   // Routes
-  async createRoute(routeData: Omit<Route, "id">): Promise<Route> {
+  async createRoute(routeData: RouteWritePayload): Promise<Route> {
     const res = await serverWrite("PUT", "/api/transport-admin/routes", routePayload(routeData));
     const createdId = String(res?.id || "");
     return state.routes.find((r) => r.id === createdId) || ({ ...routeData, id: createdId } as Route);
   },
-  async updateRoute(id: string, updates: Partial<Route>): Promise<void> {
+  async updateRoute(id: string, updates: Partial<Route> & { newStops?: unknown[]; stopUpdates?: unknown[] }): Promise<void> {
     const existing = state.routes.find((r) => r.id === id);
     if (!existing) return;
     await serverWrite("PUT", "/api/transport-admin/routes", routePayload({ ...existing, ...updates }, Boolean(updates.stops)));

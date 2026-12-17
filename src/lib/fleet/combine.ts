@@ -149,6 +149,186 @@ function totalCost(groups: Group[], t: TimeFn, night: NightNeed): number | null 
   return n ? groups.reduce((a, g) => a + g.main, 0) + n.minutes : null;
 }
 
+function deadlineForMembers(members: CombineRun[], own: Map<string, number>, stops: string[]): Map<string, number> | null {
+  const out = new Map<string, number>();
+  for (const stopId of stops) out.set(stopId, Infinity);
+  for (const m of members) {
+    for (const s of m.stops) {
+      if (s.riders <= 0) continue;
+      const base = own.get(`${m.tripId}|${s.stopId}`);
+      if (base == null) return null;
+      const limit = Math.max(base * (1 + MAX_EXTRA), base + MIN_GRACE_MIN);
+      out.set(s.stopId, Math.min(out.get(s.stopId) ?? Infinity, limit));
+    }
+  }
+  return out;
+}
+
+function isSequenceFeasible(
+  stops: string[],
+  endPlace: string,
+  deadlines: Map<string, number>,
+  shiftMinutes: number | null | undefined,
+  t: TimeFn
+): number | null {
+  const arr = arrivals(stops, t);
+  if (!arr) return null;
+  for (const [stopId, maxAt] of Array.from(deadlines.entries())) {
+    if (!Number.isFinite(maxAt)) continue;
+    const actual = arr.get(stopId);
+    if (actual == null || actual > maxAt) return null;
+  }
+  const main = pathTime([CAMPUS, ...stops, endPlace], t);
+  if (main == null) return null;
+  if (shiftMinutes != null && main > shiftMinutes) return null;
+  return main;
+}
+
+/** Exact deadline-pruned Held-Karp (k <= 9) or deadline-aware Insertion + 2-opt/Or-opt for larger merged stop sets. */
+function optimizeSequenceForEnd(
+  uniqueStops: string[],
+  seedConcat: string[],
+  endPlace: string,
+  deadlines: Map<string, number>,
+  shiftMinutes: number | null | undefined,
+  t: TimeFn
+): { stops: string[]; main: number } | null {
+  const k = uniqueStops.length;
+  if (k === 0) {
+    const main = pathTime([CAMPUS, endPlace], t);
+    if (main == null || (shiftMinutes != null && main > shiftMinutes)) return null;
+    return { stops: [], main };
+  }
+
+  if (k <= 9) {
+    const totalMasks = 1 << k;
+    const INF = Number.POSITIVE_INFINITY;
+    const dp = new Float64Array(totalMasks * k).fill(INF);
+    const parent = new Int16Array(totalMasks * k).fill(-1);
+
+    for (let i = 0; i < k; i++) {
+      const leg = t(CAMPUS, uniqueStops[i]);
+      const lim = deadlines.get(uniqueStops[i]) ?? Infinity;
+      if (leg != null && leg <= lim) {
+        dp[(1 << i) * k + i] = leg;
+      }
+    }
+
+    for (let mask = 1; mask < totalMasks; mask++) {
+      for (let last = 0; last < k; last++) {
+        if ((mask & (1 << last)) === 0) continue;
+        const cur = dp[mask * k + last];
+        if (!Number.isFinite(cur)) continue;
+        for (let nxt = 0; nxt < k; nxt++) {
+          if (mask & (1 << nxt)) continue;
+          const leg = t(uniqueStops[last], uniqueStops[nxt]);
+          if (leg == null) continue;
+          const nextTime = cur + leg;
+          const lim = deadlines.get(uniqueStops[nxt]) ?? Infinity;
+          if (nextTime > lim) continue;
+          const key = (mask | (1 << nxt)) * k + nxt;
+          if (nextTime < dp[key]) {
+            dp[key] = nextTime;
+            parent[key] = last;
+          }
+        }
+      }
+    }
+
+    const fullMask = totalMasks - 1;
+    let bestLast = -1;
+    let bestTotal = INF;
+    for (let last = 0; last < k; last++) {
+      const cur = dp[fullMask * k + last];
+      if (!Number.isFinite(cur)) continue;
+      const tail = t(uniqueStops[last], endPlace);
+      if (tail == null) continue;
+      const total = cur + tail;
+      if (shiftMinutes != null && total > shiftMinutes) continue;
+      if (total < bestTotal) {
+        bestTotal = total;
+        bestLast = last;
+      }
+    }
+    if (bestLast === -1) return null;
+
+    const seq: string[] = [];
+    let mask = fullMask;
+    let cur = bestLast;
+    while (cur !== -1) {
+      seq.push(uniqueStops[cur]);
+      const prev = parent[mask * k + cur];
+      mask ^= 1 << cur;
+      cur = prev;
+    }
+    seq.reverse();
+    return { stops: seq, main: bestTotal };
+  }
+
+  // Fallback for k > 9: try block concat + EDD insertion seed, then improve with 2-opt & Or-opt.
+  const eddOrdered = [...uniqueStops].sort((x, y) => (deadlines.get(x) ?? Infinity) - (deadlines.get(y) ?? Infinity));
+  const inserted: string[] = [];
+  for (const s of eddOrdered) {
+    let bestPos = inserted.length;
+    let bestScore = Infinity;
+    for (let pos = 0; pos <= inserted.length; pos++) {
+      const trial = [...inserted.slice(0, pos), s, ...inserted.slice(pos)];
+      const okTime = isSequenceFeasible(trial, endPlace, deadlines, shiftMinutes, t);
+      if (okTime != null && okTime < bestScore) {
+        bestScore = okTime;
+        bestPos = pos;
+      }
+    }
+    inserted.splice(bestPos, 0, s);
+  }
+
+  const candidates = [seedConcat, inserted];
+  let bestSeq: string[] | null = null;
+  let bestMain = Infinity;
+  for (const cand of candidates) {
+    const score = isSequenceFeasible(cand, endPlace, deadlines, shiftMinutes, t);
+    if (score != null && score < bestMain) {
+      bestMain = score;
+      bestSeq = [...cand];
+    }
+  }
+  if (!bestSeq) return null;
+
+  let seq: string[] = bestSeq;
+  let improved = true;
+  while (improved) {
+    improved = false;
+    // 2-opt reversal
+    for (let i = 0; i < seq.length - 1; i++) {
+      for (let j = i + 1; j < seq.length; j++) {
+        const next: string[] = [...seq.slice(0, i), ...seq.slice(i, j + 1).reverse(), ...seq.slice(j + 1)];
+        const m = isSequenceFeasible(next, endPlace, deadlines, shiftMinutes, t);
+        if (m != null && m < bestMain - 1e-6) {
+          bestMain = m;
+          seq = next;
+          improved = true;
+        }
+      }
+    }
+    // Or-opt single-stop relocation
+    for (let i = 0; i < seq.length; i++) {
+      const item = seq[i];
+      const base = [...seq.slice(0, i), ...seq.slice(i + 1)];
+      for (let j = 0; j <= base.length; j++) {
+        if (j === i) continue;
+        const next: string[] = [...base.slice(0, j), item, ...base.slice(j)];
+        const m = isSequenceFeasible(next, endPlace, deadlines, shiftMinutes, t);
+        if (m != null && m < bestMain - 1e-6) {
+          bestMain = m;
+          seq = next;
+          improved = true;
+        }
+      }
+    }
+  }
+  return { stops: seq, main: bestMain };
+}
+
 export function combineRuns(input: { runs: CombineRun[]; time: TimeFn; shiftMinutes?: number | null } & NightNeed): { plan: CombinedRun[]; savedMin: number; sleep: Map<string, string> } {
   const night: NightNeed = { needTomorrow: input.needTomorrow, alreadyThere: input.alreadyThere };
   const t = input.time;
@@ -167,47 +347,30 @@ export function combineRuns(input: { runs: CombineRun[]; time: TimeFn; shiftMinu
   const startCost = totalCost(groups, t, night) ?? 0;
   let current = startCost;
 
-  const ok = (members: CombineRun[], stops: string[], endPlace: string): boolean => {
-    const arr = arrivals(stops, t);
-    if (!arr) return false;
-    for (const m of members) {
-      for (const s of m.stops) {
-        if (s.riders <= 0) continue;
-        const base = own.get(`${m.tripId}|${s.stopId}`);
-        const now = arr.get(s.stopId);
-        if (base == null || now == null) return false;
-        if (now > Math.max(base * (1 + MAX_EXTRA), base + MIN_GRACE_MIN)) return false;
-      }
-    }
-    if (input.shiftMinutes != null) {
-      const total = pathTime([CAMPUS, ...stops, endPlace], t);
-      if (total == null || total > input.shiftMinutes) return false;
-    }
-    return true;
-  };
-
   for (;;) {
     let best: { i: number; j: number; g: Group; saving: number } | null = null;
     for (let i = 0; i < groups.length; i++) {
-      for (let j = 0; j < groups.length; j++) {
-        if (i === j) continue;
+      for (let j = i + 1; j < groups.length; j++) {
         const a = groups[i];
         const b = groups[j];
         const members = [...a.members, ...b.members];
         const riders = a.riders + b.riders;
         const keep = pickKeptBus(members, riders);
         if (!keep) continue;
-        const stops = [...a.stops, ...b.stops.filter((s) => !a.stops.includes(s))];
-        const endPlace = b.endPlace;
-        if (!ok(members, stops, endPlace)) continue;
-        const main = pathTime([CAMPUS, ...stops, endPlace], t);
-        if (main == null) continue;
-        const g: Group = { keep, members, stops, riders, endPlace, main };
-        const trial = groups.filter((_, k) => k !== i && k !== j).concat(g);
-        const cost = totalCost(trial, t, night);
-        if (cost == null) continue;
-        const saving = current - cost;
-        if (saving > 0.5 && (!best || saving > best.saving)) best = { i, j, g, saving };
+        const seedConcat = [...a.stops, ...b.stops.filter((s) => !a.stops.includes(s))];
+        const deadlines = deadlineForMembers(members, own, seedConcat);
+        if (!deadlines) continue;
+        const candidateEnds = a.endPlace === b.endPlace ? [a.endPlace] : [b.endPlace, a.endPlace];
+        for (const endPlace of candidateEnds) {
+          const solved = optimizeSequenceForEnd(seedConcat, seedConcat, endPlace, deadlines, input.shiftMinutes, t);
+          if (!solved) continue;
+          const g: Group = { keep, members, stops: solved.stops, riders, endPlace, main: solved.main };
+          const trial = groups.filter((_, k) => k !== i && k !== j).concat(g);
+          const cost = totalCost(trial, t, night);
+          if (cost == null) continue;
+          const saving = current - cost;
+          if (saving > 0.5 && (!best || saving > best.saving)) best = { i, j, g, saving };
+        }
       }
     }
     if (!best) break;

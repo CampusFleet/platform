@@ -25,6 +25,12 @@ export async function PUT(req: NextRequest) {
     if (existing && p.data.id && !(await getCampusFleet(s)).routeOk(p.data.id)) return NextResponse.json({ success: false, error: "Route not found." }, { status: 404 });
     if (p.data.campusId && !scope.campusIds.includes(p.data.campusId)) return NextResponse.json({ success: false, error: "That campus is not yours." }, { status: 403 });
     if (!existing && !p.data.campusId) p.data.campusId = scope.campusIds[0] ?? null;
+    if (p.data.newStops?.some((ns) => ns.campusId && !scope.campusIds.includes(ns.campusId))) {
+      return NextResponse.json({ success: false, error: "New stops must belong to your campus." }, { status: 403 });
+    }
+    if (p.data.stopUpdates?.some((su) => su.campusId && !scope.campusIds.includes(su.campusId))) {
+      return NextResponse.json({ success: false, error: "Stop updates must belong to your campus." }, { status: 403 });
+    }
   }
   try {
     return NextResponse.json({ success: true, ...(await saveRoute(p.data, { userId: s.userId, role: s.role, name: s.fullName ?? null, email: s.email ?? null })) });

@@ -27,7 +27,8 @@ export type EntityPrefix =
   | "dev"    // Hardware Device Pairing
   | "msg"    // Chat Message
   | "conv"   // Chat Conversation
-  | "rt";    // Transit Route
+  | "rt"     // Transit Route
+  | "stp";   // Transit Stop
 
 /**
  * Generates a fresh TypeID for a specified entity prefix.
@@ -53,6 +54,7 @@ export const createHaltId = (): string => generateTypeId("halt");
 export const createMessageId = (): string => generateTypeId("msg");
 export const createConversationId = (): string => generateTypeId("conv");
 export const createRouteId = (): string => generateTypeId("rt");
+export const createStopId = (): string => generateTypeId("stp");
 
 // ── Conversion & Utility Functions ──────────────────────────────────────────
 

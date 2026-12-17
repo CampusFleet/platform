@@ -1,38 +1,86 @@
 "use client";
 
 import React from "react";
-import { Check, Crosshair, GitMerge, Trash2, X } from "lucide-react";
+import { AlertCircle, Check, Crosshair, GitMerge, Trash2, X } from "lucide-react";
 import type { StudioRestZoneAnchor, StudioStop } from "@/lib/maps/TransitStudioMapController";
-import { Button, cn, Field, IconButton, Input, Switch } from "@/components/ui";
-import { FLOATING_PANEL, STUDIO_ZONES } from "./transitStudioUi";
+import type { TransitZone } from "@/lib/types";
+import { Badge, Button, cn, Field, IconButton, Input, Select, Switch } from "@/components/ui";
+import { FLOATING_PANEL, STUDIO_ZONES, zoneInfo } from "./transitStudioUi";
 
 type Center = { lat: number; lng: number } | undefined | null;
 
 /** Details of the selected stop. Non-modal: the map stays usable while it is open. */
 export function StopInspector({
   stop,
+  totalStops,
+  zones = [],
+  sharedRouteCount = 0,
   onChange,
+  onReorder,
   onToggleMerge,
   onDelete,
   onClose,
   getMapCenter,
 }: {
   stop: StudioStop;
+  totalStops: number;
+  zones?: TransitZone[];
+  sharedRouteCount?: number;
   onChange: (updates: Partial<StudioStop>) => void;
+  onReorder?: (stopId: string, nextOrder: number) => void;
   onToggleMerge: (stop: StudioStop) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
   getMapCenter: () => Center;
 }) {
+  const isDraftStop = stop.id.startsWith("studio-stop-");
+  const zoneChoices =
+    zones.length > 0
+      ? zones.map((z) => ({
+          id: z.id,
+          code: z.code.toUpperCase(),
+          label: zoneInfo(z.code).label,
+          fee: z.semesterFee,
+        }))
+      : STUDIO_ZONES.map((z) => ({ id: undefined as string | undefined, code: z.code, label: z.label, fee: undefined as number | undefined }));
+
   return (
     <section aria-label="Stop details" className={FLOATING_PANEL}>
       <div className="flex items-center gap-3 border-b border-border pb-2 min-w-0">
         <span aria-hidden className="w-7 h-7 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold tabular-nums">
           {stop.order}
         </span>
-        <h2 className="flex-1 min-w-0 text-base font-semibold text-foreground truncate">Stop {stop.order}</h2>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-base font-semibold text-foreground truncate">Stop {stop.order}</h2>
+          <div className="flex flex-wrap gap-1 mt-0.5">
+            {isDraftStop && <Badge tone="info">New stop · saves with corridor</Badge>}
+            {!isDraftStop && sharedRouteCount > 1 && <Badge tone="warning">Shared on {sharedRouteCount} routes</Badge>}
+          </div>
+        </div>
         <IconButton label="Close stop details" icon={<X className="w-5 h-5" />} onClick={onClose} />
       </div>
+
+      {!isDraftStop && sharedRouteCount > 1 && (
+        <div className="p-2.5 rounded-xl border border-warning/40 bg-warning-soft text-xs text-foreground flex items-start gap-2">
+          <AlertCircle aria-hidden className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+          <span>Editing name, pin, zone, or merge updates this stop across all {sharedRouteCount} corridors using it.</span>
+        </div>
+      )}
+
+      {onReorder && totalStops > 1 && (
+        <Field label="Corridor stop #">
+          <Select
+            value={String(stop.order)}
+            onChange={(e) => onReorder(stop.id, Number(e.target.value))}
+          >
+            {Array.from({ length: totalStops }, (_, i) => i + 1).map((pos) => (
+              <option key={pos} value={pos}>
+                #{pos} of {totalStops}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
 
       <Field label="Stop name">
         <Input type="text" autoComplete="off" value={stop.name} onChange={(e) => onChange({ name: e.target.value })} />
@@ -43,22 +91,30 @@ export function StopInspector({
 
       <fieldset className="space-y-1.5">
         <legend className="text-xs font-medium text-foreground">Fare zone</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {STUDIO_ZONES.map((z) => {
-            const on = stop.zoneCode === z.code;
+        <div className="grid grid-cols-2 gap-2">
+          {zoneChoices.map((z) => {
+            const on =
+              (z.id && stop.zoneId === z.id) ||
+              (!stop.zoneId && (stop.zoneCode || "").toUpperCase() === z.code) ||
+              (stop.zoneCode || "").toUpperCase() === z.code;
             return (
               <button
-                key={z.code}
+                key={z.id || z.code}
                 type="button"
                 aria-pressed={on}
-                onClick={() => onChange({ zoneCode: z.code })}
+                onClick={() => onChange({ zoneCode: z.code, ...(z.id ? { zoneId: z.id } : {}) })}
                 className={cn(
-                  "h-11 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-11 px-2.5 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center justify-between gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   on ? "border-primary bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "border-border bg-card text-muted-foreground hover:bg-subtle"
                 )}
               >
-                {on && <Check aria-hidden className="w-4 h-4" />}
-                {z.label}
+                <span className="inline-flex items-center gap-1 truncate">
+                  {on && <Check aria-hidden className="w-3.5 h-3.5 shrink-0" />}
+                  {z.label}
+                </span>
+                {typeof z.fee === "number" && z.fee > 0 && (
+                  <span className="text-xs opacity-75 tabular-nums shrink-0">₹{z.fee}</span>
+                )}
               </button>
             );
           })}

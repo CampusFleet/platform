@@ -2,14 +2,15 @@
 
 import React from "react";
 import {
-  Check, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2, Minimize2, Move, Navigation, Plus,
+  Check, ChevronDown, ChevronUp, Eye, EyeOff, ListOrdered, MapPin, Maximize2, Minimize2, Move, Navigation, Plus,
   RotateCcw, Route as RouteIcon, Sliders, Truck, X,
 } from "lucide-react";
 import { Button, cn, IconButton, Segmented } from "@/components/ui";
 import type { DemandScope } from "@/lib/maps/demand-scope";
+import type { StudioMapMode } from "@/lib/maps/TransitStudioMapController";
 
 type SetBool = React.Dispatch<React.SetStateAction<boolean>>;
-type StudioMode = "ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW";
+type StudioMode = StudioMapMode;
 
 export interface TransitStudioToolbarProps {
   dockRef: React.RefObject<HTMLDivElement>;
@@ -27,6 +28,10 @@ export interface TransitStudioToolbarProps {
   setIsToolsExpanded: SetBool;
   studioMode: StudioMode;
   setStudioMode: React.Dispatch<React.SetStateAction<StudioMode>>;
+  showCatalogStops: boolean;
+  setShowCatalogStops: SetBool;
+  reorderNextNumber: number;
+  onToggleReorderClick: () => void;
   hasDepot: boolean;
   showDepotLeg: boolean;
   setShowDepotLeg: SetBool;
@@ -60,6 +65,10 @@ export function TransitStudioToolbar({
   setIsToolsExpanded,
   studioMode,
   setStudioMode,
+  showCatalogStops,
+  setShowCatalogStops,
+  reorderNextNumber,
+  onToggleReorderClick,
   hasDepot,
   showDepotLeg,
   setShowDepotLeg,
@@ -125,8 +134,28 @@ export function TransitStudioToolbar({
               onClick={() => setStudioMode((prev) => (prev === "ADD_STOP" ? "VIEW" : "ADD_STOP"))}
             >
               <Plus aria-hidden className="w-4 h-4" />
-              {studioMode === "ADD_STOP" ? "Tap a road to add" : "Add stops"}
+              {studioMode === "ADD_STOP" ? "Tap road to add" : "New stop"}
             </Button>
+
+            <Button
+              variant={showCatalogStops ? "secondary" : "ghost"}
+              aria-pressed={showCatalogStops}
+              onClick={() => setShowCatalogStops((prev) => !prev)}
+            >
+              <MapPin aria-hidden className={cn("w-4 h-4", showCatalogStops && "text-primary")} />
+              Old stops
+            </Button>
+
+            {studioStops.length >= 2 && (
+              <Button
+                variant={studioMode === "REORDER_CLICK" ? "primary" : "ghost"}
+                aria-pressed={studioMode === "REORDER_CLICK"}
+                onClick={onToggleReorderClick}
+              >
+                <ListOrdered aria-hidden className="w-4 h-4" />
+                {studioMode === "REORDER_CLICK" ? `Click #${reorderNextNumber}` : "Number stops"}
+              </Button>
+            )}
 
             <Button
               variant={studioMode === "EDIT_PINS" ? "primary" : "ghost"}

@@ -4,12 +4,14 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import {
   TransitStudioMapController,
+  CatalogStopAnchor,
   StudioCampusAnchor,
+  StudioMapMode,
   StudioRestZoneAnchor,
   StudioStop,
 } from "@/lib/maps/TransitStudioMapController";
-import { Campus, Stop, Student, Route } from "@/lib/types";
-import { cn, useToast } from "@/components/ui";
+import { Campus, Stop, Student, Route, TransitZone } from "@/lib/types";
+import { Button, cn, IconButton, useToast } from "@/components/ui";
 import { TransitStudioToolbar } from "./TransitStudioToolbar";
 import { TransitStudioHub } from "./TransitStudioHub";
 import { TransitStudioPipeline } from "./TransitStudioPipeline";
@@ -20,11 +22,17 @@ import { useStudioDepots } from "./useStudioDepots";
 import { deriveRestZonesFromDatabase } from "./transitStudioRestZones";
 import { networkDemandStops, type DemandScope } from "@/lib/maps/demand-scope";
 import {
+  buildStopRouteCountMap,
   detectBacktrackStops,
+  distanceMetersBetween,
   filterDepotsForCampus,
+  findNearbyCatalogStops,
+  isCampusTerminalStop,
   normalizeStudioRouteStops,
+  reorderStopToPosition,
   suggestStopOrder,
 } from "@/lib/maps/corridor-stops";
+import { MapPin, X } from "lucide-react";
 
 export { deriveRestZonesFromDatabase };
 
@@ -36,6 +44,7 @@ export interface TransitStudioMapProps {
   onSelectRoute?: (routeId: string | null) => void;
   onSelectCampus?: (campus: Campus) => void;
   stops: Stop[];
+  transitZones?: TransitZone[];
   students: Student[];
   availableRestZones?: StudioRestZoneAnchor[];
   initialRestZone?: StudioRestZoneAnchor;
@@ -64,6 +73,7 @@ export default function TransitStudioMap({
   onSelectRoute,
   onSelectCampus,
   stops = [],
+  transitZones = [],
   students = [],
   availableRestZones,
   initialRestZone,
@@ -81,7 +91,15 @@ export default function TransitStudioMap({
   const toast = useToast();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [studioMode, setStudioMode] = useState<"ADD_STOP" | "EDIT_PINS" | "INSPECT" | "VIEW">("VIEW");
+  const [studioMode, setStudioMode] = useState<StudioMapMode>("VIEW");
+  const [showCatalogStops, setShowCatalogStops] = useState(false);
+  const [reorderPrefixIds, setReorderPrefixIds] = useState<string[]>([]);
+  const [pendingRoadTap, setPendingRoadTap] = useState<{
+    lat: number;
+    lng: number;
+    nearby: CatalogStopAnchor;
+    distanceMeters: number;
+  } | null>(null);
   const [showDepotLeg, setShowDepotLeg] = useState(true);
   const [isDemandVisible, setIsDemandVisible] = useState(true);
   const [demandScope, setDemandScope] = useState<DemandScope>("ROUTE");
@@ -190,6 +208,124 @@ export default function TransitStudioMap({
   routesRef.current = routes;
   const stopsRef = useRef<Stop[]>(stops);
   stopsRef.current = stops;
+  const studioStopsRef = useRef<StudioStop[]>(studioStops);
+  studioStopsRef.current = studioStops;
+  const studioModeRef = useRef<StudioMapMode>(studioMode);
+  studioModeRef.current = studioMode;
+  const reorderPrefixRef = useRef<string[]>(reorderPrefixIds);
+  reorderPrefixRef.current = reorderPrefixIds;
+
+  const stopRouteCounts = useMemo(() => buildStopRouteCountMap(routes), [routes]);
+  const campusZones = useMemo(
+    () => (transitZones || []).filter((z) => (!z.campusId || z.campusId === campus.id) && z.isActive !== false),
+    [transitZones, campus.id]
+  );
+  const campusZonesRef = useRef<TransitZone[]>(campusZones);
+  campusZonesRef.current = campusZones;
+
+  const campusCatalogStops = useMemo<CatalogStopAnchor[]>(() => {
+    return (stops || [])
+      .filter((s) => (!s.campusId || s.campusId === campus.id) && !isCampusTerminalStop(s, campus))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        code: s.code,
+        latitude: Number(s.latitude),
+        longitude: Number(s.longitude),
+        landmark: s.landmark || "",
+        zoneId: s.zoneId,
+        zoneCode: s.zoneCode || undefined,
+        isBusMergeStop: Boolean(s.isBusMergeStop),
+        routeCount: stopRouteCounts.get(s.id) || 0,
+      }))
+      .sort((a, b) => (b.routeCount || 0) - (a.routeCount || 0) || a.name.localeCompare(b.name));
+  }, [stops, campus, stopRouteCounts]);
+
+  const campusCatalogStopsRef = useRef<CatalogStopAnchor[]>(campusCatalogStops);
+  campusCatalogStopsRef.current = campusCatalogStops;
+
+  const createDraftStopAt = async (lat: number, lng: number, inheritedZoneId?: string, inheritedZoneCode?: string) => {
+    const currentCount = studioStopsRef.current.length;
+    let stopName = `Stop #${currentCount + 1}`;
+    let landmark = "Transit Point";
+
+    try {
+      const res = await fetch(`/api/geo/reverse-geocode?lat=${lat}&lng=${lng}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.address) {
+          const parts = data.address.split(",");
+          stopName = parts[0]?.trim() || stopName;
+          landmark = parts[1]?.trim() || landmark;
+        }
+      }
+    } catch {}
+
+    // Infer zone from nearest existing stop if not explicitly inherited, else fall back cleanly to first campus zone.
+    let resolvedZoneId = inheritedZoneId;
+    let resolvedZoneCode = inheritedZoneCode;
+    if (!resolvedZoneCode && campusCatalogStopsRef.current.length > 0) {
+      let bestDist = Infinity;
+      for (const cs of campusCatalogStopsRef.current) {
+        const d = distanceMetersBetween({ latitude: lat, longitude: lng }, cs);
+        if (d < bestDist && cs.zoneCode) {
+          bestDist = d;
+          resolvedZoneId = cs.zoneId;
+          resolvedZoneCode = cs.zoneCode;
+        }
+      }
+    }
+    if (!resolvedZoneCode && campusZonesRef.current.length > 0) {
+      resolvedZoneId = campusZonesRef.current[0].id;
+      resolvedZoneCode = campusZonesRef.current[0].code;
+    }
+
+    const latestOrder = studioStopsRef.current.length + 1;
+    const newStop: StudioStop = {
+      id: `studio-stop-${Date.now()}`,
+      name: stopName,
+      code: `ST-${100 + latestOrder}`,
+      latitude: lat,
+      longitude: lng,
+      landmark,
+      zoneId: resolvedZoneId,
+      zoneCode: resolvedZoneCode || "ZONE_A",
+      isBusMergeStop: false,
+      dwellMinutes: 2,
+      order: latestOrder,
+    };
+
+    setPendingRoadTap(null);
+    setStudioStops((prev) => [...prev, newStop]);
+    setInspectedDepot(null);
+    setInspectedStop(newStop);
+  };
+
+  const addCatalogStopToCorridor = (cs: CatalogStopAnchor) => {
+    const cur = studioStopsRef.current;
+    if (cur.some((s) => s.id === cs.id)) {
+      toast(`${cs.name} is already in this corridor.`);
+      setPendingRoadTap(null);
+      return;
+    }
+    const nextOrder = cur.length + 1;
+    const appended: StudioStop = {
+      id: cs.id,
+      name: cs.name,
+      code: cs.code,
+      latitude: cs.latitude,
+      longitude: cs.longitude,
+      landmark: cs.landmark || "",
+      zoneId: cs.zoneId,
+      zoneCode: cs.zoneCode || "ZONE_A",
+      isBusMergeStop: Boolean(cs.isBusMergeStop),
+      dwellMinutes: 2,
+      order: nextOrder,
+    };
+    setPendingRoadTap(null);
+    setStudioStops((prev) => (prev.some((s) => s.id === cs.id) ? prev : [...prev, { ...appended, order: prev.length + 1 }]));
+    toast(`Added ${cs.name} as Stop #${nextOrder}`);
+  };
 
   // Campus Anchor
   const campusAnchor: StudioCampusAnchor = useMemo(() => ({
@@ -209,8 +345,37 @@ export default function TransitStudioMap({
       zoom: 13,
       tileTheme: isDark ? "CARTO_DARK" : "GOOGLE_STREETS",
       onStopClick: (stop) => {
+        if (studioModeRef.current === "REORDER_CLICK") {
+          const curStops = studioStopsRef.current;
+          const prevPrefix = reorderPrefixRef.current;
+          const nextPrefix = prevPrefix.includes(stop.id) ? prevPrefix : [...prevPrefix, stop.id];
+          const prefixSet = new Set(nextPrefix);
+          const orderedIds = [
+            ...nextPrefix,
+            ...curStops.filter((s) => !prefixSet.has(s.id)).map((s) => s.id),
+          ];
+          const byId = new Map(curStops.map((s) => [s.id, s]));
+          const reordered = orderedIds
+            .map((id, i) => {
+              const found = byId.get(id);
+              return found ? { ...found, order: i + 1 } : null;
+            })
+            .filter(Boolean) as StudioStop[];
+          setStudioStops(reordered);
+          if (nextPrefix.length >= curStops.length) {
+            setReorderPrefixIds([]);
+            setStudioMode("VIEW");
+            toast(`Stops numbered 1–${curStops.length}.`);
+          } else {
+            setReorderPrefixIds(nextPrefix);
+          }
+          return;
+        }
         setInspectedDepot(null);
         setInspectedStop(stop);
+      },
+      onCatalogStopClick: (catalogStop) => {
+        addCatalogStopToCorridor(catalogStop);
       },
       onRestZoneClick: (rz) => {
         setInspectedStop(null);
@@ -225,36 +390,23 @@ export default function TransitStudioMap({
         );
       },
       onMapClickAddStop: async (lat, lng) => {
-        let stopName = `Stop #${studioStops.length + 1}`;
-        let landmark = "Transit Point";
-
-        try {
-          const res = await fetch(`/api/geo/reverse-geocode?lat=${lat}&lng=${lng}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.address) {
-              const parts = data.address.split(",");
-              stopName = parts[0]?.trim() || stopName;
-              landmark = parts[1]?.trim() || landmark;
-            }
-          }
-        } catch {}
-
-        const newStop: StudioStop = {
-          id: `studio-stop-${Date.now()}`,
-          name: stopName,
-          code: `ST-${100 + studioStops.length + 1}`,
-          latitude: lat,
-          longitude: lng,
-          landmark,
-          zoneCode: "ZONE_A",
-          isBusMergeStop: false,
-          dwellMinutes: 2,
-          order: studioStops.length + 1,
-        };
-
-        setStudioStops(prev => [...prev, newStop]);
-        setInspectedStop(newStop);
+        const excluded = new Set(studioStopsRef.current.map((s) => s.id));
+        const nearby = findNearbyCatalogStops(
+          { latitude: lat, longitude: lng },
+          campusCatalogStopsRef.current,
+          excluded,
+          250
+        );
+        if (nearby.length > 0) {
+          setPendingRoadTap({
+            lat,
+            lng,
+            nearby: nearby[0].stop,
+            distanceMeters: nearby[0].distanceMeters,
+          });
+          return;
+        }
+        await createDraftStopAt(lat, lng);
       },
       onDemandMetricsCalculated: (metrics) => {
         setDemandMetrics(metrics);
@@ -274,6 +426,7 @@ export default function TransitStudioMap({
       controller.setDemandStudents(students);
       controller.setDemandLayerVisibility(isDemandVisible);
       controller.setDemandScope(demandScope, networkStops);
+      controller.setCatalogStops(campusCatalogStopsRef.current, showCatalogStops);
 
       const targetRouteId = selectedRouteId || activeRouteId || routesRef.current[0]?.id;
       if (targetRouteId) {
@@ -347,12 +500,22 @@ export default function TransitStudioMap({
     controllerRef.current?.setDemandScope(demandScope, networkStops);
   }, [demandScope, networkStops]);
 
-  // Sync Studio Mode (ADD_STOP / VIEW)
+  // Sync Studio Mode (ADD_STOP / REORDER_CLICK / EDIT_PINS / VIEW)
   useEffect(() => {
     if (controllerRef.current) {
       controllerRef.current.setStudioMode(studioMode);
     }
+    if (studioMode === "ADD_STOP") {
+      setShowCatalogStops(true);
+    }
   }, [studioMode]);
+
+  // Sync Catalog Stops & Toggle Visibility
+  useEffect(() => {
+    if (controllerRef.current) {
+      controllerRef.current.setCatalogStops(campusCatalogStops, showCatalogStops);
+    }
+  }, [campusCatalogStops, showCatalogStops]);
 
   // Stop Reordering Handlers
   const handleMoveStopUp = (index: number) => {
@@ -395,16 +558,22 @@ export default function TransitStudioMap({
     setInspectedStop(updated);
     setStudioStops(prev => prev.map(s => (s.id === stop.id ? updated : s)));
 
-    // If this is an existing database stop, persist to database API immediately
+    // If this is an existing database stop, persist to database API immediately with revert on failure
     if (stop.id && !stop.id.startsWith("studio-stop-")) {
       try {
-        await fetch(`/api/stops/${encodeURIComponent(stop.id)}`, {
+        const res = await fetch(`/api/stops/${encodeURIComponent(stop.id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ isBusMergeStop: nextState }),
         });
-      } catch (e) {
-        console.warn("Failed to persist merge stop state to database:", e);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || err.message || "Failed to update merge stop.");
+        }
+      } catch (e: any) {
+        setInspectedStop(stop);
+        setStudioStops((prev) => prev.map((s) => (s.id === stop.id ? stop : s)));
+        toast(e?.message || "Could not update merge stop.", { tone: "error" });
       }
     }
   };
@@ -527,11 +696,14 @@ export default function TransitStudioMap({
       setSelectedRestZone(null);
       setRouteMetrics({ distanceKm: null, durationMins: null });
       setStudioStops([]);
+      setShowCatalogStops(true);
+      setIsSidebarOpen(true);
       setStudioMode("ADD_STOP");
       if (controllerRef.current) {
         controllerRef.current.setRouteDirection("HOME_TO_CAMPUS");
         controllerRef.current.setRestZoneAnchor(null);
         controllerRef.current.setStops([]);
+        controllerRef.current.setCatalogStopsVisible(true);
       }
     } else {
       setActiveRouteId(val);
@@ -581,7 +753,30 @@ export default function TransitStudioMap({
   };
 
   const handleFixStopOrder = () => {
-    setStudioStops((prev) => suggestStopOrder(prev, campus, routeDirection));
+    setStudioStops((prev) => suggestStopOrder(prev, campus, routeDirection, selectedRestZone));
+    toast("Stop order optimized along corridor path.");
+  };
+
+  const handleToggleReorderClick = () => {
+    if (studioMode === "REORDER_CLICK") {
+      setReorderPrefixIds([]);
+      setStudioMode("VIEW");
+    } else {
+      setInspectedStop(null);
+      setInspectedDepot(null);
+      setPendingRoadTap(null);
+      setReorderPrefixIds([]);
+      setStudioMode("REORDER_CLICK");
+    }
+  };
+
+  const handleReorderStopToPosition = (stopId: string, nextOrder: number) => {
+    setStudioStops((prev) => {
+      const next = reorderStopToPosition(prev, stopId, nextOrder);
+      const updated = next.find((s) => s.id === stopId);
+      if (updated) setInspectedStop(updated);
+      return next;
+    });
   };
 
   const getMapCenter = () => controllerRef.current?.getCenter();
@@ -605,6 +800,8 @@ export default function TransitStudioMap({
             open={isHubExpanded}
             onClose={() => setIsHubExpanded(false)}
             campus={campus}
+            direction={routeDirection}
+            onDirectionChange={setRouteDirection}
             routes={routes}
             activeRouteId={activeRouteId}
             onSelectRoute={handleSelectRoute}
@@ -635,6 +832,10 @@ export default function TransitStudioMap({
         setIsToolsExpanded={setIsToolsExpanded}
         studioMode={studioMode}
         setStudioMode={setStudioMode}
+        showCatalogStops={showCatalogStops}
+        setShowCatalogStops={setShowCatalogStops}
+        reorderNextNumber={reorderPrefixIds.length + 1}
+        onToggleReorderClick={handleToggleReorderClick}
         hasDepot={Boolean(selectedRestZone)}
         showDepotLeg={showDepotLeg}
         setShowDepotLeg={setShowDepotLeg}
@@ -666,8 +867,13 @@ export default function TransitStudioMap({
         onCodeChange={setCode}
         routeMetrics={routeMetrics}
         studioStops={studioStops}
+        catalogStops={campusCatalogStops}
+        onAddCatalogStop={addCatalogStopToCorridor}
         backtrackWarnings={backtrackWarnings}
         onFixStopOrder={handleFixStopOrder}
+        studioMode={studioMode}
+        onToggleReorderClick={handleToggleReorderClick}
+        reorderNextNumber={reorderPrefixIds.length + 1}
         inspectedStopId={inspectedStop?.id}
         onInspectStop={(stop) => {
           setInspectedDepot(null);
@@ -686,10 +892,66 @@ export default function TransitStudioMap({
         onManageDepots={openDepotManager}
       />
 
+      {studioMode === "REORDER_CLICK" && (
+        <div
+          style={{ top: (dockHeight || 44) + 20 }}
+          className="absolute left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)] rounded-2xl bg-card border border-primary/50 shadow-lg px-4 py-2 flex items-center gap-3"
+        >
+          <span className="text-xs sm:text-sm font-medium text-foreground">
+            Click stop pins on the map in travel order · Next: <strong className="text-primary">#{reorderPrefixIds.length + 1}</strong> of {studioStops.length}
+          </span>
+          <Button variant="primary" onClick={handleToggleReorderClick}>Done</Button>
+        </div>
+      )}
+
+      {pendingRoadTap && (
+        <div className="absolute inset-x-3 bottom-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-30 sm:w-[28rem] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-card border border-border shadow-lg p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <MapPin aria-hidden className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">Old stop already on this road</p>
+                <p className="text-xs text-muted-foreground">
+                  <strong className="text-foreground">{pendingRoadTap.nearby.name}</strong> is {pendingRoadTap.distanceMeters} m away
+                  {pendingRoadTap.nearby.routeCount ? ` (used on ${pendingRoadTap.nearby.routeCount} route${pendingRoadTap.nearby.routeCount === 1 ? "" : "s"})` : ""}.
+                </p>
+              </div>
+            </div>
+            <IconButton label="Cancel" icon={<X className="w-4 h-4" />} onClick={() => setPendingRoadTap(null)} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              className="flex-1"
+              onClick={() => addCatalogStopToCorridor(pendingRoadTap.nearby)}
+            >
+              Use old stop (#{studioStops.length + 1})
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void createDraftStopAt(
+                  pendingRoadTap.lat,
+                  pendingRoadTap.lng,
+                  pendingRoadTap.nearby.zoneId,
+                  pendingRoadTap.nearby.zoneCode
+                )
+              }
+            >
+              Create new pin
+            </Button>
+          </div>
+        </div>
+      )}
+
       {inspectedStop && (
         <StopInspector
           stop={inspectedStop}
+          totalStops={studioStops.length}
+          zones={campusZones}
+          sharedRouteCount={stopRouteCounts.get(inspectedStop.id) || 0}
           onChange={handleUpdateInspectedStop}
+          onReorder={handleReorderStopToPosition}
           onToggleMerge={handleToggleMergeStop}
           onDelete={handleDeleteStop}
           onClose={() => setInspectedStop(null)}

@@ -21,6 +21,7 @@ export interface StudioStopLike extends CoordPoint {
   name: string;
   code: string;
   landmark?: string;
+  zoneId?: string;
   zoneCode?: string;
   dwellMinutes?: number;
   order: number;
@@ -126,6 +127,7 @@ export function normalizeStudioRouteStops<D extends StudioDepotLike>(
             latitude: Number((rs as any).latitude),
             longitude: Number((rs as any).longitude),
             landmark: (rs as any).landmark || "",
+            zoneId: (rs as any).zoneId || undefined,
             zoneCode: (rs as any).zoneCode || "",
             isBusMergeStop: Boolean((rs as any).isBusMergeStop),
           }
@@ -138,7 +140,8 @@ export function normalizeStudioRouteStops<D extends StudioDepotLike>(
       latitude: Number(rawStop.latitude),
       longitude: Number(rawStop.longitude),
       landmark: rawStop.landmark || "",
-      zoneCode: rawStop.zoneCode || "",
+      zoneId: (rawStop as any).zoneId || byId.get(rawStop.id)?.zoneId || undefined,
+      zoneCode: rawStop.zoneCode || byId.get(rawStop.id)?.zoneCode || "",
       isBusMergeStop: Boolean(rawStop.isBusMergeStop || (rs as any).isBusMergeStop),
       dwellMinutes: Number(rs.bufferTimeMinutes) > 0 ? Number(rs.bufferTimeMinutes) : 2,
       order: mapped.length + 1,
@@ -274,15 +277,196 @@ export function detectBacktrackStops(
   return warnings;
 }
 
-/** Suggests a non-backtracking stop order sorted by distance to campus. */
-export function suggestStopOrder<T extends StudioStopLike>(stops: T[], campus: CoordPoint, direction: RouteDirection): T[] {
-  if (direction === "CAMPUS_TO_CAMPUS" || direction === "CIRCULAR" || !isValidCoord(campus.latitude, campus.longitude)) {
+/** Moves a stop inside `stops` to 1-based `targetOrder` and renumbers 1..N. */
+export function reorderStopToPosition<T extends { id: string; order: number }>(
+  stops: T[],
+  stopId: string,
+  targetOrder: number
+): T[] {
+  const idx = stops.findIndex((s) => s.id === stopId);
+  if (idx < 0) return stops;
+  const clamped = Math.max(0, Math.min(stops.length - 1, Math.round(targetOrder) - 1));
+  if (clamped === idx) return stops.map((s, i) => ({ ...s, order: i + 1 }));
+  const next = [...stops];
+  const [moved] = next.splice(idx, 1);
+  next.splice(clamped, 0, moved);
+  return next.map((s, i) => ({ ...s, order: i + 1 }));
+}
+
+/** Resolves an existing DB terminal stop for a campus (or returns a draft terminal anchor when none is saved yet). */
+export function resolveCampusTerminalStop(
+  campus: Pick<Campus, "id" | "name" | "code" | "latitude" | "longitude" | "landmark" | "address" | "geofenceRadiusMeters">,
+  currentStops: Stop[]
+): { stop: Stop; isDraft: boolean } {
+  const existing = (currentStops || []).find((s) => isCampusTerminalStop(s, campus));
+  if (existing) return { stop: existing, isDraft: false };
+  return {
+    stop: {
+      id: `campus-stop-${campus.id}`,
+      name: `${campus.name} Terminal`,
+      code: campus.code,
+      latitude: campus.latitude,
+      longitude: campus.longitude,
+      landmark: campus.landmark || campus.address || `${campus.name} Hub`,
+      geofenceRadiusMeters: campus.geofenceRadiusMeters || 100,
+      campusId: campus.id,
+      zoneCode: "ZONE_B",
+    },
+    isDraft: true,
+  };
+}
+
+/** Counts how many corridors reference each stop ID (for shared-stop visibility). */
+export function buildStopRouteCountMap(routes: Array<{ stops?: Array<{ stopId: string }> }>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const r of routes || []) {
+    const seenInRoute = new Set<string>();
+    for (const rs of r.stops || []) {
+      if (rs.stopId && !seenInRoute.has(rs.stopId)) {
+        seenInRoute.add(rs.stopId);
+        counts.set(rs.stopId, (counts.get(rs.stopId) || 0) + 1);
+      }
+    }
+  }
+  return counts;
+}
+
+/** Finds existing catalog stops within `maxMeters` of `point` so shared roads reuse old stops. */
+export function findNearbyCatalogStops<T extends CoordPoint & { id: string; code?: string }>(
+  point: CoordPoint,
+  catalogStops: T[],
+  excludedIds?: Set<string>,
+  maxMeters = 250
+): Array<{ stop: T; distanceMeters: number }> {
+  if (!isValidCoord(point.latitude, point.longitude)) return [];
+  const matches: Array<{ stop: T; distanceMeters: number }> = [];
+  for (const stop of catalogStops || []) {
+    if (excludedIds?.has(stop.id)) continue;
+    if (!isValidCoord(stop.latitude, stop.longitude)) continue;
+    const d = distanceMetersBetween(point, stop);
+    if (d <= maxMeters) {
+      matches.push({ stop, distanceMeters: Math.round(d) });
+    }
+  }
+  return matches.sort((a, b) => a.distanceMeters - b.distanceMeters);
+}
+
+/** Exact Held-Karp (n <= 10) or Nearest-Neighbor + 2-opt open path outward from `campus`, then oriented by direction. */
+export function suggestStopOrder<T extends StudioStopLike>(
+  stops: T[],
+  campus: CoordPoint,
+  direction: RouteDirection,
+  depot?: CoordPoint | null
+): T[] {
+  if (stops.length <= 1 || direction === "CAMPUS_TO_CAMPUS" || direction === "CIRCULAR" || !isValidCoord(campus.latitude, campus.longitude)) {
     return stops.map((s, i) => ({ ...s, order: i + 1 }));
   }
-  const sorted = [...stops].sort((a, b) => {
-    const da = distanceMetersBetween(a, campus);
-    const db = distanceMetersBetween(b, campus);
-    return direction === "CAMPUS_TO_HOME" ? da - db : db - da;
-  });
-  return sorted.map((s, i) => ({ ...s, order: i + 1 }));
+
+  const n = stops.length;
+  const distCampus = stops.map((s) => distanceMetersBetween(campus, s));
+  const distMat: number[][] = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) => (i === j ? 0 : distanceMetersBetween(stops[i], stops[j])))
+  );
+  // Subtle depot tie-breaker only breaks near-identical paths so outer terminus faces depot when helpful.
+  const validDepot = depot && isValidCoord(depot.latitude, depot.longitude) ? depot : null;
+  const depotBias = stops.map((s) => (validDepot ? 0.05 * distanceMetersBetween(s, validDepot) : 0));
+
+  let outwardIdx: number[] = [];
+
+  if (n <= 10) {
+    // Bitmask DP: outward chain starting at campus -> stops[i] -> ... -> stops[last]
+    const totalMasks = 1 << n;
+    const INF = Number.POSITIVE_INFINITY;
+    const dp = new Float64Array(totalMasks * n).fill(INF);
+    const parent = new Int16Array(totalMasks * n).fill(-1);
+
+    for (let i = 0; i < n; i++) {
+      dp[(1 << i) * n + i] = distCampus[i];
+    }
+
+    for (let mask = 1; mask < totalMasks; mask++) {
+      for (let last = 0; last < n; last++) {
+        if ((mask & (1 << last)) === 0) continue;
+        const curCost = dp[mask * n + last];
+        if (!Number.isFinite(curCost)) continue;
+        for (let nxt = 0; nxt < n; nxt++) {
+          if (mask & (1 << nxt)) continue;
+          const nextMask = mask | (1 << nxt);
+          const cand = curCost + distMat[last][nxt];
+          const key = nextMask * n + nxt;
+          if (cand < dp[key]) {
+            dp[key] = cand;
+            parent[key] = last;
+          }
+        }
+      }
+    }
+
+    const fullMask = totalMasks - 1;
+    let bestEnd = 0;
+    let bestCost = INF;
+    for (let last = 0; last < n; last++) {
+      const c = dp[fullMask * n + last] + depotBias[last];
+      if (c < bestCost) {
+        bestCost = c;
+        bestEnd = last;
+      }
+    }
+
+    let mask = fullMask;
+    let cur = bestEnd;
+    while (cur !== -1) {
+      outwardIdx.push(cur);
+      const prev = parent[mask * n + cur];
+      mask ^= 1 << cur;
+      cur = prev;
+    }
+    outwardIdx.reverse();
+  } else {
+    // Nearest-neighbor starting from campus + 2-opt open-path refinement keeping campus anchor fixed at front.
+    const used = new Uint8Array(n);
+    let first = 0;
+    for (let i = 1; i < n; i++) {
+      if (distCampus[i] < distCampus[first]) first = i;
+    }
+    outwardIdx = [first];
+    used[first] = 1;
+    while (outwardIdx.length < n) {
+      const last = outwardIdx[outwardIdx.length - 1];
+      let bestNext = -1;
+      let bestDist = Infinity;
+      for (let j = 0; j < n; j++) {
+        if (!used[j] && distMat[last][j] < bestDist) {
+          bestDist = distMat[last][j];
+          bestNext = j;
+        }
+      }
+      if (bestNext === -1) break;
+      used[bestNext] = 1;
+      outwardIdx.push(bestNext);
+    }
+
+    const edgeLen = (a: number, b: number) => distMat[a][b];
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i = 0; i < n - 1; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const prevCost =
+            (i === 0 ? distCampus[outwardIdx[0]] : edgeLen(outwardIdx[i - 1], outwardIdx[i])) +
+            (j === n - 1 ? 0 : edgeLen(outwardIdx[j], outwardIdx[j + 1]));
+          const newCost =
+            (i === 0 ? distCampus[outwardIdx[j]] : edgeLen(outwardIdx[i - 1], outwardIdx[j])) +
+            (j === n - 1 ? 0 : edgeLen(outwardIdx[i], outwardIdx[j + 1]));
+          if (newCost + 1 < prevCost) {
+            outwardIdx.splice(i, j - i + 1, ...outwardIdx.slice(i, j + 1).reverse());
+            improved = true;
+          }
+        }
+      }
+    }
+  }
+
+  const orderedIdx = direction === "CAMPUS_TO_HOME" ? outwardIdx : [...outwardIdx].reverse();
+  return orderedIdx.map((idx, pos) => ({ ...stops[idx], order: pos + 1 }));
 }

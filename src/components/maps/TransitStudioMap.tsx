@@ -13,7 +13,7 @@ import {
 import { Campus, Stop, Student, Route, RouteKind, TransitZone } from "@/lib/types";
 import { Button, cn, IconButton, useToast } from "@/components/ui";
 import { TransitStudioToolbar } from "./TransitStudioToolbar";
-import { TransitStudioHub } from "./TransitStudioHub";
+import { TransitStudioHub, type StudioHubView } from "./TransitStudioHub";
 import { TransitStudioPipeline } from "./TransitStudioPipeline";
 import { DepotInspector, StopInspector } from "./TransitStudioInspectors";
 import { TransitStudioDepotManager } from "./TransitStudioDepotManager";
@@ -113,6 +113,7 @@ export default function TransitStudioMap({
 
   // Minimization toggles for HUD elements - all points can minimize to a button and toggle
   const [isHubExpanded, setIsHubExpanded] = useState(false);
+  const [hubView, setHubView] = useState<StudioHubView>("LIST");
   const [isToolsExpanded, setIsToolsExpanded] = useState(true);
 
   // Theme observer: light in light mode, black in dark mode
@@ -735,7 +736,7 @@ export default function TransitStudioMap({
   }, [selectedRouteId, routes.length]);
 
   // Route selector dropdown handler
-  const handleSelectRoute = (val: string) => {
+  const handleSelectRoute = (val: string, opts?: { keepOpen?: boolean }) => {
     if (val === "__NEW__") {
       const autoDepot = selectNearestCampusDepot([], "HOME_TO_CAMPUS", depotList, campus.id);
       setActiveRouteId(null);
@@ -750,7 +751,8 @@ export default function TransitStudioMap({
       setStudioStops([]);
       setAutoSequence(true);
       setShowCatalogStops(true);
-      setIsHubExpanded(false);
+      setHubView("LIST");
+      if (!opts?.keepOpen) setIsHubExpanded(false);
       setIsSidebarOpen(true);
       setStudioMode("ADD_STOP");
       if (controllerRef.current) {
@@ -762,10 +764,24 @@ export default function TransitStudioMap({
     } else {
       setActiveRouteId(val);
       setAutoSequence(false);
-      setIsHubExpanded(false);
+      if (!opts?.keepOpen) setIsHubExpanded(false);
       if (onSelectRoute) onSelectRoute(val);
       loadRouteIntoStudio(val);
     }
+  };
+
+  const handleOpenCorridorsList = () => {
+    setHubView("LIST");
+    setIsHubExpanded(true);
+  };
+
+  const handleOpenRouteSettings = (routeId: string | null) => {
+    setIsSidebarOpen(false);
+    if (routeId && routeId !== activeRouteId) {
+      handleSelectRoute(routeId, { keepOpen: true });
+    }
+    setHubView("SETTINGS");
+    setIsHubExpanded(true);
   };
 
   const handleRouteKindChange = (nextKind: RouteKind) => {
@@ -886,6 +902,9 @@ export default function TransitStudioMap({
           <TransitStudioHub
             asSheet={isPhone}
             open={isHubExpanded}
+            view={hubView}
+            onBackToList={() => setHubView("LIST")}
+            onOpenRouteSettings={handleOpenRouteSettings}
             onClose={() => setIsHubExpanded(false)}
             campus={campus}
             routeKind={routeKind}
@@ -920,6 +939,8 @@ export default function TransitStudioMap({
         dockRef={dockRef}
         isHubExpanded={isHubExpanded}
         setIsHubExpanded={setIsHubExpanded}
+        onOpenCorridors={handleOpenCorridorsList}
+        routeCount={routes.length}
         name={name}
         code={code}
         routeMetrics={routeMetrics}
@@ -991,6 +1012,7 @@ export default function TransitStudioMap({
           setInspectedDepot(selectedRestZone);
         }}
         onManageDepots={openDepotManager}
+        onOpenSettings={() => handleOpenRouteSettings(activeRouteId)}
       />
 
       {studioMode !== "REORDER_CLICK" && backtrackWarnings.length > 0 && !isHubExpanded && (

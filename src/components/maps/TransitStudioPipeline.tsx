@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertTriangle, ArrowDown, ArrowUp, GitMerge, HelpCircle, ListOrdered, Pencil, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, GitMerge, HelpCircle, ListOrdered, Pencil, Plus, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
 import type { CatalogStopAnchor, StudioMapMode, StudioRestZoneAnchor, StudioStop } from "@/lib/maps/TransitStudioMapController";
 import type { Campus, RouteKind } from "@/lib/types";
 import type { BacktrackWarning, RouteDirection } from "@/lib/maps/corridor-stops";
@@ -40,6 +40,7 @@ export interface TransitStudioPipelineProps {
   isDepotInspected: boolean;
   onInspectDepot: () => void;
   onManageDepots: () => void;
+  onOpenSettings?: () => void;
 }
 
 /** Left drawer: ordered revenue stops + separate optional overnight depot deadhead. */
@@ -129,7 +130,7 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
     >
       <div className="p-3 border-b border-border flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-foreground truncate">Stops</h2>
+          <h2 className="text-base font-semibold text-foreground truncate">{p.name || "Stops"}</h2>
           <p className="text-xs text-muted-foreground tabular-nums">{metricsText}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -148,6 +149,9 @@ export function TransitStudioPipeline(p: TransitStudioPipelineProps) {
                 Optimize
               </Button>
             </>
+          )}
+          {p.onOpenSettings && (
+            <IconButton label="Corridor settings" icon={<Settings className="w-4 h-4" />} onClick={p.onOpenSettings} />
           )}
           <IconButton label="Hide stops" icon={<X className="w-5 h-5" />} onClick={p.onClose} />
         </div>

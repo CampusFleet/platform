@@ -14,10 +14,12 @@ type StudioMode = StudioMapMode;
 
 export interface TransitStudioToolbarProps {
   dockRef: React.RefObject<HTMLDivElement>;
-  /** Corridor settings panel (popover or sheet), rendered next to its toggle button. */
+  /** Corridor switcher / settings panel (popover or sheet), rendered next to its toggle button. */
   hub: React.ReactNode;
   isHubExpanded: boolean;
   setIsHubExpanded: SetBool;
+  onOpenCorridors: () => void;
+  routeCount: number;
   name: string;
   code: string;
   routeMetrics: { distanceKm: number | null; durationMins: number | null };
@@ -55,6 +57,8 @@ export function TransitStudioToolbar({
   dockRef,
   isHubExpanded,
   setIsHubExpanded,
+  onOpenCorridors,
+  routeCount,
   name,
   code,
   routeMetrics,
@@ -90,24 +94,21 @@ export function TransitStudioToolbar({
       <div className="pointer-events-auto flex flex-wrap items-center gap-2 min-w-0">
         <Button
           variant={isHubExpanded ? "primary" : "secondary"}
-          className="shadow-sm max-w-full"
+          className="shadow-sm"
           aria-expanded={isHubExpanded}
           aria-haspopup="dialog"
-          onClick={() =>
-            setIsHubExpanded((prev) => {
-              const next = !prev;
-              if (next) setIsSidebarOpen(false);
-              return next;
-            })
-          }
+          onClick={() => {
+            if (isHubExpanded) {
+              setIsHubExpanded(false);
+            } else {
+              setIsSidebarOpen(false);
+              onOpenCorridors();
+            }
+          }}
         >
           <RouteIcon aria-hidden className="w-4 h-4 shrink-0" />
-          <span className="truncate max-w-[9rem] sm:max-w-[14rem]">
-            {name} ({code})
-          </span>
-          <span className="text-xs font-medium tabular-nums opacity-80">
-            {routeMetrics.distanceKm != null ? `${routeMetrics.distanceKm} km` : "— km"}
-          </span>
+          <span>Corridors</span>
+          <span className="text-xs font-medium tabular-nums opacity-80">({routeCount})</span>
           <ChevronDown aria-hidden className={cn("w-4 h-4 shrink-0 transition-transform duration-200", isHubExpanded && "rotate-180")} />
         </Button>
 
@@ -223,6 +224,21 @@ export function TransitStudioToolbar({
           </>
         )}
       </div>
+
+      {/* Active corridor summary (read-only indicator when tools collapsed on wider screens) */}
+      {!isToolsExpanded && (
+        <div
+          title={`${name} (${code})`}
+          className="hidden lg:inline-flex items-center gap-2 h-11 px-3 rounded-2xl bg-card/95 backdrop-blur-sm border border-border shadow-sm min-w-0 max-w-[17rem]"
+        >
+          <span className="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden />
+          <span className="text-xs font-medium text-foreground truncate">{name}</span>
+          <span className="text-xs font-mono text-muted-foreground shrink-0">{code}</span>
+          <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+            {routeMetrics.distanceKm != null ? `${routeMetrics.distanceKm} km` : "Draft"}
+          </span>
+        </div>
+      )}
 
       {/* Actions */}
       <div className="pointer-events-auto flex items-center gap-2 ml-auto">

@@ -65,6 +65,37 @@ export function isRideEnded(
 }
 
 /**
+ * Formats a ride's YYYY-MM-DD (IST) date for My Commute without hydration mismatch or fake placeholders.
+ * - Rejects malformed dates (returns null instead of "undefined").
+ * - When nowMs is null (SSR before hydration), returns a deterministic short date (e.g. "19 Dec").
+ * - Distinguishes Today / Tomorrow / Yesterday, weekday + date within 2–6 days, and explicit date beyond that.
+ */
+export function formatRideDateLabel(tripDate: string | null | undefined, nowMs: number | null): string | null {
+  if (!tripDate || !/^\d{4}-\d{2}-\d{2}$/.test(tripDate)) return null;
+  const parsed = new Date(`${tripDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== tripDate) return null;
+
+  const shortDate = parsed.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  if (nowMs == null) return shortDate;
+
+  const istTodayStr = new Date(nowMs + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const istTodayMs = new Date(`${istTodayStr}T00:00:00Z`).getTime();
+  const diffDays = Math.round((parsed.getTime() - istTodayMs) / 86_400_000);
+
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Tomorrow";
+  if (diffDays === -1) return "Yesterday";
+  if (diffDays >= 2 && diffDays <= 6) {
+    const weekday = parsed.toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" });
+    return `${weekday}, ${shortDate}`;
+  }
+  const sameYear = tripDate.slice(0, 4) === istTodayStr.slice(0, 4);
+  return sameYear
+    ? shortDate
+    : parsed.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/**
  * Effective status shown to riders: keeps CANCELLED, IN_PROGRESS and COMPLETED as-is, and treats a
  * SCHEDULED / DELAYED trip as COMPLETED once the rider's reservation is ABSENT or the shift end time has passed.
  */

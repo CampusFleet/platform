@@ -139,7 +139,8 @@ async function buildTeacherRide(userId: string): Promise<RideInternal> {
     trip_id: r.trip_id,
     bus_id: r.bus_id,
     boarding_stop_id: r.boarding_stop_id,
-    reservation_date: r.reservation_date || todayIst(),
+    reservation_date: r.reservation_date ?? undefined,
+    status: r.status ?? null,
     shift: r.shift_id ? (byId.get(r.shift_id) ?? null) : null,
   }));
   return rideFromReservations(base, list, user?.campus_id ?? null, base.myStopId);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRideEnded, resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
+import { formatRideDateLabel, isRideEnded, resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
 
 const stops = [
   { id: "a", name: "A", latitude: 0, longitude: 0, order: 1, plannedTime: "07:15" },
@@ -68,5 +68,36 @@ describe("isRideEnded / resolveRideStatus", () => {
     expect(resolveRideStatus("SCHEDULED", morning, "ASSIGNED", istMs("2026-12-16T08:00:00"))).toBe("SCHEDULED");
     expect(resolveRideStatus("IN_PROGRESS", morning, "ASSIGNED", istMs("2026-12-16T09:10:00"))).toBe("IN_PROGRESS");
     expect(resolveRideStatus("CANCELLED", morning, "ABSENT", istMs("2026-12-16T10:59:00"))).toBe("CANCELLED");
+  });
+});
+
+describe("formatRideDateLabel", () => {
+  const istMs = (iso: string) => new Date(`${iso}+05:30`).getTime();
+  const now = istMs("2026-12-19T00:05:00"); // 12:05 AM IST on Dec 19
+
+  it("returns null for missing or malformed dates", () => {
+    expect(formatRideDateLabel(null, now)).toBeNull();
+    expect(formatRideDateLabel("", now)).toBeNull();
+    expect(formatRideDateLabel("invalid-date", now)).toBeNull();
+    expect(formatRideDateLabel("2026-02-30", now)).toBeNull();
+  });
+
+  it("returns deterministic short date before hydration (nowMs = null)", () => {
+    expect(formatRideDateLabel("2026-12-19", null)).toBe("19 Dec");
+  });
+
+  it("formats Today, Tomorrow, Yesterday, near weekdays with date, and distant/cross-year dates", () => {
+    expect(formatRideDateLabel("2026-12-19", now)).toBe("Today");
+    expect(formatRideDateLabel("2026-12-20", now)).toBe("Tomorrow");
+    expect(formatRideDateLabel("2026-12-18", now)).toBe("Yesterday");
+    expect(formatRideDateLabel("2026-12-23", now)).toBe("Wednesday, 23 Dec");
+    expect(formatRideDateLabel("2026-12-29", now)).toBe("29 Dec");
+    expect(formatRideDateLabel("2026-12-10", now)).toBe("10 Dec");
+    expect(formatRideDateLabel("2027-01-05", now)).toBe("5 Jan 2027");
+  });
+
+  it("handles IST midnight rollover correctly vs UTC date", () => {
+    // 2026-12-19 00:10 IST is still 2026-12-18 18:40 UTC
+    expect(formatRideDateLabel("2026-12-19", new Date("2026-12-18T18:40:00Z").getTime())).toBe("Today");
   });
 });

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftRight, ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
-import { resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
+import { formatRideDateLabel, resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
 import { rideLiveDelayMs } from "@/lib/client/polling";
 import { Alert, Badge, Button, Card, EmptyState, cn } from "@/components/ui";
 import { useAttendancePolicy, boardingWays, joinWays } from "@/lib/attendance";
@@ -116,7 +116,7 @@ export default function CommuteHome({
       if (timer) clearTimeout(timer);
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       const cur = liveRef.current;
-      const effStatus = resolveRideStatus(cur.status, rideRef.current, null, Date.now());
+      const effStatus = resolveRideStatus(cur.status, rideRef.current, rideRef.current.reservationStatus ?? null, Date.now());
       const delay = rideLiveDelayMs({ status: effStatus, bus: cur.bus }, "commute");
       timer = setTimeout(async () => {
         if (document.visibilityState === "visible" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
@@ -268,9 +268,15 @@ export default function CommuteHome({
     );
   }
 
-  const effectiveStatus = nowMs != null ? resolveRideStatus(live.status, ride, null, nowMs) : live.status;
+  const effectiveStatus =
+    nowMs != null
+      ? resolveRideStatus(live.status, ride, ride.reservationStatus ?? null, nowMs)
+      : ride.reservationStatus === "ABSENT" && (live.status === "SCHEDULED" || live.status === "DELAYED")
+        ? "COMPLETED"
+        : live.status;
   const done = effectiveStatus === "COMPLETED";
   const cancelled = effectiveStatus === "CANCELLED";
+  const isAbsent = done && !live.boarded && ride.reservationStatus === "ABSENT";
   const gpsLive = Boolean(live.bus && live.bus.ageSeconds <= 180);
   const myStop = ride.stops.find((s) => s.id === ride.myStopId) || null;
   const times = rideTimes(ride, live.delayMinutes);
@@ -278,21 +284,20 @@ export default function CommuteHome({
   const departs = to12h(times.departs);
   const reaches = to12h(times.reaches);
   const seatText =
-    live.seat && (live.boarded || teacher) ? `Seat ${live.seat}` : live.boarded ? "On board" : teacher ? "Being assigned" : "Shown after check-in";
+    live.seat && (live.boarded || teacher)
+      ? `Seat ${live.seat}`
+      : live.boarded
+        ? "On board"
+        : isAbsent
+          ? "Marked absent"
+          : done
+            ? "Did not check in"
+            : teacher
+              ? "Being assigned"
+              : "Shown after check-in";
 
-  // Format the date: show "Today" for today, otherwise "Tomorrow" or the day name
-  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 5.5 * 3600_000 + 86400_000).toISOString().slice(0, 10);
-  let dateLabel = "Today";
-  if (ride.tripDate && ride.tripDate !== today) {
-    if (ride.tripDate === tomorrow) {
-      dateLabel = "Tomorrow";
-    } else {
-      const d = new Date(ride.tripDate + "T00:00:00Z");
-      const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-      dateLabel = days[d.getUTCDay()];
-    }
-  }
+  const dateLabel = formatRideDateLabel(ride.tripDate, nowMs);
+  const shiftFallback = dateLabel && dateLabel !== "Today" ? "Scheduled bus" : "Today's bus";
 
   const status = done ? (
     <Badge>Trip ended</Badge>
@@ -319,7 +324,7 @@ export default function CommuteHome({
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground truncate">
-              {ride.shiftName || "Today's bus"} · {dateLabel}
+              {ride.shiftName || shiftFallback}{dateLabel ? ` · ${dateLabel}` : ""}
             </p>
             <h2 data-tour="student-bus-number" className="text-4xl font-black tabular-nums text-foreground leading-tight truncate">
               {ride.busNumber ? `Bus ${ride.busNumber}` : "Your bus"}
@@ -360,6 +365,12 @@ export default function CommuteHome({
           </div>
         </dl>
 
+        {done && (
+          <Alert tone={isAbsent ? "warning" : "info"} title={isAbsent ? "Done for today — missed ride" : "Done for today"}>
+            {ride.cancelledReturnNote ? `${ride.cancelledReturnNote} ` : isAbsent ? "You were marked absent on this trip. " : "This trip has ended. "}
+            Your next scheduled bus will appear here once tomorrow&apos;s chart is ready.
+          </Alert>
+        )}
         {!teacher && !live.boarded && !done && !cancelled && (
           <p className="text-sm text-muted-foreground">{ways.length ? `When you board, ${joinWays(ways)}.` : "The conductor checks you in when you board."}</p>
         )}
@@ -369,7 +380,7 @@ export default function CommuteHome({
           </Alert>
         )}
 
-        {!teacher && (
+        {!teacher && !done && !cancelled && (
           <Link data-tour="student-show-pass" href="/portal/qr" className={cn(linkBase, linkButton.primary, "w-full h-14 px-5 rounded-2xl text-base")}>
             <QrCode aria-hidden className="w-5 h-5 shrink-0" />
             <span className="truncate">How to board</span>
@@ -377,31 +388,35 @@ export default function CommuteHome({
         )}
       </Card>
 
-      <nav aria-label="More for today" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {!teacher && <RowLink tour="student-live-map" href="/portal/radar" icon={<Navigation className="w-5 h-5 text-primary" />} title="Live bus map" />}
-        {ride.conductor?.phone ? (
-          <RowLink
-            tour="student-call-conductor"
-            href={`tel:${ride.conductor.phone}`}
-            external
-            icon={<Phone className="w-5 h-5 text-success" />}
-            title={`Call conductor${ride.conductor.name ? ` (${ride.conductor.name})` : ""}`}
-          />
-        ) : (
-          <div className="flex items-center gap-3 min-h-[56px] px-4 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
-            <Phone aria-hidden className="w-5 h-5 shrink-0" /> Conductor not assigned yet
-          </div>
-        )}
-        {!teacher && (
-          <RowLink
-            href="/portal/leave-early"
-            icon={<LogOut className="w-5 h-5 text-warning" />}
-            title="Need to leave early?"
-            sub="Ask your teacher for an earlier bus home"
-            className="sm:col-span-2"
-          />
-        )}
-      </nav>
+      {(!done || ride.conductor?.phone) && (
+        <nav aria-label="More for today" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {!teacher && !done && !cancelled && (
+            <RowLink tour="student-live-map" href="/portal/radar" icon={<Navigation className="w-5 h-5 text-primary" />} title="Live bus map" />
+          )}
+          {ride.conductor?.phone ? (
+            <RowLink
+              tour="student-call-conductor"
+              href={`tel:${ride.conductor.phone}`}
+              external
+              icon={<Phone className="w-5 h-5 text-success" />}
+              title={`Call conductor${ride.conductor.name ? ` (${ride.conductor.name})` : ""}`}
+            />
+          ) : !done && !cancelled ? (
+            <div className="flex items-center gap-3 min-h-[56px] px-4 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
+              <Phone aria-hidden className="w-5 h-5 shrink-0" /> Conductor not assigned yet
+            </div>
+          ) : null}
+          {!teacher && !done && !cancelled && (
+            <RowLink
+              href="/portal/leave-early"
+              icon={<LogOut className="w-5 h-5 text-warning" />}
+              title="Need to leave early?"
+              sub="Ask your teacher for an earlier bus home"
+              className="sm:col-span-2"
+            />
+          )}
+        </nav>
+      )}
 
       <div className="flex justify-end">
         <Button variant="ghost" onClick={refreshAll} loading={refreshing}>

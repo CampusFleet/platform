@@ -52,6 +52,10 @@ export interface PublicRide {
   departureTime: string | null;
   arrivalTime: string | null;
   direction: string | null;
+  /** Rider's own reservation status for the picked trip (e.g. ASSIGNED, BOARDED, ABSENT). */
+  reservationStatus?: string | null;
+  /** Shown when today's return seat was auto-released after a missed morning ride. */
+  cancelledReturnNote?: string | null;
   routeName: string | null;
   routeColor: string | null;
   stops: RideStop[];
@@ -103,8 +107,8 @@ const toMin = (t: string | null | undefined) => (t ? Number(t.slice(0, 2)) * 60 
 
 export const EMPTY_RIDE: RideInternal = {
   hasRide: false, studentId: null, tripId: null, busId: null, busNumber: null, busModel: null, registrationNo: null, capacity: null,
-  shiftName: null, tripDate: null, departureTime: null, arrivalTime: null, direction: null, routeName: null, routeColor: null, stops: [],
-  myStopId: null, myStopLandmark: null, home: null, campus: null, conductor: null, paymentPending: null, interCampusNotice: null,
+  shiftName: null, tripDate: null, departureTime: null, arrivalTime: null, direction: null, reservationStatus: null, cancelledReturnNote: null,
+  routeName: null, routeColor: null, stops: [], myStopId: null, myStopLandmark: null, home: null, campus: null, conductor: null, paymentPending: null, interCampusNotice: null,
 };
 
 /**
@@ -171,14 +175,28 @@ async function buildRide(userId: string): Promise<RideInternal> {
   const [{ data: reservations }, interCampusNotice] = await Promise.all([
     db
       .from("bus_reservations")
-      .select("id, trip_id, bus_id, boarding_stop_id, status, reservation_date, shift:shifts(name, start_time, end_time, direction)")
+      .select("id, trip_id, bus_id, boarding_stop_id, status, cancel_reason, reservation_date, shift:shifts(name, start_time, end_time, direction)")
       .eq("student_id", s.id)
-      .eq("reservation_date", today)
-      .neq("status", "CANCELLED"),
+      .eq("reservation_date", today),
     getInterCampusNoticeForToday("STUDENT", s.id, today).catch(() => null),
   ]);
   base.interCampusNotice = interCampusNotice;
-  const all = ((reservations || []) as any[]).filter((r) => r.trip_id);
+  const rows = (reservations || []) as any[];
+  const missedReturn = rows.find(
+    (r) => r.status === "CANCELLED" && r.cancel_reason === "NOT_CONFIRMED_AFTER_ABSENCE" && r.shift?.direction === "CAMPUS_TO_HOME"
+  );
+  if (missedReturn) {
+    const shName = missedReturn.shift?.name || "return bus";
+    const startRaw = hhmm(missedReturn.shift?.start_time);
+    const timeLabel = startRaw
+      ? (() => {
+          const [h, m] = startRaw.split(":").map(Number);
+          return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+        })()
+      : null;
+    base.cancelledReturnNote = `Your ${shName}${timeLabel ? ` (${timeLabel})` : ""} seat was released because it wasn't confirmed after a missed morning ride.`;
+  }
+  const all = rows.filter((r) => r.trip_id && r.status !== "CANCELLED");
   // Pay per trip: rides still waiting for payment are not shown as a ride (no bus details).
   const [pendingIds, pending] = await Promise.all([
     pendingReservationIds(s.id, all.map((r) => String(r.id))),
@@ -196,6 +214,7 @@ export interface RideReservation {
   bus_id: number | null;
   boarding_stop_id: string | null;
   reservation_date?: string;
+  status?: string | null;
   shift: { name: string | null; start_time: string | null; end_time: string | null; direction: string | null } | null;
 }
 
@@ -206,7 +225,7 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
   const tripIds = list.map((r) => r.trip_id);
   const { data: trips } = await db
     .from("trips")
-    .select("id, bus_id, route_id, status, conductor_id, title, departure_time, arrival_time, trip_kind, origin_campus_id, destination_campus_id")
+    .select("id, bus_id, route_id, status, conductor_id, title, trip_date, departure_time, arrival_time, trip_kind, origin_campus_id, destination_campus_id")
     .in("id", tripIds);
   const tripById = new Map((trips || []).map((t) => [t.id, t]));
   const effStart = (r: RideReservation) => r.shift?.start_time || tripById.get(r.trip_id)?.departure_time || null;
@@ -277,7 +296,7 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
   return {
     ...base,
     hasRide: true,
-    tripDate: pick.reservation_date || todayIst(),
+    tripDate: trip.trip_date || pick.reservation_date || null,
     busModel: bus?.model ?? null,
     registrationNo: bus?.registration_no ?? null,
     capacity: bus?.capacity ?? null,
@@ -289,6 +308,7 @@ export async function rideFromReservations(base: RideInternal, list: RideReserva
     shiftName: pick.shift?.name ?? trip.title ?? (trip.trip_kind === "INTER_CAMPUS" ? "Inter-campus shuttle" : null),
     departureTime: start,
     direction: pick.shift?.direction ?? (trip.trip_kind === "INTER_CAMPUS" ? "CAMPUS_TO_CAMPUS" : null),
+    reservationStatus: pick.status ?? null,
     routeName: routeRow?.name ?? null,
     routeColor: routeRow?.color ?? null,
     stops,

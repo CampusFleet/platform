@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/supabaseClient";
 import { cacheGet, cacheDel, getOrFetchWithCache } from "@/lib/redis";
-import { EMPTY_RIDE, rideFromReservations, type PublicRide, type RideInternal, type RideLive, type RideReservation } from "@/lib/students/ride";
+import { EMPTY_RIDE, getInterCampusNoticeForToday, rideFromReservations, type PublicRide, type RideInternal, type RideLive, type RideReservation } from "@/lib/students/ride";
 import { resolveRideStatus } from "@/lib/students/ride-times";
 import { getTripLiveSnapshot } from "@/lib/trips/live-snapshot";
 
@@ -117,13 +117,18 @@ async function buildTeacherRide(userId: string): Promise<RideInternal> {
     db.from("users").select("campus_id").eq("id", userId).maybeSingle(),
     db.from("teacher_rides").select("stop_id").eq("user_id", userId).maybeSingle(),
   ]);
+  const today = todayIst();
   const base: RideInternal = { ...EMPTY_RIDE, myStopId: ride.data?.stop_id ?? null };
-  const { data: res, error } = await db
-    .from("teacher_reservations")
-    .select("trip_id, bus_id, boarding_stop_id, shift_id, status, reservation_date")
-    .eq("user_id", userId)
-    .eq("reservation_date", todayIst())
-    .neq("status", "CANCELLED");
+  const [{ data: res, error }, interCampusNotice] = await Promise.all([
+    db
+      .from("teacher_reservations")
+      .select("trip_id, bus_id, boarding_stop_id, shift_id, status, reservation_date")
+      .eq("user_id", userId)
+      .eq("reservation_date", today)
+      .neq("status", "CANCELLED"),
+    getInterCampusNoticeForToday("TEACHER", userId, today).catch(() => null),
+  ]);
+  base.interCampusNotice = interCampusNotice;
   if (error || !res?.length) return base;
   const shiftIds = Array.from(new Set((res || []).map((r) => r.shift_id).filter(Boolean) as string[]));
   const { data: shifts } = shiftIds.length

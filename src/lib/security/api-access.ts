@@ -39,6 +39,7 @@ const PUBLIC_PREFIXES = [
 /** Public only for the given methods. */
 const PUBLIC_METHOD_PATHS: Record<string, string[]> = {
   "/api/students/verify": ["GET"], // public ID-card verification page (non-sensitive fields)
+  "/api/inter-campus/rsvp": ["POST"], // opaque SHA-256 token verified & rate-limited in handler (GET page is read-only)
 };
 
 /** Device endpoints: session OR a valid x-device-key header. */
@@ -106,6 +107,7 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/boarding/pass-colours", roles: STAFF },
   { prefix: "/api/conductor", roles: STAFF },
   { prefix: "/api/students/roll-call", roles: ["student"] }, // own row only (session → students.id)
+  { prefix: "/api/inter-campus/rsvp/mine", roles: ["student", "teacher"] }, // own RSVP invites only (session)
   // Fares F3–F5: the student's own plan, wallet and payment check (session → students.id).
   { prefix: "/api/students/plan", roles: ["student"] },
   { prefix: "/api/students/wallet", roles: ["student"] },

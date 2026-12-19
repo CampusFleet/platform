@@ -16,6 +16,7 @@ export function scrubText(text: string): string {
     .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "[removed]")
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [removed]")
     .replace(/([?&](?:token|key|secret|signature|code|otp|password)=)[^&\s"']+/gi, "$1[removed]")
+    .replace(/(\/inter-campus\/rsvp\?[^&\s"']*\bt=)[^&\s"']+/gi, "$1[removed]")
     .replace(/\b[A-Za-z0-9+/]{120,}={0,2}/g, (m) => `[data ${Math.round((m.length * 3) / 4 / 1024)} KB]`);
 }
 

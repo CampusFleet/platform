@@ -58,6 +58,8 @@ export interface DutyPassenger {
   unlockedBy: string | null;
   roamingStatus: string | null;
   needsConfirmation: boolean;
+  /** RSVP state for optional inter-campus shuttles (NOT_REQUIRED | INVITED | ACCEPTED). */
+  rsvpStatus?: string | null;
   /** TEACHER rows come from teacher_reservations (shown and seated; boarding is not marked here). */
   kind: "STUDENT" | "TEACHER";
 }
@@ -298,10 +300,10 @@ export async function loadManifest(
 ): Promise<{ manifest: DutyPassenger[]; attendance: DutyAttendance[] }> {
   // Give chart passengers their seat before the list is read (lib/students/seating.ts). Read-only views skip it.
   if (opts.assignSeats !== false) await assignTripSeats(trip.id, trip.bus?.id ?? null).catch((e) => console.warn("[duty] seat assignment:", e?.message));
-  const [{ data: res }, { data: att }] = await Promise.all([
-    supabaseAdmin
+  const [resPrimary, { data: att }] = await Promise.all([
+    (supabaseAdmin as any)
       .from("bus_reservations")
-      .select("id, student_id, boarding_stop_id, chosen_seat, auto_assigned_seat, status, assigned_by, boarded_at, unlocked_by, roaming_status, needs_confirmation")
+      .select("id, student_id, boarding_stop_id, chosen_seat, auto_assigned_seat, status, assigned_by, boarded_at, unlocked_by, roaming_status, needs_confirmation, rsvp_status")
       .eq("trip_id", trip.id)
       .neq("status", "CANCELLED"),
     supabaseAdmin
@@ -311,6 +313,13 @@ export async function loadManifest(
       .order("timestamp", { ascending: false })
       .limit(300),
   ]);
+  const res = resPrimary.error?.code === "42703"
+    ? (await supabaseAdmin
+        .from("bus_reservations")
+        .select("id, student_id, boarding_stop_id, chosen_seat, auto_assigned_seat, status, assigned_by, boarded_at, unlocked_by, roaming_status, needs_confirmation")
+        .eq("trip_id", trip.id)
+        .neq("status", "CANCELLED")).data
+    : resPrimary.data;
   const rows: any[] = res || [];
   const ids = Array.from(new Set([...rows.map((r) => r.student_id), ...(att || []).map((a: any) => a.student_id)].filter(Boolean)));
   const { data: students } = ids.length
@@ -338,15 +347,24 @@ export async function loadManifest(
       unlockedBy: r.unlocked_by,
       roamingStatus: r.roaming_status,
       needsConfirmation: Boolean(r.needs_confirmation),
+      rsvpStatus: r.rsvp_status ?? null,
       kind: "STUDENT" as const,
     };
   });
   // Teachers on this trip (migration 20261114; a missing table just means no teachers).
-  const { data: tRes, error: tErr } = await (supabaseAdmin as any)
+  let tResWrap = await (supabaseAdmin as any)
     .from("teacher_reservations")
-    .select("id, user_id, boarding_stop_id, chosen_seat, status, boarded_at")
+    .select("id, user_id, boarding_stop_id, chosen_seat, status, boarded_at, rsvp_status")
     .eq("trip_id", trip.id)
     .neq("status", "CANCELLED");
+  if (tResWrap.error?.code === "42703") {
+    tResWrap = await (supabaseAdmin as any)
+      .from("teacher_reservations")
+      .select("id, user_id, boarding_stop_id, chosen_seat, status, boarded_at")
+      .eq("trip_id", trip.id)
+      .neq("status", "CANCELLED");
+  }
+  const { data: tRes, error: tErr } = tResWrap;
   if (!tErr && tRes?.length) {
     const { data: tUsers } = await supabaseAdmin.from("users").select("id, full_name, phone, photo_url").in("id", tRes.map((t: any) => t.user_id));
     const uById = new Map((tUsers || []).map((u: any) => [u.id, u]));
@@ -369,6 +387,7 @@ export async function loadManifest(
         unlockedBy: null,
         roamingStatus: null,
         needsConfirmation: false,
+        rsvpStatus: t.rsvp_status ?? null,
         kind: "TEACHER",
       });
     }

@@ -45,6 +45,12 @@ export const ACTION_CODES: Record<string, string> = {
   INTER_CAMPUS_TRIP_CREATED: "Scheduled an inter-campus trip",
   INTER_CAMPUS_RIDERS_UPDATED: "Updated riders on an inter-campus trip",
   INTER_CAMPUS_TRIP_CANCELLED: "Cancelled an inter-campus trip",
+  INTER_CAMPUS_DAILY_RIDE_OVERRIDDEN: "Paused regular daily rides for an inter-campus trip",
+  INTER_CAMPUS_DAILY_RIDE_RESTORED: "Restored regular daily rides after an inter-campus trip change",
+  INTER_CAMPUS_RSVP_ACCEPTED: "Accepted an inter-campus trip invitation",
+  INTER_CAMPUS_RSVP_DECLINED: "Declined an inter-campus trip invitation",
+  INTER_CAMPUS_CUTOFF_OPTIMIZED: "Optimized inter-campus bus at RSVP cutoff",
+  INTER_CAMPUS_AUTO_CANCELLED: "Auto-cancelled inter-campus trip (0 riders confirmed)",
   PASS_BOUGHT_FROM_WALLET: "Bought the semester pass from the wallet",
   // Fleet and dispatch
   UPDATE_TRANSPORT_SETTINGS: "Changed transport settings",

@@ -44,12 +44,16 @@ export async function watchReadiness(now = getCurrentMinutesIST(), date = getTod
   });
   if (!soon.length) return { checked: 0, alerts: 0 };
   const busIds = Array.from(new Set(soon.map((t: any) => t.bus_id).filter((b: any) => b != null)));
-  const [{ data: inside }, { data: steps }, { data: depots }, { data: campuses }] = await Promise.all([
+  const [{ data: inside }, { data: steps }, { data: depots }, { data: campuses }, { data: multiDayHolds }] = await Promise.all([
     busIds.length ? db.from("bus_zone_events").select("bus_id, area_kind, area_id").is("left_at", null).in("bus_id", busIds) : { data: [] },
     busIds.length ? db.from("bus_day_plans").select("bus_id, seq, kind, from_place, to_place, start_min, end_min").eq("plan_date", date).in("bus_id", busIds).order("seq") : { data: [] },
     db.from("rest_zones").select("id, name"),
     db.from("campuses").select("id, name"),
+    busIds.length
+      ? db.from("trips").select("bus_id").eq("trip_kind", "INTER_CAMPUS").lt("trip_date", date).gte("hold_fleet_until_date", date).neq("status", "CANCELLED").in("bus_id", busIds)
+      : { data: [] },
   ]);
+  const awayBusIds = new Set<number>((multiDayHolds || []).map((h: any) => Number(h.bus_id)));
   const names = new Map<string, string>([...(depots || []).map((d: any) => [`depot:${d.id}`, `${d.name} depot`] as [string, string]), ...(campuses || []).map((c: any) => [`campus:${c.id}`, c.name] as [string, string])]);
   const insideBy = new Map<number, string[]>();
   for (const e of inside || []) {
@@ -68,6 +72,7 @@ export async function watchReadiness(now = getCurrentMinutesIST(), date = getTod
     const runLabel = t.shift?.name || t.title || (t.trip_kind === "INTER_CAMPUS" ? "Inter-campus shuttle" : "shift");
     let problem: Problem | null;
     if (t.bus_id == null) problem = "NEEDS_BUS";
+    else if (t.trip_kind !== "INTER_CAMPUS" && awayBusIds.has(Number(t.bus_id))) continue;
     else {
       const fix = await readBusFix(t.bus_id).catch(() => null);
       problem = readinessOf({ insidePlaces: insideBy.get(Number(t.bus_id)) || [], planSteps: stepsBy.get(Number(t.bus_id)) || null, from, now, start, gpsFresh: Boolean(fix && fix.ageSeconds <= 1800) });

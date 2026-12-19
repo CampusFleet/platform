@@ -40,6 +40,13 @@ import {
 } from "@/components/ui";
 import { formatDate, formatTime } from "@/lib/utils";
 import { getTodayIST } from "@/lib/time-manager";
+import {
+  addDaysToDate,
+  defaultKeepBusBetweenDays,
+  diffDays,
+  MAX_INTER_CAMPUS_SPAN_DAYS,
+  type OverrideMode,
+} from "@/lib/super-admin/inter-campus-allocator";
 import type {
   AllocationPreviewResult,
   InterCampusTripView,
@@ -80,7 +87,13 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
   const [originCampusId, setOriginCampusId] = useState(() => initial.campuses[0]?.id || "");
   const [destinationCampusId, setDestinationCampusId] = useState(() => initial.campuses[1]?.id || "");
   const [addReturnTrip, setAddReturnTrip] = useState(false);
+  const [returnDate, setReturnDate] = useState(() => getTodayIST());
   const [returnDepartureTime, setReturnDepartureTime] = useState("15:30");
+  const [overrideMode, setOverrideMode] = useState<OverrideMode>("SMART");
+  const [keepBusBetweenDays, setKeepBusBetweenDays] = useState(true);
+  const [keepBusTouched, setKeepBusTouched] = useState(false);
+  const [rsvpRequired, setRsvpRequired] = useState(true);
+  const [rsvpCutoffLocal, setRsvpCutoffLocal] = useState("");
   const [notes, setNotes] = useState("");
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [selectedTeacherIds, setSelectedTeacherIds] = useState<string[]>([]);
@@ -99,10 +112,15 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
   const [editingTrip, setEditingTrip] = useState<InterCampusTripView | null>(null);
   const [editStudentIds, setEditStudentIds] = useState<string[]>([]);
   const [editTeacherIds, setEditTeacherIds] = useState<string[]>([]);
+  const [editApplyPaired, setEditApplyPaired] = useState(true);
   const [editSearch, setEditSearch] = useState("");
   const [editRoleFilter, setEditRoleFilter] = useState<RiderRoleFilter>("ALL");
   const [isSavingRiders, setIsSavingRiders] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const returnSpanDays = addReturnTrip && returnDate >= tripDate ? diffDays(tripDate, returnDate) : 0;
+  const effectiveReturnDate = addReturnTrip ? returnDate || tripDate : null;
+  const maxReturnDate = useMemo(() => addDaysToDate(tripDate || getTodayIST(), MAX_INTER_CAMPUS_SPAN_DAYS), [tripDate]);
 
   const campusNameMap = useMemo(
     () => new Map(data.campuses.map((c) => [c.id, c.name])),
@@ -160,14 +178,14 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     });
   }, [allRiders, editRoleFilter, editSearch]);
 
-  // Trigger live route + bus + crew preview while scheduling
+  // Trigger live route + bus + crew + daily-ride override preview while scheduling
   useEffect(() => {
     if (!isCreateOpen || !data.ready) return;
     if (!originCampusId || !destinationCampusId || originCampusId === destinationCampusId || !tripDate || !departureTime) {
       setPreview(null);
       return;
     }
-    if (addReturnTrip && !returnDepartureTime) {
+    if (addReturnTrip && (!returnDepartureTime || !returnDate)) {
       setPreview(null);
       return;
     }
@@ -176,19 +194,25 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     const timer = setTimeout(async () => {
       setIsPreviewLoading(true);
       try {
-        const params = new URLSearchParams({
-          preview: "1",
-          tripDate,
-          departureTime,
-          originCampusId,
-          destinationCampusId,
-          riderCount: String(Math.max(1, totalCreateRiders)),
-          addReturnTrip: String(addReturnTrip),
-          ...(addReturnTrip && returnDepartureTime ? { returnDepartureTime } : {}),
-        });
-        const res = await fetch(`/api/super-admin/trips?${params.toString()}`, {
+        const res = await fetch("/api/super-admin/trips?preview=1", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           cache: "no-store",
+          body: JSON.stringify({
+            tripDate,
+            departureTime,
+            originCampusId,
+            destinationCampusId,
+            riderCount: Math.max(1, totalCreateRiders),
+            studentIds: selectedStudentIds,
+            teacherIds: selectedTeacherIds,
+            addReturnTrip,
+            returnDate: addReturnTrip ? returnDate : null,
+            returnDepartureTime: addReturnTrip ? returnDepartureTime : null,
+            overrideMode,
+            keepBusBetweenDays: addReturnTrip ? keepBusBetweenDays : true,
+          }),
         });
         const json = await res.json().catch(() => null);
         if (res.ok && json?.success && json.preview) {
@@ -196,9 +220,15 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
         } else if (json?.error) {
           setPreview({
             route: { id: null, name: "Inter-campus corridor", mode: "AUTO_CREATE", distanceKm: null, durationMins: 45 },
-            outboundWindow: { departureTime, arrivalTime: "--:--" },
+            outboundWindow: { tripDate, departureTime, arrivalTime: "--:--" },
             returnWindow: null,
+            spanDays: returnSpanDays,
+            keepBusBetweenDays,
+            overrideMode,
+            overridePlan: [],
+            overrideSummary: null,
             allocation: null,
+            returnAllocation: null,
             error: json.error,
           });
         }
@@ -207,7 +237,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
       } finally {
         setIsPreviewLoading(false);
       }
-    }, 220);
+    }, 240);
 
     return () => {
       controller.abort();
@@ -221,8 +251,14 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     tripDate,
     departureTime,
     totalCreateRiders,
+    selectedStudentIds,
+    selectedTeacherIds,
     addReturnTrip,
+    returnDate,
     returnDepartureTime,
+    overrideMode,
+    keepBusBetweenDays,
+    returnSpanDays,
   ]);
 
   const stats = useMemo(() => {
@@ -258,15 +294,22 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
   }, [data.trips, statusFilter, searchQuery]);
 
   const openCreateSheet = () => {
+    const today = getTodayIST();
     setTitle("");
-    setTripDate(getTodayIST());
+    setTripDate(today);
     setDepartureTime("09:30");
     const first = data.campuses[0]?.id || "";
     const second = data.campuses.find((c) => c.id !== first)?.id || "";
     setOriginCampusId(first);
     setDestinationCampusId(second);
     setAddReturnTrip(false);
+    setReturnDate(today);
     setReturnDepartureTime("15:30");
+    setOverrideMode("SMART");
+    setKeepBusBetweenDays(true);
+    setKeepBusTouched(false);
+    setRsvpRequired(true);
+    setRsvpCutoffLocal("");
     setNotes("");
     setSelectedStudentIds([]);
     setSelectedTeacherIds([]);
@@ -275,6 +318,23 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     setOriginOnlyFilter(true);
     setPreview(null);
     setIsCreateOpen(true);
+  };
+
+  const handleTripDateChange = (nextDate: string) => {
+    setTripDate(nextDate);
+    if (nextDate && returnDate < nextDate) {
+      setReturnDate(nextDate);
+      if (!keepBusTouched) setKeepBusBetweenDays(defaultKeepBusBetweenDays(nextDate, nextDate));
+    } else if (nextDate && returnDate && !keepBusTouched) {
+      setKeepBusBetweenDays(defaultKeepBusBetweenDays(nextDate, returnDate));
+    }
+  };
+
+  const handleReturnDateChange = (nextDate: string) => {
+    setReturnDate(nextDate);
+    if (tripDate && nextDate && !keepBusTouched) {
+      setKeepBusBetweenDays(defaultKeepBusBetweenDays(tripDate, nextDate));
+    }
   };
 
   const toggleCreateRider = (rider: RiderOption) => {
@@ -339,7 +399,12 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
           teacherIds: selectedTeacherIds,
           notes: notes.trim() || null,
           addReturnTrip,
+          returnDate: addReturnTrip ? returnDate : null,
           returnDepartureTime: addReturnTrip ? returnDepartureTime : null,
+          overrideMode,
+          keepBusBetweenDays: addReturnTrip ? keepBusBetweenDays : true,
+          rsvpRequired,
+          rsvpCutoffAt: rsvpRequired && rsvpCutoffLocal ? new Date(`${rsvpCutoffLocal}:00+05:30`).toISOString() : null,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -356,8 +421,16 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
         trips: json.trips,
       });
       setIsCreateOpen(false);
+      const returnBusNote =
+        json.created?.returnBusNumber && json.created.returnBusNumber !== json.created?.busNumber
+          ? ` / Return on Bus ${json.created.returnBusNumber}`
+          : "";
+      const pausedTotal =
+        (json.created?.overrides?.studentsCancelled ?? 0) + (json.created?.overrides?.teachersCancelled ?? 0);
       toast(
-        `Scheduled on Bus ${json.created?.busNumber ?? "assigned"} (${json.created?.routeName || "corridor"}). Riders and crew have been notified.`,
+        json.created?.rsvpRequired
+          ? `Invitations sent! ${json.created?.emailsQueued ?? 0} email(s) queued; riders can accept or decline until cutoff. Provisional Bus ${json.created?.busNumber ?? "assigned"} will optimize at cutoff.`
+          : `Scheduled on Bus ${json.created?.busNumber ?? "assigned"}${returnBusNote}.${pausedTotal > 0 ? ` Paused ${pausedTotal} regular daily ride(s).` : ""} Riders and crew notified.`,
         { tone: "success" }
       );
     } catch (err) {
@@ -371,6 +444,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     setEditingTrip(trip);
     setEditStudentIds(trip.studentIds);
     setEditTeacherIds(trip.teacherIds);
+    setEditApplyPaired(trip.tripLeg !== "SINGLE");
     setEditSearch("");
     setEditRoleFilter("ALL");
   };
@@ -392,7 +466,11 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
       const res = await fetch(`/api/super-admin/trips/${encodeURIComponent(editingTrip.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentIds: editStudentIds, teacherIds: editTeacherIds }),
+        body: JSON.stringify({
+          studentIds: editStudentIds,
+          teacherIds: editTeacherIds,
+          applyToPairedLeg: editingTrip.tripLeg !== "SINGLE" ? editApplyPaired : true,
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || "Could not update riders.");
@@ -414,10 +492,13 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
   };
 
   const handleCancelTrip = async (trip: InterCampusTripView) => {
+    const isPaired = trip.tripLeg !== "SINGLE" && Boolean(trip.pairedTripDate);
     const ok = await confirmDialog({
-      title: `Cancel "${trip.title}"?`,
-      message: `${trip.totalRiders} assigned rider(s) and the crew will be notified, and Bus ${trip.busNumber ?? ""} will return to available fleet.`,
-      confirmLabel: "Cancel trip",
+      title: isPaired ? `Cancel round trip "${trip.title}"?` : `Cancel "${trip.title}"?`,
+      message: isPaired
+        ? `Both the outbound and return legs will be cancelled, eligible regular daily rides whose booking cutoff hasn't passed will be restored, and riders/crew will be notified.`
+        : `${trip.totalRiders} assigned rider(s) and the crew will be notified, eligible regular daily rides will be restored, and Bus ${trip.busNumber ?? ""} will return to available fleet.`,
+      confirmLabel: isPaired ? "Cancel round trip" : "Cancel trip",
       cancelLabel: "Keep trip",
       destructive: true,
     });
@@ -428,7 +509,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
       const res = await fetch(`/api/super-admin/trips/${encodeURIComponent(trip.id)}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: "Cancelled by Super Admin" }),
+        body: JSON.stringify({ reason: "Cancelled by Super Admin", applyToPairedLeg: isPaired }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || "Could not cancel trip.");
@@ -440,7 +521,14 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
         routes: json.routes,
         trips: json.trips,
       });
-      toast("Inter-campus trip cancelled.", { tone: "success" });
+      const restoredCount =
+        (json.restored?.studentsRestored ?? 0) + (json.restored?.teachersRestored ?? 0);
+      toast(
+        restoredCount > 0
+          ? `Inter-campus trip cancelled. Restored ${restoredCount} eligible regular daily ride(s).`
+          : "Inter-campus trip cancelled.",
+        { tone: "success" }
+      );
     } catch (err) {
       toast((err as Error).message, { tone: "error" });
     } finally {
@@ -474,8 +562,9 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
 
       {!data.ready && (
         <Alert tone="warning" title="Database update needed">
-          Inter-campus trip scheduling requires migration{" "}
-          <code className="font-mono">20270122_super_admin_inter_campus_trips.sql</code>.
+          Inter-campus trip scheduling requires migrations{" "}
+          <code className="font-mono">20270122_super_admin_inter_campus_trips.sql</code> and{" "}
+          <code className="font-mono">20270123_inter_campus_return_date_and_overrides.sql</code>.
         </Alert>
       )}
 
@@ -556,7 +645,11 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                         {st.label}
                       </Badge>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {trip.returnTripId && <Badge tone="blue">Round trip</Badge>}
+                        {trip.tripLeg === "OUTBOUND" && <Badge tone="blue">Round trip · Outbound</Badge>}
+                        {trip.tripLeg === "RETURN" && <Badge tone="blue">Return leg</Badge>}
+                        {trip.holdFleetUntilDate && trip.holdFleetUntilDate > trip.tripDate && (
+                          <Badge tone="amber">Bus held to {formatDate(trip.holdFleetUntilDate)}</Badge>
+                        )}
                         <Badge tone="neutral">{formatDate(trip.tripDate)}</Badge>
                       </div>
                     </div>
@@ -630,6 +723,45 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                         )}
                       </div>
                     </div>
+
+                    {trip.rsvpRequired && (
+                      <div className="p-2.5 rounded-xl bg-subtle border border-border text-xs space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge tone="green">{trip.rsvpCounts.accepted} accepted</Badge>
+                          <Badge tone="blue">{trip.rsvpCounts.invited} pending</Badge>
+                          {trip.rsvpCounts.declined > 0 && <Badge tone="red">{trip.rsvpCounts.declined} declined</Badge>}
+                          {trip.rsvpCounts.expired > 0 && <Badge tone="neutral">{trip.rsvpCounts.expired} expired</Badge>}
+                        </div>
+                        {trip.rsvpCutoffAt && !trip.rsvpOptimizedAt && (
+                          <p className="text-muted-foreground">
+                            RSVP cutoff:{" "}
+                            <span className="font-medium text-foreground">
+                              {new Date(trip.rsvpCutoffAt).toLocaleString("en-IN", {
+                                timeZone: "Asia/Kolkata",
+                                day: "numeric",
+                                month: "short",
+                                hour: "numeric",
+                                minute: "2-digit",
+                                hour12: true,
+                              })}{" "}
+                              IST
+                            </span>
+                          </p>
+                        )}
+                        {trip.rsvpOptimizationNote && (
+                          <p className="text-foreground font-medium">{trip.rsvpOptimizationNote}</p>
+                        )}
+                        {(trip.emailCounts.sent > 0 || trip.emailCounts.pending > 0 || trip.emailCounts.failed > 0) && (
+                          <p className="text-muted-foreground">
+                            Emails: {trip.emailCounts.sent} sent
+                            {trip.emailCounts.pending > 0 ? ` · ${trip.emailCounts.pending} queued` : ""}
+                            {trip.emailCounts.failed > 0 ? (
+                              <span className="text-danger font-semibold"> · {trip.emailCounts.failed} failed (can still reply in-app)</span>
+                            ) : null}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {trip.notes && <p className="text-xs text-muted-foreground break-words">{trip.notes}</p>}
                   </div>
@@ -736,7 +868,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                 required
                 min={getTodayIST()}
                 value={tripDate}
-                onChange={(e) => setTripDate(e.target.value)}
+                onChange={(e) => handleTripDateChange(e.target.value)}
               />
             </Field>
             <Field label="Departure time" required>
@@ -755,26 +887,140 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
               <input
                 type="checkbox"
                 checked={addReturnTrip}
-                onChange={(e) => setAddReturnTrip(e.target.checked)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setAddReturnTrip(checked);
+                  if (checked) {
+                    const nextRet = returnDate >= tripDate ? returnDate : tripDate;
+                    setReturnDate(nextRet);
+                    if (!keepBusTouched) setKeepBusBetweenDays(defaultKeepBusBetweenDays(tripDate, nextRet));
+                  }
+                }}
                 className="mt-0.5 w-5 h-5 rounded accent-primary shrink-0"
               />
               <span className="min-w-0">
                 <span className="text-sm font-medium text-foreground block">Also schedule return trip</span>
                 <span className="text-xs text-muted-foreground block">
-                  Keeps the same bus and crew for the return run back to {campusNameMap.get(originCampusId) || "origin campus"}.
+                  Schedule the return run back to {campusNameMap.get(originCampusId) || "origin campus"} (same day or multi-day).
                 </span>
               </span>
             </label>
 
             {addReturnTrip && (
+              <div className="pt-3 border-t border-border space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Field label="Return trip date" required>
+                    <Input
+                      type="date"
+                      required
+                      min={tripDate || getTodayIST()}
+                      max={maxReturnDate}
+                      value={returnDate}
+                      onChange={(e) => handleReturnDateChange(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Return departure time" required>
+                    <Input
+                      type="time"
+                      required
+                      value={returnDepartureTime}
+                      onChange={(e) => setReturnDepartureTime(e.target.value)}
+                      className="tabular-nums"
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <Badge tone={returnSpanDays === 0 ? "neutral" : "blue"}>
+                    {returnSpanDays === 0
+                      ? "Same day return"
+                      : returnSpanDays === 1
+                        ? "Overnight (1 day away)"
+                        : `${returnSpanDays} days away`}
+                  </Badge>
+                  <span>Max {MAX_INTER_CAMPUS_SPAN_DAYS} days between legs</span>
+                </div>
+
+                {returnSpanDays > 0 && (
+                  <label className="flex items-start gap-3 cursor-pointer min-h-11 pt-2 border-t border-border">
+                    <input
+                      type="checkbox"
+                      checked={keepBusBetweenDays}
+                      onChange={(e) => {
+                        setKeepBusTouched(true);
+                        setKeepBusBetweenDays(e.target.checked);
+                      }}
+                      className="mt-0.5 w-5 h-5 rounded accent-primary shrink-0"
+                    />
+                    <span className="min-w-0">
+                      <span className="text-sm font-medium text-foreground block">
+                        Keep same bus & crew until return
+                      </span>
+                      <span className="text-xs text-muted-foreground block">
+                        {keepBusBetweenDays
+                          ? `Bus and crew stay reserved for this trip through ${formatDate(returnDate)} (excluded from daily campus routes).`
+                          : "Allocates a separate free bus and crew for the return run so the daily campus fleet stays available."}
+                      </span>
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="p-3 rounded-xl bg-subtle border border-border space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">Regular daily trip override</p>
+                <p className="text-xs text-muted-foreground">
+                  {overrideMode === "SMART"
+                    ? "Keeps non-conflicting morning pickup (departure day) and afternoon drop (return day); pauses conflicting and away days."
+                    : "Pauses both morning and evening regular daily buses on every covered date."}
+                </p>
+              </div>
+              <Segmented
+                label="Daily commute override mode"
+                value={overrideMode}
+                onChange={setOverrideMode}
+                options={[
+                  { value: "SMART", label: "Smart" },
+                  { value: "FULL_DAY", label: "Full day" },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-subtle border border-border space-y-3">
+            <label className="flex items-start gap-3 cursor-pointer min-h-11">
+              <input
+                type="checkbox"
+                checked={rsvpRequired}
+                onChange={(e) => setRsvpRequired(e.target.checked)}
+                className="mt-0.5 w-5 h-5 rounded accent-primary shrink-0"
+              />
+              <span className="min-w-0">
+                <span className="text-sm font-medium text-foreground block">
+                  Ask riders to accept or decline before cutoff (Email + App)
+                </span>
+                <span className="text-xs text-muted-foreground block">
+                  {rsvpRequired
+                    ? "Sends an invitation email and in-app alert. Regular daily buses stay safe until each rider accepts, and the bus automatically right-sizes (or cancels if 0 accept) at cutoff."
+                    : "Mandatory trip: overrides regular daily rides immediately with no RSVP cutoff."}
+                </span>
+              </span>
+            </label>
+
+            {rsvpRequired && (
               <div className="pt-2 border-t border-border">
-                <Field label="Return departure time" required>
+                <Field
+                  label="RSVP cutoff date & time (optional, IST)"
+                  hint="Leave blank for default: 6:00 PM IST the evening before (or 2 hours before departure for same-day trips)."
+                >
                   <Input
-                    type="time"
-                    required
-                    value={returnDepartureTime}
-                    onChange={(e) => setReturnDepartureTime(e.target.value)}
-                    className="sm:max-w-[12rem] tabular-nums"
+                    type="datetime-local"
+                    value={rsvpCutoffLocal}
+                    onChange={(e) => setRsvpCutoffLocal(e.target.value)}
+                    className="sm:max-w-xs tabular-nums"
                   />
                 </Field>
               </div>
@@ -819,11 +1065,36 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                 </div>
                 <p className="text-xs text-muted-foreground tabular-nums">
                   <Calendar aria-hidden className="w-3.5 h-3.5 inline mr-1" />
-                  Outbound: {formatTime(preview.outboundWindow.departureTime)} → {formatTime(preview.outboundWindow.arrivalTime)}
+                  Outbound ({formatDate(preview.outboundWindow.tripDate)}): {formatTime(preview.outboundWindow.departureTime)} → {formatTime(preview.outboundWindow.arrivalTime)}
                   {preview.returnWindow
-                    ? ` · Return: ${formatTime(preview.returnWindow.departureTime)} → ${formatTime(preview.returnWindow.arrivalTime)}`
+                    ? ` · Return (${formatDate(preview.returnWindow.tripDate)}): ${formatTime(preview.returnWindow.departureTime)} → ${formatTime(preview.returnWindow.arrivalTime)}`
                     : ""}
                 </p>
+                {preview.returnAllocation && (
+                  <p className="text-xs text-muted-foreground">
+                    Separate return allocation: <strong className="text-foreground">Bus {preview.returnAllocation.busNumber}</strong> ({preview.returnAllocation.capacity} seats)
+                    {preview.returnAllocation.driverName ? ` · ${preview.returnAllocation.driverName}` : ""}
+                  </p>
+                )}
+                {preview.overrideSummary && (
+                  <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950/40 border border-primary/20 text-xs space-y-1">
+                    <p className="font-medium text-foreground">
+                      Daily override: {preview.overridePlan.length} day(s) covered
+                      {preview.overrideSummary.regularRidesToPause > 0
+                        ? ` · will pause ${preview.overrideSummary.regularRidesToPause} scheduled regular ride(s)`
+                        : " · future regular rides on these dates will be paused automatically"}
+                      {preview.overrideSummary.walletHoldReleasePaise > 0
+                        ? ` (auto-releases ₹${(preview.overrideSummary.walletHoldReleasePaise / 100).toFixed(0)} in wallet holds)`
+                        : ""}
+                      .
+                    </p>
+                    {preview.overrideSummary.alreadyBoardedCount > 0 && (
+                      <p className="text-warning">
+                        {preview.overrideSummary.alreadyBoardedCount} rider(s) already boarded a regular bus today (kept intact).
+                      </p>
+                    )}
+                  </div>
+                )}
                 {preview.allocation.warnings.length > 0 && (
                   <Alert tone="warning">{preview.allocation.warnings[0]}</Alert>
                 )}
@@ -1014,6 +1285,23 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                 {editStudentIds.length + editTeacherIds.length} selected
               </Badge>
             </div>
+
+            {editingTrip.tripLeg !== "SINGLE" && (
+              <label className="flex items-start gap-3 p-2.5 rounded-xl bg-subtle border border-border cursor-pointer min-h-11">
+                <input
+                  type="checkbox"
+                  checked={editApplyPaired}
+                  onChange={(e) => setEditApplyPaired(e.target.checked)}
+                  className="mt-0.5 w-5 h-5 rounded accent-primary shrink-0"
+                />
+                <span className="text-xs text-muted-foreground">
+                  <span className="text-sm font-medium text-foreground block">
+                    Sync with paired {editingTrip.tripLeg === "OUTBOUND" ? "return" : "outbound"} leg
+                  </span>
+                  Updates both legs and restores eligible regular daily rides for removed riders.
+                </span>
+              </label>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-2">
               <Segmented

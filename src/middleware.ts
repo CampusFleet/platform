@@ -90,6 +90,15 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // Scanner-safe RSVP landing page: block Referer token leaks, caching, and search indexing.
+  if (pathname === "/inter-campus/rsvp") {
+    const res = NextResponse.next();
+    res.headers.set("Cache-Control", "private, no-store, max-age=0");
+    res.headers.set("Referrer-Policy", "no-referrer");
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
+  }
+
   // ── Permanent Migration Redirects (Staff -> Transport Admin, Transport Head -> Transport Manager) ──
   if (pathname === "/staff" || pathname.startsWith("/staff/")) {
     const newPath = pathname.replace(/^\/staff/, "/transport-admin");

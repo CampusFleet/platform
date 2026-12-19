@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import {
+  addDaysToDate,
+  buildFleetHoldWindows,
   computeArrivalHHMM,
+  defaultKeepBusBetweenDays,
+  diffDays,
+  enumerateDatesInclusive,
+  planDailyRideOverrides,
   selectInterCampusBusAndCrew,
   selectInterCampusRoute,
   type AllocatorBus,
@@ -10,6 +16,7 @@ import {
   type AllocatorRouteStop,
   type AllocatorStaffMember,
   type AllocatorTripSlice,
+  type RegularShiftWindow,
 } from "@/lib/super-admin/inter-campus-allocator";
 import { planBusDays } from "@/lib/fleet/bus-day";
 
@@ -436,5 +443,228 @@ describe("shifts retirement & Super Admin trips API security gates", () => {
       })
     );
     expect(noRiders.status).toBe(400);
+  });
+
+  it("validates returnDate (rejects earlier than departure and spans > 30 days) on POST and preview", async () => {
+    mockState.session = { userId: "sa-1", role: "super_admin", email: "sa@campus.edu" };
+    mockState.dbRole = "super_admin";
+
+    const earlierReturn = await superAdminTripsPost(
+      new NextRequest("http://localhost/api/super-admin/trips", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Bad return date",
+          tripDate: "2026-12-20",
+          departureTime: "09:30",
+          originCampusId: "c-a",
+          destinationCampusId: "c-b",
+          studentIds: ["stu-1"],
+          addReturnTrip: true,
+          returnDate: "2026-12-19",
+          returnDepartureTime: "15:30",
+        }),
+      })
+    );
+    expect(earlierReturn.status).toBe(400);
+
+    const tooLongSpan = await superAdminTripsPost(
+      new NextRequest("http://localhost/api/super-admin/trips?preview=1", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          tripDate: "2026-12-20",
+          departureTime: "09:30",
+          originCampusId: "c-a",
+          destinationCampusId: "c-b",
+          studentIds: ["stu-1"],
+          addReturnTrip: true,
+          returnDate: "2027-02-01",
+          returnDepartureTime: "15:30",
+        }),
+      })
+    );
+    expect(tooLongSpan.status).toBe(400);
+  });
+
+  it("blocks non-super-admin roles from POST /api/super-admin/trips?preview=1", async () => {
+    mockState.session = { userId: "ta-1", role: "transport_admin", email: "ta@campus.edu" };
+    mockState.dbRole = "transport_admin";
+    const r = await superAdminTripsPost(
+      new NextRequest("http://localhost/api/super-admin/trips?preview=1", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          tripDate: "2026-12-20",
+          departureTime: "09:30",
+          originCampusId: "c-a",
+          destinationCampusId: "c-b",
+          studentIds: ["stu-1"],
+        }),
+      })
+    );
+    expect(r.status).toBe(403);
+  });
+});
+
+// ─── Multi-Day Return Date & Daily Override Planner Tests ────────────────────
+
+describe("multi-day helpers & fleet hold windows", () => {
+  it("computes UTC-safe date math and smart keep-bus defaults", () => {
+    expect(diffDays("2026-12-19", "2026-12-19")).toBe(0);
+    expect(diffDays("2026-12-19", "2026-12-22")).toBe(3);
+    expect(addDaysToDate("2026-12-30", 3)).toBe("2027-01-02");
+    expect(enumerateDatesInclusive("2026-12-19", "2026-12-21")).toEqual(["2026-12-19", "2026-12-20", "2026-12-21"]);
+    expect(enumerateDatesInclusive("2026-12-19", "2027-03-01")).toEqual([]);
+    expect(defaultKeepBusBetweenDays("2026-12-19", "2026-12-19")).toBe(true);
+    expect(defaultKeepBusBetweenDays("2026-12-19", "2026-12-20")).toBe(true);
+    expect(defaultKeepBusBetweenDays("2026-12-19", "2026-12-21")).toBe(false);
+  });
+
+  it("blocks intermediate days and return morning when keeping the bus overnight", () => {
+    const held = buildFleetHoldWindows({
+      tripDate: "2026-12-19",
+      outboundWindow: { startMin: 570, endMin: 630 },
+      returnDate: "2026-12-21",
+      returnWindow: { startMin: 600, endMin: 660 },
+      keepBusBetweenDays: true,
+    });
+    expect(held).toEqual([
+      { date: "2026-12-19", startMin: 570, endMin: 1439 },
+      { date: "2026-12-20", startMin: 0, endMin: 1439 },
+      { date: "2026-12-21", startMin: 0, endMin: 660 },
+    ]);
+
+    const separate = buildFleetHoldWindows({
+      tripDate: "2026-12-19",
+      outboundWindow: { startMin: 570, endMin: 630 },
+      returnDate: "2026-12-21",
+      returnWindow: { startMin: 600, endMin: 660 },
+      keepBusBetweenDays: false,
+    });
+    expect(separate).toEqual([{ date: "2026-12-19", startMin: 570, endMin: 630 }]);
+  });
+
+  it("excludes a bus held overnight even when its outbound leg already COMPLETED", () => {
+    const buses: AllocatorBus[] = [
+      { id: 1, busNumber: 1, registrationNo: "UK01-0001", capacity: 30, status: "ACTIVE", campusId: "c-a", currentRouteId: null },
+      { id: 2, busNumber: 2, registrationNo: "UK01-0002", capacity: 30, status: "ACTIVE", campusId: "c-a", currentRouteId: null },
+    ];
+    const existing: AllocatorTripSlice[] = [
+      {
+        id: "out-1",
+        busId: 1,
+        driverId: null,
+        conductorId: null,
+        routeId: "r-ic",
+        status: "COMPLETED", // Outbound already arrived on Dec 19, return is still scheduled Dec 21!
+        startMin: 570,
+        endMin: 630,
+        tripDate: "2026-12-19",
+        tripKind: "INTER_CAMPUS",
+        holdFleetUntilDate: "2026-12-21",
+        returnArrivalMin: 960,
+        returnStatus: "SCHEDULED",
+      },
+    ];
+    const res = selectInterCampusBusAndCrew({
+      originCampusId: "c-a",
+      totalRiders: 10,
+      datedWindows: [{ date: "2026-12-20", startMin: 600, endMin: 660 }],
+      buses,
+      existingTripsOnDate: existing,
+      crewAssignments: [],
+      staffById: new Map(),
+      userCampusByUserId: new Map(),
+    });
+    expect(res.selected?.bus.id).toBe(2);
+  });
+});
+
+describe("planDailyRideOverrides", () => {
+  const regularShifts: RegularShiftWindow[] = [
+    { direction: "HOME_TO_CAMPUS", startMin: 7 * 60 + 15, endMin: 8 * 60 + 30 },
+    { direction: "CAMPUS_TO_HOME", startMin: 16 * 60 + 30, endMin: 17 * 60 + 45 },
+  ];
+
+  it("keeps morning pickup for non-conflicting one-way outbound trip in SMART mode", () => {
+    expect(
+      planDailyRideOverrides({
+        tripDate: "2026-12-19",
+        outboundWindow: { startMin: 9 * 60 + 30, endMin: 10 * 60 + 30 },
+        overrideMode: "SMART",
+        regularShifts,
+      })
+    ).toEqual([{ date: "2026-12-19", scope: "CAMPUS_TO_HOME" }]);
+  });
+
+  it("collapses to FULL_DAY when outbound overlaps morning shift", () => {
+    expect(
+      planDailyRideOverrides({
+        tripDate: "2026-12-19",
+        outboundWindow: { startMin: 8 * 60, endMin: 9 * 60 },
+        overrideMode: "SMART",
+        regularShifts,
+      })
+    ).toEqual([{ date: "2026-12-19", scope: "FULL_DAY" }]);
+  });
+
+  it("handles same-day round trip returning before or after evening shift", () => {
+    expect(
+      planDailyRideOverrides({
+        tripDate: "2026-12-19",
+        outboundWindow: { startMin: 9 * 60 + 30, endMin: 10 * 60 + 30 },
+        returnDate: "2026-12-19",
+        returnWindow: { startMin: 15 * 60 + 30, endMin: 16 * 60 + 25 },
+        overrideMode: "SMART",
+        regularShifts,
+      })
+    ).toEqual([{ date: "2026-12-19", scope: "CAMPUS_TO_HOME" }]);
+
+    // Returns at 13:55, well before 16:30 evening bus -> both regular shifts remain usable.
+    expect(
+      planDailyRideOverrides({
+        tripDate: "2026-12-19",
+        outboundWindow: { startMin: 9 * 60 + 30, endMin: 10 * 60 + 30 },
+        returnDate: "2026-12-19",
+        returnWindow: { startMin: 13 * 60, endMin: 13 * 60 + 55 },
+        overrideMode: "SMART",
+        regularShifts,
+      })
+    ).toEqual([]);
+  });
+
+  it("plans multi-day smart overrides across departure, intermediate away days, and return day", () => {
+    expect(
+      planDailyRideOverrides({
+        tripDate: "2026-12-19",
+        outboundWindow: { startMin: 9 * 60 + 30, endMin: 10 * 60 + 30 },
+        returnDate: "2026-12-21",
+        returnWindow: { startMin: 10 * 60, endMin: 10 * 60 + 55 },
+        overrideMode: "SMART",
+        regularShifts,
+      })
+    ).toEqual([
+      { date: "2026-12-19", scope: "CAMPUS_TO_HOME" },
+      { date: "2026-12-20", scope: "FULL_DAY" },
+      { date: "2026-12-21", scope: "HOME_TO_CAMPUS" },
+    ]);
+  });
+
+  it("supports FULL_DAY override mode across every covered date", () => {
+    expect(
+      planDailyRideOverrides({
+        tripDate: "2026-12-19",
+        outboundWindow: { startMin: 9 * 60 + 30, endMin: 10 * 60 + 30 },
+        returnDate: "2026-12-21",
+        returnWindow: { startMin: 10 * 60, endMin: 10 * 60 + 55 },
+        overrideMode: "FULL_DAY",
+        regularShifts,
+      })
+    ).toEqual([
+      { date: "2026-12-19", scope: "FULL_DAY" },
+      { date: "2026-12-20", scope: "FULL_DAY" },
+      { date: "2026-12-21", scope: "FULL_DAY" },
+    ]);
   });
 });

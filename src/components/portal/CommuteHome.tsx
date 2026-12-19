@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, BusFront, CalendarOff, LogOut, Navigation, Phone, QrCode, RefreshCw, Settings } from "lucide-react";
 import type { PublicRide, RideLive } from "@/lib/students/ride";
 import { resolveRideStatus, rideTimes } from "@/lib/students/ride-times";
 import { rideLiveDelayMs } from "@/lib/client/polling";
@@ -12,6 +12,7 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_HOME_TOUR_ID, studentHomeTourSteps } from "@/lib/tours/student";
 import { TEACHER_COMMUTE_TOUR_ID, teacherCommuteTourSteps } from "@/lib/tours/teacher";
 import { EnablePushCard } from "@/components/common/EnablePushCard";
+import InterCampusInvitePrompt from "@/components/portal/InterCampusInvitePrompt";
 import PendingRideCard from "@/components/portal/PendingRideCard";
 import { usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
 
@@ -156,14 +157,75 @@ export default function CommuteHome({
   const pendingCard = !teacher && ride.paymentPending ? <PendingRideCard ride={ride.paymentPending} /> : null;
   const watcher = teacher ? null : <PaymentWatcher onChange={refreshAll} />;
 
-  // Even on a holiday/day off, an occasional Super Admin inter-campus trip assigned to this commuter must show.
+  const awayNotice = ride.interCampusNotice;
+  const formatShortDate = (d: string | null) => {
+    if (!d) return null;
+    try {
+      return new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+    } catch {
+      return d;
+    }
+  };
+  const awayBanner = awayNotice ? (
+    <Alert tone="info" title={`Inter-campus trip: ${awayNotice.title}`}>
+      {awayNotice.originCampusName && awayNotice.destinationCampusName
+        ? `${awayNotice.originCampusName} → ${awayNotice.destinationCampusName}. `
+        : ""}
+      {awayNotice.pausedScopes.includes("FULL_DAY")
+        ? "Your regular daily bus is paused today."
+        : awayNotice.pausedScopes.includes("HOME_TO_CAMPUS") && awayNotice.pausedScopes.includes("CAMPUS_TO_HOME")
+          ? "Your regular morning and evening buses are paused today."
+          : awayNotice.pausedScopes.includes("HOME_TO_CAMPUS")
+            ? "Your regular morning pickup is paused today."
+            : "Your regular evening bus home is paused today."}
+      {awayNotice.returnDate
+        ? ` Returning ${formatShortDate(awayNotice.returnDate)}${awayNotice.returnDepartureTime ? ` at ${to12h(awayNotice.returnDepartureTime)}` : ""}.`
+        : ""}
+      {!teacher ? " Paused regular rides are never charged." : ""}
+    </Alert>
+  ) : null;
+
+  // Even on a holiday/day off, an occasional Super Admin inter-campus trip or away notice must show.
+  if (!ride.hasRide && !pendingCard && awayNotice) {
+    return (
+      <div className="space-y-4">
+        {watcher}
+        <InterCampusInvitePrompt onResponded={refreshAll} />
+        <Card>
+          <EmptyState
+            icon={<ArrowLeftRight className="w-6 h-6" />}
+            title={`On inter-campus trip`}
+            action={
+              <Button variant="secondary" onClick={refreshAll} loading={refreshing}>
+                <RefreshCw aria-hidden className="w-4 h-4" /> Refresh
+              </Button>
+            }
+          >
+            {awayNotice.title}
+            {awayNotice.originCampusName && awayNotice.destinationCampusName
+              ? ` (${awayNotice.originCampusName} → ${awayNotice.destinationCampusName})`
+              : ""}
+            . Your regular daily bus is paused today
+            {awayNotice.returnDate
+              ? ` and resumes after your return on ${formatShortDate(awayNotice.returnDate)}${awayNotice.returnDepartureTime ? ` at ${to12h(awayNotice.returnDepartureTime)}` : ""}`
+              : ""}
+            .
+          </EmptyState>
+        </Card>
+      </div>
+    );
+  }
+
   if (dayOff && !ride.hasRide && !pendingCard) {
     return (
-      <Card>
-        <EmptyState icon={<CalendarOff className="w-6 h-6" />} title={`No bus today (${dayName.charAt(0) + dayName.slice(1).toLowerCase()})`}>
-          Your class timetable has no transport today. Check again tomorrow.
-        </EmptyState>
-      </Card>
+      <div className="space-y-4">
+        <InterCampusInvitePrompt onResponded={refreshAll} />
+        <Card>
+          <EmptyState icon={<CalendarOff className="w-6 h-6" />} title={`No bus today (${dayName.charAt(0) + dayName.slice(1).toLowerCase()})`}>
+            Your class timetable has no transport today. Check again tomorrow.
+          </EmptyState>
+        </Card>
+      </div>
     );
   }
 
@@ -171,6 +233,7 @@ export default function CommuteHome({
     return (
       <div className="space-y-4">
         {watcher}
+        <InterCampusInvitePrompt onResponded={refreshAll} />
         {pendingCard}
       </div>
     );
@@ -178,27 +241,30 @@ export default function CommuteHome({
 
   if (!ride.hasRide) {
     return (
-      <Card>
-        {watcher}
-        <EmptyState
-          icon={<BusFront className="w-6 h-6" />}
-          title="No bus assigned yet"
-          action={
-            <div className="flex flex-col sm:flex-row justify-center gap-2">
-              <Button variant="secondary" onClick={refreshAll} loading={refreshing}>
-                <RefreshCw aria-hidden className="w-4 h-4" /> Check again
-              </Button>
-              <Link href={teacher ? "/teacher/settings" : "/portal/settings"} className={cn(linkBase, "h-11 px-4 rounded-xl text-sm text-primary hover:bg-subtle")}>
-                <Settings aria-hidden className="w-4 h-4" /> {teacher ? "Set my bus" : "Check my pickup stop"}
-              </Link>
-            </div>
-          }
-        >
-          {teacher
-            ? "Choose your route, stop and shifts in Settings. Your bus shows here once the boarding chart adds you."
-            : "Seats are assigned from the boarding chart before each shift. Your bus shows here once it is ready."}
-        </EmptyState>
-      </Card>
+      <div className="space-y-4">
+        <InterCampusInvitePrompt onResponded={refreshAll} />
+        <Card>
+          {watcher}
+          <EmptyState
+            icon={<BusFront className="w-6 h-6" />}
+            title="No bus assigned yet"
+            action={
+              <div className="flex flex-col sm:flex-row justify-center gap-2">
+                <Button variant="secondary" onClick={refreshAll} loading={refreshing}>
+                  <RefreshCw aria-hidden className="w-4 h-4" /> Check again
+                </Button>
+                <Link href={teacher ? "/teacher/settings" : "/portal/settings"} className={cn(linkBase, "h-11 px-4 rounded-xl text-sm text-primary hover:bg-subtle")}>
+                  <Settings aria-hidden className="w-4 h-4" /> {teacher ? "Set my bus" : "Check my pickup stop"}
+                </Link>
+              </div>
+            }
+          >
+            {teacher
+              ? "Choose your route, stop and shifts in Settings. Your bus shows here once the boarding chart adds you."
+              : "Seats are assigned from the boarding chart before each shift. Your bus shows here once it is ready."}
+          </EmptyState>
+        </Card>
+      </div>
     );
   }
 
@@ -243,7 +309,9 @@ export default function CommuteHome({
   return (
     <div className="space-y-4">
       {watcher}
+      <InterCampusInvitePrompt onResponded={refreshAll} />
       {pendingCard}
+      {awayBanner}
       {/* Push for roll calls and bus alerts; hides itself when push is on, blocked or dismissed. */}
       {!teacher && <EnablePushCard tour="student-push-card" message="Get the roll call and bus alerts on this phone, even when the app is closed." />}
       {/* Today's bus: the clearest thing on the screen. */}

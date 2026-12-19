@@ -30,6 +30,15 @@ export interface RideStop {
   skipped?: boolean;
 }
 
+export interface PublicInterCampusNotice {
+  title: string;
+  originCampusName: string | null;
+  destinationCampusName: string | null;
+  returnDate: string | null;
+  returnDepartureTime: string | null;
+  pausedScopes: Array<"FULL_DAY" | "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME">;
+}
+
 export interface PublicRide {
   hasRide: boolean;
   busId: number | null;
@@ -56,6 +65,11 @@ export interface PublicRide {
    * never the ride above: its bus, seat, conductor, stops and live position stay hidden until it is paid.
    */
   paymentPending: PublicPendingRide | null;
+  /**
+   * Public notice when today's regular daily commute is paused or overridden by an inter-campus trip.
+   * Never contains trip_id, trip_code, or trip_group_id.
+   */
+  interCampusNotice?: PublicInterCampusNotice | null;
 }
 
 export interface RideInternal extends PublicRide {
@@ -90,8 +104,53 @@ const toMin = (t: string | null | undefined) => (t ? Number(t.slice(0, 2)) * 60 
 export const EMPTY_RIDE: RideInternal = {
   hasRide: false, studentId: null, tripId: null, busId: null, busNumber: null, busModel: null, registrationNo: null, capacity: null,
   shiftName: null, tripDate: null, departureTime: null, arrivalTime: null, direction: null, routeName: null, routeColor: null, stops: [],
-  myStopId: null, myStopLandmark: null, home: null, campus: null, conductor: null, paymentPending: null,
+  myStopId: null, myStopLandmark: null, home: null, campus: null, conductor: null, paymentPending: null, interCampusNotice: null,
 };
+
+/**
+ * Looks up today's active inter-campus daily-ride override for a student or teacher.
+ * Returns only public human-readable fields (never trip_id, trip_code, or trip_group_id).
+ */
+export async function getInterCampusNoticeForToday(
+  riderKind: "STUDENT" | "TEACHER",
+  riderId: string,
+  today = todayIst()
+): Promise<PublicInterCampusNotice | null> {
+  const col = riderKind === "STUDENT" ? "student_id" : "user_id";
+  const { data: rows, error } = await (db as any)
+    .from("trip_rider_overrides")
+    .select("trip_id, scope, reason")
+    .eq("rider_kind", riderKind)
+    .eq(col, riderId)
+    .eq("override_date", today)
+    .eq("is_active", true);
+  if (error || !rows || rows.length === 0) return null;
+  const tripId = String(rows[0].trip_id || "");
+  if (!tripId) return null;
+  const pausedScopes = Array.from(new Set((rows as any[]).map((r) => r.scope).filter(Boolean))) as PublicInterCampusNotice["pausedScopes"];
+  const { data: trip } = await (db as any)
+    .from("trips")
+    .select("title, status, origin_campus_id, destination_campus_id, return_trip_id")
+    .eq("id", tripId)
+    .maybeSingle();
+  if (!trip || trip.status === "CANCELLED") return null;
+  const [retRes, campRes] = await Promise.all([
+    trip.return_trip_id
+      ? (db as any).from("trips").select("trip_date, departure_time, status").eq("id", trip.return_trip_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    db.from("campuses").select("id, name").in("id", [trip.origin_campus_id, trip.destination_campus_id].filter(Boolean) as string[]),
+  ]);
+  const ret = retRes.data && retRes.data.status !== "CANCELLED" ? retRes.data : null;
+  const campMap = new Map((campRes.data || []).map((c) => [c.id, c.name || c.id]));
+  return {
+    title: trip.title || rows[0].reason || "Inter-campus shuttle",
+    originCampusName: trip.origin_campus_id ? campMap.get(trip.origin_campus_id) || null : null,
+    destinationCampusName: trip.destination_campus_id ? campMap.get(trip.destination_campus_id) || null : null,
+    returnDate: ret?.trip_date ?? null,
+    returnDepartureTime: ret?.departure_time ? hhmm(ret.departure_time) : null,
+    pausedScopes,
+  };
+}
 
 async function buildRide(userId: string): Promise<RideInternal> {
   const { data: s } = await db
@@ -109,12 +168,16 @@ async function buildRide(userId: string): Promise<RideInternal> {
   };
 
   const today = todayIst();
-  const { data: reservations } = await db
-    .from("bus_reservations")
-    .select("id, trip_id, bus_id, boarding_stop_id, status, reservation_date, shift:shifts(name, start_time, end_time, direction)")
-    .eq("student_id", s.id)
-    .eq("reservation_date", today)
-    .neq("status", "CANCELLED");
+  const [{ data: reservations }, interCampusNotice] = await Promise.all([
+    db
+      .from("bus_reservations")
+      .select("id, trip_id, bus_id, boarding_stop_id, status, reservation_date, shift:shifts(name, start_time, end_time, direction)")
+      .eq("student_id", s.id)
+      .eq("reservation_date", today)
+      .neq("status", "CANCELLED"),
+    getInterCampusNoticeForToday("STUDENT", s.id, today).catch(() => null),
+  ]);
+  base.interCampusNotice = interCampusNotice;
   const all = ((reservations || []) as any[]).filter((r) => r.trip_id);
   // Pay per trip: rides still waiting for payment are not shown as a ride (no bus details).
   const [pendingIds, pending] = await Promise.all([

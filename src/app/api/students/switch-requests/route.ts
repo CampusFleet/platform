@@ -98,6 +98,25 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    // 0. Block regular daily bus swaps while the student is overridden by an inter-campus shuttle on that date.
+    const checkDate = typeof effectiveFrom === "string" && /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) ? effectiveFrom : new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+    const { data: activeOverride } = await (supabaseAdmin as any)
+      .from("trip_rider_overrides")
+      .select("id")
+      .eq("rider_kind", "STUDENT")
+      .eq("student_id", studentId)
+      .eq("override_date", checkDate)
+      .eq("is_active", true)
+      .limit(1)
+      .maybeSingle();
+    if (activeOverride) {
+      return NextResponse.json({
+        success: false,
+        code: "OVERRIDDEN_BY_INTER_CAMPUS",
+        message: "You are assigned to an inter-campus shuttle on this date, so regular bus swap requests are paused.",
+      }, { status: 409 });
+    }
+
     // 1. Fetch student full details
     const { data: studentRaw } = await supabaseAdmin
       .from("students_full")

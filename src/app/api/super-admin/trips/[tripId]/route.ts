@@ -71,9 +71,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ t
   }
 
   try {
-    const res = await cancelInterCampusTrip(tripId, parsed.data.reason, actor);
+    const res = await cancelInterCampusTrip(tripId, parsed.data.reason, actor, parsed.data.applyToPairedLeg);
     const data = await loadInterCampusTripsContext();
-    return NextResponse.json({ success: true, released: res.released, ...data });
+    return NextResponse.json({ success: true, released: res.released, restored: res.restored, ...data });
   } catch (e) {
     const msg = e instanceof InterCampusTripError ? e.message : "Could not cancel trip.";
     const status = e instanceof InterCampusTripError ? e.status : 500;

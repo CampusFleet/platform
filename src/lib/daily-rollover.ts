@@ -140,19 +140,48 @@ export async function executeDailyRollover(
         end: s.end_time,
       }));
 
+    // 1b. Multi-day inter-campus fleet holds (trips that departed earlier and haven't returned yet).
+    const { data: multiDayHoldsRaw } = await (supabaseAdmin as any)
+      .from("trips")
+      .select("id, bus_id, driver_id, conductor_id, trip_date, hold_fleet_until_date, return_trip_id, status")
+      .eq("trip_kind", "INTER_CAMPUS")
+      .lt("trip_date", targetDate)
+      .gte("hold_fleet_until_date", targetDate)
+      .neq("status", "CANCELLED");
+
+    const holdReturnIds = (multiDayHoldsRaw || []).map((t: any) => t.return_trip_id).filter(Boolean) as string[];
+    const { data: holdReturns } = holdReturnIds.length
+      ? await (supabaseAdmin as any).from("trips").select("id, status").in("id", holdReturnIds)
+      : { data: [] as any[] };
+    const returnStatusById = new Map<string, string>((holdReturns || []).map((r: any) => [r.id, String(r.status || "")]));
+    const activeMultiDayHolds = (multiDayHoldsRaw || []).filter((t: any) => {
+      if (!t.return_trip_id) return true;
+      const rs = returnStatusById.get(t.return_trip_id);
+      return rs !== "CANCELLED" && rs !== "COMPLETED";
+    });
+    const heldAllDayBusIds = new Set<number>(
+      activeMultiDayHolds.filter((t: any) => t.hold_fleet_until_date > targetDate && t.bus_id != null).map((t: any) => Number(t.bus_id))
+    );
+    const heldPartialBusIds = new Set<number>(
+      activeMultiDayHolds.filter((t: any) => t.hold_fleet_until_date === targetDate && t.bus_id != null).map((t: any) => Number(t.bus_id))
+    );
+    // Outbound trips that depart today and keep their bus overnight block the rest of today after departure.
+    const availableBuses = (buses || []).filter((b: any) => !heldAllDayBusIds.has(Number(b.id)) && !heldPartialBusIds.has(Number(b.id)));
+
     // 4. Which shifts each route needs today, from the students' class timetables.
     const demand = await loadRouteShiftDemand(targetDate);
     const existingPairs = new Set(existingTrips.filter((t: any) => t.shift_id).map((t: any) => `${t.route_id}|${t.shift_id}`));
     const plan0 = planTrips({
       routes: commuterRoutes.map((r: any) => ({ id: r.id })),
-      buses: (buses || []).map((b: any) => ({ id: b.id, routeId: b.current_route_id })),
+      buses: availableBuses.map((b: any) => ({ id: b.id, routeId: b.current_route_id })),
       shifts: planShifts,
       demand,
       existing: existingPairs,
     });
     // A day per bus (fleet plan Task 4): where it sleeps, empty drives, sharing buses of the same campus.
     // Falls back to "first free bus on the route" (plan0) before migration 20270102.
-    const dayPlan = await planDays(plan0, planShifts, existingTrips || []).catch((e) => {
+    const heldBusIds = new Set<number>([...Array.from(heldAllDayBusIds), ...Array.from(heldPartialBusIds)]);
+    const dayPlan = await planDays(plan0, planShifts, existingTrips || [], heldBusIds).catch((e) => {
       console.warn("[DailyRollover] bus day plan skipped:", e?.message);
       return null;
     });
@@ -390,7 +419,7 @@ async function loadRouteShiftDemand(date: string): Promise<Map<string, Set<strin
  * Bus days for the runs the timetable needs (fleet plan Task 4). Runs already in the database keep their bus.
  * null = the depot / campus columns are not there yet (migration 20270102): the old plan is used.
  */
-async function planDays(needed: PlannedTrip[], shifts: PlanShift[], existing: any[]): Promise<DayPlan | null> {
+async function planDays(needed: PlannedTrip[], shifts: PlanShift[], existing: any[], excludedBusIds = new Set<number>()): Promise<DayPlan | null> {
   const [{ data: routes, error: rErr }, { data: buses, error: bErr }, drive] = await Promise.all([
     (supabaseAdmin as any).from("routes").select("id, campus_id, destination_campus_id, origin_campus_id, rest_zone_id").eq("is_active", true),
     (supabaseAdmin as any).from("buses").select("id, current_route_id, campus_id, home_rest_zone_id").eq("status", "ACTIVE"),
@@ -442,7 +471,9 @@ async function planDays(needed: PlannedTrip[], shifts: PlanShift[], existing: an
   ].filter((x): x is DayRun => Boolean(x));
   return planBusDays({
     runs,
-    buses: (buses || []).map((b: any) => ({ id: Number(b.id), routeId: b.current_route_id, campusId: b.campus_id || null, homeDepotId: b.home_rest_zone_id || null })),
+    buses: (buses || [])
+      .filter((b: any) => !excludedBusIds.has(Number(b.id)))
+      .map((b: any) => ({ id: Number(b.id), routeId: b.current_route_id, campusId: b.campus_id || null, homeDepotId: b.home_rest_zone_id || null })),
     driveMin: (c, d) => drive.get(`${c}|${d}`),
     routeCampus,
   });

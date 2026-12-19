@@ -13,9 +13,22 @@ import { STAFF_RAW_KEY } from "@/lib/transport-admin-data";
 import { CLIENT_STATE_MASTER_KEY } from "@/lib/client-state-data";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { COMMUTER_ROLES, filterRecipientsByRole } from "@/lib/notifications/recipients";
+import { waitUntil } from "@vercel/functions";
 import {
+  computeDefaultRsvpCutoffIso,
+  drainNotificationEmailOutbox,
+  generateRsvpToken,
+  queueInterCampusEmails,
+} from "./inter-campus-rsvp";
+import {
+  addDaysToDate,
+  buildFleetHoldWindows,
   computeArrivalHHMM,
+  defaultKeepBusBetweenDays,
+  diffDays,
+  MAX_INTER_CAMPUS_SPAN_DAYS,
   parseHHMM,
+  planDailyRideOverrides,
   selectInterCampusBusAndCrew,
   selectInterCampusRoute,
   type AllocatorBus,
@@ -25,6 +38,9 @@ import {
   type AllocatorStaffMember,
   type AllocatorTripSlice,
   type BusCrewCandidate,
+  type OverrideMode,
+  type PlannedOverrideEntry,
+  type RegularShiftWindow,
   type RouteMatch,
   type TimeWindow,
 } from "./inter-campus-allocator";
@@ -41,6 +57,8 @@ const SAFE_ID_SCHEMA = z.string().trim().min(1).max(128).refine(isSafeId, "Inval
 const DATE_SCHEMA = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD.");
 const TIME_SCHEMA = z.string().trim().regex(/^\d{2}:\d{2}$/, "Time must be HH:MM.");
 
+const OVERRIDE_MODE_SCHEMA = z.enum(["SMART", "FULL_DAY"]).default("SMART");
+
 export const InterCampusTripCreateSchema = z
   .object({
     title: z.string().trim().min(2, "Trip title is required.").max(120),
@@ -52,7 +70,12 @@ export const InterCampusTripCreateSchema = z
     teacherIds: z.array(SAFE_ID_SCHEMA).max(60).default([]),
     notes: z.string().trim().max(300).optional().nullable(),
     addReturnTrip: z.boolean().default(false),
+    returnDate: DATE_SCHEMA.optional().nullable(),
     returnDepartureTime: TIME_SCHEMA.optional().nullable(),
+    overrideMode: OVERRIDE_MODE_SCHEMA,
+    keepBusBetweenDays: z.boolean().optional(),
+    rsvpRequired: z.boolean().default(true),
+    rsvpCutoffAt: z.string().trim().optional().nullable(),
   })
   .refine((d) => d.originCampusId !== d.destinationCampusId, {
     message: "Origin campus and destination campus must be different.",
@@ -65,7 +88,21 @@ export const InterCampusTripCreateSchema = z
   .refine((d) => !d.addReturnTrip || Boolean(d.returnDepartureTime), {
     message: "Choose a return departure time when adding a return trip.",
     path: ["returnDepartureTime"],
-  });
+  })
+  .refine(
+    (d) => {
+      if (!d.addReturnTrip || !d.returnDate) return true;
+      return d.returnDate >= d.tripDate;
+    },
+    { message: "Return trip date cannot be earlier than departure date.", path: ["returnDate"] }
+  )
+  .refine(
+    (d) => {
+      if (!d.addReturnTrip || !d.returnDate) return true;
+      return diffDays(d.tripDate, d.returnDate) <= MAX_INTER_CAMPUS_SPAN_DAYS;
+    },
+    { message: `Return trip date must be within ${MAX_INTER_CAMPUS_SPAN_DAYS} days of departure.`, path: ["returnDate"] }
+  );
 
 export const InterCampusTripPreviewSchema = z
   .object({
@@ -73,9 +110,16 @@ export const InterCampusTripPreviewSchema = z
     departureTime: TIME_SCHEMA,
     originCampusId: SAFE_ID_SCHEMA,
     destinationCampusId: SAFE_ID_SCHEMA,
-    riderCount: z.coerce.number().int().min(1).max(120),
+    riderCount: z.coerce.number().int().min(1).max(120).optional(),
+    studentIds: z.array(SAFE_ID_SCHEMA).max(120).optional(),
+    teacherIds: z.array(SAFE_ID_SCHEMA).max(60).optional(),
     addReturnTrip: z.boolean().default(false),
+    returnDate: DATE_SCHEMA.optional().nullable(),
     returnDepartureTime: TIME_SCHEMA.optional().nullable(),
+    overrideMode: OVERRIDE_MODE_SCHEMA,
+    keepBusBetweenDays: z.boolean().optional(),
+    rsvpRequired: z.boolean().default(true),
+    rsvpCutoffAt: z.string().trim().optional().nullable(),
   })
   .refine((d) => d.originCampusId !== d.destinationCampusId, {
     message: "Origin and destination campuses must be different.",
@@ -84,12 +128,27 @@ export const InterCampusTripPreviewSchema = z
   .refine((d) => !d.addReturnTrip || Boolean(d.returnDepartureTime), {
     message: "Choose a return departure time.",
     path: ["returnDepartureTime"],
-  });
+  })
+  .refine(
+    (d) => {
+      if (!d.addReturnTrip || !d.returnDate) return true;
+      return d.returnDate >= d.tripDate;
+    },
+    { message: "Return trip date cannot be earlier than departure date.", path: ["returnDate"] }
+  )
+  .refine(
+    (d) => {
+      if (!d.addReturnTrip || !d.returnDate) return true;
+      return diffDays(d.tripDate, d.returnDate) <= MAX_INTER_CAMPUS_SPAN_DAYS;
+    },
+    { message: `Return trip date must be within ${MAX_INTER_CAMPUS_SPAN_DAYS} days of departure.`, path: ["returnDate"] }
+  );
 
 export const InterCampusTripRidersSchema = z
   .object({
     studentIds: z.array(SAFE_ID_SCHEMA).max(120),
     teacherIds: z.array(SAFE_ID_SCHEMA).max(60),
+    applyToPairedLeg: z.boolean().default(true),
   })
   .refine((d) => new Set(d.studentIds).size + new Set(d.teacherIds).size >= 1, {
     message: "At least one student or teacher must remain assigned.",
@@ -98,11 +157,15 @@ export const InterCampusTripRidersSchema = z
 
 export const InterCampusTripCancelSchema = z.object({
   reason: z.string().trim().max(300).optional(),
+  applyToPairedLeg: z.boolean().default(true),
 });
 
 export interface InterCampusTripView {
   id: string;
   tripCode: string;
+  tripGroupId: string;
+  tripLeg: "SINGLE" | "OUTBOUND" | "RETURN";
+  holdFleetUntilDate: string | null;
   title: string;
   tripDate: string;
   departureTime: string;
@@ -122,12 +185,22 @@ export interface InterCampusTripView {
   conductorId: string | null;
   conductorName: string | null;
   returnTripId: string | null;
+  pairedTripDate: string | null;
+  pairedDepartureTime: string | null;
+  pairedArrivalTime: string | null;
+  pairedBusNumber: number | null;
   notes: string | null;
   studentIds: string[];
   teacherIds: string[];
   studentNames: string[];
   teacherNames: string[];
   totalRiders: number;
+  rsvpRequired: boolean;
+  rsvpCutoffAt: string | null;
+  rsvpOptimizedAt: string | null;
+  rsvpOptimizationNote: string | null;
+  rsvpCounts: { accepted: number; invited: number; declined: number; expired: number };
+  emailCounts: { sent: number; pending: number; failed: number };
 }
 
 export interface InterCampusWorkspaceData {
@@ -139,6 +212,27 @@ export interface InterCampusWorkspaceData {
   trips: InterCampusTripView[];
 }
 
+export interface AllocationSummaryBus {
+  busId: number;
+  busNumber: number;
+  registrationNo: string;
+  capacity: number;
+  unusedSeats: number;
+  driverId: string | null;
+  driverName: string | null;
+  conductorId: string | null;
+  conductorName: string | null;
+  crewSource: BusCrewCandidate["crewSource"];
+  warnings: string[];
+}
+
+export interface OverridePreviewSummary {
+  regularRidesToPause: number;
+  alreadyBoardedCount: number;
+  walletHoldReleasePaise: number;
+  riderConflicts: string[];
+}
+
 export interface AllocationPreviewResult {
   route: {
     id: string | null;
@@ -147,21 +241,15 @@ export interface AllocationPreviewResult {
     distanceKm: number | null;
     durationMins: number;
   };
-  outboundWindow: { departureTime: string; arrivalTime: string };
-  returnWindow: { departureTime: string; arrivalTime: string } | null;
-  allocation: {
-    busId: number;
-    busNumber: number;
-    registrationNo: string;
-    capacity: number;
-    unusedSeats: number;
-    driverId: string | null;
-    driverName: string | null;
-    conductorId: string | null;
-    conductorName: string | null;
-    crewSource: BusCrewCandidate["crewSource"];
-    warnings: string[];
-  } | null;
+  outboundWindow: { tripDate: string; departureTime: string; arrivalTime: string };
+  returnWindow: { tripDate: string; departureTime: string; arrivalTime: string } | null;
+  spanDays: number;
+  keepBusBetweenDays: boolean;
+  overrideMode: OverrideMode;
+  overridePlan: PlannedOverrideEntry[];
+  overrideSummary: OverridePreviewSummary | null;
+  allocation: AllocationSummaryBus | null;
+  returnAllocation: AllocationSummaryBus | null;
   error: string | null;
 }
 
@@ -171,7 +259,9 @@ const isMissingSchemaError = (err: { code?: string; message?: string } | null | 
       (err.code === "42703" ||
         err.code === "PGRST204" ||
         err.code === "PGRST202" ||
-        /trip_kind|super_admin_create_inter_campus_trip|does not exist/i.test(err.message || ""))
+        /trip_kind|trip_group_id|trip_rider_overrides|hold_fleet_until_date|super_admin_create_inter_campus_trip|does not exist/i.test(
+          err.message || ""
+        ))
   );
 
 function todayIst(): string {
@@ -203,14 +293,16 @@ async function bustFleetAndCommuterCaches(tripIds: string[], userIds: string[]) 
   ]).catch(() => {});
 }
 
-async function loadSchedulingState(tripDate: string) {
+async function loadSchedulingState(startDate: string, endDate = startDate) {
+  const safeEnd = endDate >= startDate ? endDate : startDate;
   const [
     { data: campuses },
     { data: routes },
     { data: routeStops },
     { data: stops },
     { data: buses },
-    { data: trips },
+    tripsRangeRes,
+    holdsRes,
     { data: shifts },
     { data: crew },
     { data: staff },
@@ -221,15 +313,57 @@ async function loadSchedulingState(tripDate: string) {
     db.from("route_stops").select("route_id, stop_id, stop_order").order("stop_order"),
     db.from("stops").select("id, name, code, latitude, longitude, campus_id"),
     db.from("buses").select("id, bus_number, registration_no, capacity, status, campus_id, current_route_id").order("bus_number"),
-    db
+    (db as any)
       .from("trips")
-      .select("id, bus_id, driver_id, conductor_id, route_id, shift_id, status, departure_time, arrival_time")
-      .eq("trip_date", tripDate),
+      .select("id, bus_id, driver_id, conductor_id, route_id, shift_id, status, trip_date, departure_time, arrival_time, trip_kind, hold_fleet_until_date, return_trip_id")
+      .gte("trip_date", startDate)
+      .lte("trip_date", safeEnd),
+    (db as any)
+      .from("trips")
+      .select("id, bus_id, driver_id, conductor_id, route_id, shift_id, status, trip_date, departure_time, arrival_time, trip_kind, hold_fleet_until_date, return_trip_id")
+      .eq("trip_kind", "INTER_CAMPUS")
+      .lt("trip_date", startDate)
+      .gte("hold_fleet_until_date", startDate)
+      .neq("status", "CANCELLED"),
     db.from("shifts").select("id, start_time, end_time, direction, is_active, is_special"),
     db.from("bus_crew_assignments").select("bus_id, driver_id, conductor_id"),
     db.from("staff").select("id, full_name, role, is_active, user_id").in("role", ["driver", "conductor"]),
     db.from("users").select("id, campus_id"),
   ]);
+
+  let tripsRaw: any[] = [];
+  if (tripsRangeRes.error && isMissingSchemaError(tripsRangeRes.error)) {
+    const legacy = await db
+      .from("trips")
+      .select("id, bus_id, driver_id, conductor_id, route_id, shift_id, status, trip_date, departure_time, arrival_time, trip_kind")
+      .gte("trip_date", startDate)
+      .lte("trip_date", safeEnd);
+    tripsRaw = legacy.data || [];
+  } else {
+    const seen = new Set<string>();
+    for (const row of [...(tripsRangeRes.data || []), ...(holdsRes.error ? [] : holdsRes.data || [])]) {
+      if (!row?.id || seen.has(row.id)) continue;
+      seen.add(row.id);
+      tripsRaw.push(row);
+    }
+  }
+
+  // Fetch linked return legs for any outbound multi-day fleet holds so we know exact return arrival & status.
+  const missingReturnIds = Array.from(
+    new Set(
+      tripsRaw
+        .filter((t) => t.hold_fleet_until_date && t.return_trip_id && !tripsRaw.some((x) => x.id === t.return_trip_id))
+        .map((t) => t.return_trip_id as string)
+    )
+  );
+  const { data: extraReturns } = missingReturnIds.length
+    ? await (db as any).from("trips").select("id, status, arrival_time, departure_time").in("id", missingReturnIds)
+    : { data: [] as any[] };
+  const returnInfoById = new Map<string, { status: string | null; arrivalMin: number | null }>();
+  for (const t of [...tripsRaw, ...(extraReturns || [])]) {
+    const arrMin = parseHHMM(t.arrival_time) ?? (parseHHMM(t.departure_time) != null ? parseHHMM(t.departure_time)! + 90 : null);
+    returnInfoById.set(t.id, { status: t.status ?? null, arrivalMin: arrMin });
+  }
 
   const shiftById = new Map((shifts || []).map((s) => [s.id, s]));
   const stopsByRouteId = new Map<string, AllocatorRouteStop[]>();
@@ -241,11 +375,12 @@ async function loadSchedulingState(tripDate: string) {
   }
 
   const tripSlices: AllocatorTripSlice[] = [];
-  for (const t of trips || []) {
+  for (const t of tripsRaw) {
     const sh = t.shift_id ? shiftById.get(t.shift_id) : null;
     const startMin = parseHHMM(sh?.start_time || t.departure_time);
     const endMin = parseHHMM(sh?.end_time || t.arrival_time) ?? (startMin != null ? startMin + 90 : null);
     if (startMin == null || endMin == null) continue;
+    const retInfo = t.return_trip_id ? returnInfoById.get(t.return_trip_id) : undefined;
     tripSlices.push({
       id: t.id,
       busId: t.bus_id != null ? Number(t.bus_id) : null,
@@ -255,17 +390,26 @@ async function loadSchedulingState(tripDate: string) {
       status: t.status ?? null,
       startMin,
       endMin,
+      tripDate: t.trip_date ?? startDate,
+      tripKind: t.trip_kind ?? null,
+      holdFleetUntilDate: t.hold_fleet_until_date ?? null,
+      returnArrivalMin: retInfo?.arrivalMin ?? null,
+      returnStatus: retInfo?.status ?? null,
     });
   }
 
-  const regularCommuterWindows: TimeWindow[] = (shifts || [])
-    .filter((s) => s.is_active !== false && !s.is_special && s.direction !== "CAMPUS_TO_CAMPUS")
+  const regularShifts: RegularShiftWindow[] = (shifts || [])
+    .filter((s) => s.is_active !== false && !s.is_special && (s.direction === "HOME_TO_CAMPUS" || s.direction === "CAMPUS_TO_HOME"))
     .map((s) => {
       const startMin = parseHHMM(s.start_time);
       const endMin = parseHHMM(s.end_time) ?? (startMin != null ? startMin + 75 : null);
-      return startMin != null && endMin != null ? { startMin, endMin } : null;
+      return startMin != null && endMin != null
+        ? { direction: s.direction as "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME", startMin, endMin }
+        : null;
     })
-    .filter(Boolean) as TimeWindow[];
+    .filter(Boolean) as RegularShiftWindow[];
+
+  const regularCommuterWindows: TimeWindow[] = regularShifts.map((s) => ({ startMin: s.startMin, endMin: s.endMin }));
 
   const peakWindowsByRouteId = new Map<string, TimeWindow[]>();
   for (const r of routes || []) {
@@ -316,6 +460,7 @@ async function loadSchedulingState(tripDate: string) {
     staffById,
     userCampusByUserId,
     peakWindowsByRouteId,
+    regularShifts,
   };
 }
 
@@ -518,7 +663,6 @@ export async function loadInterCampusTripsContext(): Promise<InterCampusWorkspac
     { data: students },
     { data: teachers },
     { data: routes },
-    { data: trips },
     { data: buses },
     { data: staff },
   ] = await Promise.all([
@@ -533,33 +677,89 @@ export async function loadInterCampusTripsContext(): Promise<InterCampusWorkspac
       .select("id, name, origin_campus_id, destination_campus_id, estimated_duration_mins, total_distance_km, is_active")
       .eq("route_kind", "INTER_CAMPUS")
       .order("name"),
-    db
-      .from("trips")
-      .select(
-        "id, trip_code, title, notes, trip_date, departure_time, arrival_time, status, trip_kind, origin_campus_id, destination_campus_id, route_id, bus_id, driver_id, conductor_id, return_trip_id"
-      )
-      .eq("trip_kind", "INTER_CAMPUS")
-      .or(`trip_date.gte.${since},status.in.(SCHEDULED,DELAYED,IN_PROGRESS)`)
-      .order("trip_date", { ascending: false }),
     db.from("buses").select("id, bus_number, capacity"),
     db.from("staff").select("id, full_name"),
   ]);
 
-  const tripIds = (trips || []).map((t) => t.id);
-  const [{ data: stuRes }, { data: teaRes }] = tripIds.length
+  let trips: any[] = [];
+  const tripsWithRsvp = await (db as any)
+    .from("trips")
+    .select(
+      "id, trip_code, trip_group_id, trip_leg, hold_fleet_until_date, rsvp_required, rsvp_cutoff_at, rsvp_optimized_at, rsvp_optimization_note, title, notes, trip_date, departure_time, arrival_time, status, trip_kind, origin_campus_id, destination_campus_id, route_id, bus_id, driver_id, conductor_id, return_trip_id"
+    )
+    .eq("trip_kind", "INTER_CAMPUS")
+    .or(`trip_date.gte.${since},status.in.(SCHEDULED,DELAYED,IN_PROGRESS)`)
+    .order("trip_date", { ascending: false });
+  if (tripsWithRsvp.error && isMissingSchemaError(tripsWithRsvp.error)) {
+    const tripsWithGroup = await (db as any)
+      .from("trips")
+      .select(
+        "id, trip_code, trip_group_id, trip_leg, hold_fleet_until_date, title, notes, trip_date, departure_time, arrival_time, status, trip_kind, origin_campus_id, destination_campus_id, route_id, bus_id, driver_id, conductor_id, return_trip_id"
+      )
+      .eq("trip_kind", "INTER_CAMPUS")
+      .or(`trip_date.gte.${since},status.in.(SCHEDULED,DELAYED,IN_PROGRESS)`)
+      .order("trip_date", { ascending: false });
+    trips = tripsWithGroup.error ? [] : tripsWithGroup.data || [];
+  } else {
+    trips = tripsWithRsvp.data || [];
+  }
+
+  const tripIds = trips.map((t) => t.id);
+  const groupIds = Array.from(new Set(trips.map((t) => String(t.trip_group_id || t.id))));
+  const tripById = new Map<string, any>(trips.map((t) => [t.id, t]));
+  const outboundByReturnId = new Map<string, any>();
+  for (const t of trips) {
+    if (t.return_trip_id) outboundByReturnId.set(t.return_trip_id, t);
+  }
+  const [stuResWrap, teaResWrap, emailWrap] = tripIds.length
     ? await Promise.all([
-        db
+        (db as any)
           .from("bus_reservations")
-          .select("trip_id, student_id, status")
-          .in("trip_id", tripIds)
-          .neq("status", "CANCELLED"),
-        db
+          .select("trip_id, student_id, status, rsvp_status")
+          .in("trip_id", tripIds),
+        (db as any)
           .from("teacher_reservations")
-          .select("trip_id, user_id, status")
-          .in("trip_id", tripIds)
-          .neq("status", "CANCELLED"),
+          .select("trip_id, user_id, status, rsvp_status")
+          .in("trip_id", tripIds),
+        (db as any)
+          .from("notification_emails")
+          .select("trip_group_id, status")
+          .in("trip_group_id", groupIds),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+
+  const stuRes = stuResWrap.error?.code === "42703"
+    ? (await db.from("bus_reservations").select("trip_id, student_id, status").in("trip_id", tripIds)).data
+    : stuResWrap.data;
+  const teaRes = teaResWrap.error?.code === "42703"
+    ? (await db.from("teacher_reservations").select("trip_id, user_id, status").in("trip_id", tripIds)).data
+    : teaResWrap.data;
+
+  const rsvpByTrip = new Map<string, { accepted: number; invited: number; declined: number; expired: number }>();
+  const bumpRsvp = (tid: string, st: string | null | undefined, rsvp: string | null | undefined) => {
+    const cur = rsvpByTrip.get(tid) || { accepted: 0, invited: 0, declined: 0, expired: 0 };
+    if (rsvp === "ACCEPTED") cur.accepted++;
+    else if (rsvp === "INVITED") cur.invited++;
+    else if (rsvp === "DECLINED") cur.declined++;
+    else if (rsvp === "EXPIRED") cur.expired++;
+    else if (st !== "CANCELLED") cur.accepted++;
+    rsvpByTrip.set(tid, cur);
+  };
+  for (const r of (stuRes || []) as any[]) if (r.trip_id) bumpRsvp(r.trip_id, r.status, r.rsvp_status);
+  for (const r of (teaRes || []) as any[]) if (r.trip_id) bumpRsvp(r.trip_id, r.status, r.rsvp_status);
+
+  const emailByGroup = new Map<string, { sent: number; pending: number; failed: number }>();
+  if (!emailWrap.error) {
+    for (const e of (emailWrap.data || []) as any[]) {
+      const gid = String(e.trip_group_id || "");
+      if (!gid) continue;
+      const cur = emailByGroup.get(gid) || { sent: 0, pending: 0, failed: 0 };
+      if (e.status === "SENT") cur.sent++;
+      else if (e.status === "PENDING" || e.status === "SENDING") cur.pending++;
+      else if (e.status === "FAILED") cur.failed++;
+      emailByGroup.set(gid, cur);
+    }
+  }
 
   const campusName = new Map((campuses || []).map((c) => [c.id, c.name || c.id]));
   const busById = new Map((buses || []).map((b) => [Number(b.id), b]));
@@ -569,15 +769,15 @@ export async function loadInterCampusTripsContext(): Promise<InterCampusWorkspac
   const teacherName = new Map((teachers || []).map((t) => [t.id, t.full_name || t.email || "Teacher"]));
 
   const stuByTrip = new Map<string, string[]>();
-  for (const r of stuRes || []) {
-    if (!r.trip_id || !r.student_id) continue;
+  for (const r of (stuRes || []) as any[]) {
+    if (!r.trip_id || !r.student_id || r.status === "CANCELLED") continue;
     const arr = stuByTrip.get(r.trip_id) || [];
     arr.push(r.student_id);
     stuByTrip.set(r.trip_id, arr);
   }
   const teaByTrip = new Map<string, string[]>();
-  for (const r of teaRes || []) {
-    if (!r.trip_id || !r.user_id) continue;
+  for (const r of (teaRes || []) as any[]) {
+    if (!r.trip_id || !r.user_id || r.status === "CANCELLED") continue;
     const arr = teaByTrip.get(r.trip_id) || [];
     arr.push(r.user_id);
     teaByTrip.set(r.trip_id, arr);
@@ -618,16 +818,29 @@ export async function loadInterCampusTripsContext(): Promise<InterCampusWorkspac
         durationMins: r.estimated_duration_mins ?? null,
         distanceKm: r.total_distance_km != null ? Number(r.total_distance_km) : null,
       })),
-    trips: (trips || []).map((t) => {
+    trips: trips.map((t) => {
       const bus = t.bus_id != null ? busById.get(Number(t.bus_id)) : undefined;
       const route = t.route_id ? routeById.get(t.route_id) : undefined;
       const sIds = stuByTrip.get(t.id) || [];
       const tIds = teaByTrip.get(t.id) || [];
       const origId = t.origin_campus_id || "";
       const destId = t.destination_campus_id || "";
+      const paired = t.return_trip_id ? tripById.get(t.return_trip_id) : outboundByReturnId.get(t.id);
+      const pairedBus = paired?.bus_id != null ? busById.get(Number(paired.bus_id)) : undefined;
+      const inferredLeg: InterCampusTripView["tripLeg"] =
+        t.trip_leg === "OUTBOUND" || t.trip_leg === "RETURN" || t.trip_leg === "SINGLE"
+          ? t.trip_leg
+          : t.return_trip_id
+            ? "OUTBOUND"
+            : outboundByReturnId.has(t.id)
+              ? "RETURN"
+              : "SINGLE";
       return {
         id: t.id,
         tripCode: t.trip_code || "",
+        tripGroupId: t.trip_group_id || (inferredLeg === "RETURN" && paired ? paired.id : t.id),
+        tripLeg: inferredLeg,
+        holdFleetUntilDate: t.hold_fleet_until_date ?? null,
         title: t.title || `${campusName.get(origId) || "Origin"} → ${campusName.get(destId) || "Destination"}`,
         tripDate: t.trip_date || "",
         departureTime: hhmm(t.departure_time),
@@ -647,24 +860,196 @@ export async function loadInterCampusTripsContext(): Promise<InterCampusWorkspac
         conductorId: t.conductor_id ?? null,
         conductorName: t.conductor_id ? staffById.get(t.conductor_id) || "Conductor" : null,
         returnTripId: t.return_trip_id ?? null,
+        pairedTripDate: paired?.trip_date ?? null,
+        pairedDepartureTime: paired?.departure_time ? hhmm(paired.departure_time) : null,
+        pairedArrivalTime: paired?.arrival_time ? hhmm(paired.arrival_time) : null,
+        pairedBusNumber: pairedBus ? Number(pairedBus.bus_number) : null,
         notes: t.notes ?? null,
         studentIds: sIds,
         teacherIds: tIds,
         studentNames: sIds.map((id) => studentName.get(id) || "Student"),
         teacherNames: tIds.map((id) => teacherName.get(id) || "Teacher"),
         totalRiders: sIds.length + tIds.length,
+        rsvpRequired: Boolean(t.rsvp_required),
+        rsvpCutoffAt: t.rsvp_cutoff_at ?? null,
+        rsvpOptimizedAt: t.rsvp_optimized_at ?? null,
+        rsvpOptimizationNote: t.rsvp_optimization_note ?? null,
+        rsvpCounts: rsvpByTrip.get(t.id) || { accepted: 0, invited: 0, declined: 0, expired: 0 },
+        emailCounts: emailByGroup.get(String(t.trip_group_id || (inferredLeg === "RETURN" && paired ? paired.id : t.id))) || {
+          sent: 0,
+          pending: 0,
+          failed: 0,
+        },
       };
     }),
   };
 }
 
+function toBusSummary(c: BusCrewCandidate | null): AllocationSummaryBus | null {
+  if (!c) return null;
+  return {
+    busId: c.bus.id,
+    busNumber: c.bus.busNumber,
+    registrationNo: c.bus.registrationNo,
+    capacity: c.bus.capacity,
+    unusedSeats: c.unusedSeats,
+    driverId: c.driver?.id ?? null,
+    driverName: c.driver?.fullName ?? null,
+    conductorId: c.conductor?.id ?? null,
+    conductorName: c.conductor?.fullName ?? null,
+    crewSource: c.crewSource,
+    warnings: c.warnings,
+  };
+}
+
 /**
- * Dry-run preview of auto-allocated route, bus, crew, and timings (never mutates DB).
+ * Counts existing regular daily rides that would be paused, already-boarded rides preserved,
+ * wallet holds auto-released, and any overlapping inter-campus rider conflicts.
+ */
+async function computeOverrideImpactPreview(input: {
+  studentIds: string[];
+  teacherIds: string[];
+  overridePlan: PlannedOverrideEntry[];
+  tripDate: string;
+  outboundWindow: TimeWindow;
+  returnDate: string | null;
+  returnWindow: TimeWindow | null;
+}): Promise<OverridePreviewSummary> {
+  const { studentIds, teacherIds, overridePlan, tripDate, outboundWindow, returnDate, returnWindow } = input;
+  if ((studentIds.length === 0 && teacherIds.length === 0) || overridePlan.length === 0) {
+    return { regularRidesToPause: 0, alreadyBoardedCount: 0, walletHoldReleasePaise: 0, riderConflicts: [] };
+  }
+  const dates = Array.from(new Set(overridePlan.map((e) => e.date)));
+  const scopesByDate = new Map<string, Set<string>>();
+  for (const e of overridePlan) {
+    const set = scopesByDate.get(e.date) || new Set<string>();
+    set.add(e.scope);
+    scopesByDate.set(e.date, set);
+  }
+  const matchesOverride = (date: string, direction: string | null | undefined) => {
+    const scopes = scopesByDate.get(date);
+    if (!scopes) return false;
+    return scopes.has("FULL_DAY") || (direction ? scopes.has(direction) : false);
+  };
+
+  const [stuRes, teaRes, shiftsRes, activeIcOv] = await Promise.all([
+    studentIds.length
+      ? db
+          .from("bus_reservations")
+          .select("id, status, shift_id, reservation_date, boarded_at, trip:trips(title, trip_kind, trip_date, departure_time, arrival_time)")
+          .in("student_id", studentIds)
+          .in("reservation_date", dates)
+          .neq("status", "CANCELLED")
+      : Promise.resolve({ data: [] as any[] }),
+    teacherIds.length
+      ? db
+          .from("teacher_reservations")
+          .select("id, status, shift_id, reservation_date, boarded_at, trip:trips(title, trip_kind, trip_date, departure_time, arrival_time)")
+          .in("user_id", teacherIds)
+          .in("reservation_date", dates)
+          .neq("status", "CANCELLED")
+      : Promise.resolve({ data: [] as any[] }),
+    db.from("shifts").select("id, direction"),
+    (db as any)
+      .from("trip_rider_overrides")
+      .select("override_date, reason, trip_id, scope")
+      .eq("is_active", true)
+      .in("override_date", dates)
+      .eq("scope", "FULL_DAY"),
+  ]);
+
+  const shiftDir = new Map((shiftsRes.data || []).map((s) => [s.id, s.direction || ""]));
+  let regularRidesToPause = 0;
+  let alreadyBoardedCount = 0;
+  const pausedResIds: string[] = [];
+  const conflicts = new Set<string>();
+
+  const checkIcOverlap = (legDate: string, legWin: TimeWindow, trip: any) => {
+    if (!trip || trip.trip_kind !== "INTER_CAMPUS" || trip.trip_date !== legDate) return;
+    const s = parseHHMM(trip.departure_time);
+    const e = parseHHMM(trip.arrival_time) ?? (s != null ? s + 90 : null);
+    if (s != null && e != null && legWin.startMin < e + 20 && s < legWin.endMin + 20) {
+      conflicts.add(`Already booked on "${trip.title || "another inter-campus trip"}" on ${legDate}.`);
+    }
+  };
+
+  for (const r of (stuRes.data || []) as any[]) {
+    if (r.trip?.trip_kind === "INTER_CAMPUS") {
+      checkIcOverlap(tripDate, outboundWindow, r.trip);
+      if (returnDate && returnWindow) checkIcOverlap(returnDate, returnWindow, r.trip);
+      continue;
+    }
+    if (!r.shift_id) continue;
+    if (!matchesOverride(r.reservation_date, shiftDir.get(r.shift_id))) continue;
+    if (r.status === "BOARDED" || r.status === "ALIGHTED" || r.status === "COMPLETED" || r.boarded_at) {
+      alreadyBoardedCount++;
+    } else if (r.status === "ASSIGNED" || r.status === "SEAT_SELECTED") {
+      regularRidesToPause++;
+      pausedResIds.push(String(r.id));
+    }
+  }
+
+  for (const r of (teaRes.data || []) as any[]) {
+    if (r.trip?.trip_kind === "INTER_CAMPUS") {
+      checkIcOverlap(tripDate, outboundWindow, r.trip);
+      if (returnDate && returnWindow) checkIcOverlap(returnDate, returnWindow, r.trip);
+      continue;
+    }
+    if (!r.shift_id) continue;
+    if (!matchesOverride(r.reservation_date, shiftDir.get(r.shift_id))) continue;
+    if (r.status === "BOARDED" || r.boarded_at) {
+      alreadyBoardedCount++;
+    } else if (r.status === "ASSIGNED") {
+      regularRidesToPause++;
+    }
+  }
+
+  // Flag riders already away all day on another multi-day inter-campus trip.
+  if (!activeIcOv.error && activeIcOv.data?.length) {
+    const intermediateDates = new Set(dates.filter((d) => d > tripDate && (!returnDate || d < returnDate)));
+    if (intermediateDates.size > 0) {
+      for (const row of activeIcOv.data as any[]) {
+        if (intermediateDates.has(row.override_date)) {
+          conflicts.add(`One or more riders are already away on "${row.reason || "another inter-campus trip"}" on ${row.override_date}.`);
+        }
+      }
+    }
+  }
+
+  let walletHoldReleasePaise = 0;
+  if (pausedResIds.length > 0) {
+    const { data: holds } = await db
+      .from("fare_holds")
+      .select("amount_paise")
+      .in("reservation_id", pausedResIds)
+      .eq("status", "HELD");
+    walletHoldReleasePaise = (holds || []).reduce((acc, h) => acc + Number(h.amount_paise || 0), 0);
+  }
+
+  return {
+    regularRidesToPause,
+    alreadyBoardedCount,
+    walletHoldReleasePaise,
+    riderConflicts: Array.from(conflicts).slice(0, 5),
+  };
+}
+
+/**
+ * Dry-run preview of auto-allocated route, bus, crew, timings, and daily-ride overrides (never mutates DB).
  */
 export async function previewInterCampusTripAllocation(
   input: z.infer<typeof InterCampusTripPreviewSchema>
 ): Promise<AllocationPreviewResult> {
-  const state = await loadSchedulingState(input.tripDate);
+  const effectiveReturnDate = input.addReturnTrip ? input.returnDate || input.tripDate : null;
+  const spanDays = effectiveReturnDate ? Math.max(0, diffDays(input.tripDate, effectiveReturnDate)) : 0;
+  const keepBusBetweenDays =
+    input.keepBusBetweenDays ?? defaultKeepBusBetweenDays(input.tripDate, effectiveReturnDate);
+  const overrideMode: OverrideMode = input.overrideMode ?? "SMART";
+  const studentIds = Array.from(new Set(input.studentIds || []));
+  const teacherIds = Array.from(new Set(input.teacherIds || []));
+  const riderCount = Math.max(1, studentIds.length + teacherIds.length || input.riderCount || 1);
+
+  const state = await loadSchedulingState(input.tripDate, effectiveReturnDate || input.tripDate);
   const orig = state.campuses.find((c) => c.id === input.originCampusId);
   const dest = state.campuses.find((c) => c.id === input.destinationCampusId);
   if (!orig || !dest) throw new InterCampusTripError("Origin or destination campus not found.", 404);
@@ -680,65 +1065,81 @@ export async function previewInterCampusTripAllocation(
     ? { distanceKm: match.totalDistanceKm, durationMins: match.estimatedDurationMins }
     : await estimateDirectRoute(orig, dest, state.stops);
 
+  const routeMeta = {
+    id: match?.route.id ?? null,
+    name: match?.route.name || `${orig.name} → ${dest.name} (auto direct corridor)`,
+    mode: (match?.mode ?? "AUTO_CREATE") as "DIRECT" | "REVERSED" | "AUTO_CREATE",
+    distanceKm: estimated.distanceKm,
+    durationMins: estimated.durationMins,
+  };
+
   const outTime = computeArrivalHHMM(input.departureTime, estimated.durationMins);
   if (!outTime.ok) {
     return {
-      route: {
-        id: match?.route.id ?? null,
-        name: match?.route.name || `${orig.name} → ${dest.name} (new direct corridor)`,
-        mode: match?.mode ?? "AUTO_CREATE",
-        distanceKm: estimated.distanceKm,
-        durationMins: estimated.durationMins,
-      },
-      outboundWindow: { departureTime: input.departureTime, arrivalTime: "--:--" },
+      route: routeMeta,
+      outboundWindow: { tripDate: input.tripDate, departureTime: input.departureTime, arrivalTime: "--:--" },
       returnWindow: null,
+      spanDays,
+      keepBusBetweenDays,
+      overrideMode,
+      overridePlan: [],
+      overrideSummary: null,
       allocation: null,
+      returnAllocation: null,
       error: outTime.error,
     };
   }
 
-  const windows: TimeWindow[] = [{ startMin: outTime.startMin, endMin: outTime.endMin }];
-  let returnWindow: { departureTime: string; arrivalTime: string } | null = null;
-  if (input.addReturnTrip && input.returnDepartureTime) {
-    const retTime = computeArrivalHHMM(input.returnDepartureTime, estimated.durationMins);
-    if (!retTime.ok) {
+  let returnWindow: AllocationPreviewResult["returnWindow"] = null;
+  let retTime: Extract<ReturnType<typeof computeArrivalHHMM>, { ok: true }> | null = null;
+  if (input.addReturnTrip && input.returnDepartureTime && effectiveReturnDate) {
+    const computedRet = computeArrivalHHMM(input.returnDepartureTime, estimated.durationMins);
+    if (!computedRet.ok) {
       return {
-        route: {
-          id: match?.route.id ?? null,
-          name: match?.route.name || `${orig.name} → ${dest.name} (new direct corridor)`,
-          mode: match?.mode ?? "AUTO_CREATE",
-          distanceKm: estimated.distanceKm,
-          durationMins: estimated.durationMins,
-        },
-        outboundWindow: { departureTime: outTime.departureTime, arrivalTime: outTime.arrivalTime },
+        route: routeMeta,
+        outboundWindow: { tripDate: input.tripDate, departureTime: outTime.departureTime, arrivalTime: outTime.arrivalTime },
         returnWindow: null,
+        spanDays,
+        keepBusBetweenDays,
+        overrideMode,
+        overridePlan: [],
+        overrideSummary: null,
         allocation: null,
-        error: retTime.error,
+        returnAllocation: null,
+        error: computedRet.error,
       };
     }
-    if (retTime.startMin < outTime.endMin + 15) {
+    if (effectiveReturnDate === input.tripDate && computedRet.startMin < outTime.endMin + 15) {
       return {
-        route: {
-          id: match?.route.id ?? null,
-          name: match?.route.name || `${orig.name} → ${dest.name} (new direct corridor)`,
-          mode: match?.mode ?? "AUTO_CREATE",
-          distanceKm: estimated.distanceKm,
-          durationMins: estimated.durationMins,
-        },
-        outboundWindow: { departureTime: outTime.departureTime, arrivalTime: outTime.arrivalTime },
-        returnWindow: { departureTime: retTime.departureTime, arrivalTime: retTime.arrivalTime },
+        route: routeMeta,
+        outboundWindow: { tripDate: input.tripDate, departureTime: outTime.departureTime, arrivalTime: outTime.arrivalTime },
+        returnWindow: { tripDate: effectiveReturnDate, departureTime: computedRet.departureTime, arrivalTime: computedRet.arrivalTime },
+        spanDays,
+        keepBusBetweenDays,
+        overrideMode,
+        overridePlan: [],
+        overrideSummary: null,
         allocation: null,
+        returnAllocation: null,
         error: `Return departure must be at least 15 minutes after outbound arrival (${formatClockReadable(outTime.arrivalTime)}).`,
       };
     }
-    windows.push({ startMin: retTime.startMin, endMin: retTime.endMin });
-    returnWindow = { departureTime: retTime.departureTime, arrivalTime: retTime.arrivalTime };
+    retTime = computedRet;
+    returnWindow = { tripDate: effectiveReturnDate, departureTime: computedRet.departureTime, arrivalTime: computedRet.arrivalTime };
   }
+
+  const outboundDatedWindows = buildFleetHoldWindows({
+    tripDate: input.tripDate,
+    outboundWindow: { startMin: outTime.startMin, endMin: outTime.endMin },
+    returnDate: effectiveReturnDate,
+    returnWindow: retTime ? { startMin: retTime.startMin, endMin: retTime.endMin } : null,
+    keepBusBetweenDays,
+  });
 
   const alloc = selectInterCampusBusAndCrew({
     originCampusId: input.originCampusId,
-    totalRiders: input.riderCount,
-    windows,
+    totalRiders: riderCount,
+    datedWindows: outboundDatedWindows,
     buses: state.buses,
     existingTripsOnDate: state.tripSlices,
     crewAssignments: state.crewAssignments,
@@ -747,38 +1148,82 @@ export async function previewInterCampusTripAllocation(
     peakWindowsByRouteId: state.peakWindowsByRouteId,
   });
 
+  let returnAllocSelected: BusCrewCandidate | null = null;
+  let returnError: string | null = null;
+  if (retTime && effectiveReturnDate && !keepBusBetweenDays) {
+    const retWin = [{ date: effectiveReturnDate, startMin: retTime.startMin, endMin: retTime.endMin }];
+    const destAlloc = selectInterCampusBusAndCrew({
+      originCampusId: input.destinationCampusId,
+      totalRiders: riderCount,
+      datedWindows: retWin,
+      buses: state.buses,
+      existingTripsOnDate: state.tripSlices,
+      crewAssignments: state.crewAssignments,
+      staffById: state.staffById,
+      userCampusByUserId: state.userCampusByUserId,
+      peakWindowsByRouteId: state.peakWindowsByRouteId,
+    });
+    if (destAlloc.selected) {
+      returnAllocSelected = destAlloc.selected;
+    } else {
+      const originFallback = selectInterCampusBusAndCrew({
+        originCampusId: input.originCampusId,
+        totalRiders: riderCount,
+        datedWindows: retWin,
+        buses: state.buses,
+        existingTripsOnDate: state.tripSlices,
+        crewAssignments: state.crewAssignments,
+        staffById: state.staffById,
+        userCampusByUserId: state.userCampusByUserId,
+        peakWindowsByRouteId: state.peakWindowsByRouteId,
+      });
+      returnAllocSelected = originFallback.selected;
+      if (!returnAllocSelected) {
+        returnError = `Return trip (${effectiveReturnDate}): ${destAlloc.reasonIfEmpty || originFallback.reasonIfEmpty || "No free bus found."}`;
+      }
+    }
+  }
+
+  const overridePlan = planDailyRideOverrides({
+    tripDate: input.tripDate,
+    outboundWindow: { startMin: outTime.startMin, endMin: outTime.endMin },
+    returnDate: effectiveReturnDate,
+    returnWindow: retTime ? { startMin: retTime.startMin, endMin: retTime.endMin } : null,
+    overrideMode,
+    regularShifts: state.regularShifts,
+  });
+
+  const overrideSummary =
+    studentIds.length > 0 || teacherIds.length > 0
+      ? await computeOverrideImpactPreview({
+          studentIds,
+          teacherIds,
+          overridePlan,
+          tripDate: input.tripDate,
+          outboundWindow: { startMin: outTime.startMin, endMin: outTime.endMin },
+          returnDate: effectiveReturnDate,
+          returnWindow: retTime ? { startMin: retTime.startMin, endMin: retTime.endMin } : null,
+        }).catch(() => null)
+      : null;
+
   return {
-    route: {
-      id: match?.route.id ?? null,
-      name: match?.route.name || `${orig.name} → ${dest.name} (auto direct corridor)`,
-      mode: match?.mode ?? "AUTO_CREATE",
-      distanceKm: estimated.distanceKm,
-      durationMins: estimated.durationMins,
-    },
-    outboundWindow: { departureTime: outTime.departureTime, arrivalTime: outTime.arrivalTime },
+    route: routeMeta,
+    outboundWindow: { tripDate: input.tripDate, departureTime: outTime.departureTime, arrivalTime: outTime.arrivalTime },
     returnWindow,
-    allocation: alloc.selected
-      ? {
-          busId: alloc.selected.bus.id,
-          busNumber: alloc.selected.bus.busNumber,
-          registrationNo: alloc.selected.bus.registrationNo,
-          capacity: alloc.selected.bus.capacity,
-          unusedSeats: alloc.selected.unusedSeats,
-          driverId: alloc.selected.driver?.id ?? null,
-          driverName: alloc.selected.driver?.fullName ?? null,
-          conductorId: alloc.selected.conductor?.id ?? null,
-          conductorName: alloc.selected.conductor?.fullName ?? null,
-          crewSource: alloc.selected.crewSource,
-          warnings: alloc.selected.warnings,
-        }
-      : null,
-    error: alloc.reasonIfEmpty,
+    spanDays,
+    keepBusBetweenDays,
+    overrideMode,
+    overridePlan,
+    overrideSummary,
+    allocation: toBusSummary(alloc.selected),
+    returnAllocation: toBusSummary(returnAllocSelected),
+    error: alloc.reasonIfEmpty || returnError || overrideSummary?.riderConflicts[0] || null,
   };
 }
 
 /**
- * Atomically creates an occasional Campus-to-Campus trip (plus optional return leg)
- * with app auto-allocated route, bus, crew, seats, notifications, and audit trail.
+ * Atomically creates an occasional Campus-to-Campus trip (plus optional same-day or multi-day return leg)
+ * with app auto-allocated route, bus, crew, seats, regular daily ride overrides, notifications, and audit trail.
  */
 export async function createInterCampusTrips(
   input: z.infer<typeof InterCampusTripCreateSchema>,
@@ -788,23 +1233,116 @@ export async function createInterCampusTrips(
     throw new InterCampusTripError("Choose today or an upcoming date.", 400);
   }
 
+  const effectiveReturnDate = input.addReturnTrip ? input.returnDate || input.tripDate : null;
+  if (effectiveReturnDate && effectiveReturnDate < input.tripDate) {
+    throw new InterCampusTripError("Return trip date cannot be earlier than departure date.", 400);
+  }
+  if (effectiveReturnDate && diffDays(input.tripDate, effectiveReturnDate) > MAX_INTER_CAMPUS_SPAN_DAYS) {
+    throw new InterCampusTripError(`Return trip date must be within ${MAX_INTER_CAMPUS_SPAN_DAYS} days of departure.`, 400);
+  }
+
+  const keepBusBetweenDays =
+    input.keepBusBetweenDays ?? defaultKeepBusBetweenDays(input.tripDate, effectiveReturnDate);
+  const overrideMode: OverrideMode = input.overrideMode ?? "SMART";
   const studentIds = Array.from(new Set(input.studentIds));
   const teacherIds = Array.from(new Set(input.teacherIds));
   const totalRiders = studentIds.length + teacherIds.length;
 
-  const state = await loadSchedulingState(input.tripDate);
+  const state = await loadSchedulingState(input.tripDate, effectiveReturnDate || input.tripDate);
   const orig = state.campuses.find((c) => c.id === input.originCampusId);
   const dest = state.campuses.find((c) => c.id === input.destinationCampusId);
   if (!orig || !dest) throw new InterCampusTripError("Origin or destination campus not found.", 404);
 
-  const outboundRoute = await ensureInterCampusRoute(
+  // Pre-check route timing and fleet availability BEFORE auto-creating a new corridor (avoids orphan routes).
+  const existingRoute = selectInterCampusRoute(
+    state.routes,
+    state.stopsByRouteId,
     input.originCampusId,
-    input.destinationCampusId,
-    state,
-    actor
+    input.destinationCampusId
   );
+  const preEst = existingRoute
+    ? { distanceKm: existingRoute.totalDistanceKm, durationMins: existingRoute.estimatedDurationMins }
+    : await estimateDirectRoute(orig, dest, state.stops);
 
-  // Refresh scheduling state if ensureInterCampusRoute created a brand-new corridor.
+  const preOutTime = computeArrivalHHMM(input.departureTime, preEst.durationMins);
+  if (!preOutTime.ok) throw new InterCampusTripError(preOutTime.error, 400);
+
+  let preRetTime: Extract<ReturnType<typeof computeArrivalHHMM>, { ok: true }> | null = null;
+  if (input.addReturnTrip && input.returnDepartureTime && effectiveReturnDate) {
+    const computedRet = computeArrivalHHMM(input.returnDepartureTime, preEst.durationMins);
+    if (!computedRet.ok) throw new InterCampusTripError(computedRet.error, 400);
+    if (effectiveReturnDate === input.tripDate && computedRet.startMin < preOutTime.endMin + 15) {
+      throw new InterCampusTripError(
+        `Return departure must be at least 15 minutes after outbound arrival (${formatClockReadable(preOutTime.arrivalTime)}).`,
+        400
+      );
+    }
+    preRetTime = computedRet;
+  }
+
+  const outboundDatedWindows = buildFleetHoldWindows({
+    tripDate: input.tripDate,
+    outboundWindow: { startMin: preOutTime.startMin, endMin: preOutTime.endMin },
+    returnDate: effectiveReturnDate,
+    returnWindow: preRetTime ? { startMin: preRetTime.startMin, endMin: preRetTime.endMin } : null,
+    keepBusBetweenDays,
+  });
+
+  const alloc = selectInterCampusBusAndCrew({
+    originCampusId: input.originCampusId,
+    totalRiders,
+    datedWindows: outboundDatedWindows,
+    buses: state.buses,
+    existingTripsOnDate: state.tripSlices,
+    crewAssignments: state.crewAssignments,
+    staffById: state.staffById,
+    userCampusByUserId: state.userCampusByUserId,
+    peakWindowsByRouteId: state.peakWindowsByRouteId,
+  });
+
+  if (!alloc.selected || alloc.candidates.length === 0) {
+    throw new InterCampusTripError(alloc.reasonIfEmpty || "No suitable bus is free during that date/time window.", 409);
+  }
+
+  let separateReturnCandidates: BusCrewCandidate[] = [];
+  if (preRetTime && effectiveReturnDate && !keepBusBetweenDays) {
+    const retWin = [{ date: effectiveReturnDate, startMin: preRetTime.startMin, endMin: preRetTime.endMin }];
+    const destAlloc = selectInterCampusBusAndCrew({
+      originCampusId: input.destinationCampusId,
+      totalRiders,
+      datedWindows: retWin,
+      buses: state.buses,
+      existingTripsOnDate: state.tripSlices,
+      crewAssignments: state.crewAssignments,
+      staffById: state.staffById,
+      userCampusByUserId: state.userCampusByUserId,
+      peakWindowsByRouteId: state.peakWindowsByRouteId,
+    });
+    const originFallback = destAlloc.candidates.length
+      ? destAlloc
+      : selectInterCampusBusAndCrew({
+          originCampusId: input.originCampusId,
+          totalRiders,
+          datedWindows: retWin,
+          buses: state.buses,
+          existingTripsOnDate: state.tripSlices,
+          crewAssignments: state.crewAssignments,
+          staffById: state.staffById,
+          userCampusByUserId: state.userCampusByUserId,
+          peakWindowsByRouteId: state.peakWindowsByRouteId,
+        });
+    if (originFallback.candidates.length === 0) {
+      throw new InterCampusTripError(
+        `Return trip (${effectiveReturnDate}): ${destAlloc.reasonIfEmpty || originFallback.reasonIfEmpty || "No suitable bus is free."}`,
+        409
+      );
+    }
+    separateReturnCandidates = originFallback.candidates.slice(0, 3);
+  }
+
+  // Now safe to ensure route exists.
+  const outboundRoute =
+    existingRoute || (await ensureInterCampusRoute(input.originCampusId, input.destinationCampusId, state, actor));
   const latestRoutes = state.routes.some((r) => r.id === outboundRoute.route.id)
     ? state.routes
     : [...state.routes, outboundRoute.route];
@@ -818,11 +1356,9 @@ export async function createInterCampusTrips(
   const outTime = computeArrivalHHMM(input.departureTime, outboundRoute.estimatedDurationMins);
   if (!outTime.ok) throw new InterCampusTripError(outTime.error, 400);
 
-  const windows: TimeWindow[] = [{ startMin: outTime.startMin, endMin: outTime.endMin }];
   let returnRoute: RouteMatch | null = null;
   let retTime: Extract<ReturnType<typeof computeArrivalHHMM>, { ok: true }> | null = null;
-
-  if (input.addReturnTrip && input.returnDepartureTime) {
+  if (input.addReturnTrip && input.returnDepartureTime && effectiveReturnDate) {
     returnRoute =
       selectInterCampusRoute(
         latestRoutes,
@@ -840,45 +1376,92 @@ export async function createInterCampusTrips(
       };
     const computedRet = computeArrivalHHMM(input.returnDepartureTime, returnRoute.estimatedDurationMins);
     if (!computedRet.ok) throw new InterCampusTripError(computedRet.error, 400);
-    if (computedRet.startMin < outTime.endMin + 15) {
+    if (effectiveReturnDate === input.tripDate && computedRet.startMin < outTime.endMin + 15) {
       throw new InterCampusTripError(
         `Return departure must be at least 15 minutes after outbound arrival (${formatClockReadable(outTime.arrivalTime)}).`,
         400
       );
     }
     retTime = computedRet;
-    windows.push({ startMin: computedRet.startMin, endMin: computedRet.endMin });
   }
 
-  const alloc = selectInterCampusBusAndCrew({
-    originCampusId: input.originCampusId,
-    totalRiders,
-    windows,
-    buses: state.buses,
-    existingTripsOnDate: state.tripSlices,
-    crewAssignments: state.crewAssignments,
-    staffById: state.staffById,
-    userCampusByUserId: state.userCampusByUserId,
-    peakWindowsByRouteId: state.peakWindowsByRouteId,
+  const overrideEntries = planDailyRideOverrides({
+    tripDate: input.tripDate,
+    outboundWindow: { startMin: outTime.startMin, endMin: outTime.endMin },
+    returnDate: effectiveReturnDate,
+    returnWindow: retTime ? { startMin: retTime.startMin, endMin: retTime.endMin } : null,
+    overrideMode,
+    regularShifts: state.regularShifts,
   });
 
-  if (!alloc.selected || alloc.candidates.length === 0) {
-    throw new InterCampusTripError(alloc.reasonIfEmpty || "No suitable bus is free at that time.", 409);
+  const holdFleetUntilDate =
+    retTime && effectiveReturnDate && effectiveReturnDate > input.tripDate && keepBusBetweenDays
+      ? effectiveReturnDate
+      : null;
+
+  let chosenCandidate: BusCrewCandidate | null = null;
+  let chosenReturnCandidate: BusCrewCandidate | null = null;
+  let rpcResult: { outboundTripId: string; returnTripId: string | null; warnings: string[]; overrides: Record<string, number> | null } | null = null;
+  let lastConflict = "No free bus found.";
+
+  // Resolve RSVP cutoff when confirmation is required (defaults to 6 PM day before / 2h before same-day).
+  const rsvpRequired = input.rsvpRequired !== false;
+  let rsvpCutoffAt: string | null = null;
+  if (rsvpRequired) {
+    const depMs = new Date(`${input.tripDate}T${outTime.departureTime}:00+05:30`).getTime();
+    if (input.rsvpCutoffAt) {
+      const parsedCutoff = new Date(input.rsvpCutoffAt);
+      if (Number.isNaN(parsedCutoff.getTime())) {
+        throw new InterCampusTripError("Choose a valid RSVP cutoff date and time.", 400);
+      }
+      if (parsedCutoff.getTime() < Date.now() + 10 * 60_000) {
+        throw new InterCampusTripError("RSVP cutoff must be at least 10 minutes from now (or switch off confirmation for mandatory trips).", 400);
+      }
+      if (parsedCutoff.getTime() > depMs - 30 * 60_000) {
+        throw new InterCampusTripError("RSVP cutoff must be at least 30 minutes before departure.", 400);
+      }
+      rsvpCutoffAt = parsedCutoff.toISOString();
+    } else {
+      rsvpCutoffAt = computeDefaultRsvpCutoffIso(input.tripDate, outTime.departureTime);
+    }
   }
 
-  // Try up to 3 top candidates in case a parallel booking grabs the first bus between read and lock.
-  let chosenCandidate: BusCrewCandidate | null = null;
-  let rpcResult: { outboundTripId: string; returnTripId: string | null; warnings: string[] } | null = null;
-  let lastConflict = "No free bus found.";
+  // Generate unique 256-bit RSVP tokens per rider (only SHA-256 hashes enter `trips` / reservations).
+  const rawTokenByStudentId = new Map<string, string>();
+  const studentTokenHashes: Record<string, string> = {};
+  const rawTokenByTeacherId = new Map<string, string>();
+  const teacherTokenHashes: Record<string, string> = {};
+  if (rsvpRequired) {
+    for (const sid of studentIds) {
+      const tok = generateRsvpToken();
+      rawTokenByStudentId.set(sid, tok.raw);
+      studentTokenHashes[sid] = tok.hash;
+    }
+    for (const tid of teacherIds) {
+      const tok = generateRsvpToken();
+      rawTokenByTeacherId.set(tid, tok.raw);
+      teacherTokenHashes[tid] = tok.hash;
+    }
+  }
 
   for (const candidate of alloc.candidates.slice(0, 3)) {
     const outTripId = createTripId();
+    const tripGroupId = outTripId;
     const compactDate = input.tripDate.replace(/-/g, "");
     const outCode = `IC-${compactDate}-B${candidate.bus.busNumber}-${outTime.departureTime.replace(":", "")}-${outTripId.slice(-4).toUpperCase()}`;
 
     const outboundPayload = {
       tripId: outTripId,
       tripCode: outCode,
+      tripGroupId,
+      tripLeg: retTime ? "OUTBOUND" : "SINGLE",
+      holdFleetUntilDate,
+      rsvpRequired,
+      rsvpCutoffAt,
+      overrideMode,
+      overrideEntries,
+      studentTokenHashes,
+      teacherTokenHashes,
       title: input.title,
       notes: input.notes ?? null,
       tripDate: input.tripDate,
@@ -896,23 +1479,37 @@ export async function createInterCampusTrips(
     };
 
     let returnPayload: Record<string, unknown> | null = null;
-    if (retTime && returnRoute) {
+    const retCand = retTime && effectiveReturnDate
+      ? keepBusBetweenDays
+        ? candidate
+        : separateReturnCandidates[0] || candidate
+      : null;
+
+    if (retTime && returnRoute && effectiveReturnDate && retCand) {
       const retTripId = createTripId();
-      const retCode = `IC-${compactDate}-B${candidate.bus.busNumber}-${retTime.departureTime.replace(":", "")}-${retTripId.slice(-4).toUpperCase()}`;
+      const compactRetDate = effectiveReturnDate.replace(/-/g, "");
+      const retCode = `IC-${compactRetDate}-B${retCand.bus.busNumber}-${retTime.departureTime.replace(":", "")}-${retTripId.slice(-4).toUpperCase()}`;
       returnPayload = {
         tripId: retTripId,
         tripCode: retCode,
+        tripGroupId,
+        tripLeg: "RETURN",
+        holdFleetUntilDate: null,
+        rsvpRequired,
+        rsvpCutoffAt,
+        overrideMode,
+        overrideEntries: [],
         title: `${input.title} (Return)`,
         notes: input.notes ?? null,
-        tripDate: input.tripDate,
+        tripDate: effectiveReturnDate,
         departureTime: retTime.departureTime,
         arrivalTime: retTime.arrivalTime,
         originCampusId: input.destinationCampusId,
         destinationCampusId: input.originCampusId,
         routeId: returnRoute.route.id,
-        busId: candidate.bus.id,
-        driverId: candidate.driver?.id ?? null,
-        conductorId: candidate.conductor?.id ?? null,
+        busId: retCand.bus.id,
+        driverId: retCand.driver?.id ?? null,
+        conductorId: retCand.conductor?.id ?? null,
         boardingStopId: returnRoute.boardingStopId,
         studentIds,
         teacherIds,
@@ -928,7 +1525,7 @@ export async function createInterCampusTrips(
 
     if (error) {
       if (isMissingSchemaError(error)) {
-        throw new InterCampusTripError("Inter-campus trips need the 20270122 database update.", 503);
+        throw new InterCampusTripError("Inter-campus trips need the 20270123 database update.", 503);
       }
       throw new InterCampusTripError("Could not schedule the inter-campus trip.", 500);
     }
@@ -940,14 +1537,19 @@ export async function createInterCampusTrips(
       error?: string;
       outbound?: { tripId?: string };
       returnLeg?: { tripId?: string } | null;
+      overrides?: Record<string, number> | null;
     } | null;
 
     if (data?.ok && data.outbound?.tripId) {
       chosenCandidate = candidate;
+      chosenReturnCandidate = retCand;
+      const warnings = [...candidate.warnings];
+      if (retCand && retCand.bus.id !== candidate.bus.id) warnings.push(...retCand.warnings);
       rpcResult = {
         outboundTripId: data.outbound.tripId,
         returnTripId: data.returnLeg?.tripId ?? null,
-        warnings: candidate.warnings,
+        warnings,
+        overrides: data.overrides ?? null,
       };
       break;
     }
@@ -963,15 +1565,20 @@ export async function createInterCampusTrips(
     throw new InterCampusTripError(lastConflict, 409);
   }
 
-  // Assign seats (teachers automatically receive front teacher seats first).
   await Promise.all([
     assignTripSeats(rpcResult.outboundTripId, chosenCandidate.bus.id).catch(() => 0),
-    rpcResult.returnTripId ? assignTripSeats(rpcResult.returnTripId, chosenCandidate.bus.id).catch(() => 0) : Promise.resolve(0),
+    rpcResult.returnTripId && chosenReturnCandidate
+      ? assignTripSeats(rpcResult.returnTripId, chosenReturnCandidate.bus.id).catch(() => 0)
+      : Promise.resolve(0),
   ]);
 
-  // Resolve commuter & staff recipient user IDs for notifications + cache busting.
-  const [stuUsersRes, campusStaffRes] = await Promise.all([
-    studentIds.length ? db.from("students").select("user_id").in("id", studentIds) : Promise.resolve({ data: [] as { user_id: string | null }[] }),
+  const [stuUsersRes, teaUsersRes, campusStaffRes] = await Promise.all([
+    studentIds.length
+      ? db.from("students_full").select("id, user_id, email, full_name").in("id", studentIds)
+      : Promise.resolve({ data: [] as { id: string; user_id: string | null; email: string | null; full_name: string | null }[] }),
+    teacherIds.length
+      ? db.from("users").select("id, email, full_name").in("id", teacherIds)
+      : Promise.resolve({ data: [] as { id: string; email: string | null; full_name: string | null }[] }),
     db
       .from("users")
       .select("id")
@@ -979,39 +1586,134 @@ export async function createInterCampusTrips(
       .in("campus_id", [input.originCampusId, input.destinationCampusId]),
   ]);
 
-  const studentUserIds = ((stuUsersRes.data || []) as { user_id: string | null }[])
-    .map((s) => s.user_id)
-    .filter(Boolean) as string[];
+  const stuFullRows = (stuUsersRes.data || []) as { id: string; user_id: string | null; email: string | null; full_name: string | null }[];
+  const teaFullRows = (teaUsersRes.data || []) as { id: string; email: string | null; full_name: string | null }[];
+  const studentUserIds = stuFullRows.map((s) => s.user_id).filter(Boolean) as string[];
   const safeStudentUsers = await filterRecipientsByRole(studentUserIds, COMMUTER_ROLES);
   const safeTeacherUsers = await filterRecipientsByRole(teacherIds, ["teacher"]);
-  const crewUserIds = [chosenCandidate.driver?.userId, chosenCandidate.conductor?.userId].filter(Boolean) as string[];
+  const crewUserIds = Array.from(
+    new Set(
+      [
+        chosenCandidate.driver?.userId,
+        chosenCandidate.conductor?.userId,
+        chosenReturnCandidate?.driver?.userId,
+        chosenReturnCandidate?.conductor?.userId,
+      ].filter(Boolean) as string[]
+    )
+  );
   const transportStaffUserIds = (campusStaffRes.data || []).map((u) => u.id).filter(Boolean);
 
-  const legSummary = `${input.title}: Bus ${chosenCandidate.bus.busNumber} · ${orig.name} → ${dest.name} on ${input.tripDate} at ${formatClockReadable(outTime.departureTime)}${retTime ? ` (return at ${formatClockReadable(retTime.departureTime)})` : ""}`;
+  const returnPhrase =
+    retTime && effectiveReturnDate
+      ? effectiveReturnDate === input.tripDate
+        ? ` (return at ${formatClockReadable(retTime.departureTime)})`
+        : ` (return ${effectiveReturnDate} at ${formatClockReadable(retTime.departureTime)}${
+            chosenReturnCandidate && chosenReturnCandidate.bus.id !== chosenCandidate.bus.id
+              ? ` on Bus ${chosenReturnCandidate.bus.busNumber}`
+              : ""
+          })`
+      : "";
+  const legSummary = `${input.title}: Bus ${chosenCandidate.bus.busNumber} · ${orig.name} → ${dest.name} on ${input.tripDate} at ${formatClockReadable(outTime.departureTime)}${returnPhrase}`;
+  const cutoffHuman = rsvpCutoffAt
+    ? new Date(rsvpCutoffAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) + " IST"
+    : null;
+  const overrideNotice = rsvpRequired
+    ? ` Please accept or decline by ${cutoffHuman} — your regular daily bus stays unchanged unless you accept.`
+    : overrideEntries.length > 0
+      ? " Conflicting regular daily rides are paused automatically and will not be charged."
+      : "";
+  const fleetHoldNote = holdFleetUntilDate
+    ? ` Bus ${chosenCandidate.bus.busNumber} is reserved until ${holdFleetUntilDate}.`
+    : "";
+
+  // Queue durable email invitations (paced sequentially by cron; immediate burst via waitUntil for <= 8 riders).
+  const emailItems = [
+    ...stuFullRows
+      .filter((s) => s.email)
+      .map((s) => ({
+        dedupeKey: `ic_invite:${rpcResult!.outboundTripId}:${s.user_id || s.id}`,
+        tripGroupId: rpcResult!.outboundTripId,
+        recipientUserId: s.user_id,
+        recipientEmail: s.email!,
+        template: (rsvpRequired ? "IC_INVITE" : "IC_FINAL_BUS") as "IC_INVITE" | "IC_FINAL_BUS",
+        rawToken: rsvpRequired ? rawTokenByStudentId.get(s.id) ?? null : null,
+        payload: {
+          recipientName: s.full_name,
+          title: input.title,
+          originCampusName: orig.name,
+          destinationCampusName: dest.name,
+          tripDateLabel: input.tripDate,
+          departureTimeLabel: formatClockReadable(outTime.departureTime),
+          returnDateLabel: retTime && effectiveReturnDate ? effectiveReturnDate : null,
+          returnTimeLabel: retTime ? formatClockReadable(retTime.departureTime) : null,
+          cutoffLabel: rsvpRequired ? cutoffHuman : null,
+          busLabel: rsvpRequired ? null : `Bus ${chosenCandidate!.bus.busNumber}`,
+          overrideSummary: rsvpRequired
+            ? "Accepting pauses conflicting regular daily rides with zero charge. Declining keeps your regular daily bus."
+            : overrideEntries.length > 0
+              ? "Conflicting regular daily rides are paused automatically with zero charge."
+              : null,
+        },
+      })),
+    ...teaFullRows
+      .filter((t) => t.email)
+      .map((t) => ({
+        dedupeKey: `ic_invite:${rpcResult!.outboundTripId}:${t.id}`,
+        tripGroupId: rpcResult!.outboundTripId,
+        recipientUserId: t.id,
+        recipientEmail: t.email!,
+        template: (rsvpRequired ? "IC_INVITE" : "IC_FINAL_BUS") as "IC_INVITE" | "IC_FINAL_BUS",
+        rawToken: rsvpRequired ? rawTokenByTeacherId.get(t.id) ?? null : null,
+        payload: {
+          recipientName: t.full_name,
+          title: input.title,
+          originCampusName: orig.name,
+          destinationCampusName: dest.name,
+          tripDateLabel: input.tripDate,
+          departureTimeLabel: formatClockReadable(outTime.departureTime),
+          returnDateLabel: retTime && effectiveReturnDate ? effectiveReturnDate : null,
+          returnTimeLabel: retTime ? formatClockReadable(retTime.departureTime) : null,
+          cutoffLabel: rsvpRequired ? cutoffHuman : null,
+          busLabel: rsvpRequired ? null : `Bus ${chosenCandidate!.bus.busNumber}`,
+          overrideSummary: rsvpRequired
+            ? "Accepting reserves a front faculty seat and pauses conflicting regular rides."
+            : "Front seats are reserved for faculty.",
+        },
+      })),
+  ];
+
+  const { queued: emailsQueued } = await queueInterCampusEmails(emailItems);
+  if (emailsQueued > 0 && emailsQueued <= 8) {
+    waitUntil(drainNotificationEmailOutbox(emailsQueued).catch(() => {}));
+  }
 
   // Transit isolation invariant: never expose raw trip_id or trip_code to students or teachers.
   await Promise.all([
     notifyUsers(safeStudentUsers, {
-      title: "Inter-campus shuttle scheduled",
-      message: `You are booked on ${legSummary}. Check My Commute for boarding details.`,
+      title: rsvpRequired ? "Congratulations — inter-campus trip invite!" : "Inter-campus shuttle scheduled",
+      message: rsvpRequired
+        ? `You are invited to ${input.title} (${orig.name} → ${dest.name}) on ${input.tripDate} at ${formatClockReadable(outTime.departureTime)}${returnPhrase}.${overrideNotice}`
+        : `You are booked on ${legSummary}.${overrideNotice} Check My Commute for boarding details.`,
       type: "INTER_CAMPUS_TRIP",
       url: "/portal",
     }),
     notifyUsers(safeTeacherUsers, {
-      title: "Inter-campus shuttle scheduled",
-      message: `You are booked on ${legSummary}. Front seats are reserved for faculty.`,
+      title: rsvpRequired ? "Inter-campus trip invitation" : "Inter-campus shuttle scheduled",
+      message: rsvpRequired
+        ? `You are invited to ${input.title} (${orig.name} → ${dest.name}) on ${input.tripDate} at ${formatClockReadable(outTime.departureTime)}${returnPhrase}.${overrideNotice}`
+        : `You are booked on ${legSummary}.${overrideNotice} Front seats are reserved for faculty.`,
       type: "INTER_CAMPUS_TRIP",
-      url: "/teacher",
+      url: "/teacher/commute",
     }),
     notifyUsers(crewUserIds, {
       title: "Inter-campus trip duty assigned",
-      message: `${legSummary} (${totalRiders} riders). Open Crew Duty for your route manifest.`,
+      message: `${legSummary} (${totalRiders} ${rsvpRequired ? "invited" : "riders"}).${fleetHoldNote}${rsvpRequired ? " Final bus size locks at cutoff." : ""} Open Crew Duty for your route manifest.`,
       type: "INTER_CAMPUS_CREW",
       url: "/driver",
     }),
     notifyUsers(transportStaffUserIds, {
       title: "Inter-campus trip using campus fleet",
-      message: `Super Admin scheduled ${legSummary} (${totalRiders} riders).`,
+      message: `Super Admin scheduled ${legSummary} (${totalRiders} ${rsvpRequired ? "invited" : "riders"}).${fleetHoldNote}`,
       type: "INTER_CAMPUS_CREW",
       url: "/transport-admin/trips",
     }),
@@ -1026,33 +1728,20 @@ export async function createInterCampusTrips(
     tripId: rpcResult.outboundTripId,
     returnTripId: rpcResult.returnTripId,
     busNumber: chosenCandidate.bus.busNumber,
+    returnBusNumber: chosenReturnCandidate?.bus.busNumber ?? null,
     routeName: outboundRoute.route.name,
     warnings: rpcResult.warnings,
+    overrides: rpcResult.overrides,
+    rsvpRequired,
+    rsvpCutoffAt,
+    emailsQueued,
   };
 }
 
-/**
- * Updates students and teachers on an upcoming or active inter-campus trip within bus capacity.
- */
-export async function updateInterCampusTripRiders(
-  tripId: string,
-  input: z.infer<typeof InterCampusTripRidersSchema>,
-  actor: Actor
-) {
-  const { data: trip, error: tErr } = await db
-    .from("trips")
-    .select("id, title, trip_date, departure_time, route_id, bus_id, origin_campus_id, destination_campus_id, trip_kind")
-    .eq("id", tripId)
-    .maybeSingle();
-
-  if (tErr) {
-    if (isMissingSchemaError(tErr)) throw new InterCampusTripError("Inter-campus trips need the 20270122 database update.", 503);
-    throw new InterCampusTripError("Could not load trip.", 500);
-  }
-  if (!trip || trip.trip_kind !== "INTER_CAMPUS") {
-    throw new InterCampusTripError("Inter-campus trip not found.", 404);
-  }
-
+async function resolveBoardingStopIdForTrip(trip: {
+  route_id: string | null;
+  origin_campus_id: string | null;
+}): Promise<string | null> {
   let boardingStopId: string | null = null;
   if (trip.route_id) {
     const [{ data: route }, { data: stops }] = await Promise.all([
@@ -1071,81 +1760,204 @@ export async function updateInterCampusTripRiders(
       .maybeSingle();
     boardingStopId = fallbackStop?.id ?? null;
   }
+  return boardingStopId;
+}
+
+/**
+ * Updates students and teachers on an upcoming or active inter-campus trip within bus capacity.
+ * When applyToPairedLeg is true (default), syncs both outbound and return legs plus daily-ride overrides.
+ */
+export async function updateInterCampusTripRiders(
+  tripId: string,
+  input: z.infer<typeof InterCampusTripRidersSchema>,
+  actor: Actor
+) {
+  const { data: trip, error: tErr } = await (db as any)
+    .from("trips")
+    .select("id, title, trip_date, departure_time, route_id, bus_id, origin_campus_id, destination_campus_id, trip_kind, return_trip_id, trip_group_id")
+    .eq("id", tripId)
+    .maybeSingle();
+
+  if (tErr) {
+    if (isMissingSchemaError(tErr)) throw new InterCampusTripError("Inter-campus trips need the 20270123 database update.", 503);
+    throw new InterCampusTripError("Could not load trip.", 500);
+  }
+  if (!trip || trip.trip_kind !== "INTER_CAMPUS") {
+    throw new InterCampusTripError("Inter-campus trip not found.", 404);
+  }
+
+  const boardingStopId = await resolveBoardingStopIdForTrip(trip);
   if (!boardingStopId) throw new InterCampusTripError("Origin boarding stop is missing.", 400);
+
+  let pairedBoardingStopId: string | null = null;
+  if (input.applyToPairedLeg) {
+    const groupId = trip.trip_group_id || trip.id;
+    const { data: paired } = await (db as any)
+      .from("trips")
+      .select("id, route_id, origin_campus_id")
+      .eq("trip_group_id", groupId)
+      .neq("id", tripId)
+      .limit(1)
+      .maybeSingle();
+    if (paired) {
+      pairedBoardingStopId = await resolveBoardingStopIdForTrip(paired);
+    }
+  }
 
   const studentIds = Array.from(new Set(input.studentIds));
   const teacherIds = Array.from(new Set(input.teacherIds));
 
-  const { data: raw, error } = await db.rpc("super_admin_update_inter_campus_riders", {
+  // Snapshot previous riders to notify newly removed/added riders cleanly.
+  const [{ data: oldStu }, { data: oldTea }] = await Promise.all([
+    db.from("bus_reservations").select("student_id").eq("trip_id", tripId).neq("status", "CANCELLED"),
+    db.from("teacher_reservations").select("user_id").eq("trip_id", tripId).neq("status", "CANCELLED"),
+  ]);
+  const oldStuSet = new Set((oldStu || []).map((r) => String(r.student_id)));
+  const oldTeaSet = new Set((oldTea || []).map((r) => String(r.user_id)));
+  const removedStuIds = Array.from(oldStuSet).filter((id) => !studentIds.includes(id));
+  const removedTeaIds = Array.from(oldTeaSet).filter((id) => !teacherIds.includes(id));
+
+  const { data: raw, error } = await (db as any).rpc("super_admin_update_inter_campus_riders", {
     p_trip_id: tripId,
     p_boarding_stop_id: boardingStopId,
     p_student_ids: studentIds,
     p_teacher_ids: teacherIds,
     p_actor_id: actor.userId,
     p_actor_role: actor.role,
+    p_apply_paired: input.applyToPairedLeg ?? true,
+    p_paired_boarding_stop_id: pairedBoardingStopId,
   });
 
   if (error) {
-    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270122 database update.", 503);
+    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270123 database update.", 503);
     throw new InterCampusTripError("Could not update riders.", 500);
   }
-  const data = raw as { ok?: boolean; status?: number; error?: string; busId?: number | null } | null;
+  const data = raw as {
+    ok?: boolean;
+    status?: number;
+    error?: string;
+    busId?: number | null;
+    updatedTripIds?: string[];
+    restored?: { studentsRestored?: number; teachersRestored?: number; studentsSkipped?: number; teachersSkipped?: number };
+  } | null;
   if (!data?.ok) {
     throw new InterCampusTripError(data?.error || "Could not update riders.", data?.status || 409);
   }
 
-  await assignTripSeats(tripId, data.busId ?? (trip.bus_id != null ? Number(trip.bus_id) : null)).catch(() => 0);
+  const updatedTripIds = data.updatedTripIds?.length ? data.updatedTripIds : [tripId];
+  await Promise.all(
+    updatedTripIds.map((id) => assignTripSeats(id, data.busId ?? (trip.bus_id != null ? Number(trip.bus_id) : null)).catch(() => 0))
+  );
 
-  const { data: stuRows } = studentIds.length
-    ? await db.from("students").select("user_id").in("id", studentIds)
-    : { data: [] as { user_id: string | null }[] };
+  const allAffectedStuIds = Array.from(new Set([...studentIds, ...removedStuIds]));
+  const { data: stuRows } = allAffectedStuIds.length
+    ? await db.from("students").select("id, user_id").in("id", allAffectedStuIds)
+    : { data: [] as { id: string; user_id: string | null }[] };
+  const stuUserById = new Map(((stuRows || []) as { id: string; user_id: string | null }[]).map((s) => [s.id, s.user_id]));
   const userIds = Array.from(
     new Set([
-      ...((stuRows || []) as { user_id: string | null }[]).map((s) => s.user_id).filter(Boolean) as string[],
+      ...allAffectedStuIds.map((id) => stuUserById.get(id)).filter(Boolean) as string[],
       ...teacherIds,
+      ...removedTeaIds,
     ])
   );
-  await bustFleetAndCommuterCaches([tripId], userIds);
 
-  return { tripId };
+  if (removedStuIds.length > 0 || removedTeaIds.length > 0) {
+    const rmStuUsers = removedStuIds.map((id) => stuUserById.get(id)).filter(Boolean) as string[];
+    const titleLabel = trip.title || "Inter-campus shuttle";
+    const restoreNote =
+      input.applyToPairedLeg !== false
+        ? " Any eligible regular daily rides whose booking cutoff hasn't passed have been restored."
+        : "";
+    await Promise.all([
+      notifyUsers(await filterRecipientsByRole(rmStuUsers, COMMUTER_ROLES), {
+        title: "Removed from inter-campus shuttle",
+        message: `You were removed from ${titleLabel}.${restoreNote}`,
+        type: "INTER_CAMPUS_TRIP",
+        url: "/portal",
+      }),
+      notifyUsers(await filterRecipientsByRole(removedTeaIds, ["teacher"]), {
+        title: "Removed from inter-campus shuttle",
+        message: `You were removed from ${titleLabel}.${restoreNote}`,
+        type: "INTER_CAMPUS_TRIP",
+        url: "/teacher/commute",
+      }),
+    ]).catch(() => {});
+  }
+
+  await bustFleetAndCommuterCaches(updatedTripIds, userIds);
+
+  return { tripId, updatedTripIds, restored: data.restored ?? null };
 }
 
 /**
- * Cancels an unstarted inter-campus trip, releases all riders, notifies them, and logs the cancellation.
+ * Cancels an unstarted inter-campus trip (and paired return leg by default), restores eligible
+ * regular daily rides, notifies riders & crew, and logs the cancellation.
  */
-export async function cancelInterCampusTrip(tripId: string, reason: string | undefined, actor: Actor) {
-  const { data: trip } = await db
+export async function cancelInterCampusTrip(
+  tripId: string,
+  reason: string | undefined,
+  actor: Actor,
+  applyToPairedLeg = true
+) {
+  const { data: trip } = await (db as any)
     .from("trips")
-    .select("id, title, trip_date, departure_time, bus_id, driver_id, conductor_id, origin_campus_id, destination_campus_id")
+    .select("id, title, trip_date, departure_time, bus_id, driver_id, conductor_id, origin_campus_id, destination_campus_id, trip_group_id")
     .eq("id", tripId)
     .maybeSingle();
 
+  const groupId = trip?.trip_group_id || tripId;
+  const targetTripsRes = applyToPairedLeg && trip?.trip_group_id
+    ? await (db as any).from("trips").select("id, driver_id, conductor_id").eq("trip_group_id", groupId).neq("status", "CANCELLED")
+    : { data: trip ? [trip] : [] };
+  const targetIds = ((targetTripsRes.data || []) as { id: string }[]).map((t) => t.id);
+  const lookupIds = targetIds.length ? targetIds : [tripId];
+
   const [{ data: stuRes }, { data: teaRes }] = await Promise.all([
-    db.from("bus_reservations").select("student:students(user_id)").eq("trip_id", tripId).neq("status", "CANCELLED"),
-    db.from("teacher_reservations").select("user_id").eq("trip_id", tripId).neq("status", "CANCELLED"),
+    db.from("bus_reservations").select("student:students(user_id)").in("trip_id", lookupIds).neq("status", "CANCELLED"),
+    db.from("teacher_reservations").select("user_id").in("trip_id", lookupIds).neq("status", "CANCELLED"),
   ]);
 
-  const { data: raw, error } = await db.rpc("super_admin_cancel_inter_campus_trip", {
+  const { data: raw, error } = await (db as any).rpc("super_admin_cancel_inter_campus_trip", {
     p_trip_id: tripId,
     p_reason: reason || "",
     p_actor_id: actor.userId,
     p_actor_role: actor.role,
+    p_cancel_paired: applyToPairedLeg,
   });
 
   if (error) {
-    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270122 database update.", 503);
+    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270123 database update.", 503);
     throw new InterCampusTripError("Could not cancel trip.", 500);
   }
-  const data = raw as { ok?: boolean; status?: number; error?: string; released?: number } | null;
+  const data = raw as {
+    ok?: boolean;
+    status?: number;
+    error?: string;
+    released?: number;
+    cancelledTripIds?: string[];
+    restored?: { studentsRestored?: number; teachersRestored?: number; studentsSkipped?: number; teachersSkipped?: number };
+  } | null;
   if (!data?.ok) {
     throw new InterCampusTripError(data?.error || "Could not cancel trip.", data?.status || 409);
   }
 
-  const stuUsers = ((stuRes || []) as unknown as { student: { user_id: string | null } | null }[])
-    .map((r) => r.student?.user_id)
-    .filter(Boolean) as string[];
-  const teaUsers = (teaRes || []).map((r) => r.user_id).filter(Boolean);
-  const crewIds = [trip?.driver_id, trip?.conductor_id].filter(Boolean) as string[];
+  const cancelledIds = data.cancelledTripIds?.length ? data.cancelledTripIds : lookupIds;
+  const stuUsers = Array.from(
+    new Set(
+      ((stuRes || []) as unknown as { student: { user_id: string | null } | null }[])
+        .map((r) => r.student?.user_id)
+        .filter(Boolean) as string[]
+    )
+  );
+  const teaUsers = Array.from(new Set((teaRes || []).map((r) => r.user_id).filter(Boolean)));
+  const crewIds = Array.from(
+    new Set(
+      ((targetTripsRes.data || []) as { driver_id?: string | null; conductor_id?: string | null }[])
+        .flatMap((t) => [t.driver_id, t.conductor_id])
+        .filter(Boolean) as string[]
+    )
+  );
   const { data: staffRows } = crewIds.length
     ? await db.from("staff").select("user_id").in("id", crewIds)
     : { data: [] as { user_id: string | null }[] };
@@ -1153,19 +1965,24 @@ export async function cancelInterCampusTrip(tripId: string, reason: string | und
 
   const titleLabel = trip?.title || "Inter-campus shuttle";
   const when = trip?.departure_time ? `${trip.trip_date || ""} at ${formatClockReadable(hhmm(trip.departure_time))}` : trip?.trip_date || "";
+  const restoredAny =
+    ((data.restored?.studentsRestored ?? 0) > 0) || ((data.restored?.teachersRestored ?? 0) > 0);
+  const restoredNote = restoredAny
+    ? " Your eligible regular daily rides have been restored."
+    : "";
 
   await Promise.all([
     notifyUsers(await filterRecipientsByRole(stuUsers, COMMUTER_ROLES), {
       title: "Inter-campus shuttle cancelled",
-      message: `${titleLabel} (${when}) was cancelled by Super Admin.${reason ? ` Reason: ${reason}` : ""}`,
+      message: `${titleLabel} (${when}) was cancelled by Super Admin.${reason ? ` Reason: ${reason}.` : ""}${restoredNote}`,
       type: "INTER_CAMPUS_TRIP",
       url: "/portal",
     }),
     notifyUsers(await filterRecipientsByRole(teaUsers, ["teacher"]), {
       title: "Inter-campus shuttle cancelled",
-      message: `${titleLabel} (${when}) was cancelled by Super Admin.${reason ? ` Reason: ${reason}` : ""}`,
+      message: `${titleLabel} (${when}) was cancelled by Super Admin.${reason ? ` Reason: ${reason}.` : ""}${restoredNote}`,
       type: "INTER_CAMPUS_TRIP",
-      url: "/teacher",
+      url: "/teacher/commute",
     }),
     notifyUsers(crewUsers, {
       title: "Inter-campus shuttle duty cancelled",
@@ -1175,9 +1992,15 @@ export async function cancelInterCampusTrip(tripId: string, reason: string | und
     }),
   ]).catch(() => {});
 
-  await bustFleetAndCommuterCaches([tripId], [...stuUsers, ...teaUsers]);
+  await bustFleetAndCommuterCaches(cancelledIds, [...stuUsers, ...teaUsers]);
+  // Cancel any unsent invite/reminder emails and wipe encrypted RSVP tokens.
+  await (db as any)
+    .from("notification_emails")
+    .update({ status: "CANCELLED", encrypted_token: null, last_error: "Trip cancelled" })
+    .eq("trip_group_id", groupId)
+    .in("status", ["PENDING"]);
   if (!trip?.id) {
     await writeAudit(actor, { action: "INTER_CAMPUS_TRIP_CANCELLED", entity: "Trip", entityId: tripId, reason: reason || null });
   }
-  return { released: data.released ?? 0 };
+  return { released: data.released ?? 0, cancelledTripIds: cancelledIds, restored: data.restored ?? null };
 }

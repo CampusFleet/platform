@@ -9,7 +9,9 @@ import {
   enumerateDatesInclusive,
   planDailyRideOverrides,
   selectInterCampusBusAndCrew,
+  selectInterCampusConvoy,
   selectInterCampusRoute,
+  splitRidersAcrossBuses,
   type AllocatorBus,
   type AllocatorCrewAssignment,
   type AllocatorRoute,
@@ -19,6 +21,8 @@ import {
   type RegularShiftWindow,
 } from "@/lib/super-admin/inter-campus-allocator";
 import { planBusDays } from "@/lib/fleet/bus-day";
+import { isSafeEntityId, isSafeId } from "@/lib/security/safe-id";
+import { InterCampusTripCreateSchema, InterCampusTripPreviewSchema } from "@/lib/super-admin/inter-campus-trips";
 
 // ─── Pure Allocator Tests ────────────────────────────────────────────────────
 
@@ -666,5 +670,159 @@ describe("planDailyRideOverrides", () => {
       { date: "2026-12-20", scope: "FULL_DAY" },
       { date: "2026-12-21", scope: "FULL_DAY" },
     ]);
+  });
+});
+
+describe("isSafeEntityId & dotted teacher IDs", () => {
+  it("accepts dotted legacy teacher IDs while keeping isSafeId strict for .or() filters", () => {
+    expect(isSafeEntityId("teacher-prince.kumar")).toBe(true);
+    expect(isSafeEntityId("teacher-ankur.singh.bist")).toBe(true);
+    expect(isSafeEntityId("student_uuid-123")).toBe(true);
+    expect(isSafeId("teacher-prince.kumar")).toBe(false);
+
+    // Injection & malformed patterns must be rejected.
+    for (const bad of ["teacher..kumar", ".hidden", "a,b", "a(b)", "a:b", "a b", 'a"b', "a'b", ""]) {
+      expect(isSafeEntityId(bad)).toBe(false);
+    }
+  });
+
+  it("allows dotted teacher IDs in InterCampusTripCreateSchema and PreviewSchema", () => {
+    const preview = InterCampusTripPreviewSchema.safeParse({
+      tripDate: "2026-12-20",
+      departureTime: "09:30",
+      originCampusId: "campus-gehu-bhimtal",
+      destinationCampusId: "campus-geu-dehradun",
+      studentIds: ["stu-1"],
+      teacherIds: ["teacher-prince.kumar", "teacher-ankur.singh.bist"],
+    });
+    expect(preview.success).toBe(true);
+
+    const create = InterCampusTripCreateSchema.safeParse({
+      title: "Placement Drive",
+      tripDate: "2026-12-20",
+      departureTime: "09:30",
+      originCampusId: "campus-gehu-bhimtal",
+      destinationCampusId: "campus-geu-dehradun",
+      studentIds: ["stu-1"],
+      teacherIds: ["teacher-prince.kumar"],
+    });
+    expect(create.success).toBe(true);
+
+    const bad = InterCampusTripPreviewSchema.safeParse({
+      tripDate: "2026-12-20",
+      departureTime: "09:30",
+      originCampusId: "campus-gehu-bhimtal",
+      destinationCampusId: "campus-geu-dehradun",
+      teacherIds: ["teacher..bad"],
+    });
+    expect(bad.success).toBe(false);
+  });
+});
+
+describe("multi-bus convoy allocation & rider splitting", () => {
+  const buses: AllocatorBus[] = [
+    { id: 1, busNumber: 1, registrationNo: "UK01-01", capacity: 31, status: "ACTIVE", campusId: "c-bhimtal", currentRouteId: null },
+    { id: 2, busNumber: 2, registrationNo: "UK01-02", capacity: 40, status: "ACTIVE", campusId: "c-bhimtal", currentRouteId: null },
+    { id: 3, busNumber: 3, registrationNo: "UK01-03", capacity: 42, status: "ACTIVE", campusId: "c-bhimtal", currentRouteId: null },
+  ];
+  const crew: AllocatorCrewAssignment[] = [
+    { busId: 1, driverId: "d1", conductorId: "c1" },
+    { busId: 2, driverId: "d2", conductorId: "c2" },
+    { busId: 3, driverId: "d3", conductorId: "c3" },
+  ];
+  const staffById = new Map<string, AllocatorStaffMember>([
+    ["d1", { id: "d1", fullName: "Driver 1", role: "driver", isActive: true, userId: "u-d1" }],
+    ["c1", { id: "c1", fullName: "Conductor 1", role: "conductor", isActive: true, userId: "u-c1" }],
+    ["d2", { id: "d2", fullName: "Driver 2", role: "driver", isActive: true, userId: "u-d2" }],
+    ["c2", { id: "c2", fullName: "Conductor 2", role: "conductor", isActive: true, userId: "u-c2" }],
+    ["d3", { id: "d3", fullName: "Driver 3", role: "driver", isActive: true, userId: "u-d3" }],
+    ["c3", { id: "c3", fullName: "Conductor 3", role: "conductor", isActive: true, userId: "u-c3" }],
+  ]);
+  const userCampus = new Map<string, string | null>();
+  const makeStudents = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `s-${String(i + 1).padStart(3, "0")}`, groupKey: i < n / 2 ? "CSE:4" : "ECE:4" }));
+  const makeTeachers = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `teacher-t.${i + 1}` }));
+
+  it("distributes teachers evenly across buses and fills student seats proportionally", () => {
+    const split = splitRidersAcrossBuses({
+      students: makeStudents(60),
+      teachers: makeTeachers(5),
+      capacities: [42, 31],
+    });
+    expect(split[0].teacherIds.length).toBe(3);
+    expect(split[1].teacherIds.length).toBe(2);
+    expect(split[0].studentIds.length + split[0].teacherIds.length).toBeLessThanOrEqual(42);
+    expect(split[1].studentIds.length + split[1].teacherIds.length).toBeLessThanOrEqual(31);
+    expect(split[0].studentIds.length + split[1].studentIds.length).toBe(60);
+  });
+
+  it("uses 1 single bus when riders fit (strict 100% capacity, no artificial buffer)", () => {
+    const res = selectInterCampusConvoy({
+      originCampusId: "c-bhimtal",
+      students: makeStudents(41),
+      teachers: makeTeachers(1),
+      datedWindows: [{ date: "2026-12-20", startMin: 600, endMin: 720 }],
+      buses,
+      existingTripsOnDate: [],
+      crewAssignments: crew,
+      staffById,
+      userCampusByUserId: userCampus,
+    });
+    expect(res.requiredBusCount).toBe(1);
+    expect(res.buses[0].bus.busNumber).toBe(3);
+    expect(res.buses[0].assignedTotal).toBe(42);
+    expect(res.totalCampusActiveBuses).toBe(3);
+    expect(res.freeBusCount).toBe(3);
+  });
+
+  it("packs 2 buses with tail right-sizing (42+40 -> 42+31) and distinct crew", () => {
+    const res = selectInterCampusConvoy({
+      originCampusId: "c-bhimtal",
+      students: makeStudents(64),
+      teachers: makeTeachers(1),
+      datedWindows: [{ date: "2026-12-20", startMin: 600, endMin: 720 }],
+      buses,
+      existingTripsOnDate: [],
+      crewAssignments: crew,
+      staffById,
+      userCampusByUserId: userCampus,
+    });
+    expect(res.requiredBusCount).toBe(2);
+    expect(res.buses.map((b) => b.bus.capacity)).toEqual([42, 31]);
+    expect(new Set(res.buses.map((b) => b.driver?.id)).size).toBe(2);
+    expect(new Set(res.buses.map((b) => b.conductor?.id)).size).toBe(2);
+    expect(res.warnings.some((w) => w.includes("chaperone"))).toBe(true);
+  });
+
+  it("allocates 3 buses for 100 riders and reports shortfall cleanly when capacity is exceeded", () => {
+    const res3 = selectInterCampusConvoy({
+      originCampusId: "c-bhimtal",
+      students: makeStudents(97),
+      teachers: makeTeachers(3),
+      datedWindows: [{ date: "2026-12-20", startMin: 600, endMin: 720 }],
+      buses,
+      existingTripsOnDate: [],
+      crewAssignments: crew,
+      staffById,
+      userCampusByUserId: userCampus,
+    });
+    expect(res3.requiredBusCount).toBe(3);
+    expect(res3.buses.reduce((a, b) => a + b.assignedTotal, 0)).toBe(100);
+    expect(new Set(res3.buses.map((b) => b.bus.id)).size).toBe(3);
+
+    const short = selectInterCampusConvoy({
+      originCampusId: "c-bhimtal",
+      students: makeStudents(120),
+      teachers: makeTeachers(2),
+      datedWindows: [{ date: "2026-12-20", startMin: 600, endMin: 720 }],
+      buses,
+      existingTripsOnDate: [],
+      crewAssignments: crew,
+      staffById,
+      userCampusByUserId: userCampus,
+    });
+    expect(short.buses).toHaveLength(0);
+    expect(short.reasonIfEmpty).toContain("exceed total capacity");
   });
 });

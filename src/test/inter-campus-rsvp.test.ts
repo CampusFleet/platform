@@ -40,16 +40,19 @@ describe("inter-campus RSVP token & outbox crypto", () => {
 });
 
 describe("computeDefaultRsvpCutoffIso", () => {
-  it("uses 6:00 PM IST the day before for upcoming trips", () => {
-    const nowMs = new Date("2026-12-19T05:00:00Z").getTime(); // 10:30 AM IST Dec 19
-    const iso = computeDefaultRsvpCutoffIso("2026-12-21", "09:30", nowMs);
-    expect(iso).toBe(new Date("2026-12-20T18:00:00+05:30").toISOString());
+  it("always uses 30 minutes before departure for upcoming trips (matching regular trips)", () => {
+    const iso = computeDefaultRsvpCutoffIso("2026-12-21", "09:30");
+    expect(iso).toBe(new Date("2026-12-21T09:00:00+05:30").toISOString());
   });
 
-  it("uses 2 hours before departure for same-day trips", () => {
-    const nowMs = new Date("2026-12-19T03:00:00Z").getTime(); // 08:30 AM IST Dec 19
-    const iso = computeDefaultRsvpCutoffIso("2026-12-19", "14:00", nowMs);
-    expect(iso).toBe(new Date("2026-12-19T12:00:00+05:30").toISOString());
+  it("always uses 30 minutes before departure for same-day trips", () => {
+    const iso = computeDefaultRsvpCutoffIso("2026-12-19", "14:00");
+    expect(iso).toBe(new Date("2026-12-19T13:30:00+05:30").toISOString());
+  });
+
+  it("supports an explicit shift cutoff window override in minutes", () => {
+    const iso = computeDefaultRsvpCutoffIso("2026-12-19", "14:00", 20);
+    expect(iso).toBe(new Date("2026-12-19T13:40:00+05:30").toISOString());
   });
 });
 

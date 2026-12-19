@@ -67,6 +67,7 @@ interface RiderOption {
   kind: "STUDENT" | "TEACHER";
   id: string;
   fullName: string;
+  disambiguator: string | null;
   subtitle: string;
   campusId: string | null;
 }
@@ -93,7 +94,6 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
   const [keepBusBetweenDays, setKeepBusBetweenDays] = useState(true);
   const [keepBusTouched, setKeepBusTouched] = useState(false);
   const [rsvpRequired, setRsvpRequired] = useState(true);
-  const [rsvpCutoffLocal, setRsvpCutoffLocal] = useState("");
   const [notes, setNotes] = useState("");
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [selectedTeacherIds, setSelectedTeacherIds] = useState<string[]>([]);
@@ -140,6 +140,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
         kind: "STUDENT",
         id: s.id,
         fullName: s.fullName,
+        disambiguator: s.code || s.id.slice(-4),
         subtitle: parts.join(" · ") || s.email || "Student",
         campusId: s.campusId,
       });
@@ -150,6 +151,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
         kind: "TEACHER",
         id: t.id,
         fullName: t.fullName,
+        disambiguator: t.email ? t.email.split("@")[0] : t.id.slice(-4),
         subtitle: parts.join(" · "),
         campusId: t.campusId,
       });
@@ -158,6 +160,19 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
   }, [data.students, data.teachers, campusNameMap]);
 
   const totalCreateRiders = selectedStudentIds.length + selectedTeacherIds.length;
+
+  const selectedNameCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const id of selectedStudentIds) {
+      const r = allRiders.find((x) => x.kind === "STUDENT" && x.id === id);
+      if (r) counts.set(r.fullName.toLowerCase(), (counts.get(r.fullName.toLowerCase()) || 0) + 1);
+    }
+    for (const id of selectedTeacherIds) {
+      const r = allRiders.find((x) => x.kind === "TEACHER" && x.id === id);
+      if (r) counts.set(r.fullName.toLowerCase(), (counts.get(r.fullName.toLowerCase()) || 0) + 1);
+    }
+    return counts;
+  }, [allRiders, selectedStudentIds, selectedTeacherIds]);
 
   const filteredCreateRiders = useMemo(() => {
     const q = riderSearch.trim().toLowerCase();
@@ -178,15 +193,24 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     });
   }, [allRiders, editRoleFilter, editSearch]);
 
-  // Trigger live route + bus + crew + daily-ride override preview while scheduling
+  // Trigger live route + multi-bus convoy + crew + daily-ride override preview AFTER riders are selected
   useEffect(() => {
     if (!isCreateOpen || !data.ready) return;
-    if (!originCampusId || !destinationCampusId || originCampusId === destinationCampusId || !tripDate || !departureTime) {
+    if (
+      totalCreateRiders < 1 ||
+      !originCampusId ||
+      !destinationCampusId ||
+      originCampusId === destinationCampusId ||
+      !tripDate ||
+      !departureTime
+    ) {
       setPreview(null);
+      setIsPreviewLoading(false);
       return;
     }
     if (addReturnTrip && (!returnDepartureTime || !returnDate)) {
       setPreview(null);
+      setIsPreviewLoading(false);
       return;
     }
 
@@ -204,7 +228,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
             departureTime,
             originCampusId,
             destinationCampusId,
-            riderCount: Math.max(1, totalCreateRiders),
+            riderCount: totalCreateRiders,
             studentIds: selectedStudentIds,
             teacherIds: selectedTeacherIds,
             addReturnTrip,
@@ -227,6 +251,14 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
             overrideMode,
             overridePlan: [],
             overrideSummary: null,
+            requiredBusCount: 0,
+            totalCampusActiveBuses: 0,
+            freeBusCount: 0,
+            totalFreeCapacity: 0,
+            cutoffMinutes: 30,
+            convoy: [],
+            returnConvoy: [],
+            warnings: [],
             allocation: null,
             returnAllocation: null,
             error: json.error,
@@ -309,7 +341,6 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     setKeepBusBetweenDays(true);
     setKeepBusTouched(false);
     setRsvpRequired(true);
-    setRsvpCutoffLocal("");
     setNotes("");
     setSelectedStudentIds([]);
     setSelectedTeacherIds([]);
@@ -404,7 +435,6 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
           overrideMode,
           keepBusBetweenDays: addReturnTrip ? keepBusBetweenDays : true,
           rsvpRequired,
-          rsvpCutoffAt: rsvpRequired && rsvpCutoffLocal ? new Date(`${rsvpCutoffLocal}:00+05:30`).toISOString() : null,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -421,16 +451,23 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
         trips: json.trips,
       });
       setIsCreateOpen(false);
+      const busNums: number[] = Array.isArray(json.created?.busNumbers) && json.created.busNumbers.length
+        ? json.created.busNumbers
+        : json.created?.busNumber != null
+          ? [json.created.busNumber]
+          : [];
+      const busText = busNums.length > 1 ? `Buses ${busNums.join(", ")}` : `Bus ${busNums[0] ?? "assigned"}`;
+      const retNums: number[] = Array.isArray(json.created?.returnBusNumbers) ? json.created.returnBusNumbers : [];
       const returnBusNote =
-        json.created?.returnBusNumber && json.created.returnBusNumber !== json.created?.busNumber
-          ? ` / Return on Bus ${json.created.returnBusNumber}`
+        retNums.length > 0 && retNums.join(",") !== busNums.join(",")
+          ? ` / Return on ${retNums.length > 1 ? `Buses ${retNums.join(", ")}` : `Bus ${retNums[0]}`}`
           : "";
       const pausedTotal =
         (json.created?.overrides?.studentsCancelled ?? 0) + (json.created?.overrides?.teachersCancelled ?? 0);
       toast(
         json.created?.rsvpRequired
-          ? `Invitations sent! ${json.created?.emailsQueued ?? 0} email(s) queued; riders can accept or decline until cutoff. Provisional Bus ${json.created?.busNumber ?? "assigned"} will optimize at cutoff.`
-          : `Scheduled on Bus ${json.created?.busNumber ?? "assigned"}${returnBusNote}.${pausedTotal > 0 ? ` Paused ${pausedTotal} regular daily ride(s).` : ""} Riders and crew notified.`,
+          ? `Invitations sent! ${json.created?.emailsQueued ?? 0} email(s) queued; locks 30 min before departure. Allocated ${busNums.length > 1 ? `${busNums.length} buses (${busText})` : busText} will optimize at cutoff.`
+          : `Allocated ${busNums.length > 1 ? `${busNums.length} buses (${busText})` : busText}${returnBusNote}.${pausedTotal > 0 ? ` Paused ${pausedTotal} regular daily ride(s).` : ""} Riders and crew notified.`,
         { tone: "success" }
       );
     } catch (err) {
@@ -563,8 +600,9 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
       {!data.ready && (
         <Alert tone="warning" title="Database update needed">
           Inter-campus trip scheduling requires migrations{" "}
-          <code className="font-mono">20270122_super_admin_inter_campus_trips.sql</code> and{" "}
-          <code className="font-mono">20270123_inter_campus_return_date_and_overrides.sql</code>.
+          <code className="font-mono">20270122_super_admin_inter_campus_trips.sql</code>,{" "}
+          <code className="font-mono">20270123_inter_campus_return_date_and_overrides.sql</code>, and{" "}
+          <code className="font-mono">20270125_inter_campus_convoy.sql</code>.
         </Alert>
       )}
 
@@ -647,6 +685,9 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                       <div className="flex flex-wrap items-center gap-1.5">
                         {trip.tripLeg === "OUTBOUND" && <Badge tone="blue">Round trip · Outbound</Badge>}
                         {trip.tripLeg === "RETURN" && <Badge tone="blue">Return leg</Badge>}
+                        {trip.convoySize > 1 && (
+                          <Badge tone="neutral">Bus {trip.convoyIndex} of {trip.convoySize}</Badge>
+                        )}
                         {trip.holdFleetUntilDate && trip.holdFleetUntilDate > trip.tripDate && (
                           <Badge tone="amber">Bus held to {formatDate(trip.holdFleetUntilDate)}</Badge>
                         )}
@@ -1011,102 +1052,14 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
             </label>
 
             {rsvpRequired && (
-              <div className="pt-2 border-t border-border">
-                <Field
-                  label="RSVP cutoff date & time (optional, IST)"
-                  hint="Leave blank for default: 6:00 PM IST the evening before (or 2 hours before departure for same-day trips)."
-                >
-                  <Input
-                    type="datetime-local"
-                    value={rsvpCutoffLocal}
-                    onChange={(e) => setRsvpCutoffLocal(e.target.value)}
-                    className="sm:max-w-xs tabular-nums"
-                  />
-                </Field>
-              </div>
-            )}
-          </div>
-
-          {/* Auto-allocation Preview */}
-          <div className="p-3.5 rounded-xl border border-border bg-card space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-primary flex items-center gap-1.5">
-                <Sparkles aria-hidden className="w-3.5 h-3.5" />
-                Automatic route & bus allocation
-              </span>
-              {isPreviewLoading && <span className="text-xs text-muted-foreground">Checking fleet…</span>}
-            </div>
-
-            {preview?.error ? (
-              <Alert tone="danger">{preview.error}</Alert>
-            ) : preview?.allocation ? (
-              <div className="space-y-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div className="p-2.5 rounded-lg bg-subtle min-w-0">
-                    <p className="text-muted-foreground">Route</p>
-                    <p className="font-semibold text-foreground truncate mt-0.5">
-                      {preview.route.name}
-                    </p>
-                    <p className="text-muted-foreground mt-0.5">
-                      {preview.route.distanceKm != null ? `${preview.route.distanceKm} km · ` : ""}~{preview.route.durationMins} min
-                      {preview.route.mode === "AUTO_CREATE" ? " · direct route created automatically" : preview.route.mode === "REVERSED" ? " · reverse corridor" : ""}
-                    </p>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-subtle min-w-0">
-                    <p className="text-muted-foreground">Bus & crew</p>
-                    <p className="font-semibold text-foreground truncate mt-0.5">
-                      Bus {preview.allocation.busNumber} ({preview.allocation.capacity} seats · {preview.allocation.unusedSeats} spare)
-                    </p>
-                    <p className="text-muted-foreground truncate mt-0.5">
-                      {preview.allocation.driverName || "No free driver"}
-                      {preview.allocation.conductorName ? ` · ${preview.allocation.conductorName}` : ""}
-                    </p>
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  <Calendar aria-hidden className="w-3.5 h-3.5 inline mr-1" />
-                  Outbound ({formatDate(preview.outboundWindow.tripDate)}): {formatTime(preview.outboundWindow.departureTime)} → {formatTime(preview.outboundWindow.arrivalTime)}
-                  {preview.returnWindow
-                    ? ` · Return (${formatDate(preview.returnWindow.tripDate)}): ${formatTime(preview.returnWindow.departureTime)} → ${formatTime(preview.returnWindow.arrivalTime)}`
-                    : ""}
-                </p>
-                {preview.returnAllocation && (
-                  <p className="text-xs text-muted-foreground">
-                    Separate return allocation: <strong className="text-foreground">Bus {preview.returnAllocation.busNumber}</strong> ({preview.returnAllocation.capacity} seats)
-                    {preview.returnAllocation.driverName ? ` · ${preview.returnAllocation.driverName}` : ""}
-                  </p>
-                )}
-                {preview.overrideSummary && (
-                  <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950/40 border border-primary/20 text-xs space-y-1">
-                    <p className="font-medium text-foreground">
-                      Daily override: {preview.overridePlan.length} day(s) covered
-                      {preview.overrideSummary.regularRidesToPause > 0
-                        ? ` · will pause ${preview.overrideSummary.regularRidesToPause} scheduled regular ride(s)`
-                        : " · future regular rides on these dates will be paused automatically"}
-                      {preview.overrideSummary.walletHoldReleasePaise > 0
-                        ? ` (auto-releases ₹${(preview.overrideSummary.walletHoldReleasePaise / 100).toFixed(0)} in wallet holds)`
-                        : ""}
-                      .
-                    </p>
-                    {preview.overrideSummary.alreadyBoardedCount > 0 && (
-                      <p className="text-warning">
-                        {preview.overrideSummary.alreadyBoardedCount} rider(s) already boarded a regular bus today (kept intact).
-                      </p>
-                    )}
-                  </div>
-                )}
-                {preview.allocation.warnings.length > 0 && (
-                  <Alert tone="warning">{preview.allocation.warnings[0]}</Alert>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Pick campuses, departure time, and riders below to preview the best matching route and bus.
+              <p className="pt-2 border-t border-border text-xs text-muted-foreground flex items-center gap-1.5">
+                <Clock aria-hidden className="w-3.5 h-3.5 shrink-0 text-primary" />
+                Locks and optimizes <strong className="text-foreground">30 min before departure</strong> (same as regular trips).
               </p>
             )}
           </div>
 
-          {/* Students & Teachers Selector */}
+          {/* Step 2: Select Students & Teachers FIRST */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-foreground">
@@ -1122,6 +1075,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                 {selectedTeacherIds.map((id) => {
                   const r = allRiders.find((x) => x.kind === "TEACHER" && x.id === id);
                   if (!r) return null;
+                  const dup = (selectedNameCounts.get(r.fullName.toLowerCase()) || 0) > 1;
                   return (
                     <button
                       key={`sel-t-${id}`}
@@ -1129,7 +1083,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                       onClick={() => toggleCreateRider(r)}
                       className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-lg bg-card border border-border text-xs font-medium text-foreground hover:bg-danger-soft"
                     >
-                      {r.fullName} (Teacher)
+                      {r.fullName} (Teacher{dup && r.disambiguator ? ` · ${r.disambiguator}` : ""})
                       <X aria-hidden className="w-3 h-3" />
                     </button>
                   );
@@ -1137,6 +1091,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                 {selectedStudentIds.map((id) => {
                   const r = allRiders.find((x) => x.kind === "STUDENT" && x.id === id);
                   if (!r) return null;
+                  const dup = (selectedNameCounts.get(r.fullName.toLowerCase()) || 0) > 1;
                   return (
                     <button
                       key={`sel-s-${id}`}
@@ -1144,7 +1099,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                       onClick={() => toggleCreateRider(r)}
                       className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-lg bg-card border border-border text-xs font-medium text-foreground hover:bg-danger-soft"
                     >
-                      {r.fullName}
+                      {r.fullName}{dup && r.disambiguator ? ` · ${r.disambiguator}` : ""}
                       <X aria-hidden className="w-3 h-3" />
                     </button>
                   );
@@ -1236,6 +1191,114 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
                 </li>
               )}
             </ul>
+          </div>
+
+          {/* Step 3: Automatic Route & Multi-Bus Allocation Preview */}
+          <div className="p-3.5 rounded-xl border border-border bg-card space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-primary flex items-center gap-1.5">
+                <Sparkles aria-hidden className="w-3.5 h-3.5" />
+                Automatic route & multi-bus allocation
+              </span>
+              {isPreviewLoading ? (
+                <span className="text-xs text-muted-foreground">Checking fleet…</span>
+              ) : preview && totalCreateRiders > 0 && preview.totalCampusActiveBuses > 0 ? (
+                <Badge tone={preview.error ? "red" : preview.requiredBusCount > 1 ? "amber" : "green"}>
+                  Needs {preview.requiredBusCount || "—"} bus{preview.requiredBusCount === 1 ? "" : "es"} · {preview.freeBusCount} of {preview.totalCampusActiveBuses} active free
+                </Badge>
+              ) : null}
+            </div>
+
+            {totalCreateRiders < 1 ? (
+              <p className="text-xs text-muted-foreground">
+                Select students and teachers above — we&apos;ll calculate how many buses are needed and which free buses to allocate.
+              </p>
+            ) : preview?.error ? (
+              <Alert tone="danger">{preview.error}</Alert>
+            ) : preview && preview.convoy.length > 0 ? (
+              <div className="space-y-2.5">
+                <div className="p-2.5 rounded-lg bg-subtle min-w-0 text-xs">
+                  <p className="text-muted-foreground">Route</p>
+                  <p className="font-semibold text-foreground truncate mt-0.5">{preview.route.name}</p>
+                  <p className="text-muted-foreground mt-0.5">
+                    {preview.route.distanceKm != null ? `${preview.route.distanceKm} km · ` : ""}~{preview.route.durationMins} min
+                    {preview.route.mode === "AUTO_CREATE"
+                      ? " · direct route created automatically"
+                      : preview.route.mode === "REVERSED"
+                        ? " · reverse corridor"
+                        : ""}
+                    {` · ${preview.totalFreeCapacity} free seats at origin`}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {preview.convoy.map((bus) => (
+                    <div key={`convoy-out-${bus.busId}`} className="p-2.5 rounded-lg bg-subtle border border-border min-w-0 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-foreground truncate">
+                          {preview.convoy.length > 1 ? `Bus ${bus.convoyIndex}: ` : ""}Bus {bus.busNumber}
+                        </p>
+                        <Badge tone="blue">{bus.assignedTotal}/{bus.capacity} seats</Badge>
+                      </div>
+                      <p className="text-muted-foreground">
+                        {bus.assignedTeacherCount} teacher(s) · {bus.assignedStudentCount} student(s) · {bus.unusedSeats} spare
+                      </p>
+                      <p className="text-muted-foreground truncate">
+                        {bus.driverName || "No free driver"}
+                        {bus.conductorName ? ` · ${bus.conductorName}` : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  <Calendar aria-hidden className="w-3.5 h-3.5 inline mr-1" />
+                  Outbound ({formatDate(preview.outboundWindow.tripDate)}): {formatTime(preview.outboundWindow.departureTime)} → {formatTime(preview.outboundWindow.arrivalTime)}
+                  {preview.returnWindow
+                    ? ` · Return (${formatDate(preview.returnWindow.tripDate)}): ${formatTime(preview.returnWindow.departureTime)} → ${formatTime(preview.returnWindow.arrivalTime)}`
+                    : ""}
+                </p>
+
+                {preview.returnConvoy.length > 0 && !preview.keepBusBetweenDays && (
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <p className="font-medium text-foreground">Separate return allocation:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {preview.returnConvoy.map((rb) => (
+                        <Badge key={`convoy-ret-${rb.busId}`} tone="neutral">
+                          Bus {rb.busNumber} ({rb.assignedTotal}/{rb.capacity}){rb.driverName ? ` · ${rb.driverName}` : ""}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {preview.overrideSummary && (
+                  <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950/40 border border-primary/20 text-xs space-y-1">
+                    <p className="font-medium text-foreground">
+                      Daily override: {preview.overridePlan.length} day(s) covered
+                      {preview.overrideSummary.regularRidesToPause > 0
+                        ? ` · will pause ${preview.overrideSummary.regularRidesToPause} scheduled regular ride(s)`
+                        : " · future regular rides on these dates will be paused automatically"}
+                      {preview.overrideSummary.walletHoldReleasePaise > 0
+                        ? ` (auto-releases ₹${(preview.overrideSummary.walletHoldReleasePaise / 100).toFixed(0)} in wallet holds)`
+                        : ""}
+                      .
+                    </p>
+                    {preview.overrideSummary.alreadyBoardedCount > 0 && (
+                      <p className="text-warning">
+                        {preview.overrideSummary.alreadyBoardedCount} rider(s) already boarded a regular bus today (kept intact).
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {preview.warnings.length > 0 && (
+                  <Alert tone="warning">{preview.warnings.join(" ")}</Alert>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Calculating best buses and crew…</p>
+            )}
           </div>
 
           <Field label="Notes (optional)">

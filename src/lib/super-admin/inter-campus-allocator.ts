@@ -9,6 +9,7 @@ export const TURNAROUND_BUFFER_MINS = 20;
 export const PEAK_PROTECTION_BUFFER_MINS = 45;
 export const DEFAULT_LEG_DURATION_MINS = 45;
 export const ROUTE_BOARDING_BUFFER_MINS = 10;
+export const DEFAULT_TRIP_CUTOFF_MINUTES = 30;
 export const MAX_INTER_CAMPUS_SPAN_DAYS = 30;
 export const RETURN_COMMUTE_BUFFER_MINS = 30;
 
@@ -123,6 +124,376 @@ export interface BusAllocationResult {
   candidates: BusCrewCandidate[];
   selected: BusCrewCandidate | null;
   reasonIfEmpty: string | null;
+}
+
+export interface ConvoyRiderInput {
+  id: string;
+  groupKey?: string | null;
+}
+
+export interface ConvoyBusAllocation extends BusCrewCandidate {
+  convoyIndex: number;
+  assignedStudentCount: number;
+  assignedTeacherCount: number;
+  assignedTotal: number;
+  studentIds: string[];
+  teacherIds: string[];
+}
+
+export interface ConvoyAllocationResult {
+  buses: ConvoyBusAllocation[];
+  requiredBusCount: number;
+  totalCampusActiveBuses: number;
+  freeBusCount: number;
+  totalFreeCapacity: number;
+  warnings: string[];
+  reasonIfEmpty: string | null;
+}
+
+/**
+ * Evenly distributes teachers across all buses (chaperone fairness) and spreads students
+ * proportionally to remaining seat capacity while keeping cohort/department pods together.
+ */
+export function splitRidersAcrossBuses(input: {
+  students: ConvoyRiderInput[];
+  teachers: ConvoyRiderInput[];
+  capacities: number[];
+}): { studentIds: string[]; teacherIds: string[] }[] {
+  const k = input.capacities.length;
+  const buckets = input.capacities.map(() => ({ studentIds: [] as string[], teacherIds: [] as string[] }));
+  if (k === 0) return buckets;
+
+  const remaining = [...input.capacities];
+  // 1. Round-robin teachers evenly across buses with available seats.
+  let tCursor = 0;
+  for (const t of input.teachers) {
+    let placed = false;
+    for (let attempt = 0; attempt < k; attempt++) {
+      const idx = (tCursor + attempt) % k;
+      if (remaining[idx] > 0) {
+        buckets[idx].teacherIds.push(t.id);
+        remaining[idx]--;
+        tCursor = (idx + 1) % k;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) buckets[0].teacherIds.push(t.id);
+  }
+
+  // 2. Sort students by department/semester cohort so classmates stay together in balanced pods.
+  const orderedStudents = [...input.students].sort((a, b) =>
+    (a.groupKey || "").localeCompare(b.groupKey || "") || a.id.localeCompare(b.id)
+  );
+  // Assign students proportionally: pick the open bus with the lowest load ratio (current / capacity).
+  for (const s of orderedStudents) {
+    let bestIdx = -1;
+    let bestRatio = Infinity;
+    for (let idx = 0; idx < k; idx++) {
+      if (remaining[idx] <= 0) continue;
+      const cap = Math.max(1, input.capacities[idx]);
+      const used = cap - remaining[idx];
+      const ratio = used / cap;
+      if (ratio < bestRatio || (ratio === bestRatio && remaining[idx] > remaining[bestIdx])) {
+        bestRatio = ratio;
+        bestIdx = idx;
+      }
+    }
+    if (bestIdx >= 0) {
+      buckets[bestIdx].studentIds.push(s.id);
+      remaining[bestIdx]--;
+    } else {
+      buckets[0].studentIds.push(s.id);
+    }
+  }
+
+  return buckets;
+}
+
+/**
+ * Multi-bus convoy allocator (strict 100% seat capacity):
+ * - Single free bus always wins when totalRiders fits one bus.
+ * - Otherwise uses Best-Fit Decreasing with peak-route protection & standing-crew priority,
+ *   then right-sizes the tail bus down to the smallest free bus that still covers totalRiders.
+ * - Guarantees distinct bus, driver, and conductor across every bus in the convoy.
+ */
+export function selectInterCampusConvoy(input: {
+  originCampusId: string;
+  students: ConvoyRiderInput[];
+  teachers: ConvoyRiderInput[];
+  datedWindows: DatedTimeWindow[];
+  buses: AllocatorBus[];
+  existingTripsOnDate: AllocatorTripSlice[];
+  crewAssignments: AllocatorCrewAssignment[];
+  staffById: Map<string, AllocatorStaffMember>;
+  userCampusByUserId: Map<string, string | null>;
+  peakWindowsByRouteId?: Map<string, TimeWindow[]>;
+  /** Optional synthetic rider count when caller doesn't supply IDs yet (defaults to students+teachers). */
+  totalRidersOverride?: number;
+}): ConvoyAllocationResult {
+  const {
+    originCampusId,
+    students,
+    teachers,
+    datedWindows,
+    buses,
+    existingTripsOnDate,
+    crewAssignments,
+    staffById,
+    userCampusByUserId,
+    peakWindowsByRouteId = new Map<string, TimeWindow[]>(),
+    totalRidersOverride,
+  } = input;
+
+  const originBuses = buses.filter((b) => b.campusId === originCampusId && b.status === "ACTIVE");
+  const totalCampusActiveBuses = originBuses.length;
+  const totalRiders = totalRidersOverride ?? students.length + teachers.length;
+
+  const candidateTrips = existingTripsOnDate.filter((t) => t.status !== "CANCELLED");
+  const busFree = (busId: number) =>
+    datedWindows.every(
+      (w) => !candidateTrips.some((t) => t.busId === busId && tripBlocksWindowOnDate(t, w.date || undefined, w))
+    );
+  const freeBuses = originBuses.filter((b) => b.capacity > 0 && busFree(b.id));
+  const freeBusCount = freeBuses.length;
+  const totalFreeCapacity = freeBuses.reduce((acc, b) => acc + b.capacity, 0);
+
+  if (totalRiders < 1) {
+    return {
+      buses: [],
+      requiredBusCount: 0,
+      totalCampusActiveBuses,
+      freeBusCount,
+      totalFreeCapacity,
+      warnings: [],
+      reasonIfEmpty: "Select at least one student or teacher.",
+    };
+  }
+  if (totalCampusActiveBuses === 0) {
+    return {
+      buses: [],
+      requiredBusCount: 0,
+      totalCampusActiveBuses: 0,
+      freeBusCount: 0,
+      totalFreeCapacity: 0,
+      warnings: [],
+      reasonIfEmpty: "This origin campus has no active buses.",
+    };
+  }
+  if (freeBusCount === 0) {
+    return {
+      buses: [],
+      requiredBusCount: 0,
+      totalCampusActiveBuses,
+      freeBusCount: 0,
+      totalFreeCapacity: 0,
+      warnings: [],
+      reasonIfEmpty: "All active buses at this campus are already scheduled during this date/time window.",
+    };
+  }
+
+  // Fast path: prefer 1 single bus whenever possible.
+  const single = selectInterCampusBusAndCrew({
+    originCampusId,
+    totalRiders,
+    datedWindows,
+    buses,
+    existingTripsOnDate,
+    crewAssignments,
+    staffById,
+    userCampusByUserId,
+    peakWindowsByRouteId,
+  });
+  if (single.selected) {
+    const sel = single.selected;
+    return {
+      buses: [
+        {
+          ...sel,
+          convoyIndex: 1,
+          assignedStudentCount: students.length,
+          assignedTeacherCount: teachers.length,
+          assignedTotal: totalRiders,
+          studentIds: students.map((s) => s.id),
+          teacherIds: teachers.map((t) => t.id),
+        },
+      ],
+      requiredBusCount: 1,
+      totalCampusActiveBuses,
+      freeBusCount,
+      totalFreeCapacity,
+      warnings: [...sel.warnings],
+      reasonIfEmpty: null,
+    };
+  }
+
+  if (totalFreeCapacity < totalRiders) {
+    const short = totalRiders - totalFreeCapacity;
+    return {
+      buses: [],
+      requiredBusCount: freeBusCount + 1,
+      totalCampusActiveBuses,
+      freeBusCount,
+      totalFreeCapacity,
+      warnings: [],
+      reasonIfEmpty: `Needs more buses: ${totalRiders} riders exceed total capacity (${totalFreeCapacity} seats) of the ${freeBusCount} free bus(es) at this campus (${short} seat(s) short).`,
+    };
+  }
+
+  // Multi-bus BFD packing: peak-protected idle buses first, standing crew first, largest capacity descending.
+  const crewByBusId = new Map(crewAssignments.map((c) => [c.busId, c]));
+  const isStaffBusy = (staffId: string) =>
+    datedWindows.some((w) =>
+      candidateTrips.some(
+        (t) =>
+          (t.driverId === staffId || t.conductorId === staffId) &&
+          tripBlocksWindowOnDate(t, w.date || undefined, w)
+      )
+    );
+  const isPeakProtected = (bus: AllocatorBus) => {
+    if (!bus.currentRouteId) return true;
+    const rwList: TimeWindow[] = peakWindowsByRouteId.get(bus.currentRouteId) || [];
+    return !datedWindows.some((w) =>
+      rwList.some((rw: TimeWindow) => windowsOverlap(w.startMin, w.endMin, rw.startMin, rw.endMin, PEAK_PROTECTION_BUFFER_MINS))
+    );
+  };
+  const hasStandingCrewFree = (bus: AllocatorBus) => {
+    const st = crewByBusId.get(bus.id);
+    if (!st?.driverId) return false;
+    const drv = staffById.get(st.driverId);
+    return Boolean(drv && drv.isActive && drv.role === "driver" && !isStaffBusy(drv.id));
+  };
+
+  const sortedPool = [...freeBuses].sort((a, b) => {
+    const pa = isPeakProtected(a) ? 1 : 0;
+    const pb = isPeakProtected(b) ? 1 : 0;
+    if (pb !== pa) return pb - pa;
+    if (b.capacity !== a.capacity) return b.capacity - a.capacity;
+    const ca = hasStandingCrewFree(a) ? 1 : 0;
+    const cb = hasStandingCrewFree(b) ? 1 : 0;
+    if (cb !== ca) return cb - ca;
+    return a.busNumber - b.busNumber;
+  });
+
+  // Pick minimum prefix covering totalRiders.
+  const picked: AllocatorBus[] = [];
+  let sumCap = 0;
+  for (const bus of sortedPool) {
+    picked.push(bus);
+    sumCap += bus.capacity;
+    if (sumCap >= totalRiders) break;
+  }
+
+  // Tail right-sizing: replace the last bus with the smallest unused free bus that still covers totalRiders.
+  if (picked.length > 1) {
+    const baseCap = picked.slice(0, -1).reduce((acc, b) => acc + b.capacity, 0);
+    const neededFromLast = totalRiders - baseCap;
+    const usedIds = new Set(picked.slice(0, -1).map((b) => b.id));
+    const tailOptions = freeBuses
+      .filter((b) => !usedIds.has(b.id) && b.capacity >= neededFromLast)
+      .sort((a, b) => {
+        if (a.capacity !== b.capacity) return a.capacity - b.capacity;
+        const pa = isPeakProtected(a) ? 1 : 0;
+        const pb = isPeakProtected(b) ? 1 : 0;
+        if (pb !== pa) return pb - pa;
+        return a.busNumber - b.busNumber;
+      });
+    if (tailOptions[0]) picked[picked.length - 1] = tailOptions[0];
+  }
+
+  // Split riders fairly across picked buses.
+  const splits =
+    students.length + teachers.length > 0
+      ? splitRidersAcrossBuses({ students, teachers, capacities: picked.map((b) => b.capacity) })
+      : picked.map(() => ({ studentIds: [], teacherIds: [] }));
+
+  // Assign distinct drivers & conductors across the entire convoy.
+  const usedStaffIds = new Set<string>();
+  const campusPoolStaff = Array.from(staffById.values()).filter((m) => {
+    if (!m.isActive) return false;
+    const cId = m.userId ? userCampusByUserId.get(m.userId) : undefined;
+    return !cId || cId === originCampusId;
+  });
+
+  const claimStanding = (staffId: string | null | undefined, role: "driver" | "conductor") => {
+    if (!staffId || usedStaffIds.has(staffId)) return null;
+    const m = staffById.get(staffId);
+    if (!m || !m.isActive) return null;
+    if (role === "driver" && m.role !== "driver") return null;
+    if (role === "conductor" && m.role !== "conductor" && m.role !== "driver") return null;
+    if (isStaffBusy(m.id)) return null;
+    usedStaffIds.add(m.id);
+    return m;
+  };
+  const claimPool = (role: "driver" | "conductor") => {
+    for (const m of campusPoolStaff) {
+      if (usedStaffIds.has(m.id)) continue;
+      if (role === "driver" && m.role !== "driver") continue;
+      if (role === "conductor" && m.role !== "conductor" && m.role !== "driver") continue;
+      if (isStaffBusy(m.id)) continue;
+      usedStaffIds.add(m.id);
+      return m;
+    }
+    return null;
+  };
+
+  const globalWarnings: string[] = [];
+  const allocations: ConvoyBusAllocation[] = picked.map((bus, idx) => {
+    const st = crewByBusId.get(bus.id);
+    const sDrv = claimStanding(st?.driverId, "driver");
+    const sCnd = claimStanding(st?.conductorId, "conductor");
+    const driver = sDrv ?? claimPool("driver");
+    const conductor = sCnd ?? claimPool("conductor");
+    const warnings: string[] = [];
+    const peakProtected = isPeakProtected(bus);
+    if (!peakProtected) warnings.push(`Bus ${bus.busNumber} is also assigned to a commuter route near this window.`);
+    if (!driver) warnings.push(`No free driver found for Bus ${bus.busNumber}; assign one before departure.`);
+    const split = splits[idx];
+    const assignedTotal =
+      students.length + teachers.length > 0
+        ? split.studentIds.length + split.teacherIds.length
+        : Math.min(bus.capacity, Math.ceil(totalRiders / picked.length));
+    if (teachers.length > 0 && teachers.length < picked.length && split.teacherIds.length === 0) {
+      warnings.push(`Bus ${bus.busNumber} has no teacher assigned — consider adding a chaperone.`);
+    }
+
+    let crewSource: BusCrewCandidate["crewSource"] = "UNASSIGNED";
+    if (sDrv && sCnd) crewSource = "STANDING";
+    else if (sDrv || sCnd) crewSource = "MIXED";
+    else if (driver || conductor) crewSource = "POOL";
+
+    globalWarnings.push(...warnings);
+    return {
+      bus,
+      driver,
+      conductor,
+      crewSource,
+      score: 1000 - Math.max(0, bus.capacity - assignedTotal) * 2 + (peakProtected ? 25 : 0),
+      unusedSeats: Math.max(0, bus.capacity - assignedTotal),
+      peakProtected,
+      warnings,
+      convoyIndex: idx + 1,
+      assignedStudentCount: split.studentIds.length,
+      assignedTeacherCount: split.teacherIds.length,
+      assignedTotal,
+      studentIds: split.studentIds,
+      teacherIds: split.teacherIds,
+    };
+  });
+
+  if (teachers.length === 0 && picked.length > 1) {
+    globalWarnings.push("No teacher is assigned to accompany this multi-bus convoy.");
+  }
+
+  return {
+    buses: allocations,
+    requiredBusCount: allocations.length,
+    totalCampusActiveBuses,
+    freeBusCount,
+    totalFreeCapacity,
+    warnings: Array.from(new Set(globalWarnings)),
+    reasonIfEmpty: null,
+  };
 }
 
 export function parseHHMM(timeStr: string | null | undefined): number | null {
@@ -431,7 +802,7 @@ export function selectInterCampusBusAndCrew(input: {
     crewAssignments,
     staffById,
     userCampusByUserId,
-    peakWindowsByRouteId = new Map(),
+    peakWindowsByRouteId = new Map<string, TimeWindow[]>(),
   } = input;
   const checkWindows: DatedTimeWindow[] =
     datedWindows && datedWindows.length > 0

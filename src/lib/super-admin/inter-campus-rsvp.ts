@@ -10,8 +10,8 @@ import { invalidateTripLive } from "@/lib/trips/live-snapshot";
 import { STAFF_RAW_KEY } from "@/lib/transport-admin-data";
 import { CLIENT_STATE_MASTER_KEY } from "@/lib/client-state-data";
 import {
-  addDaysToDate,
   buildFleetHoldWindows,
+  DEFAULT_TRIP_CUTOFF_MINUTES,
   parseHHMM,
   selectInterCampusBusAndCrew,
   type AllocatorBus,
@@ -33,8 +33,8 @@ import {
 
 export const MIN_DOWNSIZE_SEAT_SAVINGS = 6;
 const OUTBOX_MAX_ATTEMPTS = 3;
-const OUTBOX_BATCH_LIMIT = 12;
-const OUTBOX_SPACING_MS = 350;
+const OUTBOX_BATCH_LIMIT = 20;
+const OUTBOX_SPACING_MS = 250;
 
 export class InterCampusRsvpError extends Error {
   constructor(message: string, public status = 400, public code?: string) {
@@ -128,26 +128,16 @@ function formatCutoffReadable(iso: string | null | undefined): string | null {
 }
 
 /**
- * Computes default RSVP cutoff timestamp (ISO UTC):
- * - Future dates: 6:00 PM IST the evening before departure.
- * - Same-day trips: 2 hours before departure (clamped to >= now + 15 min and <= departure - 30 min).
+ * Computes standard trip RSVP cutoff timestamp (ISO UTC):
+ * Always matches the regular daily trip cutoff rule (30 minutes before departure by default).
  */
-export function computeDefaultRsvpCutoffIso(tripDate: string, departureHHMM: string, nowMs = Date.now()): string {
+export function computeDefaultRsvpCutoffIso(
+  tripDate: string,
+  departureHHMM: string,
+  cutoffMinutes = DEFAULT_TRIP_CUTOFF_MINUTES
+): string {
   const depMs = new Date(`${tripDate}T${departureHHMM}:00+05:30`).getTime();
-  const latestMs = depMs - 30 * 60_000;
-  const earliestMs = nowMs + 15 * 60_000;
-  const todayIst = new Date(nowMs + 5.5 * 3600_000).toISOString().slice(0, 10);
-
-  let targetMs: number;
-  if (tripDate > todayIst) {
-    const prevDay = addDaysToDate(tripDate, -1);
-    targetMs = new Date(`${prevDay}T18:00:00+05:30`).getTime();
-    if (targetMs <= earliestMs) targetMs = depMs - 2 * 3600_000;
-  } else {
-    targetMs = depMs - 2 * 3600_000;
-  }
-  const clamped = Math.max(earliestMs, Math.min(latestMs, targetMs));
-  return new Date(clamped).toISOString();
+  return new Date(depMs - cutoffMinutes * 60_000).toISOString();
 }
 
 /**
@@ -319,20 +309,33 @@ async function resolveGroupSummaryForRider(
 ): Promise<{ invite: PublicRsvpInvite; tripGroupId: string } | null> {
   const { data: trip } = await (db as any)
     .from("trips")
-    .select("id, trip_group_id, title, trip_date, departure_time, status, origin_campus_id, destination_campus_id, return_trip_id, bus_id, rsvp_cutoff_at, manifest_locked")
+    .select("id, trip_group_id, trip_leg, title, trip_date, departure_time, status, origin_campus_id, destination_campus_id, return_trip_id, bus_id, rsvp_cutoff_at, manifest_locked")
     .eq("id", tripId)
     .maybeSingle();
   if (!trip) return null;
 
   const groupId = String(trip.trip_group_id || trip.id);
-  const { data: primaryRow } = await (db as any)
-    .from("trips")
-    .select("id, title, trip_date, departure_time, status, origin_campus_id, destination_campus_id, return_trip_id, bus_id, rsvp_cutoff_at, manifest_locked")
-    .eq("trip_group_id", groupId)
-    .in("trip_leg", ["OUTBOUND", "SINGLE"])
-    .limit(1)
-    .maybeSingle();
-  const main = primaryRow || trip;
+  let main = trip;
+  if (trip.trip_leg === "RETURN") {
+    const { data: pairedOutbound } = await (db as any)
+      .from("trips")
+      .select("id, trip_group_id, trip_leg, title, trip_date, departure_time, status, origin_campus_id, destination_campus_id, return_trip_id, bus_id, rsvp_cutoff_at, manifest_locked")
+      .eq("return_trip_id", trip.id)
+      .limit(1)
+      .maybeSingle();
+    if (pairedOutbound) {
+      main = pairedOutbound;
+    } else {
+      const { data: fallbackRow } = await (db as any)
+        .from("trips")
+        .select("id, trip_group_id, trip_leg, title, trip_date, departure_time, status, origin_campus_id, destination_campus_id, return_trip_id, bus_id, rsvp_cutoff_at, manifest_locked")
+        .eq("trip_group_id", groupId)
+        .in("trip_leg", ["OUTBOUND", "SINGLE"])
+        .limit(1)
+        .maybeSingle();
+      if (fallbackRow) main = fallbackRow;
+    }
+  }
 
   const [retRes, campRes, busRes] = await Promise.all([
     main.return_trip_id
@@ -546,7 +549,7 @@ export async function respondRsvpForUser(userId: string, role: string, groupRef:
   return { decision, status: decision === "ACCEPT" ? "ACCEPTED" : "DECLINED" };
 }
 
-/** Sends one reminder ~2 hours before RSVP cutoff strictly to riders who are still INVITED. */
+/** Sends one reminder 2 hours before departure (when lead time >= 3 hours) to INVITED riders and notifies ops with a tally. */
 export async function sendInterCampusRsvpReminders(nowMs = Date.now()): Promise<{ remindedGroups: number }> {
   const twoHoursAhead = new Date(nowMs + 2 * 3600_000).toISOString();
   const nowIso = new Date(nowMs).toISOString();
@@ -565,73 +568,127 @@ export async function sendInterCampusRsvpReminders(nowMs = Date.now()): Promise<
 
   if (error || !due?.length) return { remindedGroups: 0 };
 
-  let remindedGroups = 0;
-  for (const trip of due as any[]) {
-    const windowMs = new Date(trip.rsvp_cutoff_at).getTime() - new Date(trip.created_at || 0).getTime();
-    if (windowMs < 3 * 3600_000) continue;
+  const groups = new Map<string, any[]>();
+  for (const row of due as any[]) {
+    const gid = String(row.trip_group_id || row.id);
+    const arr = groups.get(gid) || [];
+    arr.push(row);
+    groups.set(gid, arr);
+  }
 
-    // Atomic claim so overlapping ticks never send twice.
+  let remindedGroups = 0;
+  for (const [groupId, groupRows] of Array.from(groups.entries())) {
+    const trip = groupRows[0];
+    const depMs = new Date(`${trip.trip_date}T${String(trip.departure_time || "00:00").slice(0, 5)}:00+05:30`).getTime();
+    const leadMs = depMs - new Date(trip.created_at || 0).getTime();
+    const untilDepMs = depMs - nowMs;
+    if (leadMs < 3 * 3600_000 || untilDepMs > 2 * 3600_000) continue;
+
+    // Fetch all outbound legs in this convoy group so every bus's riders get reminded once.
+    const { data: allOutLegs } = await (db as any)
+      .from("trips")
+      .select("id")
+      .eq("trip_group_id", groupId)
+      .in("trip_leg", ["SINGLE", "OUTBOUND"])
+      .in("status", ["SCHEDULED", "DELAYED"]);
+    const groupOutIds = ((allOutLegs || []) as { id: string }[]).map((r) => r.id);
+    if (groupOutIds.length === 0) continue;
+
+    // Atomic claim across all outbound legs so overlapping ticks never send twice.
     const { data: claimed } = await (db as any)
       .from("trips")
       .update({ rsvp_reminder_sent_at: new Date(nowMs).toISOString() })
-      .eq("id", trip.id)
+      .in("id", groupOutIds)
       .is("rsvp_reminder_sent_at", null)
-      .select("id")
-      .maybeSingle();
-    if (!claimed) continue;
+      .select("id");
+    if (!claimed?.length) continue;
 
-    const [{ data: stuRows }, { data: teaRows }, { data: campuses }] = await Promise.all([
-      (db as any).from("bus_reservations").select("student_id, student:students(user_id)").eq("trip_id", trip.id).eq("rsvp_status", "INVITED"),
-      (db as any).from("teacher_reservations").select("user_id").eq("trip_id", trip.id).eq("rsvp_status", "INVITED"),
+    const [{ data: stuRows }, { data: teaRows }, { data: campuses }, { data: opsUsers }] = await Promise.all([
+      (db as any)
+        .from("bus_reservations")
+        .select("student_id, rsvp_status, student:students(user_id)")
+        .in("trip_id", groupOutIds),
+      (db as any)
+        .from("teacher_reservations")
+        .select("user_id, rsvp_status")
+        .in("trip_id", groupOutIds),
       db.from("campuses").select("id, name").in("id", [trip.origin_campus_id, trip.destination_campus_id].filter(Boolean) as string[]),
+      db.from("users").select("id").in("role", ["super_admin", "transport_admin", "transport_manager"]),
     ]);
-    const stuUserIds = ((stuRows || []) as any[]).map((r) => r.student?.user_id).filter(Boolean) as string[];
-    const teaUserIds = ((teaRows || []) as any[]).map((r) => r.user_id).filter(Boolean) as string[];
-    const allUserIds = Array.from(new Set([...stuUserIds, ...teaUserIds]));
-    if (allUserIds.length === 0) continue;
 
+    const invitedStuUsers = ((stuRows || []) as any[])
+      .filter((r) => r.rsvp_status === "INVITED")
+      .map((r) => r.student?.user_id)
+      .filter(Boolean) as string[];
+    const invitedTeaUsers = ((teaRows || []) as any[])
+      .filter((r) => r.rsvp_status === "INVITED")
+      .map((r) => r.user_id)
+      .filter(Boolean) as string[];
+    const allInvitedUserIds = Array.from(new Set([...invitedStuUsers, ...invitedTeaUsers]));
+
+    const allRes = [...((stuRows || []) as any[]), ...((teaRows || []) as any[])];
+    const acceptedCount = allRes.filter((r) => r.rsvp_status === "ACCEPTED").length;
+    const invitedCount = allRes.filter((r) => r.rsvp_status === "INVITED").length;
+    const declinedCount = allRes.filter((r) => r.rsvp_status === "DECLINED").length;
     const cutoffLabel = formatCutoffReadable(trip.rsvp_cutoff_at);
     const campMap = new Map((campuses || []).map((c) => [c.id, c.name || c.id]));
 
-    await Promise.all([
-      notifyUsers(await filterRecipientsByRole(stuUserIds, COMMUTER_ROLES), {
-        title: "Reminder: confirm your inter-campus trip",
-        message: `Please accept or decline ${trip.title || "your inter-campus shuttle"} by ${cutoffLabel}.`,
-        type: "INTER_CAMPUS_TRIP",
-        url: "/portal",
-      }),
-      notifyUsers(await filterRecipientsByRole(teaUserIds, ["teacher"]), {
-        title: "Reminder: confirm your inter-campus trip",
-        message: `Please accept or decline ${trip.title || "your inter-campus shuttle"} by ${cutoffLabel}.`,
-        type: "INTER_CAMPUS_TRIP",
-        url: "/teacher/commute",
-      }),
-    ]).catch(() => {});
+    const tasks: Promise<unknown>[] = [];
+    if (opsUsers?.length) {
+      tasks.push(
+        notifyUsers(
+          (opsUsers as { id: string }[]).map((u) => u.id),
+          {
+            title: "Inter-campus RSVP heads-up (2h to departure)",
+            message: `${trip.title || "Inter-campus shuttle"} (${trip.trip_date}): ${acceptedCount} accepted, ${invitedCount} pending, ${declinedCount} declined. Locks at ${cutoffLabel}.`,
+            type: "INTER_CAMPUS_CREW",
+            url: "/super-admin/trips",
+          }
+        ).catch(() => {})
+      );
+    }
 
-    // Queue reminder emails (pointing to My Commute — never storing extra raw tokens in reminder rows).
-    const { data: userRows } = await db.from("users").select("id, email, full_name").in("id", allUserIds);
-    const groupId = String(trip.trip_group_id || trip.id);
-    await queueInterCampusEmails(
-      (userRows || [])
-        .filter((u) => u.email)
-        .map((u) => ({
-          dedupeKey: `ic_remind:${groupId}:${u.id}`,
-          tripGroupId: groupId,
-          recipientUserId: u.id,
-          recipientEmail: u.email!,
-          template: "IC_REMINDER" as const,
-          payload: {
-            recipientName: u.full_name,
-            title: trip.title || "Inter-campus shuttle",
-            originCampusName: campMap.get(trip.origin_campus_id) || "Origin",
-            destinationCampusName: campMap.get(trip.destination_campus_id) || "Destination",
-            tripDateLabel: formatDateReadable(trip.trip_date),
-            departureTimeLabel: formatTimeReadable(String(trip.departure_time || "").slice(0, 5)),
-            cutoffLabel,
-          },
-        }))
-    );
+    if (allInvitedUserIds.length > 0) {
+      tasks.push(
+        notifyUsers(await filterRecipientsByRole(invitedStuUsers, COMMUTER_ROLES), {
+          title: "Reminder: confirm your inter-campus trip",
+          message: `Please accept or decline ${trip.title || "your inter-campus shuttle"} by ${cutoffLabel}.`,
+          type: "INTER_CAMPUS_TRIP",
+          url: "/portal",
+        }).catch(() => {}),
+        notifyUsers(await filterRecipientsByRole(invitedTeaUsers, ["teacher"]), {
+          title: "Reminder: confirm your inter-campus trip",
+          message: `Please accept or decline ${trip.title || "your inter-campus shuttle"} by ${cutoffLabel}.`,
+          type: "INTER_CAMPUS_TRIP",
+          url: "/teacher/commute",
+        }).catch(() => {})
+      );
+      const { data: userRows } = await db.from("users").select("id, email, full_name").in("id", allInvitedUserIds);
+      tasks.push(
+        queueInterCampusEmails(
+          (userRows || [])
+            .filter((u) => u.email)
+            .map((u) => ({
+              dedupeKey: `ic_remind:${groupId}:${u.id}`,
+              tripGroupId: groupId,
+              recipientUserId: u.id,
+              recipientEmail: u.email!,
+              template: "IC_REMINDER" as const,
+              payload: {
+                recipientName: u.full_name,
+                title: trip.title || "Inter-campus shuttle",
+                originCampusName: campMap.get(trip.origin_campus_id) || "Origin",
+                destinationCampusName: campMap.get(trip.destination_campus_id) || "Destination",
+                tripDateLabel: formatDateReadable(trip.trip_date),
+                departureTimeLabel: formatTimeReadable(String(trip.departure_time || "").slice(0, 5)),
+                cutoffLabel,
+              },
+            }))
+        )
+      );
+    }
 
+    await Promise.all(tasks);
     remindedGroups++;
   }
 
@@ -641,15 +698,16 @@ export async function sendInterCampusRsvpReminders(nowMs = Date.now()): Promise<
 /**
  * Cutoff optimization sweep (called every 5 min from /api/cron/fleet-readiness):
  * 1. Expires pending INVITED seats & scrubs tokens.
- * 2. Auto-cancels trips with 0 confirmed riders (releases bus/crew immediately).
- * 3. Right-sizes the bus (swaps down if >= 6 seats smaller or frees a peak commuter bus).
- * 4. Assigns seats (teachers front!), freezes dynamic_route_plans, notifies confirmed riders & crew.
+ * 2. Auto-cancels trips with 0 confirmed riders (releases all bus(es)/crew immediately).
+ * 3. Collapses multi-bus convoys down to 1 bus via collapse_inter_campus_convoy() when accepted headcount fits,
+ *    or right-sizes a single bus down if >= 6 seats smaller or frees a peak commuter bus.
+ * 4. Assigns seats (teachers front!), freezes dynamic_route_plans, notifies each confirmed rider with their own bus.
  */
 export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{ optimized: number; autoCancelled: number; rightSized: number }> {
   const nowIso = new Date(nowMs).toISOString();
   const { data: due, error } = await (db as any)
     .from("trips")
-    .select("id, trip_group_id, title, trip_date, departure_time, arrival_time, origin_campus_id, destination_campus_id, bus_id, driver_id, conductor_id, route_id, return_trip_id, hold_fleet_until_date")
+    .select("id, trip_group_id, title, trip_date, departure_time, arrival_time, origin_campus_id, destination_campus_id, bus_id, driver_id, conductor_id, route_id, return_trip_id, hold_fleet_until_date, convoy_index, convoy_size")
     .eq("trip_kind", "INTER_CAMPUS")
     .eq("rsvp_required", true)
     .in("trip_leg", ["SINGLE", "OUTBOUND"])
@@ -659,11 +717,20 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
 
   if (error || !due?.length) return { optimized: 0, autoCancelled: 0, rightSized: 0 };
 
+  const seenGroups = new Set<string>();
+  const uniqueDue: any[] = [];
+  for (const row of due as any[]) {
+    const gid = String(row.trip_group_id || row.id);
+    if (seenGroups.has(gid)) continue;
+    seenGroups.add(gid);
+    uniqueDue.push(row);
+  }
+
   let optimized = 0;
   let autoCancelled = 0;
   let rightSized = 0;
 
-  for (const trip of due as any[]) {
+  for (const trip of uniqueDue) {
     const groupId = String(trip.trip_group_id || trip.id);
     const lockKey = `ic:opt:${groupId}`;
     if (await cacheGet<string>(lockKey)) continue;
@@ -676,11 +743,13 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
       const confirmedTotal = Number(expRaw.confirmedTotal || 0);
       const tripIds = (expRaw.tripIds || [trip.id]) as string[];
 
-      const [{ data: retTrip }, { data: campuses }, { data: staffRows }, { data: buses }, { data: crew }, { data: shifts }, { data: routes }, { data: users }] =
+      const [{ data: groupTrips }, { data: campuses }, { data: staffRows }, { data: buses }, { data: crew }, { data: shifts }, { data: routes }, { data: users }] =
         await Promise.all([
-          trip.return_trip_id
-            ? (db as any).from("trips").select("id, trip_date, departure_time, arrival_time, bus_id, driver_id, conductor_id, status").eq("id", trip.return_trip_id).maybeSingle()
-            : Promise.resolve({ data: null }),
+          (db as any)
+            .from("trips")
+            .select("id, trip_leg, convoy_index, convoy_size, trip_date, departure_time, arrival_time, bus_id, driver_id, conductor_id, status, return_trip_id, origin_campus_id, destination_campus_id")
+            .eq("trip_group_id", groupId)
+            .neq("status", "CANCELLED"),
           db.from("campuses").select("id, name").in("id", [trip.origin_campus_id, trip.destination_campus_id].filter(Boolean) as string[]),
           db.from("staff").select("id, full_name, role, is_active, user_id").in("role", ["driver", "conductor"]),
           db.from("buses").select("id, bus_number, registration_no, capacity, status, campus_id, current_route_id"),
@@ -690,11 +759,21 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
           db.from("users").select("id, campus_id"),
         ]);
 
-      const campMap = new Map((campuses || []).map((c) => [c.id, c.name || c.id]));
-      const origName = campMap.get(trip.origin_campus_id) || "Origin";
-      const destName = campMap.get(trip.destination_campus_id) || "Destination";
+      const legs = ((groupTrips || []) as any[]).length ? ((groupTrips || []) as any[]) : [trip];
+      const outboundLegs = legs
+        .filter((l) => l.trip_leg === "SINGLE" || l.trip_leg === "OUTBOUND" || !l.trip_leg)
+        .sort((a, b) => Number(a.convoy_index || 1) - Number(b.convoy_index || 1));
+      const returnLegs = legs
+        .filter((l) => l.trip_leg === "RETURN")
+        .sort((a, b) => Number(a.convoy_index || 1) - Number(b.convoy_index || 1));
+      const primaryOut = outboundLegs[0] || trip;
+      const retTrip = returnLegs[0] || null;
 
-      // 0 confirmed riders -> auto-cancel whole trip and free fleet immediately!
+      const campMap = new Map((campuses || []).map((c) => [c.id, c.name || c.id]));
+      const origName = campMap.get(primaryOut.origin_campus_id || trip.origin_campus_id) || "Origin";
+      const destName = campMap.get(primaryOut.destination_campus_id || trip.destination_campus_id) || "Destination";
+
+      // 0 confirmed riders -> auto-cancel whole trip / convoy and free fleet immediately!
       if (confirmedTotal === 0) {
         await (db as any)
           .from("trips")
@@ -714,7 +793,7 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
         await writeAudit(SYSTEM_ACTOR, {
           action: "INTER_CAMPUS_AUTO_CANCELLED",
           entity: "Trip",
-          entityId: trip.id,
+          entityId: primaryOut.id,
           reason: `0 riders accepted by RSVP cutoff (${expRaw.studentsExpired || 0} student, ${expRaw.teachersExpired || 0} teacher invites expired).`,
         });
 
@@ -723,7 +802,10 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
           .select("id")
           .in("role", ["super_admin", "transport_admin", "transport_manager"]);
         const staffMap = new Map((staffRows || []).map((s) => [s.id, s.user_id]));
-        const crewUsers = [trip.driver_id, trip.conductor_id].map((id: string) => staffMap.get(id)).filter(Boolean) as string[];
+        const crewUsers = legs
+          .flatMap((l) => [l.driver_id, l.conductor_id])
+          .map((id: string | null) => (id ? staffMap.get(id) : null))
+          .filter(Boolean) as string[];
         await notifyUsers(
           Array.from(new Set([...(opsUsers || []).map((u) => u.id), ...crewUsers])),
           {
@@ -740,30 +822,36 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
         continue;
       }
 
-      // Check whether a meaningfully smaller or peak-protected bus is available for confirmedTotal riders.
       const busById = new Map((buses || []).map((b) => [Number(b.id), b]));
-      const curBus = trip.bus_id != null ? busById.get(Number(trip.bus_id)) : undefined;
+      const curBus = primaryOut.bus_id != null ? busById.get(Number(primaryOut.bus_id)) : undefined;
       const keepSameBus = Boolean(
-        retTrip && retTrip.status !== "CANCELLED" && Number(retTrip.bus_id) === Number(trip.bus_id)
+        returnLegs.length > 0 &&
+          returnLegs.length === outboundLegs.length &&
+          outboundLegs.every((o, i) => Number(returnLegs[i]?.bus_id) === Number(o.bus_id))
       );
 
-      let finalBusId = Number(trip.bus_id);
+      let survivingOutbound = outboundLegs;
+      let survivingReturn = returnLegs;
+      let finalBusId = Number(primaryOut.bus_id);
       let finalBusNumber = curBus ? Number(curBus.bus_number) : null;
-      let finalDriverId = trip.driver_id as string | null;
-      let finalConductorId = trip.conductor_id as string | null;
-      let note = `Locked for ${confirmedTotal} confirmed rider(s) on Bus ${finalBusNumber ?? "assigned"}.`;
+      let finalDriverId = primaryOut.driver_id as string | null;
+      let finalConductorId = primaryOut.conductor_id as string | null;
+      let note =
+        outboundLegs.length > 1
+          ? `Locked ${outboundLegs.length}-bus convoy for ${confirmedTotal} confirmed rider(s).`
+          : `Locked for ${confirmedTotal} confirmed rider(s) on Bus ${finalBusNumber ?? "assigned"}.`;
 
-      const startMin = parseHHMM(trip.departure_time);
-      const endMin = parseHHMM(trip.arrival_time) ?? (startMin != null ? startMin + 60 : null);
-      if (curBus && startMin != null && endMin != null) {
+      const startMin = parseHHMM(primaryOut.departure_time);
+      const endMin = parseHHMM(primaryOut.arrival_time) ?? (startMin != null ? startMin + 60 : null);
+      if (startMin != null && endMin != null) {
         const retStart = retTrip ? parseHHMM(retTrip.departure_time) : null;
         const retEnd = retTrip ? parseHHMM(retTrip.arrival_time) ?? (retStart != null ? retStart + 60 : null) : null;
-        const endDate = retTrip?.trip_date && retTrip.trip_date > trip.trip_date ? retTrip.trip_date : trip.trip_date;
+        const endDate = retTrip?.trip_date && retTrip.trip_date > primaryOut.trip_date ? retTrip.trip_date : primaryOut.trip_date;
 
         const { data: otherTrips } = await (db as any)
           .from("trips")
           .select("id, bus_id, driver_id, conductor_id, route_id, shift_id, status, trip_date, departure_time, arrival_time, trip_kind, hold_fleet_until_date")
-          .gte("trip_date", trip.trip_date)
+          .gte("trip_date", primaryOut.trip_date)
           .lte("trip_date", endDate)
           .neq("status", "CANCELLED");
 
@@ -807,9 +895,24 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
         const staffById = new Map<string, AllocatorStaffMember>(
           (staffRows || []).map((m) => [m.id, { id: m.id, fullName: m.full_name || "Staff", role: m.role || "", isActive: m.is_active !== false, userId: m.user_id ?? null }])
         );
+        const allBuses: AllocatorBus[] = (buses || []).map((b) => ({
+          id: Number(b.id),
+          busNumber: Number(b.bus_number),
+          registrationNo: b.registration_no || String(b.bus_number),
+          capacity: Number(b.capacity || 0),
+          status: b.status || "ACTIVE",
+          campusId: b.campus_id ?? null,
+          currentRouteId: b.current_route_id ?? null,
+        }));
+        const allCrew: AllocatorCrewAssignment[] = (crew || []).map((c) => ({
+          busId: Number(c.bus_id),
+          driverId: c.driver_id ?? null,
+          conductorId: c.conductor_id ?? null,
+        }));
+        const userCampusMap = new Map((users || []).map((u) => [u.id, u.campus_id ?? null]));
 
         const datedWindows = buildFleetHoldWindows({
-          tripDate: trip.trip_date,
+          tripDate: primaryOut.trip_date,
           outboundWindow: { startMin, endMin },
           returnDate: keepSameBus ? retTrip?.trip_date : null,
           returnWindow: keepSameBus && retStart != null && retEnd != null ? { startMin: retStart, endMin: retEnd } : null,
@@ -817,81 +920,149 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
         });
 
         const alloc = selectInterCampusBusAndCrew({
-          originCampusId: trip.origin_campus_id,
+          originCampusId: primaryOut.origin_campus_id || trip.origin_campus_id,
           totalRiders: confirmedTotal,
           datedWindows,
-          buses: (buses || []).map(
-            (b): AllocatorBus => ({
-              id: Number(b.id),
-              busNumber: Number(b.bus_number),
-              registrationNo: b.registration_no || String(b.bus_number),
-              capacity: Number(b.capacity || 0),
-              status: b.status || "ACTIVE",
-              campusId: b.campus_id ?? null,
-              currentRouteId: b.current_route_id ?? null,
-            })
-          ),
+          buses: allBuses,
           existingTripsOnDate: slices,
-          crewAssignments: (crew || []).map((c): AllocatorCrewAssignment => ({ busId: Number(c.bus_id), driverId: c.driver_id ?? null, conductorId: c.conductor_id ?? null })),
+          crewAssignments: allCrew,
           staffById,
-          userCampusByUserId: new Map((users || []).map((u) => [u.id, u.campus_id ?? null])),
+          userCampusByUserId: userCampusMap,
           peakWindowsByRouteId: peakByRoute,
         });
 
-        const curPeakProtected = !curBus.current_route_id || !peakByRoute.has(curBus.current_route_id);
-        const best = alloc.selected;
-        if (
-          best &&
-          best.bus.id !== Number(curBus.id) &&
-          shouldRightSizeBus({
-            currentCapacity: Number(curBus.capacity || 0),
-            currentPeakProtected: curPeakProtected,
-            candidateCapacity: best.bus.capacity,
-            candidatePeakProtected: best.peakProtected,
-          })
-        ) {
-          const targetSwapIds = keepSameBus ? tripIds : [trip.id];
-          finalBusId = best.bus.id;
-          finalBusNumber = best.bus.busNumber;
-          finalDriverId = best.driver?.id ?? finalDriverId;
-          finalConductorId = best.conductor?.id ?? finalConductorId;
+        if (outboundLegs.length > 1 && alloc.selected) {
+          // Multi-bus convoy fits inside 1 single bus after RSVP cutoff -> collapse atomically!
+          const best = alloc.selected;
+          const targetOut = primaryOut;
+          const sourceOutIds = outboundLegs.slice(1).map((l) => l.id);
+          const collapseNote = `Collapsed ${outboundLegs.length} buses → Bus ${best.bus.busNumber} (${best.bus.capacity} seats) for ${confirmedTotal} confirmed rider(s).`;
 
-          await (db as any)
-            .from("trips")
-            .update({ bus_id: finalBusId, driver_id: finalDriverId, conductor_id: finalConductorId })
-            .in("id", targetSwapIds);
-          await (db as any)
-            .from("bus_reservations")
-            .update({ bus_id: finalBusId, chosen_seat: null })
-            .in("trip_id", targetSwapIds)
-            .neq("status", "CANCELLED");
-          await (db as any)
-            .from("teacher_reservations")
-            .update({ bus_id: finalBusId, chosen_seat: null })
-            .in("trip_id", targetSwapIds)
-            .neq("status", "CANCELLED");
+          const { data: outCol, error: outColErr } = await (db as any).rpc("collapse_inter_campus_convoy", {
+            p_target_trip_id: targetOut.id,
+            p_source_trip_ids: sourceOutIds,
+            p_new_bus_id: best.bus.id,
+            p_new_driver_id: best.driver?.id ?? null,
+            p_new_conductor_id: best.conductor?.id ?? null,
+            p_note: collapseNote,
+          });
 
-          note = `Downsized Bus ${curBus.bus_number} (${curBus.capacity} seats) → Bus ${best.bus.busNumber} (${best.bus.capacity} seats) for ${confirmedTotal} confirmed rider(s).`;
-          rightSized++;
+          if (!outColErr && outCol?.ok) {
+            finalBusId = best.bus.id;
+            finalBusNumber = best.bus.busNumber;
+            finalDriverId = best.driver?.id ?? null;
+            finalConductorId = best.conductor?.id ?? null;
+            survivingOutbound = [{ ...targetOut, bus_id: best.bus.id, driver_id: finalDriverId, conductor_id: finalConductorId }];
+            note = collapseNote;
+            rightSized++;
+
+            if (returnLegs.length > 1) {
+              let retBest = keepSameBus ? best : null;
+              if (!retBest && retTrip && retStart != null && retEnd != null) {
+                const retWin = [{ date: retTrip.trip_date, startMin: retStart, endMin: retEnd }];
+                const dAlloc = selectInterCampusBusAndCrew({
+                  originCampusId: retTrip.origin_campus_id || trip.destination_campus_id,
+                  totalRiders: confirmedTotal,
+                  datedWindows: retWin,
+                  buses: allBuses,
+                  existingTripsOnDate: slices,
+                  crewAssignments: allCrew,
+                  staffById,
+                  userCampusByUserId: userCampusMap,
+                  peakWindowsByRouteId: peakByRoute,
+                });
+                const oAlloc = dAlloc.selected
+                  ? dAlloc
+                  : selectInterCampusBusAndCrew({
+                      originCampusId: primaryOut.origin_campus_id || trip.origin_campus_id,
+                      totalRiders: confirmedTotal,
+                      datedWindows: retWin,
+                      buses: allBuses,
+                      existingTripsOnDate: slices,
+                      crewAssignments: allCrew,
+                      staffById,
+                      userCampusByUserId: userCampusMap,
+                      peakWindowsByRouteId: peakByRoute,
+                    });
+                retBest = oAlloc.selected;
+              }
+              if (retBest) {
+                const { data: retCol, error: retColErr } = await (db as any).rpc("collapse_inter_campus_convoy", {
+                  p_target_trip_id: returnLegs[0].id,
+                  p_source_trip_ids: returnLegs.slice(1).map((l) => l.id),
+                  p_new_bus_id: retBest.bus.id,
+                  p_new_driver_id: retBest.driver?.id ?? null,
+                  p_new_conductor_id: retBest.conductor?.id ?? null,
+                  p_note: collapseNote,
+                });
+                if (!retColErr && retCol?.ok) {
+                  survivingReturn = [{ ...returnLegs[0], bus_id: retBest.bus.id, driver_id: retBest.driver?.id ?? null, conductor_id: retBest.conductor?.id ?? null }];
+                }
+              }
+            }
+          }
+        } else if (outboundLegs.length === 1 && curBus) {
+          const curPeakProtected = !curBus.current_route_id || !peakByRoute.has(curBus.current_route_id);
+          const best = alloc.selected;
+          if (
+            best &&
+            best.bus.id !== Number(curBus.id) &&
+            shouldRightSizeBus({
+              currentCapacity: Number(curBus.capacity || 0),
+              currentPeakProtected: curPeakProtected,
+              candidateCapacity: best.bus.capacity,
+              candidatePeakProtected: best.peakProtected,
+            })
+          ) {
+            const targetSwapIds = keepSameBus ? tripIds : [primaryOut.id];
+            finalBusId = best.bus.id;
+            finalBusNumber = best.bus.busNumber;
+            finalDriverId = best.driver?.id ?? finalDriverId;
+            finalConductorId = best.conductor?.id ?? finalConductorId;
+
+            await (db as any)
+              .from("trips")
+              .update({ bus_id: finalBusId, driver_id: finalDriverId, conductor_id: finalConductorId })
+              .in("id", targetSwapIds);
+            await (db as any)
+              .from("bus_reservations")
+              .update({ bus_id: finalBusId, chosen_seat: null })
+              .in("trip_id", targetSwapIds)
+              .neq("status", "CANCELLED");
+            await (db as any)
+              .from("teacher_reservations")
+              .update({ bus_id: finalBusId, chosen_seat: null })
+              .in("trip_id", targetSwapIds)
+              .neq("status", "CANCELLED");
+
+            survivingOutbound = [{ ...primaryOut, bus_id: finalBusId, driver_id: finalDriverId, conductor_id: finalConductorId }];
+            if (keepSameBus && returnLegs[0]) {
+              survivingReturn = [{ ...returnLegs[0], bus_id: finalBusId, driver_id: finalDriverId, conductor_id: finalConductorId }];
+            }
+            note = `Downsized Bus ${curBus.bus_number} (${curBus.capacity} seats) → Bus ${best.bus.busNumber} (${best.bus.capacity} seats) for ${confirmedTotal} confirmed rider(s).`;
+            rightSized++;
+          }
         }
       }
 
-      // Assign seats (teachers front) & freeze dynamic run plans.
-      for (const tid of tripIds) {
-        const useBus = keepSameBus || tid === trip.id ? finalBusId : Number(retTrip?.bus_id || finalBusId);
-        await assignTripSeats(tid, useBus).catch(() => 0);
-        await (db as any).rpc("build_run_plan", { p_trip_id: tid }).catch(() => null);
+      const survivingLegs = [...survivingOutbound, ...survivingReturn];
+      const survivingIds = survivingLegs.map((l) => l.id);
+
+      // Assign seats (teachers front) & freeze dynamic run plans for every surviving bus leg.
+      for (const leg of survivingLegs) {
+        await assignTripSeats(leg.id, Number(leg.bus_id)).catch(() => 0);
+        await (db as any).rpc("build_run_plan", { p_trip_id: leg.id }).catch(() => null);
       }
 
       await (db as any)
         .from("trips")
         .update({ rsvp_optimized_at: new Date(nowMs).toISOString(), rsvp_optimization_note: note })
-        .in("id", tripIds);
+        .in("id", survivingIds);
 
       await writeAudit(SYSTEM_ACTOR, {
         action: "INTER_CAMPUS_CUTOFF_OPTIMIZED",
         entity: "Trip",
-        entityId: trip.id,
+        entityId: primaryOut.id,
         reason: note,
         newValue: {
           tripGroupId: groupId,
@@ -900,32 +1071,65 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
           teachersExpired: expRaw.teachersExpired || 0,
           finalBusId,
           finalBusNumber,
+          survivingBuses: survivingOutbound.map((l) => Number(l.bus_id)),
         },
       });
 
-      // Notify confirmed riders of final bus details.
+      // Notify confirmed riders per bus so convoy riders see their own assigned bus number.
+      const survivingOutIds = survivingOutbound.map((l) => l.id);
       const [{ data: accStu }, { data: accTea }] = await Promise.all([
-        (db as any).from("bus_reservations").select("student:students(user_id)").eq("trip_id", trip.id).neq("status", "CANCELLED"),
-        (db as any).from("teacher_reservations").select("user_id").eq("trip_id", trip.id).neq("status", "CANCELLED"),
+        (db as any).from("bus_reservations").select("trip_id, student:students(user_id)").in("trip_id", survivingOutIds).neq("status", "CANCELLED"),
+        (db as any).from("teacher_reservations").select("trip_id, user_id").in("trip_id", survivingOutIds).neq("status", "CANCELLED"),
       ]);
-      const stuUserIds = ((accStu || []) as any[]).map((r) => r.student?.user_id).filter(Boolean) as string[];
-      const teaUserIds = ((accTea || []) as any[]).map((r) => r.user_id).filter(Boolean) as string[];
-      const allConfirmedUsers = Array.from(new Set([...stuUserIds, ...teaUserIds]));
-      const busLabel = finalBusNumber != null ? `Bus ${finalBusNumber}` : "Assigned bus";
+      const busNumByLegId = new Map(
+        survivingOutbound.map((l) => [l.id, l.bus_id != null ? busById.get(Number(l.bus_id))?.bus_number ?? finalBusNumber : finalBusNumber])
+      );
+      const allConfirmedUsers = Array.from(
+        new Set([
+          ...((accStu || []) as any[]).map((r) => r.student?.user_id).filter(Boolean),
+          ...((accTea || []) as any[]).map((r) => r.user_id).filter(Boolean),
+        ])
+      ) as string[];
+      const userBusLabel = new Map<string, string>();
+      for (const r of [...((accStu || []) as any[]), ...((accTea || []) as any[])]) {
+        const uid = r.student?.user_id || r.user_id;
+        if (!uid || userBusLabel.has(uid)) continue;
+        const bn = busNumByLegId.get(r.trip_id);
+        userBusLabel.set(uid, bn != null ? `Bus ${bn}` : "Assigned bus");
+      }
+
+      const stuByBus = new Map<string, string[]>();
+      for (const r of (accStu || []) as any[]) {
+        const uid = r.student?.user_id;
+        if (!uid) continue;
+        const lbl = userBusLabel.get(uid) || "Assigned bus";
+        stuByBus.set(lbl, [...(stuByBus.get(lbl) || []), uid]);
+      }
+      const teaByBus = new Map<string, string[]>();
+      for (const r of (accTea || []) as any[]) {
+        const uid = r.user_id;
+        if (!uid) continue;
+        const lbl = userBusLabel.get(uid) || "Assigned bus";
+        teaByBus.set(lbl, [...(teaByBus.get(lbl) || []), uid]);
+      }
 
       await Promise.all([
-        notifyUsers(await filterRecipientsByRole(stuUserIds, COMMUTER_ROLES), {
-          title: `Confirmed: ${busLabel}`,
-          message: `${trip.title || "Inter-campus shuttle"} (${origName} → ${destName}) departs ${trip.trip_date} at ${formatTimeReadable(String(trip.departure_time || "").slice(0, 5))} on ${busLabel}.`,
-          type: "INTER_CAMPUS_TRIP",
-          url: "/portal",
-        }),
-        notifyUsers(await filterRecipientsByRole(teaUserIds, ["teacher"]), {
-          title: `Confirmed: ${busLabel}`,
-          message: `${trip.title || "Inter-campus shuttle"} (${origName} → ${destName}) departs ${trip.trip_date} at ${formatTimeReadable(String(trip.departure_time || "").slice(0, 5))} on ${busLabel}. Front seats reserved.`,
-          type: "INTER_CAMPUS_TRIP",
-          url: "/teacher/commute",
-        }),
+        ...Array.from(stuByBus.entries()).map(async ([lbl, ids]) =>
+          notifyUsers(await filterRecipientsByRole(ids, COMMUTER_ROLES), {
+            title: `Confirmed: ${lbl}`,
+            message: `${trip.title || "Inter-campus shuttle"} (${origName} → ${destName}) departs ${trip.trip_date} at ${formatTimeReadable(String(trip.departure_time || "").slice(0, 5))} on ${lbl}.`,
+            type: "INTER_CAMPUS_TRIP",
+            url: "/portal",
+          })
+        ),
+        ...Array.from(teaByBus.entries()).map(async ([lbl, ids]) =>
+          notifyUsers(await filterRecipientsByRole(ids, ["teacher"]), {
+            title: `Confirmed: ${lbl}`,
+            message: `${trip.title || "Inter-campus shuttle"} (${origName} → ${destName}) departs ${trip.trip_date} at ${formatTimeReadable(String(trip.departure_time || "").slice(0, 5))} on ${lbl}. Front seats reserved.`,
+            type: "INTER_CAMPUS_TRIP",
+            url: "/teacher/commute",
+          })
+        ),
       ]).catch(() => {});
 
       if (allConfirmedUsers.length > 0) {
@@ -948,7 +1152,7 @@ export async function optimizeDueInterCampusTrips(nowMs = Date.now()): Promise<{
                 departureTimeLabel: formatTimeReadable(String(trip.departure_time || "").slice(0, 5)),
                 returnDateLabel: retTrip?.trip_date && retTrip.status !== "CANCELLED" ? formatDateReadable(retTrip.trip_date) : null,
                 returnTimeLabel: retTrip?.departure_time ? formatTimeReadable(String(retTrip.departure_time).slice(0, 5)) : null,
-                busLabel,
+                busLabel: userBusLabel.get(u.id) || (finalBusNumber != null ? `Bus ${finalBusNumber}` : "Assigned bus"),
               },
             }))
         );

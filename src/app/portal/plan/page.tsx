@@ -4,6 +4,7 @@ import { getPlanOptions, hasTransportAccess } from "@/lib/fares/student-plan";
 import { getPassQuote } from "@/lib/fares/pass-from-wallet";
 import { Card, EmptyState } from "@/components/ui";
 import PortalPlanView from "@/components/portal/PortalPlanView";
+import InterCampusInvitePrompt from "@/components/portal/InterCampusInvitePrompt";
 
 export const dynamic = "force-dynamic";
 
@@ -30,29 +31,34 @@ export default async function PlanPage({ searchParams }: { searchParams?: Promis
   const quote = p.studentId && p.ready && p.perTripEnabled && p.passEnabled && !p.passActive ? await getPassQuote(p.studentId) : null;
   const useWallet = quote && (p.billingMode === "PER_TRIP" || quote.fromWalletPaise > 0) ? quote : null;
   return (
-    <PortalPlanView
-      plan={{
-        ready: p.ready,
-        passActive: p.passActive,
-        passEnabled: p.passEnabled,
-        perTripEnabled: p.perTripEnabled,
-        billingMode: p.billingMode,
-        fee: p.fee,
-        farePaise: p.farePaise,
-        stopName: p.stopName,
-        zoneName: p.zoneName,
-        hasAccess: hasTransportAccess(p),
-        wallet: useWallet
-          ? {
-              feeDuePaise: useWallet.feeDuePaise,
-              walletBalancePaise: useWallet.walletBalancePaise,
-              coveredHeldPaise: useWallet.coveredHeldPaise,
-              duesPaise: useWallet.duesPaise,
-              fromWalletPaise: useWallet.fromWalletPaise,
-              payNowPaise: useWallet.payNowPaise,
-            }
-          : null,
-      }}
-    />
+    <div className="space-y-4">
+      <div className="max-w-3xl mx-auto">
+        <InterCampusInvitePrompt />
+      </div>
+      <PortalPlanView
+        plan={{
+          ready: p.ready,
+          passActive: p.passActive,
+          passEnabled: p.passEnabled,
+          perTripEnabled: p.perTripEnabled,
+          billingMode: p.billingMode,
+          fee: p.fee,
+          farePaise: p.farePaise,
+          stopName: p.stopName,
+          zoneName: p.zoneName,
+          hasAccess: hasTransportAccess(p),
+          wallet: useWallet
+            ? {
+                feeDuePaise: useWallet.feeDuePaise,
+                walletBalancePaise: useWallet.walletBalancePaise,
+                coveredHeldPaise: useWallet.coveredHeldPaise,
+                duesPaise: useWallet.duesPaise,
+                fromWalletPaise: useWallet.fromWalletPaise,
+                payNowPaise: useWallet.payNowPaise,
+              }
+            : null,
+        }}
+      />
+    </div>
   );
 }

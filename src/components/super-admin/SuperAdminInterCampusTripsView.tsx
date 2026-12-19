@@ -520,7 +520,11 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
         trips: json.trips,
       });
       setEditingTrip(null);
-      toast("Assigned students and teachers updated.", { tone: "success" });
+      const emailPart =
+        json.emailsQueued > 0
+          ? ` ${json.emailsQueued} email(s) queued (+${json.addedCount ?? 0} invited, −${json.removedCount ?? 0} removed).`
+          : "";
+      toast(`Assigned students and teachers updated.${emailPart}`, { tone: "success" });
     } catch (err) {
       toast((err as Error).message, { tone: "error" });
     } finally {
@@ -560,10 +564,11 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
       });
       const restoredCount =
         (json.restored?.studentsRestored ?? 0) + (json.restored?.teachersRestored ?? 0);
+      const emailPart = json.emailsQueued > 0 ? ` ${json.emailsQueued} cancellation email(s) queued.` : "";
       toast(
         restoredCount > 0
-          ? `Inter-campus trip cancelled. Restored ${restoredCount} eligible regular daily ride(s).`
-          : "Inter-campus trip cancelled.",
+          ? `Inter-campus trip cancelled. Restored ${restoredCount} eligible regular daily ride(s).${emailPart}`
+          : `Inter-campus trip cancelled.${emailPart}`,
         { tone: "success" }
       );
     } catch (err) {

@@ -45,9 +45,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ tr
   }
 
   try {
-    await updateInterCampusTripRiders(tripId, parsed.data, actor);
+    const res = await updateInterCampusTripRiders(tripId, parsed.data, actor);
     const data = await loadInterCampusTripsContext();
-    return NextResponse.json({ success: true, ...data });
+    return NextResponse.json({
+      success: true,
+      addedCount: res.addedCount,
+      removedCount: res.removedCount,
+      emailsQueued: res.emailsQueued,
+      ...data,
+    });
   } catch (e) {
     const msg = e instanceof InterCampusTripError ? e.message : "Could not update riders.";
     const status = e instanceof InterCampusTripError ? e.status : 500;
@@ -73,7 +79,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ t
   try {
     const res = await cancelInterCampusTrip(tripId, parsed.data.reason, actor, parsed.data.applyToPairedLeg);
     const data = await loadInterCampusTripsContext();
-    return NextResponse.json({ success: true, released: res.released, restored: res.restored, ...data });
+    return NextResponse.json({
+      success: true,
+      released: res.released,
+      restored: res.restored,
+      emailsQueued: res.emailsQueued,
+      ...data,
+    });
   } catch (e) {
     const msg = e instanceof InterCampusTripError ? e.message : "Could not cancel trip.";
     const status = e instanceof InterCampusTripError ? e.status : 500;

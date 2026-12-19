@@ -230,14 +230,15 @@ export async function drainNotificationEmailOutbox(limit = OUTBOX_BATCH_LIMIT): 
       attempts: number;
     };
 
+    const safePortalPath = row.payload?.portalPath === "/teacher/commute" ? "/teacher/commute" : "/portal";
     let actionUrl: string | null = null;
     if (row.template === "IC_INVITE" || row.template === "IC_REMINDER") {
       const rawToken = row.encrypted_token ? decryptOutboxToken(row.encrypted_token) : null;
       actionUrl = rawToken
         ? `${baseUrl}/inter-campus/rsvp?t=${encodeURIComponent(rawToken)}`
-        : `${baseUrl}/portal`;
+        : `${baseUrl}${safePortalPath}`;
     } else {
-      actionUrl = `${baseUrl}/portal`;
+      actionUrl = `${baseUrl}${safePortalPath}`;
     }
 
     const rendered = renderInterCampusEmail(row.template, row.payload || ({ title: "Inter-campus trip", originCampusName: "", destinationCampusName: "", tripDateLabel: "", departureTimeLabel: "" } as InterCampusEmailPayload), actionUrl);

@@ -73,7 +73,7 @@ export async function sendEmail(input: {
   }
 }
 
-export type InterCampusEmailTemplate = "IC_INVITE" | "IC_REMINDER" | "IC_FINAL_BUS" | "IC_CANCELLED";
+export type InterCampusEmailTemplate = "IC_INVITE" | "IC_REMINDER" | "IC_FINAL_BUS" | "IC_CANCELLED" | "IC_REMOVED";
 
 export interface InterCampusEmailPayload {
   recipientName?: string | null;
@@ -88,6 +88,8 @@ export interface InterCampusEmailPayload {
   busLabel?: string | null;
   overrideSummary?: string | null;
   reason?: string | null;
+  /** Strictly "/portal" (students) or "/teacher/commute" (teachers). */
+  portalPath?: "/portal" | "/teacher/commute" | null;
 }
 
 /**
@@ -146,6 +148,12 @@ export function renderInterCampusEmail(
     heading = "Your inter-campus bus is confirmed";
     intro = `The final boarding chart is locked for ${payload.title}. Here are your confirmed bus details.`;
     subject = `Confirmed: ${payload.busLabel || "Bus"} for ${payload.title}`;
+    ctaLabel = "Open My Commute";
+  } else if (template === "IC_REMOVED") {
+    badge = "Seat Removed";
+    heading = "We regret to inform you";
+    intro = `We regret to inform you that your seat on ${payload.title} (${payload.tripDateLabel} at ${payload.departureTimeLabel}) has been removed by Transport Administration.${payload.reason ? ` Reason: ${payload.reason}.` : ""} Any eligible regular daily rides whose booking cutoff hasn't passed have been restored.`;
+    subject = `Update: removed from ${payload.title} (${payload.tripDateLabel})`;
     ctaLabel = "Open My Commute";
   } else {
     badge = "Trip Cancelled";

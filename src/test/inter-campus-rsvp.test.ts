@@ -123,6 +123,43 @@ describe("email escaping, redaction & API access gates", () => {
     expect(rendered.html).toContain("Congratulations");
   });
 
+  it("renders IC_REMOVED and IC_CANCELLED templates with escaped copy", () => {
+    const removed = renderInterCampusEmail(
+      "IC_REMOVED",
+      {
+        recipientName: "Aditya",
+        title: "Placement <Drive>",
+        originCampusName: "Bhimtal",
+        destinationCampusName: "Dehradun",
+        tripDateLabel: "2026-12-21",
+        departureTimeLabel: "9:30 AM",
+        portalPath: "/portal",
+      },
+      "https://campusfleet.vercel.app/portal"
+    );
+    expect(removed.html).toContain("We regret to inform you");
+    expect(removed.html).toContain("Placement &lt;Drive&gt;");
+    expect(removed.subject).toContain("removed from");
+
+    const cancelled = renderInterCampusEmail(
+      "IC_CANCELLED",
+      {
+        recipientName: "Faculty",
+        title: "Seminar",
+        originCampusName: "Bhimtal",
+        destinationCampusName: "Dehradun",
+        tripDateLabel: "2026-12-21",
+        departureTimeLabel: "9:30 AM",
+        reason: "Heavy rain",
+        portalPath: "/teacher/commute",
+      },
+      "https://campusfleet.vercel.app/teacher/commute"
+    );
+    expect(cancelled.html).toContain("cancelled");
+    expect(cancelled.html).toContain("Heavy rain");
+    expect(cancelled.html).toContain("/teacher/commute");
+  });
+
   it("scrubs RSVP query tokens from error inbox text", () => {
     expect(scrubText("GET https://campusfleet.vercel.app/inter-campus/rsvp?t=SECRET_TOKEN_XYZ")).toBe(
       "GET https://campusfleet.vercel.app/inter-campus/rsvp?t=[removed]"

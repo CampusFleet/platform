@@ -1779,6 +1779,7 @@ export async function createInterCampusTrips(
           overrideSummary: rsvpRequired
             ? "Accepting reserves a front faculty seat and pauses conflicting regular rides."
             : "Front seats are reserved for faculty.",
+          portalPath: "/teacher/commute" as const,
         },
       })),
   ];
@@ -1868,7 +1869,9 @@ async function resolveBoardingStopIdForTrip(trip: {
 
 /**
  * Updates students and teachers on an upcoming or active inter-campus trip within bus capacity.
- * When applyToPairedLeg is true (default), syncs both outbound and return legs plus daily-ride overrides.
+ * When applyToPairedLeg is true (default), syncs the directly paired return/outbound leg (never sibling convoy buses),
+ * sends congratulations/invite emails + fresh RSVP tokens to newly added riders, and sends
+ * "We regret to inform you" removal emails to dropped riders (while cancelling their pending invites).
  */
 export async function updateInterCampusTripRiders(
   tripId: string,
@@ -1877,61 +1880,79 @@ export async function updateInterCampusTripRiders(
 ) {
   const { data: trip, error: tErr } = await (db as any)
     .from("trips")
-    .select("id, title, trip_date, departure_time, route_id, bus_id, origin_campus_id, destination_campus_id, trip_kind, return_trip_id, trip_group_id")
+    .select(
+      "id, title, trip_date, departure_time, trip_leg, route_id, bus_id, origin_campus_id, destination_campus_id, trip_kind, return_trip_id, trip_group_id, rsvp_required, rsvp_cutoff_at, manifest_locked"
+    )
     .eq("id", tripId)
     .maybeSingle();
 
   if (tErr) {
-    if (isMissingSchemaError(tErr)) throw new InterCampusTripError("Inter-campus trips need the 20270123 database update.", 503);
+    if (isMissingSchemaError(tErr)) throw new InterCampusTripError("Inter-campus trips need the 20270126 database update.", 503);
     throw new InterCampusTripError("Could not load trip.", 500);
   }
   if (!trip || trip.trip_kind !== "INTER_CAMPUS") {
     throw new InterCampusTripError("Inter-campus trip not found.", 404);
   }
 
+  const groupId = String(trip.trip_group_id || trip.id);
   const boardingStopId = await resolveBoardingStopIdForTrip(trip);
   if (!boardingStopId) throw new InterCampusTripError("Origin boarding stop is missing.", 400);
 
+  let pairedTrip: any = null;
   let pairedBoardingStopId: string | null = null;
-  if (input.applyToPairedLeg) {
-    const groupId = trip.trip_group_id || trip.id;
-    const pairedQuery = trip.return_trip_id
-      ? (db as any).from("trips").select("id, route_id, origin_campus_id").eq("id", trip.return_trip_id).maybeSingle()
-      : (db as any)
-          .from("trips")
-          .select("id, route_id, origin_campus_id")
-          .eq("return_trip_id", tripId)
-          .limit(1)
-          .maybeSingle();
-    const { data: pairedDirect } = await pairedQuery;
-    const paired =
-      pairedDirect ||
-      (
-        await (db as any)
-          .from("trips")
-          .select("id, route_id, origin_campus_id")
-          .eq("trip_group_id", groupId)
-          .neq("id", tripId)
-          .limit(1)
-          .maybeSingle()
-      ).data;
-    if (paired) {
-      pairedBoardingStopId = await resolveBoardingStopIdForTrip(paired);
-    }
+  const pairedLookup = trip.return_trip_id
+    ? (db as any)
+        .from("trips")
+        .select("id, route_id, origin_campus_id, destination_campus_id, trip_date, departure_time, trip_leg, status")
+        .eq("id", trip.return_trip_id)
+        .maybeSingle()
+    : (db as any)
+        .from("trips")
+        .select("id, route_id, origin_campus_id, destination_campus_id, trip_date, departure_time, trip_leg, status")
+        .eq("return_trip_id", tripId)
+        .limit(1)
+        .maybeSingle();
+  const { data: pairedDirect } = await pairedLookup;
+  pairedTrip = pairedDirect || null;
+  if (input.applyToPairedLeg && pairedTrip) {
+    pairedBoardingStopId = await resolveBoardingStopIdForTrip(pairedTrip);
   }
 
   const studentIds = Array.from(new Set(input.studentIds));
   const teacherIds = Array.from(new Set(input.teacherIds));
 
-  // Snapshot previous riders to notify newly removed/added riders cleanly.
+  // Pre-generate 256-bit RSVP tokens for any rider not currently active on this leg (only hashes reach Postgres).
   const [{ data: oldStu }, { data: oldTea }] = await Promise.all([
     db.from("bus_reservations").select("student_id").eq("trip_id", tripId).neq("status", "CANCELLED"),
     db.from("teacher_reservations").select("user_id").eq("trip_id", tripId).neq("status", "CANCELLED"),
   ]);
   const oldStuSet = new Set((oldStu || []).map((r) => String(r.student_id)));
   const oldTeaSet = new Set((oldTea || []).map((r) => String(r.user_id)));
-  const removedStuIds = Array.from(oldStuSet).filter((id) => !studentIds.includes(id));
-  const removedTeaIds = Array.from(oldTeaSet).filter((id) => !teacherIds.includes(id));
+
+  const willInvite = Boolean(
+    trip.rsvp_required &&
+      !trip.manifest_locked &&
+      (!trip.rsvp_cutoff_at || Date.now() < new Date(trip.rsvp_cutoff_at).getTime())
+  );
+
+  const rawTokenByStudentId = new Map<string, string>();
+  const studentTokenHashes: Record<string, string> = {};
+  const rawTokenByTeacherId = new Map<string, string>();
+  const teacherTokenHashes: Record<string, string> = {};
+  if (willInvite) {
+    for (const sid of studentIds) {
+      if (oldStuSet.has(sid)) continue;
+      const tok = generateRsvpToken();
+      rawTokenByStudentId.set(sid, tok.raw);
+      studentTokenHashes[sid] = tok.hash;
+    }
+    for (const tid of teacherIds) {
+      if (oldTeaSet.has(tid)) continue;
+      const tok = generateRsvpToken();
+      rawTokenByTeacherId.set(tid, tok.raw);
+      teacherTokenHashes[tid] = tok.hash;
+    }
+  }
 
   const { data: raw, error } = await (db as any).rpc("super_admin_update_inter_campus_riders", {
     p_trip_id: tripId,
@@ -1942,10 +1963,12 @@ export async function updateInterCampusTripRiders(
     p_actor_role: actor.role,
     p_apply_paired: input.applyToPairedLeg ?? true,
     p_paired_boarding_stop_id: pairedBoardingStopId,
+    p_student_token_hashes: studentTokenHashes,
+    p_teacher_token_hashes: teacherTokenHashes,
   });
 
   if (error) {
-    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270123 database update.", 503);
+    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270126 database update.", 503);
     throw new InterCampusTripError("Could not update riders.", 500);
   }
   const data = raw as {
@@ -1954,6 +1977,11 @@ export async function updateInterCampusTripRiders(
     error?: string;
     busId?: number | null;
     updatedTripIds?: string[];
+    inviteMode?: boolean;
+    addedStudentIds?: string[];
+    addedTeacherIds?: string[];
+    removedStudentIds?: string[];
+    removedTeacherIds?: string[];
     restored?: { studentsRestored?: number; teachersRestored?: number; studentsSkipped?: number; teachersSkipped?: number };
   } | null;
   if (!data?.ok) {
@@ -1961,54 +1989,255 @@ export async function updateInterCampusTripRiders(
   }
 
   const updatedTripIds = data.updatedTripIds?.length ? data.updatedTripIds : [tripId];
+  const addedStuIds = data.addedStudentIds ?? studentIds.filter((id) => !oldStuSet.has(id));
+  const addedTeaIds = data.addedTeacherIds ?? teacherIds.filter((id) => !oldTeaSet.has(id));
+  const removedStuIds = data.removedStudentIds ?? Array.from(oldStuSet).filter((id) => !studentIds.includes(id));
+  const removedTeaIds = data.removedTeacherIds ?? Array.from(oldTeaSet).filter((id) => !teacherIds.includes(id));
+  const inviteMode = data.inviteMode ?? willInvite;
+
   await Promise.all(
     updatedTripIds.map((id) => assignTripSeats(id, data.busId ?? (trip.bus_id != null ? Number(trip.bus_id) : null)).catch(() => 0))
   );
 
   const allAffectedStuIds = Array.from(new Set([...studentIds, ...removedStuIds]));
-  const { data: stuRows } = allAffectedStuIds.length
-    ? await db.from("students").select("id, user_id").in("id", allAffectedStuIds)
-    : { data: [] as { id: string; user_id: string | null }[] };
-  const stuUserById = new Map(((stuRows || []) as { id: string; user_id: string | null }[]).map((s) => [s.id, s.user_id]));
-  const userIds = Array.from(
-    new Set([
-      ...allAffectedStuIds.map((id) => stuUserById.get(id)).filter(Boolean) as string[],
-      ...teacherIds,
-      ...removedTeaIds,
-    ])
-  );
+  const allAffectedTeaIds = Array.from(new Set([...teacherIds, ...removedTeaIds]));
+  const [stuRes, teaRes, campusesRes, busRes] = await Promise.all([
+    allAffectedStuIds.length
+      ? db.from("students_full").select("id, user_id, email, full_name").in("id", allAffectedStuIds)
+      : Promise.resolve({ data: [] as { id: string; user_id: string | null; email: string | null; full_name: string | null }[] }),
+    allAffectedTeaIds.length
+      ? db.from("users").select("id, email, full_name").in("id", allAffectedTeaIds)
+      : Promise.resolve({ data: [] as { id: string; email: string | null; full_name: string | null }[] }),
+    db.from("campuses").select("id, name").in("id", [trip.origin_campus_id, trip.destination_campus_id].filter(Boolean) as string[]),
+    trip.bus_id != null ? db.from("buses").select("bus_number").eq("id", trip.bus_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
 
-  if (removedStuIds.length > 0 || removedTeaIds.length > 0) {
-    const rmStuUsers = removedStuIds.map((id) => stuUserById.get(id)).filter(Boolean) as string[];
-    const titleLabel = trip.title || "Inter-campus shuttle";
+  const stuRows = (stuRes.data || []) as { id: string; user_id: string | null; email: string | null; full_name: string | null }[];
+  const teaRows = (teaRes.data || []) as { id: string; email: string | null; full_name: string | null }[];
+  const stuById = new Map(stuRows.map((s) => [String(s.id), s]));
+  const teaById = new Map(teaRows.map((t) => [String(t.id), t]));
+  const campMap = new Map((campusesRes.data || []).map((c) => [c.id, c.name || c.id]));
+
+  const primaryTrip = trip.trip_leg === "RETURN" && pairedTrip ? pairedTrip : trip;
+  const returnLeg = trip.trip_leg === "RETURN" ? trip : pairedTrip && pairedTrip.status !== "CANCELLED" ? pairedTrip : null;
+  const titleLabel = primaryTrip.title || trip.title || "Inter-campus shuttle";
+  const origName = campMap.get(primaryTrip.origin_campus_id) || "Origin campus";
+  const destName = campMap.get(primaryTrip.destination_campus_id) || "Destination campus";
+  const depTimeLabel = primaryTrip.departure_time ? formatClockReadable(hhmm(primaryTrip.departure_time)) : "";
+  const retDateLabel = input.applyToPairedLeg !== false && returnLeg?.trip_date ? String(returnLeg.trip_date) : null;
+  const retTimeLabel = input.applyToPairedLeg !== false && returnLeg?.departure_time ? formatClockReadable(hhmm(returnLeg.departure_time)) : null;
+  const busLabel = busRes.data ? `Bus ${busRes.data.bus_number}` : "Assigned bus";
+  const cutoffHuman =
+    inviteMode && trip.rsvp_cutoff_at
+      ? new Date(trip.rsvp_cutoff_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) + " IST"
+      : null;
+
+  const editTag = Date.now().toString(36);
+  let emailsQueued = 0;
+
+  // Cancel any unsent invite/reminder emails for removed riders and wipe encrypted tokens before sending IC_REMOVED.
+  const rmStuUsers = removedStuIds.map((id) => stuById.get(id)?.user_id).filter(Boolean) as string[];
+  const allRemovedUsers = Array.from(new Set([...rmStuUsers, ...removedTeaIds]));
+  if (allRemovedUsers.length > 0) {
+    await (db as any)
+      .from("notification_emails")
+      .update({ status: "CANCELLED", encrypted_token: null, last_error: "Removed by Super Admin" })
+      .eq("trip_group_id", groupId)
+      .in("recipient_user_id", allRemovedUsers)
+      .in("template", ["IC_INVITE", "IC_REMINDER"])
+      .eq("status", "PENDING");
+  }
+
+  const emailItems = [
+    // Newly added students -> Congratulations invite (or confirmed bus notice if locked/mandatory)
+    ...addedStuIds
+      .map((id) => stuById.get(id))
+      .filter((s): s is { id: string; user_id: string | null; email: string; full_name: string | null } => Boolean(s?.email))
+      .map((s) => ({
+        dedupeKey: `ic_invite:${groupId}:${s.user_id || s.id}:${editTag}`,
+        tripGroupId: groupId,
+        recipientUserId: s.user_id,
+        recipientEmail: s.email,
+        template: (inviteMode ? "IC_INVITE" : "IC_FINAL_BUS") as "IC_INVITE" | "IC_FINAL_BUS",
+        rawToken: inviteMode ? rawTokenByStudentId.get(s.id) ?? null : null,
+        payload: {
+          recipientName: s.full_name,
+          title: titleLabel,
+          originCampusName: origName,
+          destinationCampusName: destName,
+          tripDateLabel: primaryTrip.trip_date || "",
+          departureTimeLabel: depTimeLabel,
+          returnDateLabel: retDateLabel,
+          returnTimeLabel: retTimeLabel,
+          cutoffLabel: inviteMode ? cutoffHuman : null,
+          busLabel: inviteMode ? null : busLabel,
+          overrideSummary: inviteMode
+            ? "Accepting pauses conflicting regular daily rides with zero charge. Declining keeps your regular daily bus."
+            : "Conflicting regular daily rides are paused automatically with zero charge.",
+          portalPath: "/portal" as const,
+        },
+      })),
+    // Newly added teachers -> Congratulations invite (or confirmed bus notice)
+    ...addedTeaIds
+      .map((id) => teaById.get(id))
+      .filter((t): t is { id: string; email: string; full_name: string | null } => Boolean(t?.email))
+      .map((t) => ({
+        dedupeKey: `ic_invite:${groupId}:${t.id}:${editTag}`,
+        tripGroupId: groupId,
+        recipientUserId: t.id,
+        recipientEmail: t.email,
+        template: (inviteMode ? "IC_INVITE" : "IC_FINAL_BUS") as "IC_INVITE" | "IC_FINAL_BUS",
+        rawToken: inviteMode ? rawTokenByTeacherId.get(t.id) ?? null : null,
+        payload: {
+          recipientName: t.full_name,
+          title: titleLabel,
+          originCampusName: origName,
+          destinationCampusName: destName,
+          tripDateLabel: primaryTrip.trip_date || "",
+          departureTimeLabel: depTimeLabel,
+          returnDateLabel: retDateLabel,
+          returnTimeLabel: retTimeLabel,
+          cutoffLabel: inviteMode ? cutoffHuman : null,
+          busLabel: inviteMode ? null : busLabel,
+          overrideSummary: inviteMode
+            ? "Accepting reserves a front faculty seat and pauses conflicting regular rides."
+            : "Front seats are reserved for faculty.",
+          portalPath: "/teacher/commute" as const,
+        },
+      })),
+    // Removed students -> "We regret to inform you" email
+    ...removedStuIds
+      .map((id) => stuById.get(id))
+      .filter((s): s is { id: string; user_id: string | null; email: string; full_name: string | null } => Boolean(s?.email))
+      .map((s) => ({
+        dedupeKey: `ic_removed:${groupId}:${s.user_id || s.id}:${editTag}`,
+        tripGroupId: groupId,
+        recipientUserId: s.user_id,
+        recipientEmail: s.email,
+        template: "IC_REMOVED" as const,
+        payload: {
+          recipientName: s.full_name,
+          title: titleLabel,
+          originCampusName: origName,
+          destinationCampusName: destName,
+          tripDateLabel: primaryTrip.trip_date || "",
+          departureTimeLabel: depTimeLabel,
+          returnDateLabel: retDateLabel,
+          returnTimeLabel: retTimeLabel,
+          portalPath: "/portal" as const,
+        },
+      })),
+    // Removed teachers -> "We regret to inform you" email
+    ...removedTeaIds
+      .map((id) => teaById.get(id))
+      .filter((t): t is { id: string; email: string; full_name: string | null } => Boolean(t?.email))
+      .map((t) => ({
+        dedupeKey: `ic_removed:${groupId}:${t.id}:${editTag}`,
+        tripGroupId: groupId,
+        recipientUserId: t.id,
+        recipientEmail: t.email,
+        template: "IC_REMOVED" as const,
+        payload: {
+          recipientName: t.full_name,
+          title: titleLabel,
+          originCampusName: origName,
+          destinationCampusName: destName,
+          tripDateLabel: primaryTrip.trip_date || "",
+          departureTimeLabel: depTimeLabel,
+          returnDateLabel: retDateLabel,
+          returnTimeLabel: retTimeLabel,
+          portalPath: "/teacher/commute" as const,
+        },
+      })),
+  ];
+
+  if (emailItems.length > 0) {
+    const qRes = await queueInterCampusEmails(emailItems);
+    emailsQueued = qRes.queued;
+    if (emailsQueued > 0 && emailsQueued <= 12) {
+      waitUntil(drainNotificationEmailOutbox(emailsQueued).catch(() => {}));
+    }
+  }
+
+  const addStuUsers = addedStuIds.map((id) => stuById.get(id)?.user_id).filter(Boolean) as string[];
+  const notifTasks: Promise<unknown>[] = [];
+
+  if (addStuUsers.length > 0 || addedTeaIds.length > 0) {
+    const inviteNote = inviteMode && cutoffHuman
+      ? ` Please accept or decline by ${cutoffHuman} — your regular daily bus stays unchanged unless you accept.`
+      : ` Check My Commute for boarding details on ${busLabel}.`;
+    if (addStuUsers.length > 0) {
+      notifTasks.push(
+        notifyUsers(await filterRecipientsByRole(addStuUsers, COMMUTER_ROLES), {
+          title: inviteMode ? "Congratulations — inter-campus trip invite!" : "Added to inter-campus shuttle",
+          message: `You were added to ${titleLabel} (${origName} → ${destName}) on ${primaryTrip.trip_date || ""} at ${depTimeLabel}.${inviteNote}`,
+          type: "INTER_CAMPUS_TRIP",
+          url: "/portal",
+        }).catch(() => {})
+      );
+    }
+    if (addedTeaIds.length > 0) {
+      notifTasks.push(
+        notifyUsers(await filterRecipientsByRole(addedTeaIds, ["teacher"]), {
+          title: inviteMode ? "Inter-campus trip invitation" : "Added to inter-campus shuttle",
+          message: `You were added to ${titleLabel} (${origName} → ${destName}) on ${primaryTrip.trip_date || ""} at ${depTimeLabel}.${inviteNote}`,
+          type: "INTER_CAMPUS_TRIP",
+          url: "/teacher/commute",
+        }).catch(() => {})
+      );
+    }
+  }
+
+  if (rmStuUsers.length > 0 || removedTeaIds.length > 0) {
     const restoreNote =
       input.applyToPairedLeg !== false
         ? " Any eligible regular daily rides whose booking cutoff hasn't passed have been restored."
         : "";
-    await Promise.all([
-      notifyUsers(await filterRecipientsByRole(rmStuUsers, COMMUTER_ROLES), {
-        title: "Removed from inter-campus shuttle",
-        message: `You were removed from ${titleLabel}.${restoreNote}`,
-        type: "INTER_CAMPUS_TRIP",
-        url: "/portal",
-      }),
-      notifyUsers(await filterRecipientsByRole(removedTeaIds, ["teacher"]), {
-        title: "Removed from inter-campus shuttle",
-        message: `You were removed from ${titleLabel}.${restoreNote}`,
-        type: "INTER_CAMPUS_TRIP",
-        url: "/teacher/commute",
-      }),
-    ]).catch(() => {});
+    if (rmStuUsers.length > 0) {
+      notifTasks.push(
+        notifyUsers(await filterRecipientsByRole(rmStuUsers, COMMUTER_ROLES), {
+          title: "Removed from inter-campus shuttle",
+          message: `We regret to inform you that you were removed from ${titleLabel}.${restoreNote}`,
+          type: "INTER_CAMPUS_TRIP",
+          url: "/portal",
+        }).catch(() => {})
+      );
+    }
+    if (removedTeaIds.length > 0) {
+      notifTasks.push(
+        notifyUsers(await filterRecipientsByRole(removedTeaIds, ["teacher"]), {
+          title: "Removed from inter-campus shuttle",
+          message: `We regret to inform you that you were removed from ${titleLabel}.${restoreNote}`,
+          type: "INTER_CAMPUS_TRIP",
+          url: "/teacher/commute",
+        }).catch(() => {})
+      );
+    }
   }
 
+  if (notifTasks.length > 0) await Promise.all(notifTasks);
+
+  const userIds = Array.from(
+    new Set([
+      ...allAffectedStuIds.map((id) => stuById.get(id)?.user_id).filter(Boolean) as string[],
+      ...allAffectedTeaIds,
+    ])
+  );
   await bustFleetAndCommuterCaches(updatedTripIds, userIds);
 
-  return { tripId, updatedTripIds, restored: data.restored ?? null };
+  return {
+    tripId,
+    updatedTripIds,
+    restored: data.restored ?? null,
+    addedCount: addedStuIds.length + addedTeaIds.length,
+    removedCount: removedStuIds.length + removedTeaIds.length,
+    emailsQueued,
+  };
 }
 
 /**
  * Cancels an unstarted inter-campus trip (and paired return leg by default), restores eligible
- * regular daily rides, notifies riders & crew, and logs the cancellation.
+ * regular daily rides, emails & notifies riders/crew, and logs the cancellation.
  */
 export async function cancelInterCampusTrip(
   tripId: string,
@@ -2018,20 +2247,57 @@ export async function cancelInterCampusTrip(
 ) {
   const { data: trip } = await (db as any)
     .from("trips")
-    .select("id, title, trip_date, departure_time, bus_id, driver_id, conductor_id, origin_campus_id, destination_campus_id, trip_group_id")
+    .select("id, title, trip_date, departure_time, trip_leg, bus_id, driver_id, conductor_id, origin_campus_id, destination_campus_id, trip_group_id")
     .eq("id", tripId)
     .maybeSingle();
 
-  const groupId = trip?.trip_group_id || tripId;
+  const groupId = String(trip?.trip_group_id || tripId);
   const targetTripsRes = applyToPairedLeg && trip?.trip_group_id
-    ? await (db as any).from("trips").select("id, driver_id, conductor_id").eq("trip_group_id", groupId).neq("status", "CANCELLED")
+    ? await (db as any)
+        .from("trips")
+        .select("id, title, trip_date, departure_time, trip_leg, driver_id, conductor_id, origin_campus_id, destination_campus_id")
+        .eq("trip_group_id", groupId)
+        .neq("status", "CANCELLED")
     : { data: trip ? [trip] : [] };
-  const targetIds = ((targetTripsRes.data || []) as { id: string }[]).map((t) => t.id);
+  const targetTrips = (targetTripsRes.data || []) as Array<{
+    id: string;
+    title?: string | null;
+    trip_date?: string | null;
+    departure_time?: string | null;
+    trip_leg?: string | null;
+    driver_id?: string | null;
+    conductor_id?: string | null;
+    origin_campus_id?: string | null;
+    destination_campus_id?: string | null;
+  }>;
+  const targetIds = targetTrips.map((t) => t.id);
   const lookupIds = targetIds.length ? targetIds : [tripId];
 
   const [{ data: stuRes }, { data: teaRes }] = await Promise.all([
-    db.from("bus_reservations").select("student:students(user_id)").in("trip_id", lookupIds).neq("status", "CANCELLED"),
+    db.from("bus_reservations").select("student_id").in("trip_id", lookupIds).neq("status", "CANCELLED"),
     db.from("teacher_reservations").select("user_id").in("trip_id", lookupIds).neq("status", "CANCELLED"),
+  ]);
+  const stuIds = Array.from(new Set((stuRes || []).map((r) => String(r.student_id)).filter(Boolean)));
+  const teaIds = Array.from(new Set((teaRes || []).map((r) => String(r.user_id)).filter(Boolean)));
+
+  const primaryTrip =
+    targetTrips.find((t) => t.trip_leg === "OUTBOUND" || t.trip_leg === "SINGLE") || trip || targetTrips[0];
+  const returnLeg =
+    applyToPairedLeg ? targetTrips.find((t) => t.trip_leg === "RETURN") || null : null;
+
+  const [stuUsersRes, teaUsersRes, campusesRes] = await Promise.all([
+    stuIds.length
+      ? db.from("students_full").select("id, user_id, email, full_name").in("id", stuIds)
+      : Promise.resolve({ data: [] as { id: string; user_id: string | null; email: string | null; full_name: string | null }[] }),
+    teaIds.length
+      ? db.from("users").select("id, email, full_name").in("id", teaIds)
+      : Promise.resolve({ data: [] as { id: string; email: string | null; full_name: string | null }[] }),
+    primaryTrip
+      ? db
+          .from("campuses")
+          .select("id, name")
+          .in("id", [primaryTrip.origin_campus_id, primaryTrip.destination_campus_id].filter(Boolean) as string[])
+      : Promise.resolve({ data: [] as { id: string; name: string | null }[] }),
   ]);
 
   const { data: raw, error } = await (db as any).rpc("super_admin_cancel_inter_campus_trip", {
@@ -2043,7 +2309,7 @@ export async function cancelInterCampusTrip(
   });
 
   if (error) {
-    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270123 database update.", 503);
+    if (isMissingSchemaError(error)) throw new InterCampusTripError("Inter-campus trips need the 20270126 database update.", 503);
     throw new InterCampusTripError("Could not cancel trip.", 500);
   }
   const data = raw as {
@@ -2059,33 +2325,93 @@ export async function cancelInterCampusTrip(
   }
 
   const cancelledIds = data.cancelledTripIds?.length ? data.cancelledTripIds : lookupIds;
-  const stuUsers = Array.from(
-    new Set(
-      ((stuRes || []) as unknown as { student: { user_id: string | null } | null }[])
-        .map((r) => r.student?.user_id)
-        .filter(Boolean) as string[]
-    )
-  );
-  const teaUsers = Array.from(new Set((teaRes || []).map((r) => r.user_id).filter(Boolean)));
+  const stuFullRows = (stuUsersRes.data || []) as { id: string; user_id: string | null; email: string | null; full_name: string | null }[];
+  const teaFullRows = (teaUsersRes.data || []) as { id: string; email: string | null; full_name: string | null }[];
+  const stuUsers = Array.from(new Set(stuFullRows.map((s) => s.user_id).filter(Boolean) as string[]));
+  const teaUsers = Array.from(new Set(teaFullRows.map((t) => t.id).filter(Boolean)));
   const crewIds = Array.from(
-    new Set(
-      ((targetTripsRes.data || []) as { driver_id?: string | null; conductor_id?: string | null }[])
-        .flatMap((t) => [t.driver_id, t.conductor_id])
-        .filter(Boolean) as string[]
-    )
+    new Set(targetTrips.flatMap((t) => [t.driver_id, t.conductor_id]).filter(Boolean) as string[])
   );
   const { data: staffRows } = crewIds.length
     ? await db.from("staff").select("user_id").in("id", crewIds)
     : { data: [] as { user_id: string | null }[] };
   const crewUsers = (staffRows || []).map((s) => s.user_id).filter(Boolean) as string[];
 
-  const titleLabel = trip?.title || "Inter-campus shuttle";
-  const when = trip?.departure_time ? `${trip.trip_date || ""} at ${formatClockReadable(hhmm(trip.departure_time))}` : trip?.trip_date || "";
+  const campMap = new Map((campusesRes.data || []).map((c) => [c.id, c.name || c.id]));
+  const titleLabel = primaryTrip?.title || trip?.title || "Inter-campus shuttle";
+  const origName = primaryTrip?.origin_campus_id ? campMap.get(primaryTrip.origin_campus_id) || "Origin campus" : "Origin campus";
+  const destName = primaryTrip?.destination_campus_id ? campMap.get(primaryTrip.destination_campus_id) || "Destination campus" : "Destination campus";
+  const depTimeLabel = primaryTrip?.departure_time ? formatClockReadable(hhmm(primaryTrip.departure_time)) : "";
+  const when = depTimeLabel ? `${primaryTrip?.trip_date || ""} at ${depTimeLabel}` : primaryTrip?.trip_date || "";
   const restoredAny =
     ((data.restored?.studentsRestored ?? 0) > 0) || ((data.restored?.teachersRestored ?? 0) > 0);
   const restoredNote = restoredAny
     ? " Your eligible regular daily rides have been restored."
     : "";
+
+  // Cancel any unsent invite/reminder emails and scrub encrypted RSVP tokens FIRST,
+  // before enqueueing IC_CANCELLED emails so we don't cancel our own cancellation notices.
+  await (db as any)
+    .from("notification_emails")
+    .update({ status: "CANCELLED", encrypted_token: null, last_error: "Trip cancelled" })
+    .eq("trip_group_id", groupId)
+    .in("template", ["IC_INVITE", "IC_REMINDER"])
+    .eq("status", "PENDING");
+
+  const cancelTag = Date.now().toString(36);
+  const cancelEmails = [
+    ...stuFullRows
+      .filter((s) => s.email)
+      .map((s) => ({
+        dedupeKey: `ic_cancelled:${groupId}:${s.user_id || s.id}:${cancelTag}`,
+        tripGroupId: groupId,
+        recipientUserId: s.user_id,
+        recipientEmail: s.email!,
+        template: "IC_CANCELLED" as const,
+        payload: {
+          recipientName: s.full_name,
+          title: titleLabel,
+          originCampusName: origName,
+          destinationCampusName: destName,
+          tripDateLabel: primaryTrip?.trip_date || "",
+          departureTimeLabel: depTimeLabel,
+          returnDateLabel: returnLeg?.trip_date ?? null,
+          returnTimeLabel: returnLeg?.departure_time ? formatClockReadable(hhmm(returnLeg.departure_time)) : null,
+          reason: reason || null,
+          portalPath: "/portal" as const,
+        },
+      })),
+    ...teaFullRows
+      .filter((t) => t.email)
+      .map((t) => ({
+        dedupeKey: `ic_cancelled:${groupId}:${t.id}:${cancelTag}`,
+        tripGroupId: groupId,
+        recipientUserId: t.id,
+        recipientEmail: t.email!,
+        template: "IC_CANCELLED" as const,
+        payload: {
+          recipientName: t.full_name,
+          title: titleLabel,
+          originCampusName: origName,
+          destinationCampusName: destName,
+          tripDateLabel: primaryTrip?.trip_date || "",
+          departureTimeLabel: depTimeLabel,
+          returnDateLabel: returnLeg?.trip_date ?? null,
+          returnTimeLabel: returnLeg?.departure_time ? formatClockReadable(hhmm(returnLeg.departure_time)) : null,
+          reason: reason || null,
+          portalPath: "/teacher/commute" as const,
+        },
+      })),
+  ];
+
+  let emailsQueued = 0;
+  if (cancelEmails.length > 0) {
+    const qRes = await queueInterCampusEmails(cancelEmails);
+    emailsQueued = qRes.queued;
+    if (emailsQueued > 0 && emailsQueued <= 12) {
+      waitUntil(drainNotificationEmailOutbox(emailsQueued).catch(() => {}));
+    }
+  }
 
   await Promise.all([
     notifyUsers(await filterRecipientsByRole(stuUsers, COMMUTER_ROLES), {
@@ -2109,14 +2435,8 @@ export async function cancelInterCampusTrip(
   ]).catch(() => {});
 
   await bustFleetAndCommuterCaches(cancelledIds, [...stuUsers, ...teaUsers]);
-  // Cancel any unsent invite/reminder emails and wipe encrypted RSVP tokens.
-  await (db as any)
-    .from("notification_emails")
-    .update({ status: "CANCELLED", encrypted_token: null, last_error: "Trip cancelled" })
-    .eq("trip_group_id", groupId)
-    .in("status", ["PENDING"]);
   if (!trip?.id) {
     await writeAudit(actor, { action: "INTER_CAMPUS_TRIP_CANCELLED", entity: "Trip", entityId: tripId, reason: reason || null });
   }
-  return { released: data.released ?? 0, cancelledTripIds: cancelledIds, restored: data.restored ?? null };
+  return { released: data.released ?? 0, cancelledTripIds: cancelledIds, restored: data.restored ?? null, emailsQueued };
 }

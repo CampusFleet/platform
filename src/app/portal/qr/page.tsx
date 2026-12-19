@@ -8,6 +8,7 @@ import { Card, LinkButton, PageHeader, cn } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_BOARD_TOUR_ID, studentBoardTourSteps } from "@/lib/tours/student";
 import { BusFaceScan } from "@/components/portal/BusFaceScan";
+import InterCampusInvitePrompt from "@/components/portal/InterCampusInvitePrompt";
 
 /**
  * Boarding hub. One card per boarding method the transport office has switched on
@@ -27,6 +28,8 @@ export default function QRConnectPage() {
         title="How to board"
         description={count > 1 ? "Any of these works. Use the one that is easiest at your bus." : "This is how your bus checks you in."}
       />
+
+      <InterCampusInvitePrompt />
 
       <ul className="space-y-3">
         {locks.faceId && (

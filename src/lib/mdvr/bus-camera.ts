@@ -1,11 +1,11 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
-import { analyzeImage, FaceServiceError, toVectorLiteral } from "@/lib/face/client";
-import { getMatchThreshold } from "@/lib/gate/processor";
+import { analyzeImage, cosineDistance, FaceServiceError, toVectorLiteral } from "@/lib/face/client";
+import { getMatchThreshold, parseVector } from "@/lib/gate/processor";
 import { calculateDistanceKm } from "@/lib/utils";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { isCmsv6Error } from "./cmsv6";
-import { captureCameraPart, FrameError } from "./frame";
+import { captureCameraClip, captureCameraPart, FrameError } from "./frame";
 import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunctions } from "./camera-functions";
 import { COOLDOWN_S, EMPTY_STREAK, MOVING_KMH, STREAK, inEmptyCheckWindow, isOver, nextStreak, roundCount } from "./headcount";
 import { minutesOf, pickScanBooking, shiftEndMin } from "@/lib/trips/auto-run";
@@ -247,10 +247,14 @@ const MAX_PHONE_TO_BUS_KM = 0.15;
 const BUS_GPS_FRESH_MS = 3 * 60_000;
 
 export async function scanStudentOnBus(studentId: string, phone: { latitude?: number; longitude?: number }): Promise<BusScanResult> {
-  // One try every 15 s per student (each try is a picture over the bus SIM).
+  // One face-scan try every 15 s per student (transient/setup failures release the key below).
   const rateKey = `busscan:rate:${studentId}`;
   if (await cacheGet(rateKey)) return fail("WAIT", "Wait a few seconds before trying again.");
   await cacheSet(rateKey, 1, 15, false);
+  const releaseAndFail = async (code: BusScanCode, message: string, retry = true): Promise<BusScanResult> => {
+    await cacheDel(rateKey).catch(() => {});
+    return fail(code, message, retry);
+  };
 
   // The booking of the shift happening now (60 min before its start until its end), whatever the run's
   // status: the bus being on (recorder online) is what matters, not whether the driver tapped Start.
@@ -278,51 +282,58 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
     }),
     nowMin
   );
-  if (!pick) return fail("NO_TRIP", "No ride booked right now.", false);
+  if (!pick) return releaseAndFail("NO_TRIP", "No ride booked right now.", false);
   const booking: any = (bookings || []).find((b: any) => String(b.id) === pick.id);
   const busId = Number(booking.bus_id);
-  // The run: the booking's own, else today's run of that bus for that shift.
-  let tripId: string | null = booking.trip_id ?? null;
-  if (!tripId && booking.shift_id) {
-    const { data: t } = await supabaseAdmin
-      .from("trips")
-      .select("id")
-      .eq("bus_id", busId)
-      .eq("shift_id", booking.shift_id)
-      .eq("trip_date", todayIst())
-      .neq("status", "CANCELLED")
-      .limit(1)
-      .maybeSingle();
-    tripId = (t as any)?.id ?? null;
-  }
-  if (!tripId) return fail("NO_TRIP", "Your bus has no run for this shift today. Ask the conductor.", false);
-  const { data: busRow } = await supabaseAdmin.from("buses").select("bus_number").eq("id", busId).maybeSingle();
-  const busNumber = (busRow as any)?.bus_number ?? null;
-  if (booking.status === "BOARDED") return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: "", alreadyBoarded: true };
 
-  const rec = await recorderFor(busId);
+  // Load trip fallback, bus number, recorder config, and consented templates in parallel.
+  const [tripLookup, busRes, rec, tplRes] = await Promise.all([
+    !booking.trip_id && booking.shift_id
+      ? supabaseAdmin
+          .from("trips")
+          .select("id")
+          .eq("bus_id", busId)
+          .eq("shift_id", booking.shift_id)
+          .eq("trip_date", todayIst())
+          .neq("status", "CANCELLED")
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: booking.trip_id ? { id: booking.trip_id } : null }),
+    supabaseAdmin.from("buses").select("bus_number").eq("id", busId).maybeSingle(),
+    recorderFor(busId),
+    db
+      .from("face_templates")
+      .select("id, embedding, model_version, biometric_consents!inner(withdrawn_at)")
+      .eq("student_id", studentId)
+      .is("revoked_at", null)
+      .is("biometric_consents.withdrawn_at", null)
+      .limit(12),
+  ]);
+  const tripId: string | null = (tripLookup as any)?.data?.id ?? null;
+  if (!tripId) return releaseAndFail("NO_TRIP", "Your bus has no run for this shift today. Ask the conductor.", false);
+  const busNumber = (busRes.data as any)?.bus_number ?? null;
+  if (booking.status === "BOARDED") {
+    await cacheDel(rateKey).catch(() => {});
+    return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: "", alreadyBoarded: true };
+  }
+
   const faceChannels = rec ? Object.entries(rec.fns).filter(([, f]) => f.face).map(([ch]) => ch) : [];
-  if (!rec || !faceChannels.length) return fail("NO_CAMERA", "This bus has no face camera. Use another way to board.", false);
+  if (!rec || !faceChannels.length) return releaseAndFail("NO_CAMERA", "This bus has no face camera. Use another way to board.", false);
   // Lagaam only has the recorder online while the engine is on.
-  if (rec.row.online !== true) return fail("RECORDER_OFFLINE", "Your bus is off. Try again when it starts.", true);
+  if (rec.row.online !== true) return releaseAndFail("RECORDER_OFFLINE", "Your bus is off. Try again when it starts.", true);
 
   // Presence: the phone must be near the bus when the bus position is fresh.
   const busFresh = rec.row.last_gps_at && Date.now() - new Date(rec.row.last_gps_at).getTime() < BUS_GPS_FRESH_MS && rec.row.last_latitude != null;
   if (busFresh) {
-    if (phone.latitude == null || phone.longitude == null) return fail("LOCATION_NEEDED", "Allow location so we can check you are at the bus.");
+    if (phone.latitude == null || phone.longitude == null) return releaseAndFail("LOCATION_NEEDED", "Allow location so we can check you are at the bus.");
     const km = calculateDistanceKm(phone.latitude, phone.longitude, Number(rec.row.last_latitude), Number(rec.row.last_longitude));
-    if (km > MAX_PHONE_TO_BUS_KM) return fail("TOO_FAR", "Get on the bus first.", true);
+    if (km > MAX_PHONE_TO_BUS_KM) return releaseAndFail("TOO_FAR", "Get on the bus first.", true);
   }
 
   // Same rule as match_face_v2: a template counts only with consent that was not withdrawn.
-  const { data: templates } = await db
-    .from("face_templates")
-    .select("id, biometric_consents!inner(withdrawn_at)")
-    .eq("student_id", studentId)
-    .is("revoked_at", null)
-    .is("biometric_consents.withdrawn_at", null)
-    .limit(1);
-  if (!templates?.length) return fail("NOT_ENROLLED", "Set up Face ID in your profile first.", false);
+  const templates = (tplRes?.data || []) as { id: string; embedding?: unknown; model_version?: string }[];
+  if (!templates.length) return releaseAndFail("NOT_ENROLLED", "Set up Face ID in your profile first.", false);
+  const hasStoredEmbeddings = templates.some((t) => t.embedding !== undefined);
 
   let sawFace = false;
   let sawSmall = false;
@@ -333,9 +344,18 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   for (const ch of tried) {
     let a;
     try {
-      // Main stream (1080p): faces on the sub-stream are too small to match (about 530 KB per picture).
-      const part = await captureCameraPart(rec.row.device_id_no, Number(ch.slice(2)) - 1, "main");
-      a = await analyzeImage(part, { people: false, faces: true, pad: true, maxFaces: 20, contentType: "video/mp2t", requestId: `scan-${studentId}-${ch}`, timeoutMs: 25_000 });
+      // Main stream (1080p): HTTP-FLV 5-frame burst (~75-95 KB, ~1-3 s warm) with HLS fallback.
+      const clip = await captureCameraClip(rec.row.device_id_no, Number(ch.slice(2)) - 1, "main", { frames: 5, timeoutMs: 20_000 });
+      a = await analyzeImage(clip.data, {
+        people: false,
+        faces: true,
+        pad: true,
+        maxFaces: 5,
+        skipLowQuality: true,
+        contentType: clip.contentType,
+        requestId: `scan-${studentId}-${ch}`,
+        timeoutMs: 20_000,
+      });
     } catch (e) {
       // One camera failing must not stop the next face camera from being tried.
       if (isCmsv6Error(e) || e instanceof FrameError) {
@@ -350,25 +370,43 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
     }
     if (a.faces.length) sawFace = true;
     const threshold = await getMatchThreshold(a.model_version);
+    const localVectors = hasStoredEmbeddings
+      ? templates
+          .filter((t) => t.model_version === a.model_version)
+          .map((t) => parseVector(t.embedding))
+          .filter((v): v is number[] => Boolean(v && v.length > 0))
+      : [];
     for (const f of a.faces) {
-      if (!f.template) continue;
       if (f.quality.reasons.includes("FACE_TOO_SMALL")) sawSmall = true;
+      if (!f.template) continue;
       if (f.pad && !f.pad.passed) {
         sawSpoof = true;
         continue;
       }
-      const { data: m, error } = await supabaseAdmin.rpc("match_face_v2" as never, {
-        p_embedding: toVectorLiteral(f.template),
-        p_model_version: a.model_version,
-        p_threshold: threshold,
-        p_candidates: [studentId],
-        p_limit: 1,
-      } as never);
-      if (error) return fail("SERVICE_ERROR", "Face check is busy. Try again in a moment.");
-      if ((m as any[])?.[0]?.student_id === studentId) {
+      let matchedDistance: number | null = null;
+      if (hasStoredEmbeddings) {
+        let best = Infinity;
+        for (const vec of localVectors) {
+          if (vec.length !== f.template.length) continue;
+          const d = cosineDistance(f.template, vec);
+          if (d < best) best = d;
+        }
+        if (best <= threshold) matchedDistance = best;
+      } else {
+        const { data: m, error } = await supabaseAdmin.rpc("match_face_v2" as never, {
+          p_embedding: toVectorLiteral(f.template),
+          p_model_version: a.model_version,
+          p_threshold: threshold,
+          p_candidates: [studentId],
+          p_limit: 1,
+        } as never);
+        if (error) return releaseAndFail("SERVICE_ERROR", "Face check is busy. Try again in a moment.");
+        if ((m as any[])?.[0]?.student_id === studentId) matchedDistance = Number((m as any[])[0].distance);
+      }
+      if (matchedDistance != null) {
         // A run nobody started yet starts now (same rule as the recorder-based start).
         await autoRunTrip(tripId, "START", "AUTO_BOARDING", "First student boarded by face scan").catch(() => null);
-        const saved = await markBoarded(studentId, busId, tripId, booking, ch, Number((m as any[])[0].distance));
+        const saved = await markBoarded(studentId, busId, tripId, booking, ch, matchedDistance);
         if (!saved) return fail("SAVE_ERROR", "Your face matched, but boarding could not be saved. Try again.");
         return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: ch, alreadyBoarded: false };
       }
@@ -376,8 +414,8 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   }
   if (!sawFace && cameraErrors + serviceErrors === tried.length) {
     return serviceErrors
-      ? fail("SERVICE_ERROR", "Face check is busy. Try again in a moment.")
-      : fail("CAMERA_ERROR", "Could not get a picture from the bus camera. Try again.");
+      ? releaseAndFail("SERVICE_ERROR", "Face check is busy. Try again in a moment.")
+      : releaseAndFail("CAMERA_ERROR", "Could not get a picture from the bus camera. Try again.");
   }
   if (sawSpoof) return fail("SPOOF", "We could not confirm a live face. Look at the camera without a phone or photo in front.");
   if (!sawFace) return fail("NO_FACE", "No face seen. Stand on the marked spot and look up at the camera.");

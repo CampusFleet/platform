@@ -322,6 +322,17 @@ export async function liveHlsUrl(deviceId: string, channelIndex: number, stream:
   return `https://${host}:16604/hls/1_${encodeURIComponent(deviceId)}_${channelIndex}_${stream}.m3u8?jsession=${encodeURIComponent(jsession)}`;
 }
 
+/**
+ * HTTPS live HTTP-FLV URL (CMSv6 `/3/3`, port 16604, server-only).
+ * Starts delivering the first keyframe without waiting for a full 3 s HLS segment to package,
+ * allowing callers to grab ~5 frames (~75-95 KB on 1080p) and hang up immediately.
+ */
+export async function liveFlvUrl(deviceId: string, channelIndex: number, stream: 0 | 1 = 1): Promise<string> {
+  const { host } = config();
+  const jsession = await getSession();
+  return `https://${host}:16604/3/3?AVType=1&jsession=${encodeURIComponent(jsession)}&DevIDNO=${encodeURIComponent(deviceId)}&Channel=${channelIndex}&Stream=${stream}`;
+}
+
 export interface HlsProbe {
   /** HTTP status of the playlist (0 = no answer). */
   status: number;

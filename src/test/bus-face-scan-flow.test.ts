@@ -8,10 +8,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const st = vi.hoisted(() => ({
   tables: {} as Record<string, any[]>,
   writes: [] as { table: string; op: string; values: any }[],
+  deletedKeys: [] as string[],
   writeError: null as any,
   match: true,
   captureFails: [] as string[],
   faces: 1,
+  faceEntries: null as any[] | null,
 }));
 
 vi.mock("@/lib/supabaseClient", () => {
@@ -32,16 +34,21 @@ vi.mock("@/lib/supabaseClient", () => {
   };
   return { supabaseAdmin: client, db: client };
 });
-vi.mock("@/lib/redis", () => ({ cacheGet: async () => null, cacheSet: async () => {}, cacheDel: async () => {} }));
+vi.mock("@/lib/redis", () => ({ cacheGet: async () => null, cacheSet: async () => {}, cacheDel: async (k: string) => { st.deletedKeys.push(k); } }));
 vi.mock("@/lib/notifications/notify", () => ({ notifyUsers: async () => {} }));
 vi.mock("@/lib/mdvr/frame", () => {
   class FrameError extends Error {}
+  const captureCameraPart = async (_d: string, ch: number) => {
+    if (st.captureFails.includes(`CH${ch + 1}`)) throw new FrameError("no video");
+    return Buffer.alloc(20_000, 0x47);
+  };
   return {
     FrameError,
-    captureCameraPart: async (_d: string, ch: number) => {
-      if (st.captureFails.includes(`CH${ch + 1}`)) throw new FrameError("no video");
-      return Buffer.alloc(20_000, 0x47);
-    },
+    captureCameraPart,
+    captureCameraClip: async (d: string, ch: number) => ({
+      data: await captureCameraPart(d, ch),
+      contentType: "video/x-flv" as const,
+    }),
   };
 });
 vi.mock("@/lib/face/client", () => {
@@ -49,13 +56,19 @@ vi.mock("@/lib/face/client", () => {
   return {
     FaceServiceError,
     toVectorLiteral: () => "[0]",
+    cosineDistance: (a: number[], b: number[]) => 1 - a.reduce((s, x, i) => s + x * (b[i] ?? 0), 0),
     analyzeImage: async () => ({
       model_version: "m1",
-      faces: Array.from({ length: st.faces }, () => ({ template: [0.1], quality: { reasons: [] }, pad: { passed: true } })),
+      faces:
+        st.faceEntries ??
+        Array.from({ length: st.faces }, () => ({ template: [0.1], quality: { reasons: [] }, pad: { passed: true } })),
     }),
   };
 });
-vi.mock("@/lib/gate/processor", () => ({ getMatchThreshold: async () => 0.55 }));
+vi.mock("@/lib/gate/processor", () => ({
+  getMatchThreshold: async () => 0.55,
+  parseVector: (v: unknown) => (Array.isArray(v) ? v.map(Number) : typeof v === "string" && v.startsWith("[") ? v.slice(1, -1).split(",").map(Number) : null),
+}));
 
 import { scanStudentOnBus } from "@/lib/mdvr/bus-camera";
 
@@ -65,10 +78,12 @@ const nowMin = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
 
 beforeEach(() => {
   st.writes = [];
+  st.deletedKeys = [];
   st.writeError = null;
   st.match = true;
   st.captureFails = [];
   st.faces = 1;
+  st.faceEntries = null;
   st.tables = {
     // Shift started 10 minutes ago and runs another hour: "happening now".
     bus_reservations: [{ id: "r1", bus_id: 4, trip_id: "t1", shift_id: "sh1", chosen_seat: "B3", status: "ASSIGNED", shifts: { start_time: hhmm(Math.max(0, nowMin - 10)), end_time: hhmm(Math.min(1439, nowMin + 60)) } }],
@@ -124,5 +139,14 @@ describe("face scan on the bus, end to end", () => {
   it("refuses outside the shift", async () => {
     st.tables.bus_reservations[0].shifts = { start_time: hhmm((nowMin + 300) % 1440), end_time: hhmm((nowMin + 360) % 1440) };
     expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "NO_TRIP" });
+    expect(st.deletedKeys).toContain("busscan:rate:s1");
+  });
+  it("matches locally against stored embeddings and reports FACE_TOO_SMALL when skipped", async () => {
+    st.tables.face_templates = [{ id: "f1", model_version: "m1", embedding: "[1,0]" }];
+    st.faceEntries = [{ template: [0.9, 0.1], quality: { reasons: [] }, pad: { passed: true } }];
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ ok: true, busNumber: 4, channel: "CH1" });
+
+    st.faceEntries = [{ template: null, quality: { reasons: ["FACE_TOO_SMALL"] }, pad: null }];
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ ok: false, code: "FACE_TOO_SMALL" });
   });
 });

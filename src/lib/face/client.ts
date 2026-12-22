@@ -87,7 +87,16 @@ export interface AnalyzeResult {
 /** POST /v1/analyze: people count (YOLOX-s) and every face in a cabin picture. Nothing is stored by the service. */
 export async function analyzeImage(
   image: Buffer,
-  opts: { people?: boolean; faces?: boolean; pad?: boolean; maxFaces?: number; requestId?: string; timeoutMs?: number; contentType?: "image/jpeg" | "video/mp2t" } = {}
+  opts: {
+    people?: boolean;
+    faces?: boolean;
+    pad?: boolean;
+    maxFaces?: number;
+    skipLowQuality?: boolean;
+    requestId?: string;
+    timeoutMs?: number;
+    contentType?: "image/jpeg" | "video/mp2t" | "video/x-flv";
+  } = {}
 ): Promise<AnalyzeResult> {
   const { url, key } = config();
   const path = "/v1/analyze";
@@ -96,6 +105,7 @@ export async function analyzeImage(
     faces: String(opts.faces ?? true),
     pad: String(opts.pad ?? true),
     max_faces: String(opts.maxFaces ?? 20),
+    ...(opts.skipLowQuality ? { skip_low_quality: "true" } : {}),
   });
   const ts = String(Math.floor(Date.now() / 1000));
   let res: Response;

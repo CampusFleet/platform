@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RotateCcw, ScanFace } from "lucide-react";
 import { Alert, Button, Card, cn } from "@/components/ui";
 
-type Phase = "idle" | "countdown" | "scanning" | "done" | "failed";
+type Phase = "idle" | "scanning" | "done" | "failed";
 interface Done {
   busNumber: number | null;
   seatNumber: string | null;
@@ -21,39 +21,53 @@ const STEPS = ["Stand on the mark", "Look up at the camera", "Hold still"];
 /**
  * "Scan my face on the bus": the student stands on the marked spot under the bus camera and presses the button;
  * the server takes the picture through the bus recorder and matches only this student. Shown only when Face ID
- * boarding is on. Works whenever the bus is on (recorder online) during the student's shift; the server
- * re-checks everything (booking for this shift, camera, phone near the bus, Face ID set up).
+ * boarding is on. Starts location warm-up on mount and wakes the camera immediately on tap (no 3 s pre-stall).
  */
 export function BusFaceScan() {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [count, setCount] = useState(3);
   const [done, setDone] = useState<Done | null>(null);
   const [error, setError] = useState<{ text: string; retry: boolean } | null>(null);
   const [fails, setFails] = useState(0);
-  const timer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearInterval(timer.current);
-    },
-    []
-  );
+  const cachedLoc = useRef<{ latitude: number; longitude: number; at: number } | null>(null);
+  const mounted = useRef(true);
 
-  const position = () =>
+  const readPosition = (timeout: number) =>
     new Promise<{ latitude?: number; longitude?: number }>((resolve) => {
       if (!navigator.geolocation) return resolve({});
       navigator.geolocation.getCurrentPosition(
-        (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
+        (p) => {
+          cachedLoc.current = { latitude: p.coords.latitude, longitude: p.coords.longitude, at: Date.now() };
+          resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude });
+        },
         () => resolve({}),
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 30_000 }
+        { enableHighAccuracy: true, timeout, maximumAge: 30_000 }
       );
     });
 
-  const scan = async () => {
+  useEffect(() => {
+    mounted.current = true;
+    // Warm up GPS silently in the background so tapping the button hits a fresh cached coordinate instantly.
+    void readPosition(4000);
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const start = async () => {
+    setError(null);
     setPhase("scanning");
-    const loc = await position();
+    const fresh = cachedLoc.current && Date.now() - cachedLoc.current.at < 30_000
+      ? { latitude: cachedLoc.current.latitude, longitude: cachedLoc.current.longitude }
+      : await readPosition(3000);
+    if (!mounted.current) return;
     try {
-      const r = await fetch("/api/students/bus-face-scan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(loc) });
+      const r = await fetch("/api/students/bus-face-scan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(fresh),
+      });
       const d = await r.json().catch(() => ({}));
+      if (!mounted.current) return;
       if (d.success) {
         setDone({ busNumber: d.busNumber ?? null, seatNumber: d.seatNumber ?? null, alreadyBoarded: Boolean(d.alreadyBoarded) });
         setPhase("done");
@@ -62,25 +76,11 @@ export function BusFaceScan() {
       setFails((n) => n + 1);
       setError({ text: d.error || "Could not scan. Try again.", retry: canRetry(d.code, d.retry) });
     } catch {
+      if (!mounted.current) return;
       setFails((n) => n + 1);
       setError({ text: "No connection. Try again.", retry: true });
     }
     setPhase("failed");
-  };
-
-  const start = () => {
-    setError(null);
-    setCount(3);
-    setPhase("countdown");
-    let n = 3;
-    timer.current = window.setInterval(() => {
-      n -= 1;
-      setCount(n);
-      if (n <= 0) {
-        if (timer.current) clearInterval(timer.current);
-        void scan();
-      }
-    }, 1000);
   };
 
   if (phase === "done" && done) {
@@ -99,7 +99,7 @@ export function BusFaceScan() {
     );
   }
 
-  const active = phase === "countdown" || phase === "scanning";
+  const active = phase === "scanning";
   return (
     <Card className="space-y-4" data-tour="student-bus-face-scan">
       <div className="flex items-start gap-3">
@@ -139,15 +139,10 @@ export function BusFaceScan() {
               <path d="M86 118 q14 10 28 0" />
             </g>
           </svg>
-          {phase === "countdown" && (
-            <span className="absolute inset-0 flex items-center justify-center text-5xl font-bold tabular-nums text-foreground bg-background/60 rounded-full">
-              {count}
-            </span>
-          )}
         </div>
         {phase === "scanning" ? (
           <p aria-live="polite" className="text-sm font-semibold text-foreground motion-safe:animate-pulse">
-            Checking… keep looking at the camera.
+            Checking… look straight at the camera.
           </p>
         ) : (
           <ol className="flex flex-wrap justify-center gap-2 text-sm">
@@ -159,7 +154,6 @@ export function BusFaceScan() {
             ))}
           </ol>
         )}
-        {phase === "countdown" && <p className="sr-only" aria-live="assertive">{count}</p>}
       </div>
 
       {phase === "failed" && error && <Alert tone={error.retry ? "warning" : "danger"}>{error.text}</Alert>}
@@ -178,7 +172,7 @@ export function BusFaceScan() {
       )}
       {active && (
         <Button block size="lg" loading disabled>
-          {phase === "countdown" ? "Get ready" : "Checking"}
+          Checking
         </Button>
       )}
     </Card>

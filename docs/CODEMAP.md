@@ -158,8 +158,9 @@ Handler helpers in `src/lib/security/actor.ts`:
 |---|---|---|---|---|
 | /api/auth/send-otp | POST | Stores `auth_otp:{email}` (codeHash, 10 min expiry, 5 attempts; L45-56) and emails it | public | auth_otps |
 | /api/auth/verify-otp | POST | Reads and deletes `auth_otp:{email}` (L55-62), creates or finds the user, sets the cookie | public | auth_otps |
-| /api/auth/google | GET | Starts OAuth; `?mode=popup` puts `popup: true` in the state | public | none |
-| /api/auth/google/callback | GET | Exchanges the code and sets the cookie. Popup state → lands on `/auth/google-done?next=` instead of the portal | public | none |
+| /api/auth/google | GET | Starts OAuth; `?mode=popup` puts `popup: true` in the state; `?mode=mobile` puts `mobile: true` for the native app | public | none |
+| /api/auth/google/callback | GET | Exchanges the code and sets the cookie. Popup → `/auth/google-done?next=`; mobile → 60 s Redis handoff code (`mobile:oauth:<code>`) + redirect to `campusfleet://auth/callback?code=` | public | none |
+| /api/mobile/auth/google/exchange | POST | Atomically consumes `mobile:oauth:<code>` via `redis.getdel` and issues mobile access JWT + rotating 30-day refresh token | public (one-time Redis code) | users, mobile_refresh_tokens |
 | /api/auth/session | GET | Current user; caches role in `user:role:{id}` | H | users, students_full |
 | /api/auth/logout | POST | Invalidates role, profile and photo caches; clears the cookie | H (verifyToken) | students |
 | /api/auth/update-profile | POST | Updates profile fields | H | users, students |

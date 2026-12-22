@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { getSession } from "@/lib/jwt";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { isAdminRole } from "@/lib/security/roles";
 import { isSafeId } from "@/lib/security/safe-id";
 import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-scope";
@@ -27,7 +27,7 @@ async function guardZone(session: { userId: string; role: string }, id: string, 
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     if (!session || (!isAdminRole(session.role) && session.role !== "transport_manager" && session.role !== "transport_admin")) {
       return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 403 });
     }
@@ -114,7 +114,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     if (!session || (!isAdminRole(session.role) && session.role !== "transport_manager")) {
       return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 403 });
     }

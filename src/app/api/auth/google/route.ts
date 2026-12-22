@@ -23,13 +23,17 @@ export async function GET(req: NextRequest) {
 
   // ── Generate CSRF State Token ──────────────────────────────────────
   // Cryptographically random string to prevent CSRF attacks on OAuth callback
+  const mode = req.nextUrl.searchParams.get("mode");
   const statePayload = JSON.stringify({
     csrfToken: crypto.randomUUID(),
     origin,
     timestamp: Date.now(),
     // Popup sign-in (see src/lib/client/auth-navigation.ts): the callback then
     // lands on /auth/google-done instead of the portal.
-    popup: req.nextUrl.searchParams.get("mode") === "popup",
+    popup: mode === "popup",
+    // Native mobile sign-in: the callback issues a single-use 60 s Redis code
+    // and redirects to the hardcoded campusfleet://auth/callback deep link.
+    mobile: mode === "mobile",
   });
   const stateBase64 = Buffer.from(statePayload).toString("base64url");
 

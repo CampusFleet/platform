@@ -1,7 +1,11 @@
+import crypto from "crypto";
 import { homeForRoleName } from "@/lib/security/roles";
 import { NextRequest, NextResponse } from "next/server";
-import { signToken, createSessionCookie, COOKIE_NAME } from "@/lib/jwt";
+import { signToken, createSessionCookie } from "@/lib/jwt";
 import { findOrCreateUser } from "@/lib/account-service";
+import { redis } from "@/lib/redis";
+
+const MOBILE_CALLBACK_URI = "campusfleet://auth/callback";
 
 // Allowed redirect origins (prevent open redirect attacks)
 const ALLOWED_ORIGINS = [
@@ -23,10 +27,21 @@ export async function GET(req: NextRequest) {
   const stateParam = req.nextUrl.searchParams.get("state");
   const fallbackOrigin = req.nextUrl.origin;
   // Popup flow: hand the result to /auth/google-done, which tells the main tab
-  // and closes the popup. The flag only changes where the browser lands.
-  const popup = readPopupFlag(stateParam);
-  const finish = (base: string, path: string) =>
-    NextResponse.redirect(popup ? `${base}/auth/google-done?next=${encodeURIComponent(path)}` : `${base}${path}`);
+  // and closes the popup. Mobile flow: redirect to the fixed app scheme with a
+  // single-use error or 60 s Redis handoff code (never a JWT in the URL).
+  const mode = readOAuthMode(stateParam);
+  const clearCsrf = (res: NextResponse) => {
+    res.headers.append("Set-Cookie", "oauth_csrf_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    return res;
+  };
+  const finish = (base: string, path: string) => {
+    if (mode === "mobile") {
+      const errMatch = path.match(/[?&]error=([^&]+)/);
+      const errCode = errMatch ? decodeURIComponent(errMatch[1]) : "oauth_failed";
+      return clearCsrf(NextResponse.redirect(`${MOBILE_CALLBACK_URI}?error=${encodeURIComponent(errCode)}`));
+    }
+    return NextResponse.redirect(mode === "popup" ? `${base}/auth/google-done?next=${encodeURIComponent(path)}` : `${base}${path}`);
+  };
 
   if (!code) {
     return finish(fallbackOrigin, `/login?error=no_code`);
@@ -116,7 +131,22 @@ export async function GET(req: NextRequest) {
       provider: "google",
     });
 
-    // 4. Create JWT and set cookie
+    // Mobile app flow: mint a single-use 60 s handoff code in Redis instead of setting a web cookie
+    // or putting any JWT inside a deep-link URL. The app exchanges it via POST /api/mobile/auth/google/exchange.
+    if (mode === "mobile") {
+      if (!redis) {
+        return finish(origin, "/login?error=oauth_store_unavailable");
+      }
+      const handoff = crypto.randomBytes(32).toString("base64url");
+      try {
+        await redis.set(`mobile:oauth:${handoff}`, String(user.id), { ex: 60 });
+      } catch (storeErr) {
+        console.error("Google mobile handoff store failed:", storeErr);
+        return finish(origin, "/login?error=oauth_store_unavailable");
+      }
+      return clearCsrf(NextResponse.redirect(`${MOBILE_CALLBACK_URI}?code=${encodeURIComponent(handoff)}`));
+    }
+
     // 4. Create JWT and set cookie (use verified official student photo_url, not casual Google avatar)
     const officialPhoto = user.photo_url || undefined;
     const token = await signToken({
@@ -189,11 +219,14 @@ function isAllowedOrigin(testOrigin: string): boolean {
   }
 }
 
-function readPopupFlag(state: string | null): boolean {
-  if (!state) return false;
+function readOAuthMode(state: string | null): "web" | "popup" | "mobile" {
+  if (!state) return "web";
   try {
-    return JSON.parse(Buffer.from(state, "base64url").toString()).popup === true;
+    const parsed = JSON.parse(Buffer.from(state, "base64url").toString());
+    if (parsed.mobile === true) return "mobile";
+    if (parsed.popup === true) return "popup";
+    return "web";
   } catch {
-    return false;
+    return "web";
   }
 }

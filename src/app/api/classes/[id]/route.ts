@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { getSession } from "@/lib/jwt";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { isAdminRole } from "@/lib/security/roles";
 import { isManageRole } from "@/lib/security/actor";
@@ -100,7 +100,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     if (!session) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
@@ -191,7 +191,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     if (!session || !isManageRole(session.role || "")) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: session ? 403 : 401 });
     }

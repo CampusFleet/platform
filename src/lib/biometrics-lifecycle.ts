@@ -135,5 +135,23 @@ export async function runBiometricRetention(now = new Date()) {
     summary.evidencePurged += uniqueKeys.length;
   }
 
+  // 6. Bus face-scan incident photos without a gate_capture row (capture_id is null) older than retention
+  const { data: oldScanIncidents } = await (supabaseAdmin as any)
+    .from("bus_security_incidents")
+    .select("id, evidence_blob_key")
+    .is("capture_id", null)
+    .not("evidence_blob_key", "is", null)
+    .lt("created_at", cutoff)
+    .limit(200);
+  if (oldScanIncidents?.length) {
+    const uniqueScanKeys = Array.from(new Set((oldScanIncidents as { evidence_blob_key: string }[]).map((r) => r.evidence_blob_key)));
+    await deleteEvidence(uniqueScanKeys).catch((e) => console.error("[biometrics] bus-scan proof delete failed:", (e as Error).message));
+    await (supabaseAdmin as any)
+      .from("bus_security_incidents")
+      .update({ evidence_blob_key: null })
+      .in("id", (oldScanIncidents as { id: string }[]).map((r) => r.id));
+    summary.evidencePurged += uniqueScanKeys.length;
+  }
+
   return summary;
 }

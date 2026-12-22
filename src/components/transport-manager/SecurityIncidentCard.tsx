@@ -48,6 +48,11 @@ export function SecurityIncidentCard({
             <div className="flex items-center gap-1.5 flex-wrap">
               <Badge tone={isCritical ? "red" : "amber"}>{SEVERITY_LABEL[incident.severity] ?? incident.severity}</Badge>
               <Badge>{incidentTypeLabel(incident.incidentType)}</Badge>
+              {incident.metadata?.source === "BUS_FACE_SCAN" && (
+                <Badge tone="blue">
+                  Face camera scan{incident.metadata?.channel ? ` · ${String(incident.metadata.channel)}` : ""}
+                </Badge>
+              )}
               <Badge
                 tone={incident.status === "ACTIVE" ? "red" : incident.status === "ACKNOWLEDGED" ? "amber" : "green"}
                 dot
@@ -84,7 +89,7 @@ export function SecurityIncidentCard({
             {hasEvidence && (
               <details className="pt-1">
                 <summary className="inline-flex items-center min-h-11 text-sm font-medium text-primary cursor-pointer select-none rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  View door-camera photo{sightings.length > 1 ? "s" : ""} (access is logged)
+                  View face-camera photo{sightings.length > 1 ? "s" : ""} (access is logged)
                 </summary>
                 <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
                   {(sightings.length
@@ -97,7 +102,7 @@ export function SecurityIncidentCard({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={`/api/biometrics/evidence/${incident.id}${x.id ? `?sighting=${x.id}` : ""}`}
-                          alt="Door camera evidence"
+                          alt="Face camera evidence"
                           loading="lazy"
                           className="w-32 h-32 object-cover rounded-xl border border-border bg-subtle"
                         />

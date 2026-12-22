@@ -6,6 +6,8 @@ import { calculateDistanceKm } from "@/lib/utils";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { isCmsv6Error } from "./cmsv6";
 import { captureCameraClip, FrameError } from "./frame";
+import { isJpeg, storeEvidence } from "@/lib/gate/evidence";
+import { publishOpsEvent } from "@/lib/gate/ops-events";
 import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunctions } from "./camera-functions";
 import { COOLDOWN_S, EMPTY_STREAK, MOVING_KMH, STREAK, inEmptyCheckWindow, isOver, nextStreak, roundCount } from "./headcount";
 import { minutesOf, pickScanBooking, shiftEndMin } from "@/lib/trips/auto-run";
@@ -340,6 +342,9 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   let sawSpoof = false;
   let cameraErrors = 0;
   let serviceErrors = 0;
+  let lastCh: string | null = null;
+  let lastFrameJpeg: string | null = null;
+  let lastFacesDetected = 0;
   const tried = faceChannels.slice(0, 2);
   for (const ch of tried) {
     let a;
@@ -352,6 +357,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
         pad: true,
         maxFaces: 5,
         skipLowQuality: true,
+        includeFrame: true,
         contentType: clip.contentType,
         requestId: `scan-${studentId}-${ch}`,
         timeoutMs: 20_000,
@@ -368,6 +374,9 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
       }
       throw e;
     }
+    lastCh = ch;
+    lastFacesDetected = a.faces.length;
+    if (a.frame_jpeg) lastFrameJpeg = a.frame_jpeg;
     if (a.faces.length) sawFace = true;
     const threshold = await getMatchThreshold(a.model_version);
     const localVectors = hasStoredEmbeddings
@@ -417,10 +426,90 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
       ? releaseAndFail("SERVICE_ERROR", "Face check is busy. Try again in a moment.")
       : releaseAndFail("CAMERA_ERROR", "Could not get a picture from the bus camera. Try again.");
   }
-  if (sawSpoof) return fail("SPOOF", "We could not confirm a live face. Look at the camera without a phone or photo in front.");
+  if (sawSpoof) {
+    await logBusScanIncident({
+      busId,
+      tripId,
+      studentId,
+      channel: lastCh,
+      reason: "SPOOF",
+      facesDetected: lastFacesDetected,
+      latitude: phone.latitude ?? (rec.row.last_latitude != null ? Number(rec.row.last_latitude) : 0),
+      longitude: phone.longitude ?? (rec.row.last_longitude != null ? Number(rec.row.last_longitude) : 0),
+      frameJpeg: lastFrameJpeg,
+    });
+    return fail("SPOOF", "We could not confirm a live face. Look at the camera without a phone or photo in front.");
+  }
   if (!sawFace) return fail("NO_FACE", "No face seen. Stand on the marked spot and look up at the camera.");
   if (sawSmall) return fail("FACE_TOO_SMALL", "Your face looks too small. Move closer to the camera and look up.");
+  await logBusScanIncident({
+    busId,
+    tripId,
+    studentId,
+    channel: lastCh,
+    reason: "NO_MATCH",
+    facesDetected: lastFacesDetected,
+    latitude: phone.latitude ?? (rec.row.last_latitude != null ? Number(rec.row.last_latitude) : 0),
+    longitude: phone.longitude ?? (rec.row.last_longitude != null ? Number(rec.row.last_longitude) : 0),
+    frameJpeg: lastFrameJpeg,
+  });
   return fail("NO_MATCH", "We could not match your face. Look straight at the camera and try again.");
+}
+
+async function logBusScanIncident(input: {
+  busId: number;
+  tripId: string;
+  studentId: string;
+  channel: string | null;
+  reason: "SPOOF" | "NO_MATCH";
+  facesDetected: number;
+  latitude: number;
+  longitude: number;
+  frameJpeg: string | null;
+}) {
+  try {
+    let evidenceKey: string | null = null;
+    if (input.frameJpeg && process.env.EVIDENCE_READ_WRITE_TOKEN) {
+      const buf = Buffer.from(input.frameJpeg, "base64");
+      if (buf.length > 0 && buf.length <= 1_500_000 && isJpeg(buf)) {
+        evidenceKey = await storeEvidence(`bus-scan/${input.busId}/${Date.now()}.jpg`, buf).catch(() => null);
+      }
+    }
+    const incidentType = input.reason === "SPOOF" ? "LIVENESS_SPOOF_ATTEMPT" : "UNAUTHORIZED_INTRUDER";
+    const severity = input.reason === "SPOOF" ? "CRITICAL" : "MEDIUM";
+    const ins = await db
+      .from("bus_security_incidents")
+      .insert({
+        bus_id: input.busId,
+        trip_id: input.tripId,
+        incident_type: incidentType,
+        severity,
+        stop_name: null,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        matched_student_id: input.studentId,
+        evidence_blob_key: evidenceKey,
+        status: "ACTIVE",
+        metadata: {
+          source: "BUS_FACE_SCAN",
+          channel: input.channel,
+          reason: input.reason,
+          faces_detected: input.facesDetected,
+        },
+      })
+      .select("id")
+      .maybeSingle();
+    if (!ins?.error && ins?.data?.id) {
+      await publishOpsEvent({
+        type: "INCIDENT",
+        busId: input.busId,
+        incidentId: String(ins.data.id),
+        incidentType,
+      }).catch(() => {});
+    }
+  } catch (e) {
+    console.warn("[bus-scan] incident log failed:", (e as Error).message);
+  }
 }
 
 /** Saves the boarding (attendance row + booking BOARDED). False when either write failed. */

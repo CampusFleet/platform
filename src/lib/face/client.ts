@@ -80,6 +80,7 @@ export interface AnalyzeResult {
   people_model_version: string;
   people: { count: number; boxes: number[][]; scores: number[] } | null;
   faces_detected: number;
+  frame_jpeg?: string | null;
   faces: AnalyzedFace[];
   elapsed_ms: number;
 }
@@ -93,6 +94,7 @@ export async function analyzeImage(
     pad?: boolean;
     maxFaces?: number;
     skipLowQuality?: boolean;
+    includeFrame?: boolean;
     requestId?: string;
     timeoutMs?: number;
     contentType?: "image/jpeg" | "video/mp2t" | "video/x-flv";
@@ -106,6 +108,7 @@ export async function analyzeImage(
     pad: String(opts.pad ?? true),
     max_faces: String(opts.maxFaces ?? 20),
     ...(opts.skipLowQuality ? { skip_low_quality: "true" } : {}),
+    ...(opts.includeFrame ? { include_frame: "true" } : {}),
   });
   const ts = String(Math.floor(Date.now() / 1000));
   let res: Response;

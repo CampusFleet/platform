@@ -32,7 +32,7 @@ export function FaceIdMetricsView() {
     <div className="max-w-6xl mx-auto space-y-5">
       <PageHeader
         title="Face ID pilot metrics"
-        description="Door-camera accuracy, speed and device health. Use these numbers for the go / no-go decision."
+        description="Face-camera accuracy, speed and device health. Use these numbers for the go / no-go decision."
       />
       <div className="grid grid-cols-1 sm:grid-cols-[12rem_minmax(0,16rem)_auto] gap-3 items-end">
         <Field label="Period">

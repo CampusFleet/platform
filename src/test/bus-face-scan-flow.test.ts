@@ -22,6 +22,14 @@ vi.mock("@/lib/supabaseClient", () => {
       select: () => self, eq: () => self, neq: () => self, is: () => self, in: () => self, not: () => self, order: () => self, limit: () => self,
       maybeSingle: async () => ({ data: (st.tables[table] || [])[0] ?? null, error: null }),
       upsert: async (values: any) => (st.writes.push({ table, op: "upsert", values }), { error: st.writeError }),
+      insert: (values: any) => (
+        st.writes.push({ table, op: "insert", values }),
+        {
+          select: () => ({
+            maybeSingle: async () => ({ data: { id: "inc-1" }, error: null }),
+          }),
+        }
+      ),
       update: (values: any) => (st.writes.push({ table, op: "update", values }), { eq: () => ({ neq: async () => ({ error: st.writeError }) }) }),
       then: (r: any) => r({ data: st.tables[table] || [], error: null }),
     };
@@ -133,6 +141,7 @@ describe("face scan on the bus, end to end", () => {
     st.tables.face_templates = [{ id: "f1" }];
     st.match = false;
     expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "NO_MATCH" });
+    expect(st.writes.some((w) => w.table === "bus_security_incidents" && w.values?.metadata?.source === "BUS_FACE_SCAN" && w.values?.metadata?.reason === "NO_MATCH")).toBe(true);
     st.faces = 0;
     expect(await scanStudentOnBus("s1", {})).toMatchObject({ code: "NO_FACE" });
   });

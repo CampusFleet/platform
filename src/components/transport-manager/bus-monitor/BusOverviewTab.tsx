@@ -353,7 +353,7 @@ export function BusOverviewTab({
             subtitle={`${detail.captureStats.matched} matched · ${detail.captureStats.unauthorized} unknown · ${detail.captureStats.rejected} rejected`}
           />
           {recentCaptures.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No door-camera captures for this bus today.</p>
+            <p className="text-sm text-muted-foreground">No face-camera captures for this bus today.</p>
           ) : (
             <ul className="space-y-2 max-h-[34dvh] overflow-y-auto pr-1">
               {recentCaptures.map((cap) => (

@@ -67,7 +67,7 @@ export default function TransportManagerHubView() {
     if (mode === "FACE_ID" || mode === "ALL") {
       list.push({
         title: "Security",
-        description: "Door-camera alerts for people not on the roster, with evidence and actions.",
+        description: "Face-camera alerts for people not on the roster, with evidence and actions.",
         icon: ShieldAlert,
         href: "/transport-manager/security",
         badge: "Face ID on",

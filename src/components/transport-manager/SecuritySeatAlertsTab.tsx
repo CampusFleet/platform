@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Armchair, CheckCircle2, Eye, EyeOff, Package, Search, Video } from "lucide-react";
+import { Armchair, CheckCircle2, Eye, EyeOff, Package, Search, UserRound, Video } from "lucide-react";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Segmented, Select, Sheet, Skeleton, Textarea, useToast } from "@/components/ui";
 import {
   objectLabelText,
@@ -64,9 +64,28 @@ const STATUS_BADGE: Record<AlertStatus, { tone: "red" | "amber" | "green"; label
   RESOLVED: { tone: "green", label: "Resolved" },
 };
 
+interface SeatOccupant {
+  name: string;
+  photoUrl: string | null;
+}
+
+function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+}
+
 function ProofViewer({ alert }: { alert: SeatAlertItem }) {
   const [showBoxes, setShowBoxes] = useState(true);
   const [imgFailed, setImgFailed] = useState(false);
+  const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
+  const [occupantLoading, setOccupantLoading] = useState(false);
+  const [occupant, setOccupant] = useState<SeatOccupant | null | undefined>(undefined);
+  const [occupantError, setOccupantError] = useState<string | null>(null);
+  const [portraitFailed, setPortraitFailed] = useState(false);
 
   if (!alert.hasEvidence) {
     return <p className="text-xs text-muted-foreground">Proof photo not stored or expired (kept 30 days).</p>;
@@ -79,6 +98,25 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
   const people = alert.overlayBoxes?.people ?? [];
   const bags = alert.overlayBoxes?.bags ?? [];
   const isObj = alert.alertKind === "NON_HUMAN_OBJECT";
+
+  const openSeat = async (code: string) => {
+    setSelectedSeat(code);
+    setOccupant(undefined);
+    setOccupantError(null);
+    setPortraitFailed(false);
+    setOccupantLoading(true);
+    try {
+      const r = await fetch(`/api/transport-manager/seat-alerts/${encodeURIComponent(alert.id)}/seat?code=${encodeURIComponent(code)}`, { cache: "no-store" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || "Could not load seat assignment.");
+      setOccupant(d.occupant ?? null);
+    } catch (e) {
+      setOccupantError((e as Error).message || "Could not load seat assignment.");
+      setOccupant(null);
+    } finally {
+      setOccupantLoading(false);
+    }
+  };
 
   return (
     <details className="pt-1">
@@ -101,21 +139,8 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
               <svg
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
-                aria-hidden="true"
                 className="pointer-events-none absolute inset-0 w-full h-full"
               >
-                {checkedSeats.map(([code, [x1, y1, x2, y2]]) => (
-                  <rect
-                    key={`c-${code}`}
-                    x={x1 * 100}
-                    y={y1 * 100}
-                    width={(x2 - x1) * 100}
-                    height={(y2 - y1) * 100}
-                    fill="none"
-                    stroke="rgba(255,255,255,0.45)"
-                    strokeWidth="0.3"
-                  />
-                ))}
                 {people.map(([x1, y1, x2, y2], idx) => (
                   <rect
                     key={`p-${idx}`}
@@ -141,29 +166,74 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
                     strokeDasharray="1.5 1"
                   />
                 ))}
-                {flaggedSeats.map(([code, [x1, y1, x2, y2]]) => (
-                  <g key={`s-${code}`}>
+                {checkedSeats.map(([code, [x1, y1, x2, y2]]) => {
+                  const sel = selectedSeat === code;
+                  return (
                     <rect
+                      key={`c-${code}`}
                       x={x1 * 100}
                       y={y1 * 100}
                       width={(x2 - x1) * 100}
                       height={(y2 - y1) * 100}
-                      fill={isObj ? "rgba(245, 158, 11, 0.18)" : "rgba(239, 68, 68, 0.18)"}
-                      stroke={isObj ? "#f59e0b" : "#ef4444"}
-                      strokeWidth="0.9"
-                    />
-                    <text
-                      x={x1 * 100 + 0.6}
-                      y={Math.max(4, y1 * 100 + 3.6)}
-                      fill="#ffffff"
-                      fontSize="3.4"
-                      fontWeight="700"
-                      style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.8)", strokeWidth: 0.9 }}
+                      fill={sel ? "rgba(168, 85, 247, 0.25)" : "rgba(255, 255, 255, 0.04)"}
+                      stroke={sel ? "#a855f7" : "rgba(255,255,255,0.5)"}
+                      strokeWidth={sel ? "0.9" : "0.35"}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Seat ${code}`}
+                      onClick={() => void openSeat(code)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          void openSeat(code);
+                        }
+                      }}
+                      className="pointer-events-auto cursor-pointer outline-none"
                     >
-                      {code}
-                    </text>
-                  </g>
-                ))}
+                      <title>Seat {code} — click to view assigned student</title>
+                    </rect>
+                  );
+                })}
+                {flaggedSeats.map(([code, [x1, y1, x2, y2]]) => {
+                  const sel = selectedSeat === code;
+                  return (
+                    <g
+                      key={`s-${code}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Flagged seat ${code}`}
+                      onClick={() => void openSeat(code)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          void openSeat(code);
+                        }
+                      }}
+                      className="pointer-events-auto cursor-pointer outline-none"
+                    >
+                      <title>Seat {code} — click to view assigned student</title>
+                      <rect
+                        x={x1 * 100}
+                        y={y1 * 100}
+                        width={(x2 - x1) * 100}
+                        height={(y2 - y1) * 100}
+                        fill={sel ? "rgba(168, 85, 247, 0.28)" : isObj ? "rgba(245, 158, 11, 0.18)" : "rgba(239, 68, 68, 0.18)"}
+                        stroke={sel ? "#a855f7" : isObj ? "#f59e0b" : "#ef4444"}
+                        strokeWidth={sel ? "1.1" : "0.9"}
+                      />
+                      <text
+                        x={x1 * 100 + 0.6}
+                        y={Math.max(4, y1 * 100 + 3.6)}
+                        fill="#ffffff"
+                        fontSize="3.4"
+                        fontWeight="700"
+                        style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.8)", strokeWidth: 0.9 }}
+                      >
+                        {code}
+                      </text>
+                    </g>
+                  );
+                })}
               </svg>
             )}
           </div>
@@ -188,7 +258,48 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
             <span className="inline-block w-2.5 h-2.5 rounded-sm border-2 border-amber-500" /> Bag / object
           </span>
         </div>
+        {showBoxes && seats.length > 0 && (
+          <p className="text-xs text-muted-foreground">Tap any seat box to view the student assigned to that seat.</p>
+        )}
       </div>
+
+      <Sheet
+        open={Boolean(selectedSeat)}
+        onClose={() => setSelectedSeat(null)}
+        title={selectedSeat ? `Seat ${selectedSeat}` : "Seat"}
+        className="sm:max-w-xs"
+      >
+        {occupantLoading ? (
+          <div className="flex flex-col items-center gap-3 py-4" aria-busy>
+            <Skeleton className="w-40 h-40 rounded-2xl" />
+            <Skeleton className="w-36 h-5 rounded-lg" />
+          </div>
+        ) : occupantError ? (
+          <Alert tone="danger">{occupantError}</Alert>
+        ) : occupant ? (
+          <div className="flex flex-col items-center gap-3 py-3 text-center">
+            {occupant.photoUrl && !portraitFailed ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={occupant.photoUrl}
+                alt={occupant.name}
+                onError={() => setPortraitFailed(true)}
+                className="w-44 h-44 object-cover rounded-2xl border border-border bg-subtle"
+              />
+            ) : (
+              <div className="w-44 h-44 rounded-2xl border border-border bg-subtle flex items-center justify-center text-3xl font-semibold text-muted-foreground">
+                {initialsOf(occupant.name)}
+              </div>
+            )}
+            <p className="text-base font-semibold text-foreground">{occupant.name}</p>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted-foreground">
+            <UserRound aria-hidden className="w-8 h-8" />
+            <p>No student assigned to seat {selectedSeat}.</p>
+          </div>
+        )}
+      </Sheet>
     </details>
   );
 }

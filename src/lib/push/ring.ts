@@ -2,6 +2,7 @@ import { waitUntil } from "@vercel/functions";
 import { cacheGet, cacheSet } from "@/lib/redis";
 import { notifyUsers, type NotifyInput } from "@/lib/notifications/notify";
 import { sendPush } from "./send";
+import { sendExpoPush } from "./expo";
 import { RING_EVERY_MS, RING_REPEATS, isRingTag, remainingRingTargets } from "./ring-rules";
 /**
  * Call-style alerts (server-only), for SOS and roll call only.
@@ -40,7 +41,9 @@ export async function ringUsers(
         await sleep(RING_EVERY_MS);
         const still = stillRinging ? new Set(await stillRinging(ids)) : null;
         ids = remainingRingTargets(ids, await ackedOf(input.tag, ids), still);
-        if (ids.length) await sendPush(ids, payload);
+        if (ids.length) {
+          await Promise.allSettled([sendPush(ids, payload), sendExpoPush(ids, payload)]);
+        }
       }
     })().catch(() => console.warn("[ring] repeat failed"))
   );

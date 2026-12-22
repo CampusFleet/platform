@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
+import { resolveExpoAlertOptions } from "./ring-rules";
 import type { PushPayload } from "./types";
 
 const db = supabaseAdmin as any;
@@ -30,16 +31,28 @@ export async function sendExpoPush(userIds: string[], payload: PushPayload): Pro
     headers.authorization = `Bearer ${process.env.EXPO_ACCESS_TOKEN}`;
   }
 
+  const opts = resolveExpoAlertOptions(payload);
   let sent = 0;
   const badTokens: string[] = [];
   for (let i = 0; i < tokens.length; i += 100) {
     const chunk = tokens.slice(i, i + 100);
     const messages = chunk.map((to) => ({
       to,
-      sound: "default",
+      sound: opts.sound,
+      priority: opts.priority,
+      channelId: opts.channelId,
+      interruptionLevel: opts.interruptionLevel,
+      ttl: opts.ttl,
+      ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),
       title: payload.title,
       body: payload.body,
-      data: { ...(payload.data || {}), url: payload.url || "/" },
+      data: {
+        ...(payload.data || {}),
+        url: payload.url || "/",
+        ...(payload.tag ? { tag: payload.tag } : {}),
+        ...(payload.ring ? { ring: true } : {}),
+        ...(payload.actions?.length ? { actions: payload.actions } : {}),
+      },
     }));
     try {
       const res = await fetch(EXPO_PUSH_URL, {

@@ -9,8 +9,6 @@ import { inboxAudienceForPortal } from "@/lib/notifications/audience";
 import { store } from "@/lib/client-store";
 import { UserRole } from "@/lib/types";
 import { useTheme } from "./ThemeProvider";
-import { usePWAInstall } from "@/lib/usePWAInstall";
-import { InstallAppModal } from "./InstallAppModal";
 import { IconButton, cn } from "@/components/ui";
 import { AppsMenu, type ServiceAction } from "./header/AppsMenu";
 import { helpHrefFor } from "@/lib/guides/help-href";
@@ -54,8 +52,6 @@ interface UnifiedAppHeaderProps {
   showSOS?: boolean;
   onOpenSOS?: () => void;
   userPhotoUrl?: string | null;
-  showInstall?: boolean;
-  onOpenInstall?: () => void;
   customActions?: React.ReactNode;
   /** Extra actions shown in the "Transit services" menu (SOS is added from showSOS / onOpenSOS). */
   serviceActions?: ServiceAction[];
@@ -188,8 +184,6 @@ export function UnifiedAppHeader({
   navLinks,
   showSOS = false,
   onOpenSOS,
-  showInstall = false,
-  onOpenInstall,
   customActions,
   serviceActions = [],
   mobilePrimaryAction,
@@ -198,7 +192,6 @@ export function UnifiedAppHeader({
   const pathname = usePathname();
   const walletEnabled = useStudentNav()?.walletEnabled ?? false;
   const { theme, setTheme } = useTheme();
-  const { promptInstall, canInstallNative, isIOS, isAndroid } = usePWAInstall();
 
   const [mounted, setMounted] = useState(false);
   const [currentUser, setCurrentUser] = useState(store.getCurrentUser());
@@ -210,7 +203,6 @@ export function UnifiedAppHeader({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [hasCopiedId, setHasCopiedId] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [navStyle, setNavStyle] = useState<"top" | "side">("top");
 
   const profileRef = useRef<HTMLDivElement>(null);
@@ -342,17 +334,15 @@ export function UnifiedAppHeader({
     }, 400);
   };
 
-  const handleInstallClick = async () => {
-    setIsProfileOpen(false);
-    if (onOpenInstall) {
-      onOpenInstall();
-      return;
+  // Keep the service worker registered and refreshed for Web Push and app updates.
+  useEffect(() => {
+    if ("serviceWorker" in navigator && process.env.NODE_ENV !== "test") {
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {});
     }
-    const result = await promptInstall();
-    if (result === "modal_needed") {
-      setIsInstallModalOpen(true);
-    }
-  };
+  }, []);
 
   const handleSignOut = async () => {
     await store.logout();
@@ -540,7 +530,6 @@ export function UnifiedAppHeader({
                   helpHref={helpHrefFor(portalViewRole)}
                   isUpdating={isUpdating}
                   onNavigate={() => setIsProfileOpen(false)}
-                  onInstall={handleInstallClick}
                   onUpdate={handleGetUpdate}
                   onSignOut={handleSignOut}
                 />
@@ -551,17 +540,6 @@ export function UnifiedAppHeader({
       </header>
 
       <NavDrawer open={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} settingsHref={getSettingsHref()} pathname={pathname} walletEnabled={walletEnabled} />
-
-      {isInstallModalOpen && (
-        <InstallAppModal
-          isOpen={isInstallModalOpen}
-          onClose={() => setIsInstallModalOpen(false)}
-          canInstallNative={canInstallNative}
-          onPromptInstall={promptInstall}
-          isIOS={isIOS}
-          isAndroid={isAndroid}
-        />
-      )}
     </>
   );
 }

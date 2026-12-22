@@ -1,10 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Database, Download, RefreshCw, Trash } from "lucide-react";
-import { Badge, Button, Card, CardHeader, useConfirm } from "@/components/ui";
-import { usePWAInstall } from "@/lib/usePWAInstall";
-import { InstallAppModal } from "@/components/common/InstallAppModal";
+import { Badge, Button, Card, CardHeader, LinkButton, useConfirm } from "@/components/ui";
 import { useTranslation } from "@/components/common/LanguageProvider";
 import { Divider, SettingRow } from "./SettingRow";
 
@@ -12,15 +10,6 @@ import { Divider, SettingRow } from "./SettingRow";
 export function DataSection() {
   const { t } = useTranslation();
   const confirm = useConfirm();
-  const { promptInstall, canInstallNative, isIOS, isAndroid } = usePWAInstall();
-  const [showInstallModal, setShowInstallModal] = useState(false);
-
-  const handleInstallClick = async () => {
-    const res = await promptInstall();
-    if (res === "modal_needed") {
-      setShowInstallModal(true);
-    }
-  };
 
   const handleClearCache = async () => {
     const ok = await confirm({
@@ -42,12 +31,12 @@ export function DataSection() {
         <SettingRow
           tour="settings-install-why"
           title={t("installApp")}
-          description="Add this app to your home screen or desktop for quicker access"
+          description="Download CampusFleet for Android, Windows, macOS, or Linux, or add it on iPhone."
         >
-          <Button variant="secondary" onClick={handleInstallClick} data-tour="settings-install-button">
+          <LinkButton href="/download" variant="secondary" data-tour="settings-install-button">
             <Download aria-hidden className="w-4 h-4" />
             {t("installApp")}
-          </Button>
+          </LinkButton>
         </SettingRow>
 
         <Divider />
@@ -74,15 +63,6 @@ export function DataSection() {
           </Button>
         </SettingRow>
       </div>
-
-      <InstallAppModal
-        isOpen={showInstallModal}
-        onClose={() => setShowInstallModal(false)}
-        canInstallNative={canInstallNative}
-        onPromptInstall={promptInstall}
-        isIOS={isIOS}
-        isAndroid={isAndroid}
-      />
     </Card>
   );
 }

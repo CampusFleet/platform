@@ -14,7 +14,7 @@ export const settingsInstallTourSteps: TourStep[] = [
   {
     anchor: "settings-install-button",
     title: "Install the app",
-    description: "“Install App” adds CampusFleet to this phone. On iPhone it shows the Add to Home Screen steps.",
+    description: "“Install App” opens the download page with the right CampusFleet app for your device (and Add to Home Screen steps on iPhone).",
     side: "top",
   },
   {

@@ -9,7 +9,7 @@ import { Avatar } from "./Avatar";
 
 /**
  * Account menu. Items are in the same order for every role (WCAG 3.2.6 consistent help):
- * How it works, Settings, Messages, Install app, Get latest update, Log out.
+ * How it works, Settings, Messages, Get the app, Get latest update, Log out.
  */
 export function ProfileMenu({
   id,
@@ -25,7 +25,6 @@ export function ProfileMenu({
   helpHref,
   isUpdating,
   onNavigate,
-  onInstall,
   onUpdate,
   onSignOut,
 }: {
@@ -42,7 +41,6 @@ export function ProfileMenu({
   helpHref: string;
   isUpdating: boolean;
   onNavigate: () => void;
-  onInstall: () => void;
   onUpdate: () => void;
   onSignOut: () => void;
 }) {
@@ -94,10 +92,10 @@ export function ProfileMenu({
           </Link>
         </li>
         <li>
-          <button type="button" onClick={onInstall} className={menuRow}>
+          <Link href="/download" onClick={onNavigate} className={menuRow}>
             <Download aria-hidden className={menuIcon} />
-            <span>Install app</span>
-          </button>
+            <span>Get the app</span>
+          </Link>
         </li>
         <li>
           <button type="button" onClick={onUpdate} disabled={isUpdating} aria-busy={isUpdating || undefined} className={menuRow}>

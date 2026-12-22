@@ -543,7 +543,12 @@ export default function LoginPage() {
           </div>
         </main>
 
-        <footer className="p-6 text-center">
+        <footer className="p-6 text-center space-y-1.5">
+          <p className="text-xs text-muted-foreground">
+            <Link href="/download" className="underline underline-offset-2 hover:text-foreground transition-colors">
+              Get the CampusFleet app
+            </Link>
+          </p>
           <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} CampusFleet</p>
         </footer>
       </div>

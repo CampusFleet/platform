@@ -960,6 +960,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Other small libs:**
   - `src/lib/id.ts`: `generateTypeId`; the create*Id family (booking, trip, attendance, user, student, staff, payment, gate pass, subscription, request, audit log, halt, message, conversation, route, stop); `typeIdToUuid`, `uuidToTypeId`, `isValidTypeId`, `getTypeIdTimestamp`.
   - `src/lib/translations.ts`: `LANGUAGE_OPTIONS`, `getTranslation`, `translations`.
+  - `src/lib/downloads.ts`: `detectOs`, `isAllowedDownloadUrl`, `formatBytes`, `buildDownloadsCatalog`, `fetchLatestDownloads` (public GitHub Releases for `CampusFleet/campusfleet-mobile` & `CampusFleet/campusfleet-desktop`, 5 min cache, strict download URL prefix check).
   - `src/lib/usePWAInstall.ts`: `usePWAInstall`.
   - `src/lib/utils.ts`: `cn`, `formatCurrency`, `formatTime`, `formatDate`.
   - `src/lib/commute/CommuteTransitEngine.ts`: `CommuteTransitEngine`.
@@ -1082,7 +1083,7 @@ Rules: `design.md` (WCAG 2.2 AA, 44 px targets, type scale with a 12 px floor, t
 - `common/ThemeToggle`: compact Light/Dark/System radio group (3 × 40 px; `showLabels` writes the words). Radius tokens: `rounded-lg` = `var(--radius)` (was invalid `hsl(var(--radius))`, so `rounded-lg/md/sm` drew square corners).
 
 ### Frontend files added by the redesign (Phase R, Dec 2026; original exports kept)
-- Shell: `common/header/` (`AppsMenu`, `ProfileMenu`, `NavDrawer`, `Avatar`, `menu-styles.ts`), `common/settings/` (`ProfileSection`, `AppearanceSection`, `NotificationsSection`, `PrivacySection`, `DataSection`, `DangerZoneSection`, `SettingRow`). `MobileBottomNav` shows at most 5 slots (4 + More sheet).
+- Shell: `common/header/` (`AppsMenu`, `ProfileMenu` linking "Get the app" → `/download`, `NavDrawer`, `Avatar`, `menu-styles.ts`), `common/settings/` (`ProfileSection`, `AppearanceSection`, `NotificationsSection`, `PrivacySection`, `DataSection` linking "Install App" → `/download`, `DangerZoneSection`, `SettingRow`). `UnifiedAppHeader` keeps `/sw.js` registered for push/updates without the old install modal. `common/DownloadAppView.tsx` powers public `/download` (OS-detected recommendation, live GitHub Release installers, iOS Add-to-Home-Screen steps, optional browser PWA fallback). `MobileBottomNav` shows at most 5 slots (4 + More sheet).
 - Student: `portal/onboarding/PhotoFaceIdSection.tsx`, `portal/PortalPlanView.tsx`, `portal/PortalWalletView.tsx`, `portal/PendingRideCard.tsx`.
 - Crew: `scanner/useQrPassScanner.ts` (all QRPassScanner logic), `scannerFeedback.ts`, `QRIdentityCheck.tsx`, `QRScanResult.tsx`, `QRBoardingQueue.tsx` (`QRPassScanner` gained optional `headerSlot`); `driver/gateCameraFeedback.ts`, `GateEventFeed.tsx`, `GateCameraStandby.tsx`; `conductor/crewStyles.ts`. `ConductorContext.showToast(msg, tone?)` now uses `useToast`.
 - Manager: `transport-manager/merges-types.ts`, `MergesSuggestionCards.tsx`, `MergesDispatchTab.tsx`, `MergesRecordsTabs.tsx`, `SecurityIncidentCard.tsx`. Hub no longer uses `common/HubDashboardView`.

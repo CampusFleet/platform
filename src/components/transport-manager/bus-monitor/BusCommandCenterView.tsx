@@ -16,9 +16,13 @@ export type MonitorTab = "overview" | "live" | "recordings" | "alerts" | "roster
 export default function BusCommandCenterView({
   initialDetail,
   initialTab = "overview",
+  initialRecordingDate,
+  initialRecordingAt,
 }: {
   initialDetail: BusMonitorDetail;
   initialTab?: MonitorTab;
+  initialRecordingDate?: string;
+  initialRecordingAt?: string;
 }) {
   const [detail, setDetail] = useState<BusMonitorDetail>(initialDetail);
   const [tab, setTab] = useState<MonitorTab>(initialTab);
@@ -144,7 +148,13 @@ export default function BusCommandCenterView({
 
       {tab === "overview" && <BusOverviewTab detail={detail} onRefresh={refresh} />}
       {tab === "live" && <BusLiveFeedTab detail={detail} onDetail={setDetail} onJumpToOverview={() => setTab("overview")} />}
-      {tab === "recordings" && <BusRecordingsTab detail={detail} />}
+      {tab === "recordings" && (
+        <BusRecordingsTab
+          detail={detail}
+          initialDate={initialRecordingDate}
+          highlightAt={initialRecordingAt}
+        />
+      )}
       {tab === "alerts" && (
         <BusAlertsTab busNumber={detail.bus.busNumber} incidents={detail.incidents} onRefresh={refresh} />
       )}

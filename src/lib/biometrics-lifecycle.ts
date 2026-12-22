@@ -113,5 +113,27 @@ export async function runBiometricRetention(now = new Date()) {
   const { count: purgedRevoked } = await supabaseAdmin.from("face_templates").delete({ count: "exact" }).lt("revoked_at", cutoff);
   summary.revokedTemplatesDeleted = purgedRevoked || 0;
 
+  // 5. Seat-check alert proof photos older than the retention window (migration 20261222)
+  const { data: oldSeatAlerts } = await (supabaseAdmin as any)
+    .from("seat_check_alerts")
+    .select("id, evidence_blob_key")
+    .not("evidence_blob_key", "is", null)
+    .is("evidence_purged_at", null)
+    .lt("detected_at", cutoff)
+    .limit(200);
+  if (oldSeatAlerts?.length) {
+    const uniqueKeys = Array.from(new Set((oldSeatAlerts as { evidence_blob_key: string }[]).map((r) => r.evidence_blob_key)));
+    await deleteEvidence(uniqueKeys).catch((e) => console.error("[biometrics] seat proof delete failed:", (e as Error).message));
+    await (supabaseAdmin as any)
+      .from("seat_check_alerts")
+      .update({ evidence_blob_key: null, evidence_purged_at: now.toISOString() })
+      .in("id", (oldSeatAlerts as { id: string }[]).map((r) => r.id));
+    await (supabaseAdmin as any)
+      .from("bus_seat_checks")
+      .update({ evidence_blob_key: null, evidence_purged_at: now.toISOString() })
+      .in("evidence_blob_key", uniqueKeys);
+    summary.evidencePurged += uniqueKeys.length;
+  }
+
   return summary;
 }

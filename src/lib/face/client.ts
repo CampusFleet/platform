@@ -162,13 +162,26 @@ export interface SeatScore {
   hidden: boolean;
   /** Too small in the picture to judge (far rows). */
   far: boolean;
+  /** Classified occupancy: human head matched, non-human object/bag, occluded, or empty. */
+  kind?: "person" | "object" | "hidden" | "empty";
+  /** e.g. "backpack", "handbag", "suitcase", or "non_human_object". */
+  object_label?: string | null;
+}
+export interface SeatBagBox {
+  box: [number, number, number, number];
+  label: string;
+  score: number;
 }
 export interface SeatCheckResult {
   model_version: string;
+  bag_detector_active?: boolean;
   camera_moved: boolean;
   alignment: number;
   people: number;
   not_on_seat: number;
+  people_boxes?: [number, number, number, number][];
+  bag_boxes?: SeatBagBox[];
+  frame_jpeg?: string | null;
   seats: SeatScore[];
   elapsed_ms: number;
 }
@@ -178,14 +191,22 @@ export async function checkSeats(
   seats: Record<string, [number, number, number, number]>,
   references: string[],
   cabin: [number, number, number, number] | null,
-  opts: { requestId?: string; timeoutMs?: number } = {}
+  opts: { requestId?: string; timeoutMs?: number; includeFrame?: boolean } = {}
 ): Promise<SeatCheckResult> {
-  const body = Buffer.from(JSON.stringify({ frame: frame.toString("base64"), seats, cabin, references }));
+  const body = Buffer.from(
+    JSON.stringify({
+      frame: frame.toString("base64"),
+      seats,
+      cabin,
+      references,
+      include_frame: Boolean(opts.includeFrame),
+    })
+  );
   return post<SeatCheckResult>("/v1/seats", body, "application/json", opts.timeoutMs ?? 25_000, opts.requestId);
 }
-/** Sharpest frame of a recorder part as JPEG (base64, longest side ≤ 960) + people in it. */
-export async function framePicture(part: Buffer, opts: { requestId?: string; timeoutMs?: number } = {}) {
-  return post<{ jpeg: string; width: number; height: number; people: number }>("/v1/frame", part, "video/mp2t", opts.timeoutMs ?? 20_000, opts.requestId);
+/** Sharpest frame of a recorder clip (FLV or MPEG-TS) as JPEG (base64, longest side ≤ 960) + people in it. */
+export async function framePicture(part: Buffer, opts: { requestId?: string; timeoutMs?: number; contentType?: "video/mp2t" | "video/x-flv" } = {}) {
+  return post<{ jpeg: string; width: number; height: number; people: number }>("/v1/frame", part, opts.contentType ?? "video/mp2t", opts.timeoutMs ?? 20_000, opts.requestId);
 }
 /** pgvector literal for a numeric array. */
 export function toVectorLiteral(v: number[]): string {

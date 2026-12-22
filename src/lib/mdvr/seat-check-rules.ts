@@ -3,8 +3,8 @@ import type { SeatScore } from "@/lib/face/client";
 /**
  * Camera seat check: pure rules (client-safe).
  *
- * A seat counts as taken when the face service scores it 0.7 or more, it is not hidden behind someone nearer
- * the camera and not too far away to judge. "Unmarked" = taken but nobody is marked boarded on that seat.
+ * A seat counts as taken when the face service scores it 0.7 or more and it is not hidden behind someone nearer
+ * the camera (all marked rows are scored, including far rows). "Unmarked" = taken but nobody is marked boarded on that seat.
  * A warning goes out only after 2 checks in a row (someone walking past is not a rider), then the same seat is
  * quiet for 15 minutes.
  */
@@ -28,20 +28,71 @@ export interface SeatSummary {
   occupied: string[];
   hidden: string[];
   far: string[];
-  /** Taken but nobody marked boarded there. */
+  /** Taken by a human (or score >= 0.7) with nobody marked boarded there. */
   unmarked: string[];
+  /** Seats showing a bag / non-human object with no matched human head. */
+  objectSeats: string[];
+  /** Map of seat code -> object label (e.g. "backpack", "non_human_object"). */
+  objectLabels: Record<string, string>;
+}
+export const ALERT_STATUSES = ["OPEN", "ACKNOWLEDGED", "RESOLVED"] as const;
+export type AlertStatus = (typeof ALERT_STATUSES)[number];
+export const SEAT_ALERT_RESOLUTION_KINDS = [
+  "STUDENT_BOARDED",
+  "NON_HUMAN_OBJECT",
+  "FALSE_ALARM",
+  "CAMERA_ISSUE",
+  "OTHER",
+] as const;
+export type SeatAlertResolutionKind = (typeof SEAT_ALERT_RESOLUTION_KINDS)[number];
+export const MDVR_ALARM_RESOLUTION_KINDS = [
+  "ACKNOWLEDGED_ISSUE",
+  "NON_HUMAN_OR_NOISE",
+  "FALSE_ALARM",
+  "HARDWARE_ISSUE",
+  "OTHER",
+] as const;
+export type MdvrAlarmResolutionKind = (typeof MDVR_ALARM_RESOLUTION_KINDS)[number];
+export const SeatAlertPatchSchema = z.object({
+  status: z.enum(ALERT_STATUSES),
+  resolutionKind: z.enum(SEAT_ALERT_RESOLUTION_KINDS).optional(),
+  resolutionNotes: z.string().trim().max(500).optional(),
+});
+export const MdvrAlarmPatchSchema = z.object({
+  status: z.enum(ALERT_STATUSES),
+  resolutionKind: z.enum(MDVR_ALARM_RESOLUTION_KINDS).optional(),
+  resolutionNotes: z.string().trim().max(500).optional(),
+});
+export function objectLabelText(label?: string | null): string {
+  switch (label) {
+    case "backpack":
+      return "Backpack";
+    case "handbag":
+      return "Handbag";
+    case "suitcase":
+      return "Suitcase";
+    case "non_human_object":
+    default:
+      return "Non-human object";
+  }
 }
 export function summarizeSeats(seats: SeatScore[], boardedSeats: Set<string>): SeatSummary {
-  const out: SeatSummary = { occupied: [], hidden: [], far: [], unmarked: [] };
+  const out: SeatSummary = { occupied: [], hidden: [], far: [], unmarked: [], objectSeats: [], objectLabels: {} };
   for (const s of seats) {
     if (s.hidden || s.score == null) out.hidden.push(s.code);
-    else if (s.far) out.far.push(s.code);
-    else if (s.score >= SEAT_TAKEN) {
+    else if (s.kind === "object") {
+      out.objectSeats.push(s.code);
+      out.objectLabels[s.code] = s.object_label || "non_human_object";
+    } else if (s.score >= SEAT_TAKEN) {
       out.occupied.push(s.code);
       if (!boardedSeats.has(s.code)) out.unmarked.push(s.code);
     }
   }
-  for (const k of Object.keys(out) as (keyof SeatSummary)[]) out[k].sort(seatOrder);
+  out.occupied.sort(seatOrder);
+  out.hidden.sort(seatOrder);
+  out.far.sort(seatOrder);
+  out.unmarked.sort(seatOrder);
+  out.objectSeats.sort(seatOrder);
   return out;
 }
 /** "2C" < "10A": row number first, then letter. */

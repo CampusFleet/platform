@@ -5,7 +5,7 @@ import { getMatchThreshold, parseVector } from "@/lib/gate/processor";
 import { calculateDistanceKm } from "@/lib/utils";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { isCmsv6Error } from "./cmsv6";
-import { captureCameraClip, captureCameraPart, FrameError } from "./frame";
+import { captureCameraClip, FrameError } from "./frame";
 import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunctions } from "./camera-functions";
 import { COOLDOWN_S, EMPTY_STREAK, MOVING_KMH, STREAK, inEmptyCheckWindow, isOver, nextStreak, roundCount } from "./headcount";
 import { minutesOf, pickScanBooking, shiftEndMin } from "@/lib/trips/auto-run";
@@ -103,9 +103,9 @@ export async function runHeadcount(bus: { busId: number; busNumber: number | nul
   const results = await Promise.all(
     channels.map(async ([ch, f]) => {
       try {
-        // Sub-stream is enough to count people (about 180 KB of the bus SIM per picture).
-        const part = await captureCameraPart(rec.row.device_id_no, Number(ch.slice(2)) - 1, "sub", 20_000);
-        const a = await analyzeImage(part, { people: true, faces: false, contentType: "video/mp2t", requestId: `hc-${bus.busId}-${ch}`, timeoutMs: 20_000 });
+        // Sub-stream FLV 5-frame burst (~27-35 KB, HLS fallback) is enough to count people.
+        const clip = await captureCameraClip(rec.row.device_id_no, Number(ch.slice(2)) - 1, "sub", { frames: 5, timeoutMs: 20_000 });
+        const a = await analyzeImage(clip.data, { people: true, faces: false, contentType: clip.contentType, requestId: `hc-${bus.busId}-${ch}`, timeoutMs: 20_000 });
         return { ch, people: a.people?.count ?? 0, crewAllowance: f.crewAllowance };
       } catch {
         return null; // A camera that fails this round is skipped; the others still count.
@@ -184,8 +184,8 @@ export async function runEmptyBusCheck(bus: { busId: number; busNumber: number |
   const results = await Promise.all(
     channels.map(async ([ch, f]) => {
       try {
-        const part = await captureCameraPart(rec.row.device_id_no, Number(ch.slice(2)) - 1, "sub", 20_000);
-        const a = await analyzeImage(part, { people: true, faces: false, contentType: "video/mp2t", requestId: `empty-${bus.busId}-${ch}`, timeoutMs: 20_000 });
+        const clip = await captureCameraClip(rec.row.device_id_no, Number(ch.slice(2)) - 1, "sub", { frames: 5, timeoutMs: 20_000 });
+        const a = await analyzeImage(clip.data, { people: true, faces: false, contentType: clip.contentType, requestId: `empty-${bus.busId}-${ch}`, timeoutMs: 20_000 });
         return { people: a.people?.count ?? 0, crewAllowance: f.crewAllowance };
       } catch {
         return null;

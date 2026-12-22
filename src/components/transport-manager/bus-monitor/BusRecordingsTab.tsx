@@ -24,8 +24,16 @@ const hhmm = (s: number) => {
 };
 
 /** Which hours of a day each camera recorded, read from the recorder's own disk via Lagaam. */
-export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
-  const [date, setDate] = useState(todayIst());
+export function BusRecordingsTab({
+  detail,
+  initialDate,
+  highlightAt,
+}: {
+  detail: BusMonitorDetail;
+  initialDate?: string;
+  highlightAt?: string;
+}) {
+  const [date, setDate] = useState(initialDate || todayIst());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<Recording[] | null>(null);
@@ -67,6 +75,11 @@ export function BusRecordingsTab({ detail }: { detail: BusMonitorDetail }) {
         </EmptyState>
       ) : (
         <div className="space-y-3">
+          {highlightAt && (
+            <Alert tone="info" title={`Jump to around ${highlightAt} IST`}>
+              Press Search below to list recordings from {date} and open the clip covering {highlightAt} IST.
+            </Alert>
+          )}
           <div className="flex items-end gap-2">
             <Field label="Day" className="flex-1 sm:flex-none sm:w-48">
               <Input data-tour="tm-bus-recordings-day" type="date" value={date} max={todayIst()} onChange={(e) => setDate(e.target.value)} />

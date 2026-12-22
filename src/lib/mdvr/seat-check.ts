@@ -2,8 +2,9 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { checkSeats, framePicture } from "@/lib/face/client";
 import { notifyUsers } from "@/lib/notifications/notify";
-import { captureCameraPart } from "./frame";
+import { captureCameraClip } from "./frame";
 import { normalizeCameraFunctions } from "./camera-functions";
+import { isJpeg, storeEvidence } from "@/lib/gate/evidence";
 import {
   MAX_REFERENCES,
   REFERENCE_EVERY_S,
@@ -12,6 +13,7 @@ import {
   SEAT_STREAK,
   SeatCalibrationSchema,
   nextSeatStreak,
+  objectLabelText,
   summarizeSeats,
   type SeatCalibration,
 } from "./seat-check-rules";
@@ -89,8 +91,20 @@ export interface SeatCheckRun {
   channel?: string;
   occupied?: number;
   unmarked?: string[];
+  objectSeats?: string[];
   warned?: string[];
   cameraMoved?: boolean;
+}
+async function storeSeatProof(busId: number, frameB64: string | null | undefined): Promise<string | null> {
+  if (!frameB64 || !process.env.EVIDENCE_READ_WRITE_TOKEN) return null;
+  try {
+    const buf = Buffer.from(frameB64, "base64");
+    if (buf.length === 0 || buf.length > 1_500_000 || !isJpeg(buf)) return null;
+    return await storeEvidence(`seat-alerts/${busId}/${Date.now()}.jpg`, buf);
+  } catch (e) {
+    console.warn("[seat-check] proof upload failed:", (e as Error).message);
+    return null;
+  }
 }
 /** Called by pollMdvr for each online recorder (in parallel with head count). */
 export async function runSeatCheck(bus: { busId: number; busNumber: number | null }, status: { online: boolean; speedKmh: number }): Promise<SeatCheckRun> {
@@ -109,18 +123,34 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
   if (!(await due(`seatcheck:due:${bus.busId}`, SEAT_CHECK_EVERY_S))) return { ran: false, reason: "not due" };
   const refs = await references(bus.busId, ch);
   if (!refs.length) return { ran: false, reason: "no empty-bus picture" };
-  const part = await captureCameraPart(rec.deviceId, Number(ch.slice(2)) - 1, "sub", 20_000);
-  const r = await checkSeats(part, cal.seats as Record<string, [number, number, number, number]>, refs, cal.cabin as [number, number, number, number] | null, { requestId: `seats-${bus.busId}-${ch}` });
+  const clip = await captureCameraClip(rec.deviceId, Number(ch.slice(2)) - 1, "sub", { frames: 5, timeoutMs: 20_000 });
+  const seatMap = cal.seats as Record<string, [number, number, number, number]>;
+  const r = await checkSeats(clip.data, seatMap, refs, cal.cabin as [number, number, number, number] | null, { requestId: `seats-${bus.busId}-${ch}`, includeFrame: true });
   const label = bus.busNumber != null ? `Bus ${bus.busNumber}` : "A bus";
   if (r.camera_moved) {
-    await db.from("bus_seat_checks").insert({ bus_id: bus.busId, trip_id: trip.id, channel: ch, camera_moved: true, people: r.people });
+    const proofKey = await storeSeatProof(bus.busId, r.frame_jpeg);
+    const { data: chk } = await db
+      .from("bus_seat_checks")
+      .insert({ bus_id: bus.busId, trip_id: trip.id, channel: ch, camera_moved: true, people: r.people, evidence_blob_key: proofKey })
+      .select("id")
+      .maybeSingle();
     const toldKey = `seatcheck:moved-told:${bus.busId}:${ch}`;
     if (!(await cacheGet(toldKey))) {
       await cacheSet(toldKey, 1, 24 * 3600, false);
+      await db.from("seat_check_alerts").insert({
+        seat_check_id: chk?.id ?? null,
+        bus_id: bus.busId,
+        trip_id: trip.id,
+        channel: ch,
+        alert_kind: "CAMERA_MOVED",
+        seats: [],
+        evidence_blob_key: proofKey,
+        people_count: r.people,
+      });
       await notifyUsers(await managerIds(), {
         title: `${label}: ${ch} camera has moved`,
         message: `The ${ch} picture no longer matches the bus seats, so the seat check is paused. Point the camera back, or mark the seats again in Bus Fleet → Cameras.`,
-        url: `/transport-manager/buses/${bus.busId}`,
+        url: `/transport-manager/security?tab=seats`,
         type: "SEAT_CHECK",
         push: { tag: `seatcheck-moved-${bus.busId}`, data: { kind: "SEAT_CHECK" } },
       });
@@ -128,17 +158,20 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
     return { ran: true, channel: ch, cameraMoved: true };
   }
   const summary = summarizeSeats(r.seats, await boardedSeats(trip.id));
-  await db.from("bus_seat_checks").insert({
-    bus_id: bus.busId,
-    trip_id: trip.id,
-    channel: ch,
-    people: r.people,
-    not_on_seat: r.not_on_seat,
-    occupied: summary.occupied,
-    unmarked: summary.unmarked,
-    hidden: summary.hidden,
-    far: summary.far,
-  });
+  const seatDetails = r.seats.map((s) => ({
+    code: s.code,
+    score: s.score,
+    change: s.change,
+    head: s.head,
+    hidden: s.hidden,
+    kind: s.kind ?? (s.hidden || s.score == null ? "hidden" : s.score >= 0.7 ? "person" : "empty"),
+    objectLabel: s.object_label ?? null,
+  }));
+  const overlayAll = {
+    seats: seatMap,
+    people: r.people_boxes ?? [],
+    bags: r.bag_boxes ?? [],
+  };
   // 2 checks in a row per seat (one Redis key per trip), then 15 min quiet for that seat.
   const streakKey = `seatcheck:streak:${trip.id}`;
   const prev = (await cacheGet<Record<string, number>>(streakKey)) ?? {};
@@ -153,7 +186,57 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
       warned.push(code);
     }
   }
+  const objStreakKey = `seatcheck:obj-streak:${trip.id}`;
+  const prevObj = (await cacheGet<Record<string, number>>(objStreakKey)) ?? {};
+  const objStreaks: Record<string, number> = {};
+  for (const code of summary.objectSeats) objStreaks[code] = nextSeatStreak(prevObj[code] ?? 0, true);
+  await cacheSet(objStreakKey, objStreaks, 15 * 60, false);
+  const objWarned: string[] = [];
+  for (const [code, n] of Object.entries(objStreaks)) {
+    const quietKey = `seatcheck:obj-quiet:${trip.id}:${code}`;
+    if (n >= SEAT_STREAK && !(await cacheGet(quietKey))) {
+      await cacheSet(quietKey, 1, SEAT_QUIET_S, false);
+      objWarned.push(code);
+    }
+  }
+  const needProof = warned.length > 0 || objWarned.length > 0;
+  const proofKey = needProof ? await storeSeatProof(bus.busId, r.frame_jpeg) : null;
+  const { data: chk } = await db
+    .from("bus_seat_checks")
+    .insert({
+      bus_id: bus.busId,
+      trip_id: trip.id,
+      channel: ch,
+      people: r.people,
+      not_on_seat: r.not_on_seat,
+      occupied: summary.occupied,
+      unmarked: summary.unmarked,
+      hidden: summary.hidden,
+      far: summary.far,
+      object_seats: summary.objectSeats,
+      seat_details: seatDetails,
+      evidence_blob_key: proofKey,
+      overlay_boxes: needProof ? overlayAll : null,
+    })
+    .select("id")
+    .maybeSingle();
+  const buildOverlay = (flaggedSeats: string[]) => ({
+    seats: Object.fromEntries(flaggedSeats.filter((c) => seatMap[c]).map((c) => [c, seatMap[c]])),
+    people: r.people_boxes ?? [],
+    bags: r.bag_boxes ?? [],
+  });
   if (warned.length) {
+    await db.from("seat_check_alerts").insert({
+      seat_check_id: chk?.id ?? null,
+      bus_id: bus.busId,
+      trip_id: trip.id,
+      channel: ch,
+      alert_kind: "UNMARKED_RIDER",
+      seats: warned,
+      evidence_blob_key: proofKey,
+      overlay_boxes: buildOverlay(warned),
+      people_count: r.people,
+    });
     const { data: conductor } = trip.conductor_id ? await supabaseAdmin.from("staff").select("user_id").eq("id", trip.conductor_id).maybeSingle() : { data: null };
     const seats = warned.join(", ");
     const what = warned.length === 1 ? `Someone is sitting in seat ${seats}` : `People are sitting in seats ${seats}`;
@@ -161,15 +244,39 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
     const push = { tag: `seatcheck-${trip.id}`, data: { kind: "SEAT_CHECK" } };
     const conductorId = (conductor as { user_id?: string } | null)?.user_id;
     if (conductorId) await notifyUsers([conductorId], { title: `${label}: seat without attendance`, message: msg, url: "/conductor/seat-map", type: "SEAT_CHECK", push });
-    await notifyUsers((await managerIds()).filter((id) => id !== conductorId), { title: `${label}: seat without attendance`, message: msg, url: `/transport-manager/buses/${bus.busId}`, type: "SEAT_CHECK", push });
+    await notifyUsers((await managerIds()).filter((id) => id !== conductorId), { title: `${label}: seat without attendance`, message: msg, url: "/transport-manager/security?tab=seats", type: "SEAT_CHECK", push });
   }
-  return { ran: true, channel: ch, occupied: summary.occupied.length, unmarked: summary.unmarked, warned };
+  if (objWarned.length) {
+    const labels: Record<string, string> = {};
+    for (const c of objWarned) labels[c] = summary.objectLabels[c] || "non_human_object";
+    await db.from("seat_check_alerts").insert({
+      seat_check_id: chk?.id ?? null,
+      bus_id: bus.busId,
+      trip_id: trip.id,
+      channel: ch,
+      alert_kind: "NON_HUMAN_OBJECT",
+      seats: objWarned,
+      object_labels: labels,
+      evidence_blob_key: proofKey,
+      overlay_boxes: buildOverlay(objWarned),
+      people_count: r.people,
+    });
+    const desc = objWarned.map((c) => `${c} (${objectLabelText(labels[c])})`).join(", ");
+    await notifyUsers(await managerIds(), {
+      title: `${label}: non-human object on seat`,
+      message: `Seat${objWarned.length === 1 ? "" : "s"} ${desc} changed with no person detected. Open Security to inspect the photo and resolve.`,
+      url: "/transport-manager/security?tab=seats",
+      type: "SEAT_CHECK",
+      push: { tag: `seatcheck-obj-${trip.id}`, data: { kind: "SEAT_CHECK" } },
+    });
+  }
+  return { ran: true, channel: ch, occupied: summary.occupied.length, unmarked: summary.unmarked, objectSeats: summary.objectSeats, warned };
 }
 async function maybeCollectReference(busId: number, deviceId: string, channel: string) {
   if (!(await getSeatCalibration(busId, channel))) return;
   if (!(await due(`seatcheck:ref-due:${busId}:${channel}`, REFERENCE_EVERY_S))) return;
-  const part = await captureCameraPart(deviceId, Number(channel.slice(2)) - 1, "sub", 20_000);
-  const pic = await framePicture(part, { requestId: `seatref-${busId}-${channel}` });
+  const clip = await captureCameraClip(deviceId, Number(channel.slice(2)) - 1, "sub", { frames: 5, timeoutMs: 20_000 });
+  const pic = await framePicture(clip.data, { requestId: `seatref-${busId}-${channel}`, contentType: clip.contentType });
   if (pic.people > 0) return; // someone inside: not an empty-bus picture
   await db.from("camera_seat_references").insert({ bus_id: busId, channel, jpeg_b64: pic.jpeg, source: "auto" });
   // Keep the calibration picture and the newest auto pictures.
@@ -179,6 +286,12 @@ async function maybeCollectReference(busId: number, deviceId: string, channel: s
 }
 /** Latest seat check of a bus (manager view). */
 export async function latestSeatCheck(busId: number) {
-  const { data } = await db.from("bus_seat_checks").select("checked_at, channel, camera_moved, people, not_on_seat, occupied, unmarked, hidden, far").eq("bus_id", busId).order("checked_at", { ascending: false }).limit(1).maybeSingle();
+  const { data } = await db
+    .from("bus_seat_checks")
+    .select("checked_at, channel, camera_moved, people, not_on_seat, occupied, unmarked, hidden, far, object_seats, seat_details")
+    .eq("bus_id", busId)
+    .order("checked_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   return data ?? null;
 }

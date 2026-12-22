@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { Armchair } from "lucide-react";
 import { Alert, Badge, Card, CardHeader } from "@/components/ui";
 import { healthAgeText } from "./channel-health";
@@ -13,6 +14,7 @@ interface Check {
   unmarked: string[];
   hidden: string[];
   far: string[];
+  object_seats?: string[];
 }
 /** Latest camera seat check of the bus (every 2 min during a trip; src/lib/mdvr/seat-check.ts). */
 export function SeatCheckCard({ busId }: { busId: number }) {
@@ -54,6 +56,9 @@ export function SeatCheckCard({ busId }: { busId: number }) {
           <div className="flex flex-wrap gap-1.5">
             <Badge tone="blue">{check.occupied.length} seats taken</Badge>
             <Badge tone={check.unmarked.length ? "red" : "green"}>{check.unmarked.length ? `${check.unmarked.length} without attendance` : "All taken seats have attendance"}</Badge>
+            {(check.object_seats?.length ?? 0) > 0 && (
+              <Badge tone="amber">{check.object_seats!.length} non-human / bag</Badge>
+            )}
             {cannotSee > 0 && <Badge>{cannotSee} seats the camera cannot see</Badge>}
             {check.not_on_seat ? <Badge tone="amber">{check.not_on_seat} standing</Badge> : null}
           </div>
@@ -62,6 +67,17 @@ export function SeatCheckCard({ busId }: { busId: number }) {
               Seats without attendance: <span className="font-semibold tabular-nums">{check.unmarked.join(", ")}</span>
             </p>
           )}
+          {(check.object_seats?.length ?? 0) > 0 && (
+            <p className="text-sm text-foreground">
+              Non-human / bag detected: <span className="font-semibold tabular-nums">{check.object_seats!.join(", ")}</span>
+            </p>
+          )}
+          <Link
+            href="/transport-manager/security?tab=seats"
+            className="inline-flex items-center text-xs font-medium text-primary hover:underline"
+          >
+            Review proofs and resolve in Security →
+          </Link>
         </div>
       )}
     </Card>

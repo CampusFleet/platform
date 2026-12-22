@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getStaffServerData } from "@/lib/staff-data";
 import { getSecurityIncidents } from "@/lib/biometrics";
 import { SecurityIncidentsCenterView } from "@/components/transport-manager/SecurityIncidentsCenterView";
@@ -21,5 +22,9 @@ export default async function TransportManagerSecurityPage() {
     console.warn("Server-side initial incidents fetch failed:", err);
   }
 
-  return <SecurityIncidentsCenterView initialIncidents={initialIncidents} />;
+  return (
+    <Suspense fallback={null}>
+      <SecurityIncidentsCenterView initialIncidents={initialIncidents} />
+    </Suspense>
+  );
 }

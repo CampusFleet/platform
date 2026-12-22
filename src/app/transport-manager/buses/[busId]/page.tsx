@@ -20,7 +20,7 @@ export default async function TransportManagerBusDetailPage({
   searchParams,
 }: {
   params: Promise<{ busId: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; date?: string; at?: string }>;
 }) {
   const { busId: rawBusId } = await params;
   const session = await getSession();
@@ -40,7 +40,16 @@ export default async function TransportManagerBusDetailPage({
 
   const sp = await searchParams;
   const initialTab: MonitorTab = sp?.tab && VALID_TABS.has(sp.tab as MonitorTab) ? (sp.tab as MonitorTab) : "overview";
+  const initialRecordingDate = sp?.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : undefined;
+  const initialRecordingAt = sp?.at && /^\d{2}:\d{2}$/.test(sp.at) ? sp.at : undefined;
 
-  return <BusCommandCenterView initialDetail={detail} initialTab={initialTab} />;
+  return (
+    <BusCommandCenterView
+      initialDetail={detail}
+      initialTab={initialTab}
+      initialRecordingDate={initialRecordingDate}
+      initialRecordingAt={initialRecordingAt}
+    />
+  );
 }
 

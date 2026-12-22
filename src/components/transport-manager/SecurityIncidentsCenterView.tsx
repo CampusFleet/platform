@@ -2,13 +2,18 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Radio, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, Skeleton, Stat, Textarea, useToast } from "@/components/ui";
 import { SecurityIncidentCard } from "./SecurityIncidentCard";
+import { SecuritySeatAlertsTab, type SeatAlertItem } from "./SecuritySeatAlertsTab";
+import { SecurityMdvrAlarmsTab, type MdvrAlarmItem } from "./SecurityMdvrAlarmsTab";
 import type { BusSecurityIncident, IncidentStatus, SecuritySeverity } from "@/lib/types";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_SECURITY_TOUR_ID, tmSecurityTourSteps } from "@/lib/tours/transport-manager";
+
+type SecurityTab = "seats" | "alarms" | "door";
 
 interface SecurityIncidentsCenterViewProps {
   initialIncidents?: BusSecurityIncident[];
@@ -18,8 +23,21 @@ export function SecurityIncidentsCenterView({
   initialIncidents = [],
 }: SecurityIncidentsCenterViewProps) {
   const { mode } = useAttendancePolicy();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get("tab");
+  const initialTab: SecurityTab = rawTab === "alarms" || rawTab === "door" || rawTab === "seats" ? rawTab : "seats";
+  const [activeTab, setActiveTab] = useState<SecurityTab>(initialTab);
+
   const [incidents, setIncidents] = useState<BusSecurityIncident[]>(initialIncidents);
   const [loading, setLoading] = useState<boolean>(false);
+  const [seatAlerts, setSeatAlerts] = useState<SeatAlertItem[]>([]);
+  const [seatLoading, setSeatLoading] = useState<boolean>(false);
+  const [seatMigrationReq, setSeatMigrationReq] = useState<boolean>(false);
+  const [mdvrAlarms, setMdvrAlarms] = useState<MdvrAlarmItem[]>([]);
+  const [alarmsLoading, setAlarmsLoading] = useState<boolean>(false);
+  const [includeInfoAlarms, setIncludeInfoAlarms] = useState<boolean>(false);
+
   const [statusFilter, setStatusFilter] = useState<IncidentStatus | "ALL">("ALL");
   const [severityFilter, setSeverityFilter] = useState<SecuritySeverity | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -28,6 +46,17 @@ export function SecurityIncidentsCenterView({
   const [falseAlert, setFalseAlert] = useState<boolean>(false);
   const [isSubmittingResolution, setIsSubmittingResolution] = useState<boolean>(false);
   const toast = useToast();
+
+  useEffect(() => {
+    if (rawTab === "seats" || rawTab === "alarms" || rawTab === "door") {
+      setActiveTab(rawTab);
+    }
+  }, [rawTab]);
+
+  const switchTab = (next: SecurityTab) => {
+    setActiveTab(next);
+    router.replace(`/transport-manager/security?tab=${next}`, { scroll: false });
+  };
 
   const fetchIncidents = useCallback(async () => {
     setLoading(true);
@@ -45,9 +74,50 @@ export function SecurityIncidentsCenterView({
     }
   }, []);
 
+  const fetchSeatAlerts = useCallback(async () => {
+    setSeatLoading(true);
+    try {
+      const res = await fetch("/api/transport-manager/seat-alerts?limit=100", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load seat alerts");
+      const data = await res.json();
+      if (data.success && Array.isArray(data.alerts)) {
+        setSeatAlerts(data.alerts);
+        setSeatMigrationReq(Boolean(data.migrationRequired));
+      }
+    } catch (err: any) {
+      console.error("Error fetching seat alerts:", err);
+    } finally {
+      setSeatLoading(false);
+    }
+  }, []);
+
+  const fetchMdvrAlarms = useCallback(async (withInfo = includeInfoAlarms) => {
+    setAlarmsLoading(true);
+    try {
+      const res = await fetch(`/api/transport-manager/mdvr-alarms?includeInfo=${withInfo ? "1" : "0"}&limit=150`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load Lagaam alarms");
+      const data = await res.json();
+      if (data.success && Array.isArray(data.alarms)) {
+        setMdvrAlarms(data.alarms);
+      }
+    } catch (err: any) {
+      console.error("Error fetching Lagaam alarms:", err);
+    } finally {
+      setAlarmsLoading(false);
+    }
+  }, [includeInfoAlarms]);
+
+  const refreshAll = useCallback(() => {
+    void fetchSeatAlerts();
+    void fetchMdvrAlarms(includeInfoAlarms);
+    void fetchIncidents();
+  }, [fetchSeatAlerts, fetchMdvrAlarms, fetchIncidents, includeInfoAlarms]);
+
   useEffect(() => {
+    void fetchSeatAlerts();
+    void fetchMdvrAlarms(includeInfoAlarms);
     if (initialIncidents.length === 0) {
-      fetchIncidents();
+      void fetchIncidents();
     }
 
     // Cross-device live updates (Server-Sent Events); slow polling stays as a safety net.
@@ -55,7 +125,10 @@ export function SecurityIncidentsCenterView({
     try {
       if (typeof window !== "undefined" && "EventSource" in window) {
         source = new EventSource("/api/ops/stream");
-        const refresh = () => fetchIncidents();
+        const refresh = () => {
+          void fetchIncidents();
+          void fetchSeatAlerts();
+        };
         source.addEventListener("INCIDENT", refresh);
         source.addEventListener("INCIDENT_RESOLVED", refresh);
       }
@@ -63,28 +136,40 @@ export function SecurityIncidentsCenterView({
       // SSE unavailable: polling below still works
     }
 
-    const interval = setInterval(fetchIncidents, 30000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchSeatAlerts();
+        void fetchMdvrAlarms(includeInfoAlarms);
+        void fetchIncidents();
+      }
+    }, 30000);
     return () => {
       clearInterval(interval);
       source?.close();
     };
-  }, [fetchIncidents, initialIncidents.length]);
+  }, [fetchIncidents, fetchSeatAlerts, fetchMdvrAlarms, includeInfoAlarms, initialIncidents.length]);
 
-  // KPIs
+  // Unified KPIs
   const stats = useMemo(() => {
-    const active = incidents.filter((i) => i.status === "ACTIVE");
-    const critical = active.filter((i) => i.severity === "CRITICAL");
-    const acknowledged = incidents.filter((i) => i.status === "ACKNOWLEDGED");
-    const resolved = incidents.filter((i) => i.status === "RESOLVED");
+    const openSeats = seatAlerts.filter((a) => a.status !== "RESOLVED");
+    const openObjects = openSeats.filter((a) => a.alertKind === "NON_HUMAN_OBJECT").length;
+    const openAlarms = mdvrAlarms.filter((a) => a.status !== "RESOLVED" && a.kind !== "informational");
+    const criticalAlarms = openAlarms.filter((a) => a.kind === "critical").length;
+    const activeDoor = incidents.filter((i) => i.status !== "RESOLVED").length;
+    const resolvedTotal =
+      seatAlerts.filter((a) => a.status === "RESOLVED").length +
+      mdvrAlarms.filter((a) => a.status === "RESOLVED").length +
+      incidents.filter((i) => i.status === "RESOLVED").length;
 
     return {
-      activeCount: active.length,
-      criticalCount: critical.length,
-      acknowledgedCount: acknowledged.length,
-      resolvedCount: resolved.length,
-      totalCount: incidents.length,
+      openSeats: openSeats.length,
+      openObjects,
+      openAlarms: openAlarms.length,
+      criticalAlarms,
+      activeDoor,
+      resolvedTotal,
     };
-  }, [incidents]);
+  }, [seatAlerts, mdvrAlarms, incidents]);
 
   // Filtered List
   const filteredIncidents = useMemo(() => {
@@ -153,31 +238,17 @@ export function SecurityIncidentsCenterView({
       toast((e as Error).message || "Could not alert the driver.", { tone: "error" });
     }
   };
-  if (mode !== "FACE_ID" && mode !== "ALL") {
-    return (
-      <div className="py-4 max-w-6xl mx-auto">
-        <PolicyStandbyScreen
-          pageTitle="Security"
-          pageFeature="Door-camera Face ID alerts for people not on the roster"
-          requiredModeDescription="Security alerts work when the boarding mode is set to Face ID or All methods."
-          activeMode={mode}
-          returnHref="/transport-manager"
-          returnLabel="Back to transport manager"
-        />
-      </div>
-    );
-  }
-
   const target = selectedIncidentForResolution;
+  const anyLoading = loading || seatLoading || alarmsLoading;
   return (
     <div className="max-w-6xl mx-auto space-y-5">
       <PageHeader
         title="Security"
-        description="Door-camera alerts for people not on the bus roster. Updates live."
+        description="Cabin seat checks, Lagaam recorder alarms, and door-camera alerts with proofs and resolution tracking."
         actions={
           <>
-            <Button variant="secondary" onClick={() => fetchIncidents()} loading={loading}>
-              {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
+            <Button variant="secondary" onClick={refreshAll} loading={anyLoading}>
+              {!anyLoading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh
             </Button>
             <Link
               href="/transport-manager/live"
@@ -190,13 +261,57 @@ export function SecurityIncidentsCenterView({
       />
 
       <div data-tour="tm-security-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Open" value={stats.activeCount} hint={`${stats.criticalCount} critical`} />
-        <Stat label="Under review" value={stats.acknowledgedCount} hint="Acknowledged" />
-        <Stat label="Resolved" value={stats.resolvedCount} hint="Closed" />
-        <Stat label="Total recorded" value={stats.totalCount} hint="Last 100" />
+        <Stat label="Open seat alerts" value={stats.openSeats} hint={`${stats.openObjects} non-human / bag`} />
+        <Stat label="Lagaam alarms" value={stats.openAlarms} hint={`${stats.criticalAlarms} critical`} />
+        <Stat label="Door camera open" value={stats.activeDoor} hint="Face ID alerts" />
+        <Stat label="Resolved" value={stats.resolvedTotal} hint="Across all sources" />
       </div>
 
-      <div data-tour="tm-security-filters" className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+      <Segmented<SecurityTab>
+        label="Security sections"
+        value={activeTab}
+        onChange={switchTab}
+        options={[
+          { value: "seats", label: `Seat checks (${stats.openSeats})` },
+          { value: "alarms", label: `Lagaam alarms (${stats.openAlarms})` },
+          { value: "door", label: `Door camera (${stats.activeDoor})` },
+        ]}
+      />
+
+      {activeTab === "seats" && (
+        <SecuritySeatAlertsTab
+          alerts={seatAlerts}
+          loading={seatLoading}
+          migrationRequired={seatMigrationReq}
+          onUpdated={(updated) => setSeatAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))}
+        />
+      )}
+
+      {activeTab === "alarms" && (
+        <SecurityMdvrAlarmsTab
+          alarms={mdvrAlarms}
+          loading={alarmsLoading}
+          includeInfo={includeInfoAlarms}
+          onIncludeInfoChange={(v) => {
+            setIncludeInfoAlarms(v);
+            void fetchMdvrAlarms(v);
+          }}
+          onUpdated={(updated) => setMdvrAlarms((prev) => prev.map((a) => (a.guid === updated.guid ? updated : a)))}
+        />
+      )}
+
+      {activeTab === "door" && (mode !== "FACE_ID" && mode !== "ALL" ? (
+        <PolicyStandbyScreen
+          pageTitle="Door camera"
+          pageFeature="Door-camera Face ID alerts for people not on the roster"
+          requiredModeDescription="Door-camera alerts work when the boarding mode is set to Face ID or All methods."
+          activeMode={mode}
+          returnHref="/transport-manager"
+          returnLabel="Back to transport manager"
+        />
+      ) : (
+        <div className="space-y-4">
+          <div data-tour="tm-security-filters" className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <Segmented<IncidentStatus | "ALL">
           label="Incident status"
           value={statusFilter}
@@ -280,6 +395,8 @@ export function SecurityIncidentsCenterView({
           ))}
         </ul>
       )}
+        </div>
+      ))}
 
       <Sheet
         open={Boolean(target)}

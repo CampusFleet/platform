@@ -20,6 +20,7 @@ export function SeatMarkingSheet({ busId, busLabel, channel, open, onClose }: { 
   const [cabin, setCabin] = useState<Box | null>(null);
   const [picture, setPicture] = useState<{ b64: string; w: number; h: number } | null>(null);
   const [liveUrl, setLiveUrl] = useState<string | null>(null);
+  const [liveFlvUrl, setLiveFlvUrl] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState<string>("");
   const [canEdit, setCanEdit] = useState(false);
@@ -52,7 +53,10 @@ export function SeatMarkingSheet({ busId, busLabel, channel, open, onClose }: { 
   }, [busId, channel]);
   useEffect(() => {
     if (open) void load();
-    else setLiveUrl(null);
+    else {
+      setLiveUrl(null);
+      setLiveFlvUrl(null);
+    }
   }, [open, load]);
   const startLive = async () => {
     if (busId == null) return;
@@ -61,6 +65,7 @@ export function SeatMarkingSheet({ busId, busLabel, channel, open, onClose }: { 
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.success) return setError(d.error || "Could not start the camera.");
     setLiveUrl(d.hlsUrl);
+    setLiveFlvUrl(d.flvUrl ?? null);
   };
   const usePicture = async () => {
     const v = video.current;
@@ -73,6 +78,7 @@ export function SeatMarkingSheet({ busId, busLabel, channel, open, onClose }: { 
     });
     setPicture({ b64, w: v.videoWidth, h: v.videoHeight });
     setLiveUrl(null);
+    setLiveFlvUrl(null);
   };
   // Pointer → fractions of the picture.
   const at = (e: React.PointerEvent) => {
@@ -153,7 +159,7 @@ export function SeatMarkingSheet({ busId, busLabel, channel, open, onClose }: { 
             {liveUrl ? (
               <div className="space-y-2">
                 <div className="rounded-2xl overflow-hidden bg-black aspect-video w-full">
-                  <LivePlayer key={liveUrl} src={liveUrl} videoRef={video} onPlayingChange={setPlaying} />
+                  <LivePlayer key={liveUrl} src={liveUrl} flvSrc={liveFlvUrl} videoRef={video} onPlayingChange={setPlaying} />
                 </div>
                 <Button onClick={usePicture} disabled={!playing}>
                   <Camera aria-hidden className="w-4 h-4" /> Use this picture (bus is empty)

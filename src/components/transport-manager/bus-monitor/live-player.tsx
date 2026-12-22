@@ -6,17 +6,18 @@ import { reportClientError } from "@/lib/client/report-error";
 import { isHlsPlaylist, LAGAAM_HEVC_CODEC, stripH264Aud } from "@/lib/mdvr/hls-fix";
 /**
  * CampusFleet's live camera player (manager live view and admin camera setup).
- * Plays the recorder's HTTPS HLS stream (Lagaam port 16604) with hls.js, with the repairs this
- * recorder needs (lib/mdvr/hls-fix.ts), and copes with a moving bus:
- * - waits up to 45 s for the first picture (the recorder starts the stream on request);
- * - when the bus loses 4G, shows "Reconnecting…" and keeps trying instead of failing;
+ * Plays the recorder's HTTPS HTTP-FLV live stream (Lagaam port 16604 `/3/3`) via mpegts.js (~1-3 s behind live)
+ * when the browser supports MSE H.265, and falls back seamlessly to HLS (`hls.js` + `lib/mdvr/hls-fix.ts`) if FLV
+ * fails before the first frame or is unsupported (e.g. older Safari/Firefox):
+ * - waits up to 12 s on FLV before falling back to HLS (45 s total on HLS);
+ * - when the bus loses 4G, shows "Reconnecting…" and keeps trying for 2 min instead of failing;
  * - stops downloading while the screen is hidden (tab in background, phone locked) and comes back at live;
- * - video only: the cameras send no sound (checked with ffprobe), so there is no audio track, no sound
- *   button and no seek bar: a live picture with a LIVE label and a full-screen button.
- * The link comes from GET /api/transport-manager/buses/:busId/live-url (managers only, audit-logged).
+ * - video only: live picture with a LIVE label and a full-screen button.
+ * Links come from GET /api/transport-manager/buses/:busId/live-url (managers only, audit-logged).
  */
 /** Lagaam's HLS server answers 404 until the recorder starts sending (often 5–20 s on 4G), so keep asking. */
 const START_RETRY = { maxNumRetry: 10, retryDelayMs: 2000, maxRetryDelayMs: 3000 };
+const FLV_FIRST_FRAME_MS = 12_000;
 const GIVE_UP_MS = 45_000;
 /** After the first picture: reconnect every 4 s for up to 2 minutes (tunnels, hills, weak 4G). */
 const RECONNECT_EVERY_MS = 4_000;
@@ -79,13 +80,24 @@ export async function grabFrame(video: HTMLVideoElement | null): Promise<Blob | 
   c.getContext("2d")?.drawImage(video, 0, 0);
   return new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
 }
+type MpegtsLivePlayer = {
+  attachMediaElement(v: HTMLMediaElement): void;
+  load(): void;
+  unload(): void;
+  detachMediaElement(): void;
+  destroy(): void;
+  on(e: string, f: (...a: unknown[]) => void): void;
+};
 export function LivePlayer({
   src,
+  flvSrc,
   probeUrl,
   videoRef: outerRef,
   onPlayingChange,
 }: {
   src: string;
+  /** Optional HTTPS HTTP-FLV live stream (tried first via mpegts.js; falls back to HLS `src`). */
+  flvSrc?: string | null;
   probeUrl?: string;
   videoRef?: React.MutableRefObject<HTMLVideoElement | null>;
   /** True while a picture is showing (enables "Take picture"). */
@@ -94,8 +106,12 @@ export function LivePlayer({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<"connecting" | "playing" | "reconnecting" | "failed">("connecting");
   const [error, setError] = useState<string | null>(null);
+  const [useHlsFallback, setUseHlsFallback] = useState(false);
   const onPlayingRef = useRef(onPlayingChange);
   onPlayingRef.current = onPlayingChange;
+  useEffect(() => {
+    setUseHlsFallback(false);
+  }, [src, flvSrc]);
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -119,12 +135,12 @@ export function LivePlayer({
         return fallback;
       }
     };
-    const failWith = (why: string, log: string) => {
+    const failWith = (why: string, log: string, kind: "live-hls" | "live-flv" = "live-hls") => {
       if (disposed) return;
       show("failed");
       setError("Checking why…");
       void explain(why).then((m) => !disposed && setError(m));
-      reportClientError(new Error(`Live video failed: ${log}`), "live-hls");
+      reportClientError(new Error(`Live video failed: ${log}`), kind);
     };
     // Short waits are normal on 4G: say "Reconnecting" only after 3 s without a picture.
     let waitTimer = 0;
@@ -143,6 +159,107 @@ export function LivePlayer({
       video.removeEventListener("playing", onPlaying);
       video.removeEventListener("waiting", onWaiting);
     };
+    // Primary path: HTTP-FLV live stream via mpegts.js (~1-3 s behind live). Fall back to HLS if unsupported or
+    // if FLV fails before the first picture.
+    if (flvSrc && !useHlsFallback) {
+      let player: MpegtsLivePlayer | null = null;
+      let hasPlayed = false;
+      let lostAt = 0;
+      let reconnectTimer = 0;
+      let firstFrameTimer = 0;
+      const destroyFlv = () => {
+        window.clearTimeout(firstFrameTimer);
+        window.clearTimeout(reconnectTimer);
+        try {
+          player?.destroy();
+        } catch {
+          /* already gone */
+        }
+        player = null;
+      };
+      const fallbackToHls = () => {
+        if (disposed || hasPlayed) return;
+        destroyFlv();
+        setUseHlsFallback(true);
+      };
+      let mpegtsMod: typeof import("mpegts.js").default | null = null;
+      const mountFlv = () => {
+        if (disposed || !mpegtsMod) return;
+        destroyFlv();
+        const p = mpegtsMod.createPlayer(
+          { type: "flv", isLive: true, url: flvSrc, hasAudio: false, hasVideo: true },
+          {
+            enableWorker: true,
+            enableStashBuffer: false,
+            liveBufferLatencyChasing: true,
+            liveBufferLatencyMaxLatency: 3.5,
+            liveBufferLatencyMinRemain: 0.8,
+            autoCleanupSourceBuffer: true,
+          }
+        ) as unknown as MpegtsLivePlayer;
+        player = p;
+        p.on(mpegtsMod.Events.ERROR, (type, detail) => {
+          if (disposed || player !== p) return;
+          if (!hasPlayed) {
+            fallbackToHls();
+            return;
+          }
+          if (!lostAt) lostAt = Date.now();
+          if (Date.now() - lostAt > RECONNECT_FOR_MS) {
+            destroyFlv();
+            failWith("Lost the connection to the bus for 2 minutes. Press Try again when it has signal.", `flv lost: ${String(type)} ${String(detail)}`, "live-flv");
+            return;
+          }
+          show("reconnecting");
+          window.clearTimeout(reconnectTimer);
+          reconnectTimer = window.setTimeout(() => !disposed && !document.hidden && mountFlv(), RECONNECT_EVERY_MS);
+        });
+        p.attachMediaElement(video);
+        p.load();
+        video.play().catch(() => {});
+        if (!hasPlayed) {
+          firstFrameTimer = window.setTimeout(() => {
+            if (!hasPlayed && player === p) fallbackToHls();
+          }, FLV_FIRST_FRAME_MS);
+        }
+      };
+      const onFirstPlay = () => {
+        hasPlayed = true;
+        lostAt = 0;
+        window.clearTimeout(firstFrameTimer);
+      };
+      video.addEventListener("playing", onFirstPlay);
+      const onFlvVisibility = () => {
+        if (document.hidden) {
+          destroyFlv();
+          video.pause();
+        } else if (mpegtsMod) {
+          show("reconnecting");
+          mountFlv();
+        }
+      };
+      document.addEventListener("visibilitychange", onFlvVisibility);
+      void import("mpegts.js")
+        .then((m) => {
+          if (disposed) return;
+          const lib = m.default;
+          if (!lib.isSupported() || !lib.getFeatureList().mseH265Playback) {
+            fallbackToHls();
+            return;
+          }
+          mpegtsMod = lib;
+          if (!document.hidden) mountFlv();
+        })
+        .catch(() => fallbackToHls());
+      return () => {
+        disposed = true;
+        video.removeEventListener("playing", onFirstPlay);
+        document.removeEventListener("visibilitychange", onFlvVisibility);
+        destroyFlv();
+        detach();
+        onPlayingRef.current?.(false);
+      };
+    }
     if (!Hls.isSupported()) {
       // Old iPhones (before iOS 17.1) have no Media Source: try the built-in HLS player.
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
@@ -269,7 +386,7 @@ export function LivePlayer({
       onPlayingRef.current?.(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src]);
+  }, [src, flvSrc, useHlsFallback]);
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-black">
       {/* No controls: a live camera has nothing to seek, pause or unmute. */}

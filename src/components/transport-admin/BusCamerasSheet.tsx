@@ -47,6 +47,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
   // Live preview: one camera at a time.
   const [liveCh, setLiveCh] = useState<string | null>(null);
   const [live, setLive] = useState<string | null>(null);
+  const [liveFlv, setLiveFlv] = useState<string | null>(null);
   const [livePlaying, setLivePlaying] = useState(false);
   const liveVideo = useRef<HTMLVideoElement | null>(null);
   const [liveLoading, setLiveLoading] = useState<string | null>(null);
@@ -57,6 +58,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
   const stopLive = useCallback(() => {
     setLiveCh(null);
     setLive(null);
+    setLiveFlv(null);
     setLivePlaying(false);
   }, []);
 
@@ -101,6 +103,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
       if (!r.ok || !d.success) throw new Error(d.error || "Could not start live video.");
       setLiveCh(ch);
       setLive(d.hlsUrl);
+      setLiveFlv(d.flvUrl ?? null);
     } catch (e) {
       setLiveError((m) => ({ ...m, [ch]: (e as Error).message }));
     } finally {
@@ -284,6 +287,7 @@ export function BusCamerasSheet({ busId, busLabel, open, onClose }: { busId: num
                           <LivePlayer
                             key={live}
                             src={live}
+                            flvSrc={liveFlv}
                             videoRef={liveVideo}
                             onPlayingChange={setLivePlaying}
                             probeUrl={`/api/transport-manager/buses/${busId}/live-url?channel=${c.id}&probe=1`}

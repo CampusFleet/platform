@@ -39,6 +39,7 @@ export function BusLiveFeedTab({
   const noSignal = active?.state === "NO_SIGNAL";
   // Tapping a camera starts it: the link comes from our server (manager only, audit-logged).
   const [liveUrl, setLiveUrl] = useState<string | null>(null);
+  const [liveFlvUrl, setLiveFlvUrl] = useState<string | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -130,16 +131,21 @@ export function BusLiveFeedTab({
       }
       if (!r.ok || !d.success) throw new Error(d.error || "Could not start live video.");
       setLiveUrl(d.hlsUrl);
+      setLiveFlvUrl(d.flvUrl ?? null);
     } catch (e) {
       setLiveError((e as Error).message);
     } finally {
       setStarting(false);
     }
   };
-  const stopLive = () => setLiveUrl(null);
+  const stopLive = () => {
+    setLiveUrl(null);
+    setLiveFlvUrl(null);
+  };
   // One step: choosing a camera (or opening the tab) starts its video.
   useEffect(() => {
     setLiveUrl(null);
+    setLiveFlvUrl(null);
     setLiveError(null);
     setSnapUrl((old) => {
       if (old) URL.revokeObjectURL(old);
@@ -211,6 +217,7 @@ export function BusLiveFeedTab({
             <LivePlayer
               key={liveUrl}
               src={liveUrl}
+              flvSrc={liveFlvUrl}
               videoRef={video}
               onPlayingChange={setPlaying}
               probeUrl={`/api/transport-manager/buses/${detail.bus.id}/live-url?channel=${activeCh}&probe=1`}

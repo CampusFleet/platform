@@ -3,15 +3,15 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { isManageRole } from "@/lib/security/actor";
 import { resolveRecorderChannel } from "@/lib/mdvr/recorder-channel";
-import { isCmsv6Configured, isCmsv6Error, isRecorderOnline, liveHlsUrl, probeHls } from "@/lib/mdvr/cmsv6";
+import { isCmsv6Configured, isCmsv6Error, isRecorderOnline, liveFlvUrl, liveHlsUrl, probeHls } from "@/lib/mdvr/cmsv6";
 import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { busOutsideScope } from "@/lib/security/campus-scope";
 import { canEditEngineering, canReadEngineering, engineeringWriteDenied } from "@/lib/security/engineering";
 export const dynamic = "force-dynamic";
 /**
  * GET /api/transport-manager/buses/:busId/live-url?channel=CH1[&probe=1]
- * Managers only. Checks the recorder is online, then returns `hlsUrl`: the HTTPS HLS stream (Lagaam port 16604)
- * that CampusFleet's player plays. It carries the Lagaam session, so the reply is never cached and every
+ * Managers only. Checks the recorder is online, then returns `hlsUrl` and `flvUrl` (Lagaam port 16604):
+ * CampusFleet's player tries HTTPS HTTP-FLV (`flvUrl`, lower latency) first and falls back to `hlsUrl`. It carries the Lagaam session, so the reply is never cached and every
  * request is audit-logged (MDVR_LIVE_VIEW).
  * `all=1` (the Live camera tab opened): `{ hlsUrls: { CH1: …, CH2: … } }` for every camera, not audited (nothing is
  * shown yet). The page asks each playlist for 30 s so the recorder starts sending and a tapped camera plays at once.
@@ -46,9 +46,12 @@ export async function GET(req: NextRequest, { params }: { params: { busId: strin
       console.warn("[hls-probe]", JSON.stringify({ busId, channel: ch, ...probe }));
       return NextResponse.json({ success: true, probe }, { headers: { "cache-control": "no-store, private" } });
     }
-    const hlsUrl = await liveHlsUrl(rc.deviceId, rc.index, 1);
+    const [hlsUrl, flvUrl] = await Promise.all([
+      liveHlsUrl(rc.deviceId, rc.index, 1),
+      liveFlvUrl(rc.deviceId, rc.index, 1),
+    ]);
     await writeAudit(actorFromSession(session), { action: "MDVR_LIVE_VIEW", entity: "Bus", entityId: String(busId), newValue: { channel: ch, name: rc.name } });
-    return NextResponse.json({ success: true, hlsUrl, channel: ch }, { headers: { "cache-control": "no-store, private" } });
+    return NextResponse.json({ success: true, hlsUrl, flvUrl, channel: ch }, { headers: { "cache-control": "no-store, private" } });
   } catch (e) {
     if (!isCmsv6Error(e)) console.error("[live-url]", e);
     return NextResponse.json({ success: false, error: isCmsv6Error(e) ? e.message : "Could not reach Lagaam." }, { status: 502 });

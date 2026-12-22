@@ -31,9 +31,10 @@ export async function GET(req: NextRequest) {
     // Popup sign-in (see src/lib/client/auth-navigation.ts): the callback then
     // lands on /auth/google-done instead of the portal.
     popup: mode === "popup",
-    // Native mobile sign-in: the callback issues a single-use 60 s Redis code
-    // and redirects to the hardcoded campusfleet://auth/callback deep link.
+    // Native mobile / desktop sign-in: the callback issues a single-use 60 s Redis code
+    // and redirects to the hardcoded app deep-link scheme.
     mobile: mode === "mobile",
+    desktop: mode === "desktop",
   });
   const stateBase64 = Buffer.from(statePayload).toString("base64url");
 

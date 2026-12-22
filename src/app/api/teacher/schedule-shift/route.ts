@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { getSession } from "@/lib/jwt";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { cacheDel } from "@/lib/redis";
 import { executeDailyRollover } from "@/lib/daily-rollover";
 import { actorFromSession } from "@/lib/audit/log";
@@ -27,7 +27,7 @@ const VALID_DAYS = [
  */
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     if (!session) {
       return NextResponse.json(
         { success: false, message: "Unauthorized: Please sign in." },
@@ -182,7 +182,7 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     if (!session) {
       return NextResponse.json(
         { success: false, message: "Unauthorized: Please sign in." },

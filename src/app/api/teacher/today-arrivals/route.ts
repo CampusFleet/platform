@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { getSession } from "@/lib/jwt";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { isAdminRole } from "@/lib/security/roles";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // GET /api/teacher/today-arrivals?teacherId=...&classId=...&date=YYYY-MM-DD
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     const { searchParams } = new URL(req.url);
     const teacherId = searchParams.get("teacherId") || session?.userId || (session as any)?.id;
     const classIdParam = searchParams.get("classId");

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { busSeatList } from "@/lib/seat-map";
 import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-policy";
-import { getSession } from "@/lib/jwt";
+import { getSessionFromRequest } from "@/lib/jwt";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { calculateDistanceKm, isStartingSeat, getTeacherStartingSeats, generateSeatLayout } from "@/lib/utils";
 import { cacheGet, cacheSet } from "@/lib/redis";
@@ -16,7 +16,7 @@ import crypto from "crypto";
  */
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSession();
+    const session = await getSessionFromRequest(req);
     if (!session || (session.role !== "STUDENT" && session.role !== "student")) {
       return NextResponse.json({ success: false, message: "Unauthorized: Student session required." }, { status: 401 });
     }

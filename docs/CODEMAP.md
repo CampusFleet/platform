@@ -940,6 +940,7 @@ All three use GOOGLE_MAPS_API_KEY, falling back to NEXT_PUBLIC_GOOGLE_MAPS_API_K
 | `telematics:device_bus_map:{dev}`, `telematics:device_bus_number:{dev}`, `telematics:device_status:{dev}` | telematics/devices, rfid/latest-tap (300 s) | device ingest | devices and latest-tap DELETE |
 | `telematics:unmapped_device_list`, `telematics:latest_esp32_status` | devices, latest-tap | devices GET, latest-tap | same |
 | `attendance:lock:{id}:{date}`, `attendance:rfid:{id}:{date}` | telematics/rfid, students/board-self-service | students/attendance GET (teacher view) | TTL |
+| `crew:att-evt:{tripId}:{clientEventId}` | crew/attendance POST (offline mobile outbox dedupe) | same | TTL 86400 s |
 | `halt_request:{trip}:{student}` | dispatch/halt-requests (keyFor L12) | halt-requests L34, conductor/sync L46 | route PATCH and TTL |
 | `replay:bus_qr:{bus}:{block}:{student}` | rolling-bus-crypto L215 (NX, 120 s) | same | TTL |
 | `gate:nonce:{device}:{nonce}` | device-auth L107 (NX) | same | TTL |

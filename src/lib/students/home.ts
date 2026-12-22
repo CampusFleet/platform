@@ -2,6 +2,7 @@ import { db } from "@/lib/supabaseClient";
 import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { cacheDel, invalidateCachedStudentProfile } from "@/lib/redis";
 import { isSubscriptionRowActive } from "@/lib/student-access";
+import { busSeatList } from "@/lib/seat-map";
 import { findPickupOptions, resolveChosenPickup, type PickupOption } from "./pickup";
 
 /**
@@ -92,6 +93,144 @@ export async function getHomeSettings(ref: string) {
   };
 }
 
+const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * Moves a student's unlocked, unboarded regular reservations (today and future) onto the new route's
+ * matching shift trip/bus after a home stop or zone change. Avoids seat collisions on the target bus
+ * and never touches manifest-locked, in-progress, completed, boarded, or inter-campus runs.
+ */
+export async function rehomeReservationsOnRouteChange(
+  studentId: string,
+  newRouteId: string,
+  newStopId: string
+): Promise<{ moved: number; updatedStop: number }> {
+  const anyDb = db as any;
+  const { data: resRows } = await anyDb
+    .from("bus_reservations")
+    .select("id, trip_id, bus_id, shift_id, reservation_date, boarding_stop_id, chosen_seat, auto_assigned_seat, status, boarded_at")
+    .eq("student_id", studentId)
+    .gte("reservation_date", todayIst())
+    .in("status", ["ASSIGNED", "SEAT_SELECTED"])
+    .is("boarded_at", null);
+
+  const reservations = (resRows || []) as {
+    id: string;
+    trip_id: string | null;
+    bus_id: number;
+    shift_id: string | null;
+    reservation_date: string;
+    boarding_stop_id: string;
+    chosen_seat: string | null;
+    auto_assigned_seat: string | null;
+    status: string;
+    boarded_at: string | null;
+  }[];
+  if (!reservations.length) return { moved: 0, updatedStop: 0 };
+
+  let moved = 0;
+  let updatedStop = 0;
+  for (const r of reservations) {
+    if (!r.shift_id) continue;
+    if (r.trip_id) {
+      const { data: curTrip } = await anyDb
+        .from("trips")
+        .select("id, route_id, status, manifest_locked, trip_kind")
+        .eq("id", r.trip_id)
+        .maybeSingle();
+      if (
+        !curTrip ||
+        curTrip.manifest_locked ||
+        curTrip.trip_kind === "INTER_CAMPUS" ||
+        !["SCHEDULED", "DELAYED"].includes(String(curTrip.status))
+      ) {
+        continue;
+      }
+    }
+
+    const { data: shift } = await anyDb.from("shifts").select("id, direction").eq("id", r.shift_id).maybeSingle();
+    const isIncoming = shift?.direction === "HOME_TO_CAMPUS";
+
+    const { data: targetTrips } = await anyDb
+      .from("trips")
+      .select("id, bus_id, status, manifest_locked, trip_kind")
+      .eq("route_id", newRouteId)
+      .eq("shift_id", r.shift_id)
+      .eq("trip_date", r.reservation_date)
+      .in("status", ["SCHEDULED", "DELAYED"])
+      .not("bus_id", "is", null)
+      .limit(5);
+    const targetTrip = ((targetTrips || []) as any[]).find(
+      (t) => !t.manifest_locked && (t.trip_kind ?? "REGULAR") !== "INTER_CAMPUS"
+    );
+    if (!targetTrip) continue;
+
+    if (String(targetTrip.id) === String(r.trip_id)) {
+      if (isIncoming && r.boarding_stop_id !== newStopId) {
+        const { error: uErr } = await anyDb.from("bus_reservations").update({ boarding_stop_id: newStopId }).eq("id", r.id);
+        if (!uErr) updatedStop++;
+      }
+      continue;
+    }
+
+    const targetBusId = Number(targetTrip.bus_id);
+    const [busRes, takenStuRes, takenTchRes] = await Promise.all([
+      anyDb.from("buses").select("*").eq("id", targetBusId).maybeSingle(),
+      anyDb
+        .from("bus_reservations")
+        .select("chosen_seat, auto_assigned_seat")
+        .eq("trip_id", targetTrip.id)
+        .in("status", ["ASSIGNED", "SEAT_SELECTED", "BOARDED", "ALIGHTED"]),
+      anyDb
+        .from("teacher_reservations")
+        .select("chosen_seat")
+        .eq("trip_id", targetTrip.id)
+        .in("status", ["ASSIGNED", "BOARDED", "ALIGHTED"]),
+    ]);
+
+    const taken = new Set<string>();
+    for (const row of (takenStuRes.data || []) as any[]) {
+      if (row.chosen_seat) taken.add(String(row.chosen_seat));
+      else if (row.auto_assigned_seat) taken.add(String(row.auto_assigned_seat));
+    }
+    for (const row of (takenTchRes.data || []) as any[]) {
+      if (row.chosen_seat) taken.add(String(row.chosen_seat));
+    }
+
+    const bus = busRes.data as any;
+    const allSeats = bus
+      ? busSeatList({
+          capacity: bus.capacity,
+          seatLayout: bus.seat_layout,
+          totalRows: bus.total_rows,
+          seatMap: bus.seat_map,
+        })
+      : [];
+    const teacherSeats = Math.max(0, Number(bus?.teacher_seats_count) || 0);
+    const studentSeats = allSeats.slice(teacherSeats);
+    const preferred = r.chosen_seat || r.auto_assigned_seat;
+    const nextSeat =
+      preferred && studentSeats.includes(preferred) && !taken.has(preferred)
+        ? preferred
+        : studentSeats.find((code) => !taken.has(code)) ?? null;
+
+    const { error: mvErr } = await anyDb
+      .from("bus_reservations")
+      .update({
+        trip_id: targetTrip.id,
+        bus_id: targetBusId,
+        boarding_stop_id: isIncoming ? newStopId : r.boarding_stop_id,
+        chosen_seat: nextSeat,
+        auto_assigned_seat: nextSeat,
+      })
+      .eq("id", r.id)
+      .in("status", ["ASSIGNED", "SEAT_SELECTED"])
+      .is("boarded_at", null);
+    if (!mvErr) moved++;
+  }
+  return { moved, updatedStop };
+}
+
 export async function updateHome(
   ref: string,
   actor: AuditActor,
@@ -145,13 +284,25 @@ export async function updateHome(
     throw new HomeUpdateError("Could not save. Please try again.", 500, "SAVE_FAILED");
   }
 
+  const rehomed = pickup.routeId
+    ? await rehomeReservationsOnRouteChange(s.id, pickup.routeId, pickup.stopId).catch((e) => {
+        console.warn("[home] rehome reservations:", (e as Error).message);
+        return { moved: 0, updatedStop: 0 };
+      })
+    : { moved: 0, updatedStop: 0 };
+
   await writeAudit(actor, {
     action: "STUDENT_PICKUP_STOP_SELECTED",
     entity: "Student",
     entityId: s.id,
     reason: `Pickup stop set to "${pickup.name}"${pickup.zoneName ? ` (${pickup.zoneName})` : ""}.`,
     oldValue: { primaryStopId: s.primary_stop_id, zoneId: s.zone_id },
-    newValue: { primaryStopId: pickup.stopId, routeId: pickup.routeId, zoneId: zoneState === "FREE" ? pickup.zoneId : s.zone_id },
+    newValue: {
+      primaryStopId: pickup.stopId,
+      routeId: pickup.routeId,
+      zoneId: zoneState === "FREE" ? pickup.zoneId : s.zone_id,
+      reservationsMoved: rehomed.moved,
+    },
   });
   await Promise.all([
     invalidateCachedStudentProfile([s.id, s.user_id]),

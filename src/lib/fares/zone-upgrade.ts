@@ -1,6 +1,7 @@
 import { db as typedDb } from "@/lib/supabaseClient";
 import { cacheDel, invalidateCachedStudentProfile } from "@/lib/redis";
 import { notifyUsers } from "@/lib/notifications/notify";
+import { rehomeReservationsOnRouteChange } from "@/lib/students/home";
 import { formatRupees } from "./wallet-shared";
 
 /**
@@ -107,6 +108,11 @@ export async function upgradeZoneFromWallet(
   ]).catch(() => {});
 
   if (!data.duplicate) {
+    if (data.routeId && data.stopId) {
+      await rehomeReservationsOnRouteChange(s.id, String(data.routeId), String(data.stopId)).catch((e) =>
+        console.warn("[zone-upgrade] rehome reservations:", (e as Error).message)
+      );
+    }
     await notifyUsers([s.userId], {
       title: "Zone upgraded",
       message: `Paid ${formatRupees(Number(data.chargedPaise) || 0)} from your wallet for ${data.zoneName || "your new zone"}. Future trips use ${data.stopName || "your new stop"}.`,

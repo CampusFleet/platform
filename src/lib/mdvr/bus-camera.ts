@@ -415,7 +415,12 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
       if (matchedDistance != null) {
         // A run nobody started yet starts now (same rule as the recorder-based start).
         await autoRunTrip(tripId, "START", "AUTO_BOARDING", "First student boarded by face scan").catch(() => null);
-        const saved = await markBoarded(studentId, busId, tripId, booking, ch, matchedDistance);
+        const saved = await markBoarded(studentId, busId, tripId, booking, ch, matchedDistance, {
+          frameJpeg: a.frame_jpeg ?? null,
+          latitude: phone.latitude ?? (rec.row.last_latitude != null ? Number(rec.row.last_latitude) : null),
+          longitude: phone.longitude ?? (rec.row.last_longitude != null ? Number(rec.row.last_longitude) : null),
+          auto: false,
+        });
         if (!saved) return fail("SAVE_ERROR", "Your face matched, but boarding could not be saved. Try again.");
         return { ok: true, busNumber, seatNumber: booking.chosen_seat ?? null, channel: ch, alreadyBoarded: false };
       }
@@ -456,27 +461,30 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   return fail("NO_MATCH", "We could not match your face. Look straight at the camera and try again.");
 }
 
+async function uploadFaceProof(busId: number, frameJpeg: string | null | undefined): Promise<string | null> {
+  if (!frameJpeg || !process.env.EVIDENCE_READ_WRITE_TOKEN) return null;
+  const buf = Buffer.from(frameJpeg, "base64");
+  if (buf.length === 0 || buf.length > 1_500_000 || !isJpeg(buf)) return null;
+  return await storeEvidence(`bus-scan/${busId}/${Date.now()}.jpg`, buf).catch(() => null);
+}
+
 async function logBusScanIncident(input: {
   busId: number;
   tripId: string;
-  studentId: string;
+  studentId: string | null;
   channel: string | null;
-  reason: "SPOOF" | "NO_MATCH";
+  reason: "SPOOF" | "NO_MATCH" | "UNVERIFIED_RIDER";
   facesDetected: number;
   latitude: number;
   longitude: number;
   frameJpeg: string | null;
+  source?: "BUS_FACE_SCAN" | "PASSIVE_BUS_SCAN";
+  speedKmh?: number;
 }) {
   try {
-    let evidenceKey: string | null = null;
-    if (input.frameJpeg && process.env.EVIDENCE_READ_WRITE_TOKEN) {
-      const buf = Buffer.from(input.frameJpeg, "base64");
-      if (buf.length > 0 && buf.length <= 1_500_000 && isJpeg(buf)) {
-        evidenceKey = await storeEvidence(`bus-scan/${input.busId}/${Date.now()}.jpg`, buf).catch(() => null);
-      }
-    }
+    const evidenceKey = await uploadFaceProof(input.busId, input.frameJpeg);
     const incidentType = input.reason === "SPOOF" ? "LIVENESS_SPOOF_ATTEMPT" : "UNAUTHORIZED_INTRUDER";
-    const severity = input.reason === "SPOOF" ? "CRITICAL" : "MEDIUM";
+    const severity = input.reason === "SPOOF" ? "CRITICAL" : input.reason === "UNVERIFIED_RIDER" ? "HIGH" : "MEDIUM";
     const ins = await db
       .from("bus_security_incidents")
       .insert({
@@ -491,10 +499,11 @@ async function logBusScanIncident(input: {
         evidence_blob_key: evidenceKey,
         status: "ACTIVE",
         metadata: {
-          source: "BUS_FACE_SCAN",
+          source: input.source ?? "BUS_FACE_SCAN",
           channel: input.channel,
           reason: input.reason,
           faces_detected: input.facesDetected,
+          ...(input.speedKmh != null ? { speed_kmh: input.speedKmh } : {}),
         },
       })
       .select("id")
@@ -512,9 +521,18 @@ async function logBusScanIncident(input: {
   }
 }
 
-/** Saves the boarding (attendance row + booking BOARDED). False when either write failed. */
-async function markBoarded(studentId: string, busId: number, tripId: string, booking: any, channel: string, distance: number): Promise<boolean> {
+/** Saves the boarding (attendance row + booking BOARDED, plus optional private proof photo + GPS). False when either write failed. */
+async function markBoarded(
+  studentId: string,
+  busId: number,
+  tripId: string,
+  booking: any,
+  channel: string,
+  distance: number,
+  proof?: { frameJpeg?: string | null; latitude?: number | null; longitude?: number | null; auto?: boolean }
+): Promise<boolean> {
   const at = new Date().toISOString();
+  const evidenceKey = await uploadFaceProof(busId, proof?.frameJpeg);
   const att = await supabaseAdmin.from("attendance_records").upsert(
     {
       id: `att-buscam-${tripId}-${studentId}`,
@@ -524,12 +542,15 @@ async function markBoarded(studentId: string, busId: number, tripId: string, boo
       reservation_id: booking.id,
       method: "BIOMETRIC_FACE_ID",
       status: "BOARDED",
-      verified_by: `Bus camera ${channel}`,
-      notes: `Student-started bus camera scan; distance ${distance.toFixed(3)}`,
+      verified_by: proof?.auto ? `Bus camera ${channel} (auto)` : `Bus camera ${channel}`,
+      notes: `${proof?.auto ? "Auto passive bus camera scan" : "Student-started bus camera scan"}; distance ${distance.toFixed(3)}`,
       timestamp: at,
       lock_status: "UNLOCKED",
       unlocked_by: "FACE_ID",
       unlock_timestamp: at,
+      ...(evidenceKey ? { evidence_blob_key: evidenceKey } : {}),
+      ...(proof?.latitude != null ? { latitude: proof.latitude } : {}),
+      ...(proof?.longitude != null ? { longitude: proof.longitude } : {}),
     } as any,
     { onConflict: "id", ignoreDuplicates: true }
   );
@@ -547,4 +568,167 @@ async function markBoarded(studentId: string, busId: number, tripId: string, boo
     return false;
   }
   return true;
+}
+
+// ── Passive low-speed face check (CH1) ───────────────────────────────────
+
+/** Runs during IN_PROGRESS trips whenever speed < 10 km/h (pickups, unscheduled dropoffs, slow traffic). */
+export const PASSIVE_LOW_SPEED_KMH = 10;
+const PASSIVE_EVERY_S = 60;
+const PASSIVE_QUIET_S = 5 * 60;
+
+export interface PassiveFaceScanRun {
+  ran: boolean;
+  reason?: string;
+  autoBoarded?: number;
+  seenBoarded?: number;
+  alerts?: number;
+}
+
+export async function runPassiveFaceScan(
+  bus: { busId: number; busNumber: number | null },
+  status: { online: boolean; speedKmh: number; latitude?: number | null; longitude?: number | null }
+): Promise<PassiveFaceScanRun> {
+  if (!status.online) return { ran: false, reason: "offline" };
+  if (status.speedKmh >= PASSIVE_LOW_SPEED_KMH) return { ran: false, reason: "moving fast" };
+  const rec = await recorderFor(bus.busId);
+  if (!rec) return { ran: false, reason: "no recorder" };
+  const faceChannels = Object.entries(rec.fns).filter(([, f]) => f.face).map(([ch]) => ch);
+  if (!faceChannels.length) return { ran: false, reason: "no face camera" };
+  const trip = await tripInProgress(bus.busId);
+  if (!trip) return { ran: false, reason: "no trip in progress" };
+  if (!(await due(`passivescan:due:${bus.busId}`, PASSIVE_EVERY_S))) return { ran: false, reason: "not due" };
+
+  const ch = faceChannels[0];
+  let a;
+  try {
+    const clip = await captureCameraClip(rec.row.device_id_no, Number(ch.slice(2)) - 1, "main", { frames: 5, timeoutMs: 20_000 });
+    a = await analyzeImage(clip.data, {
+      people: false,
+      faces: true,
+      pad: true,
+      maxFaces: 5,
+      skipLowQuality: true,
+      includeFrame: true,
+      contentType: clip.contentType,
+      requestId: `passive-${bus.busId}-${ch}`,
+      timeoutMs: 20_000,
+    });
+  } catch {
+    return { ran: false, reason: "capture or analyze failed" };
+  }
+  const usableFaces = a.faces.filter((f) => f.template);
+  if (!usableFaces.length) return { ran: true, autoBoarded: 0, seenBoarded: 0, alerts: 0 };
+
+  const { data: roster } = await supabaseAdmin
+    .from("bus_reservations")
+    .select("id, student_id, trip_id, chosen_seat, status")
+    .eq("trip_id", trip.id)
+    .in("status", ["ASSIGNED", "BOARDED"]);
+  const activeRoster = (roster || []) as { id: string; student_id: string; trip_id: string | null; chosen_seat: string | null; status: string }[];
+  const rosterIds = Array.from(new Set(activeRoster.map((r) => r.student_id)));
+  const rosterByStudent = new Map(activeRoster.map((r) => [r.student_id, r]));
+
+  const templatesRes = rosterIds.length
+    ? await db
+        .from("face_templates")
+        .select("student_id, embedding, model_version, biometric_consents!inner(withdrawn_at)")
+        .in("student_id", rosterIds)
+        .is("revoked_at", null)
+        .is("biometric_consents.withdrawn_at", null)
+    : { data: [] as any[] };
+  const vectorsByStudent = new Map<string, number[][]>();
+  for (const t of (templatesRes?.data || []) as { student_id: string; embedding?: unknown; model_version?: string }[]) {
+    if (t.model_version !== a.model_version) continue;
+    const vec = parseVector(t.embedding);
+    if (!vec?.length) continue;
+    const list = vectorsByStudent.get(t.student_id) ?? [];
+    list.push(vec);
+    vectorsByStudent.set(t.student_id, list);
+  }
+
+  const threshold = await getMatchThreshold(a.model_version);
+  const lat = status.latitude ?? (rec.row.last_latitude != null ? Number(rec.row.last_latitude) : 0);
+  const lon = status.longitude ?? (rec.row.last_longitude != null ? Number(rec.row.last_longitude) : 0);
+  let autoBoarded = 0;
+  let seenBoarded = 0;
+  let alerts = 0;
+  const matchedStudents = new Set<string>();
+
+  for (const f of usableFaces) {
+    if (f.pad && !f.pad.passed) {
+      const qk = `passivescan:spoof-quiet:${bus.busId}`;
+      if (!(await cacheGet(qk))) {
+        await cacheSet(qk, 1, PASSIVE_QUIET_S, false);
+        await logBusScanIncident({
+          busId: bus.busId,
+          tripId: trip.id,
+          studentId: null,
+          channel: ch,
+          reason: "SPOOF",
+          facesDetected: a.faces.length,
+          latitude: lat,
+          longitude: lon,
+          frameJpeg: a.frame_jpeg ?? null,
+          source: "PASSIVE_BUS_SCAN",
+          speedKmh: status.speedKmh,
+        });
+        alerts++;
+      }
+      continue;
+    }
+    let bestStudent: string | null = null;
+    let bestDist = Infinity;
+    for (const [sid, vecs] of Array.from(vectorsByStudent.entries())) {
+      if (matchedStudents.has(sid)) continue;
+      for (const vec of vecs) {
+        if (vec.length !== f.template!.length) continue;
+        const d = cosineDistance(f.template!, vec);
+        if (d < bestDist) {
+          bestDist = d;
+          bestStudent = sid;
+        }
+      }
+    }
+    if (bestStudent && bestDist <= threshold) {
+      matchedStudents.add(bestStudent);
+      const bk = rosterByStudent.get(bestStudent);
+      if (!bk) continue;
+      if (bk.status === "ASSIGNED") {
+        const ok = await markBoarded(bestStudent, bus.busId, trip.id, bk, ch, bestDist, {
+          frameJpeg: a.frame_jpeg ?? null,
+          latitude: lat || null,
+          longitude: lon || null,
+          auto: true,
+        });
+        if (ok) autoBoarded++;
+      } else {
+        await supabaseAdmin
+          .from("bus_reservations")
+          .update({ last_seen_at: new Date().toISOString() } as any)
+          .eq("id", bk.id);
+        seenBoarded++;
+      }
+    } else {
+      const qk = `passivescan:unverified-quiet:${bus.busId}`;
+      if (!(await cacheGet(qk))) {
+        await cacheSet(qk, 1, PASSIVE_QUIET_S, false);
+        await logBusScanIncident({
+          busId: bus.busId,
+          tripId: trip.id,
+          studentId: null,
+          channel: ch,
+          reason: "UNVERIFIED_RIDER",
+          facesDetected: a.faces.length,
+          latitude: lat,
+          longitude: lon,
+          frameJpeg: a.frame_jpeg ?? null,
+          source: "PASSIVE_BUS_SCAN",
+          speedKmh: status.speedKmh,
+        });
+        alerts++;
+      }
+    }
+  }
+  return { ran: true, autoBoarded, seenBoarded, alerts };
 }

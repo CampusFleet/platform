@@ -78,7 +78,7 @@ vi.mock("@/lib/gate/processor", () => ({
   parseVector: (v: unknown) => (Array.isArray(v) ? v.map(Number) : typeof v === "string" && v.startsWith("[") ? v.slice(1, -1).split(",").map(Number) : null),
 }));
 
-import { scanStudentOnBus } from "@/lib/mdvr/bus-camera";
+import { runPassiveFaceScan, scanStudentOnBus } from "@/lib/mdvr/bus-camera";
 
 const nowIst = new Date(Date.now() + 5.5 * 3600_000);
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
@@ -157,5 +157,25 @@ describe("face scan on the bus, end to end", () => {
 
     st.faceEntries = [{ template: null, quality: { reasons: ["FACE_TOO_SMALL"] }, pad: null }];
     expect(await scanStudentOnBus("s1", {})).toMatchObject({ ok: false, code: "FACE_TOO_SMALL" });
+  });
+});
+
+describe("passive low-speed face scan", () => {
+  it("skips when moving fast (>= 10 km/h)", async () => {
+    expect(await runPassiveFaceScan({ busId: 4, busNumber: 4 }, { online: true, speedKmh: 24 })).toMatchObject({ ran: false, reason: "moving fast" });
+  });
+  it("auto-boards a booked student and alerts on an unverified face when slowing down", async () => {
+    st.tables.trips = [{ id: "t1", conductor_id: null, shift_id: "sh1" }];
+    st.tables.bus_reservations[0].student_id = "s1";
+    st.tables.face_templates = [{ student_id: "s1", model_version: "m1", embedding: "[1,0]" }];
+    st.faceEntries = [
+      { template: [0.99, 0.01], quality: { reasons: [] }, pad: { passed: true } },
+      { template: [0, 1], quality: { reasons: [] }, pad: { passed: true } },
+    ];
+    const r = await runPassiveFaceScan({ busId: 4, busNumber: 4 }, { online: true, speedKmh: 4, latitude: 29.37, longitude: 79.53 });
+    expect(r).toMatchObject({ ran: true, autoBoarded: 1, alerts: 1 });
+    const att = st.writes.find((w) => w.table === "attendance_records");
+    expect(att?.values).toMatchObject({ verified_by: "Bus camera CH1 (auto)", latitude: 29.37, longitude: 79.53 });
+    expect(st.writes.some((w) => w.table === "bus_security_incidents" && w.values?.metadata?.source === "PASSIVE_BUS_SCAN" && w.values?.metadata?.reason === "UNVERIFIED_RIDER")).toBe(true);
   });
 });

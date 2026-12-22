@@ -53,6 +53,12 @@ export function SecurityIncidentCard({
                   Face camera scan{incident.metadata?.channel ? ` · ${String(incident.metadata.channel)}` : ""}
                 </Badge>
               )}
+              {incident.metadata?.source === "PASSIVE_BUS_SCAN" && (
+                <Badge tone="blue">
+                  Auto low-speed scan{incident.metadata?.channel ? ` · ${String(incident.metadata.channel)}` : ""}
+                  {incident.metadata?.speed_kmh != null ? ` · ${Math.round(Number(incident.metadata.speed_kmh))} km/h` : ""}
+                </Badge>
+              )}
               <Badge
                 tone={incident.status === "ACTIVE" ? "red" : incident.status === "ACKNOWLEDGED" ? "amber" : "green"}
                 dot

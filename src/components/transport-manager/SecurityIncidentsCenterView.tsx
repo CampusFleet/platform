@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Camera, Radio, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Camera, ExternalLink, Radio, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, Skeleton, Stat, Textarea, useToast } from "@/components/ui";
 import { SecurityIncidentCard } from "./SecurityIncidentCard";
 import { SecuritySeatAlertsTab, type SeatAlertItem } from "./SecuritySeatAlertsTab";
@@ -22,6 +22,10 @@ interface FaceScanItem {
   registrationNo: string | null;
   channel: string | null;
   distance: number | null;
+  autoDetected?: boolean;
+  hasEvidence?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
   status: string;
   timestamp: string;
 }
@@ -309,7 +313,7 @@ export function SecurityIncidentsCenterView({
             <CardHeader
               icon={<Camera className="w-5 h-5" />}
               title="Recent face-camera check-ins"
-              subtitle="Verified when students tap “I'm in front of the camera” on the bus."
+              subtitle="Auto-boarded when the bus slows below 10 km/h, or when students tap “I'm in front of the camera”."
             />
             {faceScansLoading && faceScans.length === 0 ? (
               <Skeleton className="h-20 rounded-xl" />
@@ -317,23 +321,56 @@ export function SecurityIncidentsCenterView({
               <p className="text-sm text-muted-foreground">No bus-camera face check-ins recorded yet.</p>
             ) : (
               <ul className="divide-y divide-border">
-                {faceScans.map((s) => (
-                  <li key={s.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <div className="min-w-0">
-                      <span className="font-semibold text-foreground">{s.studentName}</span>
-                      <span className="text-muted-foreground">
-                        {s.busNumber != null ? ` · Bus ${s.busNumber}` : ""}
-                        {s.channel ? ` · ${s.channel}` : ""}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Badge tone="green">Verified</Badge>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {new Date(s.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })} IST
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                {faceScans.map((s) => {
+                  const hasGps = s.latitude != null && s.longitude != null && (s.latitude !== 0 || s.longitude !== 0);
+                  return (
+                    <li key={s.id} className="py-3 space-y-2 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-foreground">{s.studentName}</span>
+                          <span className="text-muted-foreground">
+                            {s.busNumber != null ? ` · Bus ${s.busNumber}` : ""}
+                            {s.registrationNo ? ` (${s.registrationNo})` : ""}
+                            {s.channel ? ` · ${s.channel}` : ""}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <Badge tone={s.autoDetected ? "blue" : "green"}>{s.autoDetected ? "Auto-boarded" : "Verified"}</Badge>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {new Date(s.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })} IST
+                          </span>
+                        </div>
+                      </div>
+                      {s.hasEvidence && (
+                        <details>
+                          <summary className="inline-flex items-center min-h-9 text-xs font-medium text-primary cursor-pointer select-none rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            View face-camera photo (access is logged)
+                          </summary>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={`/api/transport-manager/face-scans/${encodeURIComponent(s.id)}/evidence`}
+                            alt={`Face camera check-in photo for ${s.studentName}`}
+                            loading="lazy"
+                            className="mt-2 w-40 h-40 object-cover rounded-xl border border-border bg-subtle"
+                          />
+                        </details>
+                      )}
+                      {hasGps && (
+                        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-mono">
+                          GPS: {s.latitude!.toFixed(4)}, {s.longitude!.toFixed(4)}
+                          <a
+                            href={`https://www.google.com/maps?q=${s.latitude},${s.longitude}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-sans text-primary hover:underline inline-flex items-center gap-1"
+                          >
+                            View map <ExternalLink aria-hidden className="w-3 h-3" />
+                          </a>
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Card>

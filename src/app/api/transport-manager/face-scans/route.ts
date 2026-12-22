@@ -20,9 +20,9 @@ export async function GET(req: NextRequest) {
 
   const [fleet, { data, error }] = await Promise.all([
     getCampusFleet(session),
-    supabaseAdmin
+    (supabaseAdmin as any)
       .from("attendance_records")
-      .select("id, student_id, bus_id, verified_by, notes, timestamp, status")
+      .select("id, student_id, bus_id, verified_by, notes, timestamp, status, evidence_blob_key, evidence_purged_at, latitude, longitude")
       .like("id", "att-buscam-%")
       .order("timestamp", { ascending: false })
       .limit(limit),
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Could not load face-camera scans." }, { status: 500 });
   }
 
-  const rows = (data || []).filter((r) => fleet.busOk(r.bus_id != null ? Number(r.bus_id) : null));
+  const rows = ((data || []) as any[]).filter((r) => fleet.busOk(r.bus_id != null ? Number(r.bus_id) : null));
   const studentIds = Array.from(new Set(rows.map((r) => r.student_id).filter(Boolean)));
   const busIds = Array.from(new Set(rows.map((r) => Number(r.bus_id)).filter((n) => Number.isInteger(n) && n > 0)));
 
@@ -62,6 +62,10 @@ export async function GET(req: NextRequest) {
       registrationNo: bus?.registrationNo ?? null,
       channel: chMatch ? chMatch[0] : null,
       distance: distMatch ? Number(distMatch[1]) : null,
+      autoDetected: typeof r.verified_by === "string" && r.verified_by.includes("(auto)"),
+      hasEvidence: Boolean(r.evidence_blob_key && !r.evidence_purged_at),
+      latitude: r.latitude ?? null,
+      longitude: r.longitude ?? null,
       status: r.status,
       timestamp: r.timestamp,
     };

@@ -153,5 +153,23 @@ export async function runBiometricRetention(now = new Date()) {
     summary.evidencePurged += uniqueScanKeys.length;
   }
 
+  // 7. Bus face-camera check-in photos on attendance_records older than retention
+  const { data: oldAttProofs } = await (supabaseAdmin as any)
+    .from("attendance_records")
+    .select("id, evidence_blob_key")
+    .not("evidence_blob_key", "is", null)
+    .is("evidence_purged_at", null)
+    .lt("timestamp", cutoff)
+    .limit(200);
+  if (oldAttProofs?.length) {
+    const uniqueAttKeys = Array.from(new Set((oldAttProofs as { evidence_blob_key: string }[]).map((r) => r.evidence_blob_key)));
+    await deleteEvidence(uniqueAttKeys).catch((e) => console.error("[biometrics] face-scan attendance proof delete failed:", (e as Error).message));
+    await (supabaseAdmin as any)
+      .from("attendance_records")
+      .update({ evidence_blob_key: null, evidence_purged_at: now.toISOString() })
+      .in("id", (oldAttProofs as { id: string }[]).map((r) => r.id));
+    summary.evidencePurged += uniqueAttKeys.length;
+  }
+
   return summary;
 }

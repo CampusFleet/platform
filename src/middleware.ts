@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyToken, COOKIE_NAME } from "@/lib/jwt";
+import { verifyToken, extractBearerToken, COOKIE_NAME } from "@/lib/jwt";
 import { resolveApiAccess, safeEqual, STAFF } from "@/lib/security/api-access";
 import { canOpenPath, homeForRoleName, roleSatisfies } from "@/lib/security/roles";
 
@@ -185,8 +185,8 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // Validate JWT from cookie if present; invalidate legacy "owner" role tokens so users re-issue a clean super_admin JWT.
-  const token = req.cookies.get(COOKIE_NAME)?.value;
+  // Validate JWT from Authorization: Bearer (API / mobile app) or cookie; invalidate legacy "owner" role tokens.
+  const token = (pathname.startsWith("/api") ? extractBearerToken(req) : null) || req.cookies.get(COOKIE_NAME)?.value;
   const rawSession = token ? await verifyToken(token) : null;
   const isLegacyOwnerSession = rawSession?.role === "owner";
   const session = isLegacyOwnerSession ? null : rawSession;

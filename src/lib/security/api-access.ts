@@ -27,6 +27,7 @@ type Roles = readonly string[];
 /** No session required. Each of these authenticates in its own handler. */
 const PUBLIC_PREFIXES = [
   "/api/auth", // login/OTP/OAuth (handlers check session where needed)
+  "/api/mobile/auth/", // mobile OTP verify / refresh / logout (verified in handler)
   "/api/webhooks/", // shared secret verified in handler
   "/api/cron/", // CRON_SECRET verified in handler
   "/api/photo-proxy", // allow-listed public image hosts only

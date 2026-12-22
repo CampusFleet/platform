@@ -1,6 +1,7 @@
 import { waitUntil } from "@vercel/functions";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { sendPush } from "@/lib/push/send";
+import { sendExpoPush } from "@/lib/push/expo";
 import type { PushPayload } from "@/lib/push/types";
 
 /**
@@ -43,9 +44,14 @@ export async function notifyUsers(userIds: string[], input: NotifyInput): Promis
     ...input.push,
   };
   waitUntil(
-    sendPush(ids, payload).catch(() => {
-      console.warn("[notify] push send failed");
-    })
+    Promise.all([
+      sendPush(ids, payload).catch(() => {
+        console.warn("[notify] web push send failed");
+      }),
+      sendExpoPush(ids, payload).catch(() => {
+        console.warn("[notify] expo push send failed");
+      }),
+    ])
   );
   return { inserted: error ? 0 : ids.length };
 }

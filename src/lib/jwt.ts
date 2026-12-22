@@ -72,11 +72,19 @@ export async function verifyToken(token: string): Promise<SessionPayload | null>
   }
 }
 
+/** Extract a Bearer token from the Authorization header, if present. */
+export function extractBearerToken(req: NextRequest): string | null {
+  const header = req.headers.get("authorization") || req.headers.get("Authorization");
+  if (!header) return null;
+  const m = header.match(/^Bearer\s+(\S+)$/i);
+  return m ? m[1] : null;
+}
+
 /**
- * Get session from request cookies (for API routes).
+ * Get session from request cookies or Authorization: Bearer header (for API routes & Expo mobile app).
  */
 export async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload | null> {
-  const token = req.cookies.get(COOKIE_NAME)?.value;
+  const token = extractBearerToken(req) || req.cookies.get(COOKIE_NAME)?.value;
   if (!token) return null;
   return verifyToken(token);
 }

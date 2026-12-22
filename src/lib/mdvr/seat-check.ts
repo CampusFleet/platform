@@ -123,7 +123,8 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
   if (!(await due(`seatcheck:due:${bus.busId}`, SEAT_CHECK_EVERY_S))) return { ran: false, reason: "not due" };
   const refs = await references(bus.busId, ch);
   if (!refs.length) return { ran: false, reason: "no empty-bus picture" };
-  const clip = await captureCameraClip(rec.deviceId, Number(ch.slice(2)) - 1, "sub", { frames: 5, timeoutMs: 20_000 });
+  // Use main stream (1080p, ~70-110 KB 5-frame FLV burst) so far back rows (4-8) are sharp enough to detect riders.
+  const clip = await captureCameraClip(rec.deviceId, Number(ch.slice(2)) - 1, "main", { frames: 5, timeoutMs: 20_000 });
   const seatMap = cal.seats as Record<string, [number, number, number, number]>;
   const r = await checkSeats(clip.data, seatMap, refs, cal.cabin as [number, number, number, number] | null, { requestId: `seats-${bus.busId}-${ch}`, includeFrame: true });
   const label = bus.busNumber != null ? `Bus ${bus.busNumber}` : "A bus";
@@ -220,11 +221,8 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
     })
     .select("id")
     .maybeSingle();
-  const buildOverlay = (flaggedSeats: string[]) => ({
-    seats: Object.fromEntries(flaggedSeats.filter((c) => seatMap[c]).map((c) => [c, seatMap[c]])),
-    people: r.people_boxes ?? [],
-    bags: r.bag_boxes ?? [],
-  });
+  // Store ALL marked seat boxes in overlay_boxes so the Security proof viewer proves every seat was checked
+  // (highlighted seats come from alert.seats).
   if (warned.length) {
     await db.from("seat_check_alerts").insert({
       seat_check_id: chk?.id ?? null,
@@ -234,7 +232,7 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
       alert_kind: "UNMARKED_RIDER",
       seats: warned,
       evidence_blob_key: proofKey,
-      overlay_boxes: buildOverlay(warned),
+      overlay_boxes: overlayAll,
       people_count: r.people,
     });
     const { data: conductor } = trip.conductor_id ? await supabaseAdmin.from("staff").select("user_id").eq("id", trip.conductor_id).maybeSingle() : { data: null };
@@ -258,7 +256,7 @@ export async function runSeatCheck(bus: { busId: number; busNumber: number | nul
       seats: objWarned,
       object_labels: labels,
       evidence_blob_key: proofKey,
-      overlay_boxes: buildOverlay(objWarned),
+      overlay_boxes: overlayAll,
       people_count: r.people,
     });
     const desc = objWarned.map((c) => `${c} (${objectLabelText(labels[c])})`).join(", ");

@@ -7,13 +7,12 @@ import { Radio, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, Skeleton, Stat, Textarea, useToast } from "@/components/ui";
 import { SecurityIncidentCard } from "./SecurityIncidentCard";
 import { SecuritySeatAlertsTab, type SeatAlertItem } from "./SecuritySeatAlertsTab";
-import { SecurityMdvrAlarmsTab, type MdvrAlarmItem } from "./SecurityMdvrAlarmsTab";
 import type { BusSecurityIncident, IncidentStatus, SecuritySeverity } from "@/lib/types";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_SECURITY_TOUR_ID, tmSecurityTourSteps } from "@/lib/tours/transport-manager";
 
-type SecurityTab = "seats" | "alarms" | "door";
+type SecurityTab = "seats" | "door";
 
 interface SecurityIncidentsCenterViewProps {
   initialIncidents?: BusSecurityIncident[];
@@ -26,7 +25,7 @@ export function SecurityIncidentsCenterView({
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawTab = searchParams.get("tab");
-  const initialTab: SecurityTab = rawTab === "alarms" || rawTab === "door" || rawTab === "seats" ? rawTab : "seats";
+  const initialTab: SecurityTab = rawTab === "door" || rawTab === "seats" ? rawTab : "seats";
   const [activeTab, setActiveTab] = useState<SecurityTab>(initialTab);
 
   const [incidents, setIncidents] = useState<BusSecurityIncident[]>(initialIncidents);
@@ -34,9 +33,6 @@ export function SecurityIncidentsCenterView({
   const [seatAlerts, setSeatAlerts] = useState<SeatAlertItem[]>([]);
   const [seatLoading, setSeatLoading] = useState<boolean>(false);
   const [seatMigrationReq, setSeatMigrationReq] = useState<boolean>(false);
-  const [mdvrAlarms, setMdvrAlarms] = useState<MdvrAlarmItem[]>([]);
-  const [alarmsLoading, setAlarmsLoading] = useState<boolean>(false);
-  const [includeInfoAlarms, setIncludeInfoAlarms] = useState<boolean>(false);
 
   const [statusFilter, setStatusFilter] = useState<IncidentStatus | "ALL">("ALL");
   const [severityFilter, setSeverityFilter] = useState<SecuritySeverity | "ALL">("ALL");
@@ -48,7 +44,7 @@ export function SecurityIncidentsCenterView({
   const toast = useToast();
 
   useEffect(() => {
-    if (rawTab === "seats" || rawTab === "alarms" || rawTab === "door") {
+    if (rawTab === "seats" || rawTab === "door") {
       setActiveTab(rawTab);
     }
   }, [rawTab]);
@@ -91,31 +87,13 @@ export function SecurityIncidentsCenterView({
     }
   }, []);
 
-  const fetchMdvrAlarms = useCallback(async (withInfo = includeInfoAlarms) => {
-    setAlarmsLoading(true);
-    try {
-      const res = await fetch(`/api/transport-manager/mdvr-alarms?includeInfo=${withInfo ? "1" : "0"}&limit=150`, { cache: "no-store" });
-      if (!res.ok) throw new Error("Failed to load Lagaam alarms");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.alarms)) {
-        setMdvrAlarms(data.alarms);
-      }
-    } catch (err: any) {
-      console.error("Error fetching Lagaam alarms:", err);
-    } finally {
-      setAlarmsLoading(false);
-    }
-  }, [includeInfoAlarms]);
-
   const refreshAll = useCallback(() => {
     void fetchSeatAlerts();
-    void fetchMdvrAlarms(includeInfoAlarms);
     void fetchIncidents();
-  }, [fetchSeatAlerts, fetchMdvrAlarms, fetchIncidents, includeInfoAlarms]);
+  }, [fetchSeatAlerts, fetchIncidents]);
 
   useEffect(() => {
     void fetchSeatAlerts();
-    void fetchMdvrAlarms(includeInfoAlarms);
     if (initialIncidents.length === 0) {
       void fetchIncidents();
     }
@@ -139,7 +117,6 @@ export function SecurityIncidentsCenterView({
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         void fetchSeatAlerts();
-        void fetchMdvrAlarms(includeInfoAlarms);
         void fetchIncidents();
       }
     }, 30000);
@@ -147,29 +124,26 @@ export function SecurityIncidentsCenterView({
       clearInterval(interval);
       source?.close();
     };
-  }, [fetchIncidents, fetchSeatAlerts, fetchMdvrAlarms, includeInfoAlarms, initialIncidents.length]);
+  }, [fetchIncidents, fetchSeatAlerts, initialIncidents.length]);
 
   // Unified KPIs
   const stats = useMemo(() => {
     const openSeats = seatAlerts.filter((a) => a.status !== "RESOLVED");
+    const openUnmarked = openSeats.filter((a) => a.alertKind === "UNMARKED_RIDER").length;
     const openObjects = openSeats.filter((a) => a.alertKind === "NON_HUMAN_OBJECT").length;
-    const openAlarms = mdvrAlarms.filter((a) => a.status !== "RESOLVED" && a.kind !== "informational");
-    const criticalAlarms = openAlarms.filter((a) => a.kind === "critical").length;
     const activeDoor = incidents.filter((i) => i.status !== "RESOLVED").length;
     const resolvedTotal =
       seatAlerts.filter((a) => a.status === "RESOLVED").length +
-      mdvrAlarms.filter((a) => a.status === "RESOLVED").length +
       incidents.filter((i) => i.status === "RESOLVED").length;
 
     return {
       openSeats: openSeats.length,
+      openUnmarked,
       openObjects,
-      openAlarms: openAlarms.length,
-      criticalAlarms,
       activeDoor,
       resolvedTotal,
     };
-  }, [seatAlerts, mdvrAlarms, incidents]);
+  }, [seatAlerts, incidents]);
 
   // Filtered List
   const filteredIncidents = useMemo(() => {
@@ -239,12 +213,12 @@ export function SecurityIncidentsCenterView({
     }
   };
   const target = selectedIncidentForResolution;
-  const anyLoading = loading || seatLoading || alarmsLoading;
+  const anyLoading = loading || seatLoading;
   return (
     <div className="max-w-6xl mx-auto space-y-5">
       <PageHeader
         title="Security"
-        description="Cabin seat checks, Lagaam recorder alarms, and door-camera alerts with proofs and resolution tracking."
+        description="Cabin seat checks and door-camera alerts with proof photos and resolution tracking."
         actions={
           <>
             <Button variant="secondary" onClick={refreshAll} loading={anyLoading}>
@@ -261,10 +235,10 @@ export function SecurityIncidentsCenterView({
       />
 
       <div data-tour="tm-security-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Open seat alerts" value={stats.openSeats} hint={`${stats.openObjects} non-human / bag`} />
-        <Stat label="Lagaam alarms" value={stats.openAlarms} hint={`${stats.criticalAlarms} critical`} />
+        <Stat label="Unmarked riders" value={stats.openUnmarked} hint="Open seat alerts" />
+        <Stat label="Non-human / bag" value={stats.openObjects} hint="Open object alerts" />
         <Stat label="Door camera open" value={stats.activeDoor} hint="Face ID alerts" />
-        <Stat label="Resolved" value={stats.resolvedTotal} hint="Across all sources" />
+        <Stat label="Resolved" value={stats.resolvedTotal} hint="Closed alerts" />
       </div>
 
       <Segmented<SecurityTab>
@@ -273,7 +247,6 @@ export function SecurityIncidentsCenterView({
         onChange={switchTab}
         options={[
           { value: "seats", label: `Seat checks (${stats.openSeats})` },
-          { value: "alarms", label: `Lagaam alarms (${stats.openAlarms})` },
           { value: "door", label: `Door camera (${stats.activeDoor})` },
         ]}
       />
@@ -284,19 +257,6 @@ export function SecurityIncidentsCenterView({
           loading={seatLoading}
           migrationRequired={seatMigrationReq}
           onUpdated={(updated) => setSeatAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))}
-        />
-      )}
-
-      {activeTab === "alarms" && (
-        <SecurityMdvrAlarmsTab
-          alarms={mdvrAlarms}
-          loading={alarmsLoading}
-          includeInfo={includeInfoAlarms}
-          onIncludeInfoChange={(v) => {
-            setIncludeInfoAlarms(v);
-            void fetchMdvrAlarms(v);
-          }}
-          onUpdated={(updated) => setMdvrAlarms((prev) => prev.map((a) => (a.guid === updated.guid ? updated : a)))}
         />
       )}
 

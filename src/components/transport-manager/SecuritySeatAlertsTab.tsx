@@ -73,6 +73,9 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
   }
 
   const seats = Object.entries(alert.overlayBoxes?.seats ?? {});
+  const flaggedSet = new Set(alert.seats);
+  const checkedSeats = seats.filter(([code]) => !flaggedSet.has(code));
+  const flaggedSeats = seats.filter(([code]) => flaggedSet.has(code));
   const people = alert.overlayBoxes?.people ?? [];
   const bags = alert.overlayBoxes?.bags ?? [];
   const isObj = alert.alertKind === "NON_HUMAN_OBJECT";
@@ -101,6 +104,18 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 w-full h-full"
               >
+                {checkedSeats.map(([code, [x1, y1, x2, y2]]) => (
+                  <rect
+                    key={`c-${code}`}
+                    x={x1 * 100}
+                    y={y1 * 100}
+                    width={(x2 - x1) * 100}
+                    height={(y2 - y1) * 100}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.45)"
+                    strokeWidth="0.3"
+                  />
+                ))}
                 {people.map(([x1, y1, x2, y2], idx) => (
                   <rect
                     key={`p-${idx}`}
@@ -126,7 +141,7 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
                     strokeDasharray="1.5 1"
                   />
                 ))}
-                {seats.map(([code, [x1, y1, x2, y2]]) => (
+                {flaggedSeats.map(([code, [x1, y1, x2, y2]]) => (
                   <g key={`s-${code}`}>
                     <rect
                       x={x1 * 100}
@@ -158,8 +173,13 @@ function ProofViewer({ alert }: { alert: SeatAlertItem }) {
             {showBoxes ? <EyeOff aria-hidden className="w-4 h-4" /> : <Eye aria-hidden className="w-4 h-4" />}
             {showBoxes ? "Hide boxes" : "Show boxes"}
           </Button>
+          {checkedSeats.length > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block w-2.5 h-2.5 rounded-sm border border-muted-foreground" /> {seats.length} checked
+            </span>
+          )}
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block w-2.5 h-2.5 rounded-sm border-2 border-red-500" /> Flagged seat
+            <span className="inline-block w-2.5 h-2.5 rounded-sm border-2 border-red-500" /> Flagged seat ({alert.seats.length})
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="inline-block w-2.5 h-2.5 rounded-sm border-2 border-sky-400" /> Person

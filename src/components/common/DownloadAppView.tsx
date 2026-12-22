@@ -46,9 +46,9 @@ interface PlatformMeta {
 const PLATFORMS: PlatformMeta[] = [
   {
     id: "android",
-    name: "Android",
+    name: "Android (Phone & Tablet)",
     subtitle: "Mobile app · APK installer",
-    hint: "Open the downloaded APK and allow installs from your browser if prompted. Future updates appear inside the app.",
+    hint: "Works on both Android phones and tablets. Open the downloaded APK and allow installs from your browser if prompted. Updates appear inside the app.",
     icon: Smartphone,
   },
   {
@@ -61,8 +61,8 @@ const PLATFORMS: PlatformMeta[] = [
   {
     id: "macos",
     name: "macOS",
-    subtitle: "Desktop app · Mac installer",
-    hint: "Open the installer and drag CampusFleet to Applications. On first launch, right-click → Open if macOS asks.",
+    subtitle: "Desktop app · Apple Silicon & Intel",
+    hint: "Choose Apple Silicon (M1–M4) or Intel Mac, drag CampusFleet to Applications. Because builds are ad-hoc signed, right-click → Open (or System Settings → Privacy & Security → Open Anyway) on first launch.",
     icon: Laptop,
   },
   {
@@ -75,8 +75,8 @@ const PLATFORMS: PlatformMeta[] = [
   {
     id: "ios",
     name: "iPhone & iPad",
-    subtitle: "Web app · Add to Home Screen",
-    hint: "An App Store build is not published yet. Add CampusFleet from Safari for full-screen access and alerts (iOS 16.4+).",
+    subtitle: "Native iOS/iPadOS · TestFlight & Web app",
+    hint: "iPhone and iPad responsive layouts (including Split View) are ready. While awaiting Apple Developer / TestFlight publishing, install CampusFleet from Safari for full-screen access and alerts (iOS 16.4+).",
     icon: Apple,
   },
 ];
@@ -135,14 +135,31 @@ function IosSteps() {
 function PlatformActions({
   platform,
   release,
+  testFlightUrl,
   featured,
 }: {
   platform: PlatformMeta;
   release: PlatformReleaseInfo | null;
+  testFlightUrl: string | null;
   featured: boolean;
 }) {
   if (platform.id === "ios") {
-    return <IosSteps />;
+    return (
+      <div className="space-y-3">
+        {testFlightUrl ? (
+          <a
+            href={testFlightUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses({ variant: featured ? "primary" : "secondary", size: featured ? "lg" : "md", block: true })}
+          >
+            <Download aria-hidden className="w-4 h-4 shrink-0" />
+            <span>Open in TestFlight (iPhone & iPad)</span>
+          </a>
+        ) : null}
+        <IosSteps />
+      </div>
+    );
   }
 
   if (!release || release.assets.length === 0) {
@@ -289,6 +306,7 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
             <PlatformActions
               platform={featuredMeta}
               release={getReleaseForPlatform(catalog, featuredMeta.id)}
+              testFlightUrl={catalog.iosTestFlightUrl}
               featured
             />
 
@@ -319,6 +337,7 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
                   <PlatformActions
                     platform={platform}
                     release={getReleaseForPlatform(catalog, platform.id)}
+                    testFlightUrl={catalog.iosTestFlightUrl}
                     featured={false}
                   />
 

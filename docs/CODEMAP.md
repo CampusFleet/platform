@@ -961,7 +961,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Other small libs:**
   - `src/lib/id.ts`: `generateTypeId`; the create*Id family (booking, trip, attendance, user, student, staff, payment, gate pass, subscription, request, audit log, halt, message, conversation, route, stop); `typeIdToUuid`, `uuidToTypeId`, `isValidTypeId`, `getTypeIdTimestamp`.
   - `src/lib/translations.ts`: `LANGUAGE_OPTIONS`, `getTranslation`, `translations`.
-  - `src/lib/downloads.ts`: `detectOs`, `isAllowedDownloadUrl`, `formatBytes`, `buildDownloadsCatalog`, `fetchLatestDownloads` (public GitHub Releases for `CampusFleet/campusfleet-mobile` & `CampusFleet/campusfleet-desktop`, 5 min cache, strict download URL prefix check).
+  - `src/lib/downloads.ts`: `detectOs`, `isAllowedDownloadUrl`, `formatBytes`, `buildDownloadsCatalog`, `fetchLatestDownloads` (public GitHub Releases for `CampusFleet/campusfleet-mobile` & `CampusFleet/campusfleet-desktop`, 5 min cache, strict download URL prefix check, optional `NEXT_PUBLIC_TESTFLIGHT_URL`).
   - `src/lib/usePWAInstall.ts`: `usePWAInstall`.
   - `src/lib/utils.ts`: `cn`, `formatCurrency`, `formatTime`, `formatDate`.
   - `src/lib/commute/CommuteTransitEngine.ts`: `CommuteTransitEngine`.

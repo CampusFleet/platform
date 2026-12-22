@@ -22,11 +22,17 @@ export interface PlatformReleaseInfo {
   assets: DownloadAsset[];
 }
 
+export const TESTFLIGHT_URL = (() => {
+  const raw = process.env.NEXT_PUBLIC_TESTFLIGHT_URL?.trim() || "";
+  return /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/.test(raw) ? raw : null;
+})();
+
 export interface DownloadsCatalog {
   android: PlatformReleaseInfo;
   windows: PlatformReleaseInfo;
   macos: PlatformReleaseInfo;
   linux: PlatformReleaseInfo;
+  iosTestFlightUrl: string | null;
   fetchedAt: string;
 }
 
@@ -182,6 +188,7 @@ export function buildDownloadsCatalog(
     windows: makePlatformInfo(desktopMeta, DESKTOP_RELEASES_URL, windowsAssets),
     macos: makePlatformInfo(desktopMeta, DESKTOP_RELEASES_URL, macosAssets),
     linux: makePlatformInfo(desktopMeta, DESKTOP_RELEASES_URL, linuxAssets),
+    iosTestFlightUrl: TESTFLIGHT_URL,
     fetchedAt,
   };
 }

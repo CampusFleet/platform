@@ -4,6 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { redis } from "@/lib/redis";
 import { sendExpoPush } from "@/lib/push/expo";
+import { recordRingsSent } from "@/lib/push/ring";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
   waitUntil(
     (async () => {
       await new Promise((r) => setTimeout(r, DELAY_S * 1000));
+      await recordRingsSent([session.userId], tag, "ROLL_CALL");
       await sendExpoPush([session.userId], {
         title: "Test bus call",
         body: "This is how a conductor's call rings. Tap to answer.",

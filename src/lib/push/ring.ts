@@ -1,5 +1,5 @@
 import { waitUntil } from "@vercel/functions";
-import { cacheGet, cacheSet } from "@/lib/redis";
+import { cacheGet, cacheSet, redis } from "@/lib/redis";
 import { notifyUsers, type NotifyInput } from "@/lib/notifications/notify";
 import { sendPush } from "./send";
 import { sendExpoPush } from "./expo";
@@ -25,6 +25,36 @@ async function ackedOf(tag: string, ids: string[]): Promise<Set<string>> {
   return new Set(flags.filter((x): x is string => x !== null));
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Rings sent to each user (last 20, 2 days) so the phone app can spot calls it never received. */
+const SENT_TTL_S = 2 * 24 * 3600;
+const sentKey = (userId: string) => `ring:sent:${userId}`;
+export async function recordRingsSent(userIds: string[], tag: string, kind: string): Promise<void> {
+  if (!redis || !userIds.length) return;
+  const entry = JSON.stringify({ tag, kind, at: new Date().toISOString() });
+  try {
+    const p = redis.pipeline();
+    for (const id of userIds) {
+      p.lpush(sentKey(id), entry);
+      p.ltrim(sentKey(id), 0, 19);
+      p.expire(sentKey(id), SENT_TTL_S);
+    }
+    await p.exec();
+  } catch {
+    /* best effort */
+  }
+}
+export async function ringsSentTo(userId: string): Promise<{ tag: string; kind: string; at: string }[]> {
+  if (!redis) return [];
+  try {
+    const raw = await redis.lrange<string | { tag: string; kind: string; at: string }>(sentKey(userId), 0, 19);
+    return raw.map((r) => (typeof r === "string" ? JSON.parse(r) : r)).filter((r) => r && typeof r.tag === "string");
+  } catch {
+    return [];
+  }
+}
+/** Did this user answer or dismiss the ring (on any device)? */
+export const ringAcked = async (tag: string, userId: string) => Boolean(await cacheGet(ackKey(tag, userId)));
 export async function ringUsers(
   userIds: string[],
   input: NotifyInput & { tag: string },
@@ -33,6 +63,7 @@ export async function ringUsers(
 ): Promise<{ inserted: number }> {
   const push = { ...input.push, tag: input.tag, ring: true, requireInteraction: true };
   const first = await notifyUsers(userIds, { ...input, push });
+  await recordRingsSent(userIds, input.tag, String(input.push?.data?.kind || input.type || "RING"));
   const payload = { title: input.title, body: input.message, url: input.url || "/", ...push };
   waitUntil(
     (async () => {

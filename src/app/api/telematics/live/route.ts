@@ -8,8 +8,12 @@ import { crewsBusToday } from "@/lib/gate/ingest";
 import { recordBusLocation } from "@/lib/telematics/location";
 import type { LocationKind } from "@/lib/telematics/sources";
 import { lastLocationKey } from "@/lib/telematics/last-location";
+import { waitUntil } from "@vercel/functions";
+import { checkArrivalCalls } from "@/lib/boarding/arrival-calls";
 
 export const dynamic = "force-dynamic";
+// Arrival call rings repeat for about a minute after the response (waitUntil).
+export const maxDuration = 90;
 
 /**
  * GET /api/telematics/live
@@ -151,6 +155,14 @@ export async function POST(req: NextRequest) {
       source: body.source,
       kind,
     });
+    // "Bus reaches your stop in 10 / 5 min" for inbound shifts, after the response (throttled per bus in Redis).
+    if (location) {
+      waitUntil(
+        checkArrivalCalls({ busId: location.busId, latitude: location.latitude, longitude: location.longitude, speedKmh: location.speedKmh }).catch((e) =>
+          console.warn("[arrival-calls]", (e as Error)?.message)
+        )
+      );
+    }
     // ignored: another device is this bus's data source right now (Transport admin → Bus Data Sources).
     return NextResponse.json({ success: true, location, ignored: location === null });
   } catch (err: any) {

@@ -19,6 +19,7 @@ export const NOTIFICATION_TYPE_AUDIENCE: Readonly<Record<string, NotificationAud
   BUS_ASSIGNMENT: "commuter",
   INTER_CAMPUS_TRIP: "commuter",
   ROLL_CALL: "commuter",
+  BUS_ARRIVING: "commuter",
   BOARDING: "commuter",
   CONFIRMATION: "commuter",
   COMPANION_INVITE: "commuter",

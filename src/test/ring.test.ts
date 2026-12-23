@@ -4,7 +4,7 @@ import {
   CHANNEL_ROLL_CALL,
   CHANNEL_SOS,
   RING_REPEATS,
-  RING_SOUND_CALL,
+  RING_SOUND_CALL_LONG,
   RING_SOUND_SOS,
   isRingTag,
   remainingRingTargets,
@@ -40,7 +40,7 @@ describe("call-style alerts", () => {
     });
     expect(resolveExpoAlertOptions({ ring: true, tag: "rollcall-trip-1", data: { kind: "ROLL_CALL" } })).toEqual({
       channelId: CHANNEL_ROLL_CALL,
-      sound: RING_SOUND_CALL,
+      sound: RING_SOUND_CALL_LONG,
       priority: "high",
       interruptionLevel: "time-sensitive",
       categoryId: "ROLL_CALL",

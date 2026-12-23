@@ -76,6 +76,7 @@ interface TripInfo {
   routeName: string | null;
   tripDate: string | null;
   status: string;
+  conductorId?: string | null;
 }
 
 /** Roll call stays open until 15 min after departure (or 20 min after start when the departure is unknown/passed). */
@@ -126,7 +127,7 @@ function departureMs(trip: TripInfo): number | null {
 async function loadTrip(tripId: string): Promise<TripInfo | null> {
   const { data } = await db
     .from("trips")
-    .select("id, bus_id, shift_id, trip_date, status, bus:buses(bus_number), shift:shifts(name, start_time), route:routes(name)")
+    .select("id, bus_id, shift_id, trip_date, status, conductor_id, bus:buses(bus_number), shift:shifts(name, start_time), route:routes(name)")
     .eq("id", tripId)
     .maybeSingle();
   if (!data) return null;
@@ -138,6 +139,7 @@ async function loadTrip(tripId: string): Promise<TripInfo | null> {
     shiftName: data.shift?.name ?? null,
     startTime: data.shift?.start_time ? String(data.shift.start_time).slice(0, 5) : null,
     routeName: data.route?.name ?? null,
+    conductorId: data.conductor_id ?? null,
     tripDate: data.trip_date ?? null,
     status: data.status || "SCHEDULED",
   };
@@ -234,6 +236,10 @@ async function notifyStudents(studentIds: string[], trip: TripInfo, rollCallId: 
   const body = reminder
     ? "We still need your answer. Are you in the bus?"
     : "Roll call: are you in the bus? Tap to answer so the bus does not wait for nobody.";
+  // For the app's call screen: who is calling and from which bus (the app speaks it). No trip id (rider rule).
+  const conductorName = trip.conductorId
+    ? ((await db.from("staff").select("full_name").eq("id", trip.conductorId).maybeSingle()).data as { full_name?: string | null } | null)?.full_name ?? null
+    : null;
   const url = `/portal?rollcall=${encodeURIComponent(rollCallId)}`;
   // Call-style: rings again every 30 s (up to 3 rings) until the student answers. Tag per trip: a reminder
   // replaces the first call.
@@ -251,7 +257,15 @@ async function notifyStudents(studentIds: string[], trip: TripInfo, rollCallId: 
         { action: "coming", title: "Coming, 2 min" },
         { action: "not_coming", title: "Not coming today" },
       ],
-      data: { kind: "ROLL_CALL", rollCallId },
+      data: {
+        kind: "ROLL_CALL",
+        rollCallId,
+        ...(trip.busNumber != null ? { busNumber: String(trip.busNumber) } : {}),
+        ...(trip.shiftName ? { shiftName: trip.shiftName } : {}),
+        ...(when ? { departs: when } : {}),
+        ...(conductorName ? { callerName: conductorName } : {}),
+        ...(reminder ? { reminder: "1" } : {}),
+      },
     },
     },
     // Still ringing: students who have not answered at all yet.

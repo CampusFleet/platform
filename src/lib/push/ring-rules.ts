@@ -11,6 +11,8 @@ export const CHANNEL_SOS = "sos-alarm-v1";
 
 export const RING_SOUND_CALL = "cf_ring.wav";
 export const RING_SOUND_SOS = "cf_alarm.wav";
+/** iPhone ringtone for bus calls (24 s; iOS plays up to 30 s). Android uses the channel's own sound. */
+export const RING_SOUND_CALL_LONG = "cf_call.wav";
 
 /** Tags that may ring: one SOS, one trip's roll call, or one bus-arriving-at-stop call. */
 export const isRingTag = (tag: unknown): tag is string =>
@@ -65,7 +67,7 @@ export function resolveExpoAlertOptions(payload: Pick<PushPayload, "ring" | "tag
 
   return {
     channelId: CHANNEL_ROLL_CALL,
-    sound: RING_SOUND_CALL,
+    sound: RING_SOUND_CALL_LONG,
     priority: "high",
     interruptionLevel: "time-sensitive",
     categoryId: isBusStop ? "BUS_STOP" : "ROLL_CALL",

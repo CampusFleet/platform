@@ -1176,3 +1176,4 @@ Everyone signs up as a student, so staff accounts kept a `students` row that the
 - **Sibling app:** `/Users/adityapandeydev/Desktop/campusfleet-mobile` (Expo Router, TypeScript, `expo-secure-store`, `expo-notifications`).
 
 - Brand icons: `tools/gen-brand.mjs` (same CampusFleet mark as the phone and desktop apps) writes `public/icon.svg`, `icon-192/512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` (large weight) and `favicon.svg` / `favicon-32.png` (small weight). Used by `src/app/manifest.ts` and `layout.tsx` metadata. The unused static `public/manifest.json` was removed (`/manifest.webmanifest` comes from `manifest.ts`).
+- `POST /api/push/test-call`: rings the caller's own phones with a real bus-call push 10 s later (Expo push, `ring`, tag `rollcall-test-<hex>`), so the Account "Test the bus alert ring" checks the locked-phone path. Redis `push:test-call:<userId>` (60 s NX) limits it to once a minute.

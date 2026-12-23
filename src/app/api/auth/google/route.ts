@@ -34,6 +34,8 @@ export async function GET(req: NextRequest) {
     // Native mobile / desktop sign-in: the callback issues a single-use 60 s Redis code
     // and redirects to the hardcoded app deep-link scheme.
     mobile: mode === "mobile",
+    // CampusFleet Staff app (separate store app, own scheme so the two apps never catch each other's sign-in).
+    staff: mode === "staff",
     desktop: mode === "desktop",
   });
   const stateBase64 = Buffer.from(statePayload).toString("base64url");

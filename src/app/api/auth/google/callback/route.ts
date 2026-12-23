@@ -7,6 +7,10 @@ import { redis } from "@/lib/redis";
 
 const MOBILE_CALLBACK_URI = "campusfleet://auth/callback";
 const DESKTOP_CALLBACK_URI = "campusfleet-desktop://auth/callback";
+const STAFF_CALLBACK_URI = "campusfleet-staff://auth/callback";
+type NativeMode = "mobile" | "staff" | "desktop";
+const NATIVE_CALLBACK: Record<NativeMode, string> = { mobile: MOBILE_CALLBACK_URI, staff: STAFF_CALLBACK_URI, desktop: DESKTOP_CALLBACK_URI };
+const isNativeMode = (m: string): m is NativeMode => m in NATIVE_CALLBACK;
 
 // Allowed redirect origins (prevent open redirect attacks)
 const ALLOWED_ORIGINS = [
@@ -36,8 +40,8 @@ export async function GET(req: NextRequest) {
     return res;
   };
   const finish = (base: string, path: string) => {
-    if (mode === "mobile" || mode === "desktop") {
-      const target = mode === "desktop" ? DESKTOP_CALLBACK_URI : MOBILE_CALLBACK_URI;
+    if (isNativeMode(mode)) {
+      const target = NATIVE_CALLBACK[mode];
       const errMatch = path.match(/[?&]error=([^&]+)/);
       const errCode = errMatch ? decodeURIComponent(errMatch[1]) : "oauth_failed";
       return clearCsrf(NextResponse.redirect(`${target}?error=${encodeURIComponent(errCode)}`));
@@ -135,7 +139,7 @@ export async function GET(req: NextRequest) {
 
     // Mobile / desktop app flow: mint a single-use 60 s handoff code in Redis instead of setting a web cookie
     // or putting any JWT inside a deep-link URL. The app exchanges it via POST /api/mobile/auth/google/exchange.
-    if (mode === "mobile" || mode === "desktop") {
+    if (isNativeMode(mode)) {
       if (!redis) {
         return finish(origin, "/login?error=oauth_store_unavailable");
       }
@@ -146,7 +150,7 @@ export async function GET(req: NextRequest) {
         console.error("Google native handoff store failed:", storeErr);
         return finish(origin, "/login?error=oauth_store_unavailable");
       }
-      const target = mode === "desktop" ? DESKTOP_CALLBACK_URI : MOBILE_CALLBACK_URI;
+      const target = NATIVE_CALLBACK[mode];
       return clearCsrf(NextResponse.redirect(`${target}?code=${encodeURIComponent(handoff)}`));
     }
 
@@ -222,11 +226,12 @@ function isAllowedOrigin(testOrigin: string): boolean {
   }
 }
 
-function readOAuthMode(state: string | null): "web" | "popup" | "mobile" | "desktop" {
+function readOAuthMode(state: string | null): "web" | "popup" | NativeMode {
   if (!state) return "web";
   try {
     const parsed = JSON.parse(Buffer.from(state, "base64url").toString());
     if (parsed.desktop === true) return "desktop";
+    if (parsed.staff === true) return "staff";
     if (parsed.mobile === true) return "mobile";
     if (parsed.popup === true) return "popup";
     return "web";

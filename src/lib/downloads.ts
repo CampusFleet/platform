@@ -127,6 +127,12 @@ function linuxLabel(name: string): string {
   return "Download AppImage (.AppImage)";
 }
 
+/** Two Android apps (one codebase): CampusFleet for students and teachers, CampusFleet Staff for crew and admins. */
+function androidLabel(name: string): string {
+  if (name === "CampusFleet-Staff.apk") return "CampusFleet Staff (crew and admins)";
+  if (name === "CampusFleet.apk") return "CampusFleet (students and teachers)";
+  return "Download Android APK";
+}
 function makePlatformInfo(
   meta: { tagName: string | null; publishedAt: string | null },
   fallbackUrl: string,
@@ -151,7 +157,7 @@ export function buildDownloadsCatalog(
   const androidAssets: DownloadAsset[] = mobileAssets
     .filter((a) => a.name.toLowerCase().endsWith(".apk"))
     .sort((a, b) => Number(b.name === "CampusFleet.apk") - Number(a.name === "CampusFleet.apk"))
-    .map((a) => ({ ...a, label: "Download Android APK" }));
+    .map((a) => ({ ...a, label: androidLabel(a.name) }));
 
   const desktopMeta = metaFromRelease(desktopRelease);
   const desktopAssets = validAssets(DESKTOP_REPO, desktopRelease);

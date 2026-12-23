@@ -30,7 +30,7 @@ here: the apps call the same `/api/*` routes with a Bearer token (`/api/mobile/a
 
 | Area | Decision |
 |---|---|
-| Phone app | Rebuild `campusfleet-mobile` on Expo SDK 58 + Expo Router. Every role, every web page. |
+| Phone apps | One codebase (`campusfleet-mobile`, Expo SDK 58), two store apps: **CampusFleet** (`app.campusfleet.mobile`: student, teacher) and **CampusFleet Staff** (`app.campusfleet.staff`: every other role; adds background location). `APP_VARIANT` in `app.config.ts`. Reasons: least permissions (Play allows background location only when core to the app), smaller student app, no admin code on student phones; same split as Uber/Swiggy/Amazon Flex. |
 | Data | TanStack Query (cache, retry, offline refetch), one typed API client, zod at the boundary. |
 | Offline | Query cache persisted in `expo-sqlite/kv-store` per user (7 days); queued boarding scans replay on reconnect. |
 | UI | design.md v2 tokens ported to RN; 44 px targets; bottom tabs per role; sheets for forms. |

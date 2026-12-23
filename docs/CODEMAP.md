@@ -160,8 +160,8 @@ Handler helpers in `src/lib/security/actor.ts`:
 |---|---|---|---|---|
 | /api/auth/send-otp | POST | Stores `auth_otp:{email}` (codeHash, 10 min expiry, 5 attempts; L45-56) and emails it | public | auth_otps |
 | /api/auth/verify-otp | POST | Reads and deletes `auth_otp:{email}` (L55-62), creates or finds the user, sets the cookie | public | auth_otps |
-| /api/auth/google | GET | Starts OAuth; `?mode=popup` puts `popup: true`; `?mode=mobile` or `?mode=desktop` for native apps | public | none |
-| /api/auth/google/callback | GET | Exchanges the code and sets the cookie. Popup → `/auth/google-done?next=`; mobile/desktop → 60 s Redis handoff code (`mobile:oauth:<code>`) + redirect to `campusfleet://auth/callback` or `campusfleet-desktop://auth/callback` | public | none |
+| /api/auth/google | GET | Starts OAuth; `?mode=popup` puts `popup: true`; `?mode=mobile` (CampusFleet app), `?mode=staff` (CampusFleet Staff app) or `?mode=desktop` for native apps | public | none |
+| /api/auth/google/callback | GET | Exchanges the code and sets the cookie. Popup → `/auth/google-done?next=`; mobile/desktop → 60 s Redis handoff code (`mobile:oauth:<code>`) + redirect to `campusfleet://auth/callback`, `campusfleet-staff://auth/callback` or `campusfleet-desktop://auth/callback` (`NATIVE_CALLBACK`) | public | none |
 | /api/mobile/auth/google/exchange | POST | Atomically consumes `mobile:oauth:<code>` via `redis.getdel` and issues mobile access JWT + rotating 30-day refresh token | public (one-time Redis code) | users, mobile_refresh_tokens |
 | /api/auth/session | GET | Current user; caches role in `user:role:{id}` | H | users, students_full |
 | /api/auth/logout | POST | Invalidates role, profile and photo caches; clears the cookie | H (verifyToken) | students |
@@ -964,7 +964,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 - **Other small libs:**
   - `src/lib/id.ts`: `generateTypeId`; the create*Id family (booking, trip, attendance, user, student, staff, payment, gate pass, subscription, request, audit log, halt, message, conversation, route, stop); `typeIdToUuid`, `uuidToTypeId`, `isValidTypeId`, `getTypeIdTimestamp`.
   - `src/lib/translations.ts`: `LANGUAGE_OPTIONS`, `getTranslation`, `translations`.
-  - `src/lib/downloads.ts`: `detectOs`, `isAllowedDownloadUrl`, `formatBytes`, `buildDownloadsCatalog`, `fetchLatestDownloads` (public GitHub Releases for `CampusFleet/campusfleet-mobile` & `CampusFleet/campusfleet-desktop`, 5 min cache, strict download URL prefix check, optional `NEXT_PUBLIC_TESTFLIGHT_URL`).
+  - `src/lib/downloads.ts`: `detectOs`, `isAllowedDownloadUrl`, `formatBytes`, `buildDownloadsCatalog`, `fetchLatestDownloads` (public GitHub Releases for `CampusFleet/campusfleet-mobile` & `CampusFleet/campusfleet-desktop`, 5 min cache, strict download URL prefix check, optional `NEXT_PUBLIC_TESTFLIGHT_URL`). Android lists two APKs from the mobile release: `CampusFleet.apk` (students, teachers) and `CampusFleet-Staff.apk` (crew and admin roles).
   - `src/lib/usePWAInstall.ts`: `usePWAInstall`.
   - `src/lib/utils.ts`: `cn`, `formatCurrency`, `formatTime`, `formatDate`.
   - `src/lib/commute/CommuteTransitEngine.ts`: `CommuteTransitEngine`.

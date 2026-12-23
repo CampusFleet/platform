@@ -43,11 +43,12 @@ here: the apps call the same `/api/*` routes with a Bearer token (`/api/mobile/a
 
 Mobile code map: `campusfleet-mobile/docs/CODEMAP.md`.
 
-0. **Foundation** (done, mobile branch `rebuild/phase-0`): `src/` layout; one portal per role at the web's URL prefix
+0. **Foundation** (done): `src/` layout; one portal per role at the web's URL prefix
    with native tabs (`expo-router/native-tabs`) and `Stack.Protected` session guards; `appHref` maps push/web links
    into the user's portal; typed API client (`ApiError`, zod); TanStack Query cache persisted per user in SQLite;
    shared core synced from this repo (`scripts/sync-core.mjs`: `roles.ts`, `database.types.ts`); Jest router tests.
-   Screens still render the Gemini-built versions until their phase.
+1–5. **All roles** (done, merged in `rebuild/integration`): every portal rebuilt; Gemini screens deleted.
+   Desktop: Electron shell around the real website (`campusfleet-desktop` branch `rebuild/web-shell`): Google sign-in via the system browser, sandboxed preload, origin-locked navigation, tray, menu, notifications, offline page, deep links, auto-update.
 1. **Student + teacher**: everything a rider does.
 2. **Conductor + driver**: crew tools, scanner, GPS broadcast.
 3. **Transport manager**.
@@ -56,121 +57,141 @@ Mobile code map: `campusfleet-mobile/docs/CODEMAP.md`.
 
 ## Parity checklist
 
-Status: **Rebuild** = a Gemini-built screen exists and is replaced; **New** = missing in the app today; **Done** = at parity.
+Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done** = every web feature works in the app; **Partial** = what is missing and why; **Web only** = not needed in the app. Per-screen details: `campusfleet-mobile/docs/phases/`.
 
 ### Shared / public
 | Web page | App screen | Status |
 |---|---|---|
-| /login, /auth/google-done | login, auth/callback | Rebuild |
-| /chat | (tabs)/chat | Rebuild |
-| /download, /account-deleted, /privacy/biometrics | settings → about / privacy | New |
-| /verify/student | verify (deep link) | New |
-| /inter-campus/rsvp | InterCampusRsvpCard + rsvp deep link | Rebuild |
+| /login, /auth/google-done | login, auth/callback | Done |
+| /chat | (tabs)/chat | Done |
+| /download, /account-deleted, /privacy/biometrics | settings → about / privacy | Web only: download is for the website; others open on the website from Account |
+| /verify/student | verify (deep link) | Web only (public verification page) |
+| /inter-campus/rsvp | InterCampusRsvpCard + rsvp deep link | Partial: RSVP works from in-app cards; the emailed link opens the website |
 
 ### Student (`/portal`)
 | Web page | App screen | Status |
 |---|---|---|
-| /portal | (tabs)/index | Rebuild |
-| /portal/onboarding | onboarding | Rebuild |
-| /portal/plan | plan | New |
-| /portal/payments | payments | New |
-| /portal/wallet | wallet | Rebuild |
-| /portal/qr, /qr/show, /qr/scan | (tabs)/pass, pass-scan | Rebuild |
-| /portal/radar | (tabs)/radar | Rebuild |
-| /portal/tracker | tracker | New |
-| /portal/leave-early | leave-early | Rebuild |
-| /portal/settings | (tabs)/profile | Rebuild |
-| /portal/help | help | New |
+| /portal | (tabs)/index | Done |
+| /portal/onboarding | onboarding | Partial: Face ID steps are a guided shutter; the server judges each frame (no on-device face model) |
+| /portal/plan | plan | Done |
+| /portal/payments | payments | Partial: no route-name row (no API returns it) |
+| /portal/wallet | wallet | Done |
+| /portal/qr, /qr/show, /qr/scan | (tabs)/pass, pass-scan | Done |
+| /portal/radar | (tabs)/radar | Done |
+| /portal/tracker | tracker | Done |
+| /portal/leave-early | leave-early | Done |
+| /portal/settings | (tabs)/profile | Done |
+| /portal/help | help | Done |
 
 ### Teacher
 | Web page | App screen | Status |
 |---|---|---|
-| /teacher | teacher home | Rebuild |
-| /teacher/commute | teacher-commute | Rebuild |
-| /teacher/schedule | teacher-schedule | Rebuild |
-| /teacher/gate-passes | teacher-gate-passes | Rebuild |
-| /teacher/attendance | teacher-attendance | New |
-| /teacher/settings, /teacher/help | profile, help | New |
+| /teacher | teacher home | Done |
+| /teacher/commute | teacher-commute | Done |
+| /teacher/schedule | teacher-schedule | Done |
+| /teacher/gate-passes | teacher-gate-passes | Done |
+| /teacher/attendance | teacher-attendance | Partial: no stop, seat or photo (API does not return them) |
+| /teacher/settings, /teacher/help | profile, help | Partial: settings cannot show the saved phone (`/api/auth/session` omits it); help done |
 
 ### Conductor
 | Web page | App screen | Status |
 |---|---|---|
-| /conductor | crew home | Rebuild |
-| /conductor/scanner | crew-scanner | Rebuild |
-| /conductor/seat-map | crew-seats | Rebuild |
-| /conductor/late-requests | crew-halts | Rebuild |
-| /conductor/manifest | crew-manifest | New |
-| /conductor/audit | crew-audit | New |
-| /conductor/bus-qr | crew-bus-qr | New |
-| /conductor/settings, /conductor/help | profile, help | New |
+| /conductor | crew home | Done |
+| /conductor/scanner | crew-scanner | Done |
+| /conductor/seat-map | crew-seats | Done |
+| /conductor/late-requests | crew-halts | Done |
+| /conductor/manifest | crew-manifest | Done |
+| /conductor/audit | crew-audit | Done |
+| /conductor/bus-qr | crew-bus-qr | Done |
+| /conductor/settings, /conductor/help | profile, help | Done |
 
 ### Driver
 | Web page | App screen | Status |
 |---|---|---|
-| /driver | driver home + background GPS | Rebuild (crew-map) |
-| /driver/settings, /driver/help | profile, help | New |
+| /driver | driver home + background GPS | Partial: no cabin face camera (web detects faces in the browser); background GPS done |
+| /driver/settings, /driver/help | profile, help | Done |
 
 ### Transport manager
 | Web page | App screen | Status |
 |---|---|---|
 | /transport-manager | manager home | Rebuild (manager-fleet) |
-| /transport-manager/live | live fleet map | New |
-| /transport-manager/buses, /buses/[busId] | buses, bus detail | New |
-| /transport-manager/trips | trips | New |
-| /transport-manager/combine-buses | combine buses | New |
-| /transport-manager/scan | scan | New |
-| /transport-manager/security | security | Rebuild |
-| /transport-manager/face-metrics | face metrics | New |
-| /transport-manager/settings, /help | profile, help | New |
-| (payments approvals) | manager-payments | Rebuild |
+| /transport-manager/live | live fleet map | Done |
+| /transport-manager/buses, /buses/[busId] | buses, bus detail | Partial: live camera opens in the in-app browser; recordings play on the website (H.265 FLV) |
+| /transport-manager/trips | trips | Done |
+| /transport-manager/combine-buses | combine buses | Done |
+| /transport-manager/scan | scan | Done |
+| /transport-manager/security | security | Done |
+| /transport-manager/face-metrics | face metrics | Done |
+| /transport-manager/settings, /help | profile, help | Done |
+| (payments approvals) | manager-payments | Done |
 
 ### Transport admin
 | Web page | App screen | Status |
 |---|---|---|
-| /transport-admin | admin home | New |
-| /transport-admin/live | live | New |
-| /transport-admin/shifts | shifts | New |
-| /transport-admin/trips | trips | New |
-| /transport-admin/buses, /buses/[busId]/seat-qrs | buses, seat QRs | New |
-| /transport-admin/bus-routes | bus routes | New |
-| /transport-admin/routes, /routes/corridors/[id], /routes/corridors/create, /routes/locations | route studio (phone-adapted) | New |
-| /transport-admin/crew | crew | New |
-| /transport-admin/teachers | teachers | New |
-| /transport-admin/classes | classes | New |
-| /transport-admin/academics/students, /academics/reservations | students, reservations | New |
-| /transport-admin/billing | billing | New |
-| /transport-admin/salary | salary | New |
-| /transport-admin/demand | demand | New |
-| /transport-admin/maintenance | maintenance | New |
-| /transport-admin/esp32, /rfid | hardware | New |
-| /transport-admin/audit, /system/reports, /system/users | audit, reports, users | New |
-| /transport-admin/settings, /help | settings, help | New |
+| /transport-admin | admin home | Done |
+| /transport-admin/live | live | Done |
+| /transport-admin/shifts | shifts | Done |
+| /transport-admin/trips | trips | Done |
+| /transport-admin/buses, /buses/[busId]/seat-qrs | buses, seat QRs | Partial: camera video, Test camera and seat marking on the website; seat QRs on screen, no printing |
+| /transport-admin/bus-routes | bus routes | Done |
+| /transport-admin/routes, /routes/corridors/[id], /routes/corridors/create, /routes/locations | route studio (phone-adapted) | Partial: no demand layer, fare-zone overlay or auto stop order on the routes map; editors done |
+| /transport-admin/crew | crew | Done |
+| /transport-admin/teachers | teachers | Done |
+| /transport-admin/classes | classes | Done |
+| /transport-admin/academics/students, /academics/reservations | students, reservations | Partial: students list cannot hide NOT_A_STUDENT rows (API); reservations done |
+| /transport-admin/billing | billing | Done |
+| /transport-admin/salary | salary | Done |
+| /transport-admin/demand | demand | Done |
+| /transport-admin/maintenance | maintenance | Done |
+| /transport-admin/esp32, /rfid | hardware | Done |
+| /transport-admin/audit, /system/reports, /system/users | audit, reports, users | Done |
+| /transport-admin/settings, /help | settings, help | Done |
 
 ### Admin
 | Web page | App screen | Status |
 |---|---|---|
-| /admin | admin home | New |
-| /admin/users | admin-users | Rebuild |
-| /admin/zones | admin-zones | Rebuild |
-| /admin/salary, /maintenance, /audit, /settings, /help | salary, maintenance, audit, settings, help | New |
+| /admin | admin home | Done |
+| /admin/users | admin-users | Done |
+| /admin/zones | admin-zones | Done |
+| /admin/salary, /maintenance, /audit, /settings, /help | salary, maintenance, audit, settings, help | Partial: repairs use camera-only photos and suggest only registered buses; export is Share as CSV |
 
 ### Super admin
 | Web page | App screen | Status |
 |---|---|---|
-| /super-admin | home | New |
-| /super-admin/campuses | super-admin-campuses | Rebuild |
-| /super-admin/trips | super-admin-trips | Rebuild |
-| /super-admin/accounts, /approvals, /routes, /audit, /settings, /help | accounts, approvals, routes, audit, settings, help | New |
+| /super-admin | home | Done |
+| /super-admin/campuses | super-admin-campuses | Done |
+| /super-admin/trips | super-admin-trips | Done |
+| /super-admin/accounts, /approvals, /routes, /audit, /settings, /help | accounts, approvals, routes, audit, settings, help | Partial: routes cannot move an existing stop or set per-stop wait |
 
 ### Engineer
 | Web page | App screen | Status |
 |---|---|---|
-| /engineer | engineer-hardware | Rebuild |
-| /engineer/cameras, /data-sources, /esp32, /rfid, /transit | cameras, data sources, ESP32, RFID, transit | New |
-| /engineer/settings, /help | settings, help | New |
+| /engineer | engineer-hardware | Done |
+| /engineer/cameras, /data-sources, /esp32, /rfid, /transit | cameras, data sources, ESP32, RFID, transit | Partial: live view in the browser, no Test camera; RFID card assignment needs a student-list API |
+| /engineer/settings, /help | settings, help | Done |
 
 ### Developer
 | Web page | App screen | Status |
 |---|---|---|
-| /developer | developer-errors | Rebuild |
-| /developer/settings, /help | settings, help | New |
+| /developer | developer-errors | Done |
+| /developer/settings, /help | settings, help | Done |
+
+## Server follow-ups found during the rebuild
+
+Security (found while reading the APIs; fix first):
+- `GET /api/teacher/today-arrivals` trusts `teacherId`/`classId` from the URL and does not require a session: anyone with a class id can read student names, buses and boarding times. It also labels an unknown bus `Trip <id>` (a trip id shown to teachers).
+- `GET`/`DELETE /api/telematics/rfid/latest-tap` and `GET /api/telematics/devices`: no session check and no campus scope; latest-tap returns a student's name and ID.
+- `GET /api/staff/salary/admin` returns every campus's staff to any administrator.
+- `/api/merges/points` (GET, DELETE) and `GET /api/dispatch` are only role-checked, not campus-scoped.
+
+Data and API gaps (app shows a partial screen until fixed):
+- `/api/auth/session` should return `phone`; `/api/users/update-profile` overwrites the phone when it is empty.
+- Offline pass: the pass QR is accepted for about 2 minutes; a day-scoped offline token would make the cached pass scan offline.
+- Payments: app-scheme return after Razorpay (now polls `/api/students/payments/sync`, 1 check per 30 s); student route name API.
+- Today-arrivals should return stop, seat and photo. API error `code`s should reach the app (face scan retries, scanner results).
+- `/api/crew/duty` should include the bus campus's validation locks and return `trip: null` for a trip that is not today's.
+- Camera: H.264 HLS/MP4 playback for recordings; a server frame grab for "Test camera" and seat pictures.
+- `GET /api/campus`, `GET /api/zones` are CDN-cached for an hour (`s-maxage=3600`), so edits show late.
+- Admin bus list API for repairs; campus `city` is never saved; bus insurance/maintenance dates are dropped by `busInput`.
+- `/api/client-state` should drop `NOT_A_STUDENT` students for manage roles and be paged (heavy on phones, cached offline for 7 days).
+- RFID: `GET /api/telematics/rfid/students` (campus-scoped) for card assignment.

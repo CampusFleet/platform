@@ -266,6 +266,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"terms_acceptances": {
+                  Row: {
+                    "accepted_at": string,"source": string,"user_agent": string | null,"user_id": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string,"source": string,"user_agent"?: string | null,"user_id": string,"version": string
+                  }
+                  Update: {
+                    "accepted_at"?: string,"source"?: string,"user_agent"?: string | null,"user_id"?: string,"version"?: string
+                  }
+                  Relationships: []
+                },"terms_versions": {
+                  Row: {
+                    "cancelled_at": string | null,"effective_at": string,"published_at": string,"published_by": string | null,"recipients": number,"sections": Json,"summary": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancelled_at"?: string | null,"effective_at": string,"published_at"?: string,"published_by"?: string | null,"recipients"?: number,"sections": Json,"summary": string,"version": string
+                  }
+                  Update: {
+                    "cancelled_at"?: string | null,"effective_at"?: string,"published_at"?: string,"published_by"?: string | null,"recipients"?: number,"sections"?: Json,"summary"?: string,"version"?: string
+                  }
+                  Relationships: []
                 },"biometric_consents": {
                   Row: {
                     "client_ip": string | null,"consent_version": string,"granted_at": string,"granted_by_user_id": string | null,"id": string,"purpose": string,"student_id": string,"user_agent": string | null,"withdrawal_reason": string | null,"withdrawn_at": string | null

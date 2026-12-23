@@ -67,6 +67,16 @@ export default function StudentOnboardingPage() {
   const { locks } = useAttendancePolicy();
   const faceIdRequired = locks.faceId;
   const [consent, setConsent] = useState(false);
+  // Nothing is saved (so no student account exists) until the Terms are accepted.
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  // Version in force (GET /api/terms); the server rejects any other version.
+  const [termsVersion, setTermsVersion] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/terms", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setTermsVersion(d?.current?.version ?? null))
+      .catch(() => undefined);
+  }, []);
   const [capture, setCapture] = useState<CaptureMode | null>(null);
   const [captureAppend, setCaptureAppend] = useState(false);
   const [extraLook, setExtraLook] = useState(false);
@@ -232,8 +242,17 @@ export default function StudentOnboardingPage() {
   const formKey = useMemo(() => JSON.stringify(form), [form]);
   const campus = campuses.find((c) => c.id === form.campusId) || null;
 
+  const termsMissingMsg = "Accept the Terms and Conditions first (tick the box above Save and continue).";
   const save = async (): Promise<string | null> => {
     setError(null);
+    if (!termsAccepted) {
+      setError(termsMissingMsg);
+      return null;
+    }
+    if (!termsVersion) {
+      setError("Could not load the Terms and Conditions. Check your connection and reload.");
+      return null;
+    }
     if (!formComplete) {
       setShowErrors(true);
       setError(`Still needed: ${[...problems.details, ...problems.home].join(", ")}.`);
@@ -253,11 +272,14 @@ export default function StudentOnboardingPage() {
         emergencyPhone: form.emergencyPhone,
         home: form.home,
         stopId: form.stopId,
+        acceptTerms: true,
+        termsVersion,
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
       if (data.code === "ALREADY_ACTIVE") router.replace("/portal");
+      if (data.code === "TERMS_CHANGED") setTermsAccepted(false);
       setShowErrors(true);
       setError(data.error || "Could not save your details. Please try again.");
       return null;
@@ -328,14 +350,16 @@ export default function StudentOnboardingPage() {
     );
   }
 
-  const canContinue = formComplete && Boolean(photo) && !faceIdMissing;
+  const canContinue = termsAccepted && formComplete && Boolean(photo) && !faceIdMissing;
   const blockedReason = !formComplete
     ? `Still needed: ${[...problems.details, ...problems.home].join(", ")}.`
     : !photo
       ? "Take your pass photo first."
       : faceIdMissing
         ? "Set up Face ID first (step 2). The bus door cameras use it to check you in."
-        : null;
+        : !termsAccepted
+          ? termsMissingMsg
+          : null;
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground pb-[calc(env(safe-area-inset-bottom)+8rem)]">
@@ -379,6 +403,28 @@ export default function StudentOnboardingPage() {
           ) : blockedReason ? (
             <p className="text-xs text-muted-foreground">{blockedReason}</p>
           ) : null}
+          <label className="flex items-start gap-3 min-h-[44px] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={termsAccepted}
+              onChange={(e) => {
+                setTermsAccepted(e.target.checked);
+                if (e.target.checked && error === termsMissingMsg) setError(null);
+              }}
+              className="mt-0.5 w-5 h-5 accent-brand-600 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <span className="text-sm text-foreground">
+              I agree to the{" "}
+              <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-brand-600 underline underline-offset-2">
+                Terms and Conditions<span className="sr-only"> (opens in a new tab)</span>
+              </a>{" "}
+              and the{" "}
+              <a href="/privacy/biometrics" target="_blank" rel="noreferrer" className="font-semibold text-brand-600 underline underline-offset-2">
+                Face ID privacy notice<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              , including that Face ID is required and is deleted only when I delete my account.
+            </span>
+          </label>
           <Button
             block
             size="lg"

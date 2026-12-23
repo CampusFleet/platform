@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { AlertTriangle, Check, Download, Trash } from "lucide-react";
 import { Alert, Button, Card, CardHeader, Field, Input, Sheet, useToast } from "@/components/ui";
 import { store } from "@/lib/client-store";
-import { clearClientUserData } from "@/lib/clear-user-data";
+import { deleteMyAccount } from "@/lib/delete-account-client";
 import { useTranslation } from "@/components/common/LanguageProvider";
 import { Divider, SettingRow } from "./SettingRow";
 
@@ -61,16 +61,7 @@ export function DangerZoneSection({ currentUser }: { currentUser: any }) {
 
     setIsDeleting(true);
     try {
-      const res = await fetch("/api/auth/delete-account", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to delete account");
-
-      store.wipeAllData();
-      await clearClientUserData();
+      await deleteMyAccount();
 
       toast("Your account and all transit data have been permanently deleted.", { tone: "success" });
 

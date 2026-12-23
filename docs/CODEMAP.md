@@ -271,7 +271,12 @@ Handler helpers in `src/lib/security/actor.ts`:
 | /api/photo-proxy | GET | Proxies images from allow-listed hosts and *.public.blob.vercel-storage.com (L20-35) | public | none |
 
 **Lib:**
-- `src/lib/students/onboarding.ts`: `onboardingInput` (zod), `saveOnboarding`, `OnboardingError`.
+- `src/lib/students/onboarding.ts`: `onboardingInput` (zod), `saveOnboarding`, `OnboardingError`. Every save requires `acceptTerms: true` and the `termsVersion` in force; acceptance is written to `terms_acceptances` (source ONBOARDING) before the student row, so no account exists without it. The onboarding page (web and mobile) loads the version from `GET /api/terms` and blocks every save, including the camera steps, until the Terms checkbox is ticked.
+- **Terms and Conditions** (migration `20270127_terms_versions.sql`):
+  - `src/lib/terms.ts` (client-safe): `TERMS_MIN_NOTICE_DAYS` (7), `pickVersions`, `computeTermsStatus`, `publishTermsInput`, `noticeError`, `versionLabel` (`TERMS-YYYY-MM-DD`). `src/lib/terms-server.ts`: `listTermsVersions`, `loadPublicTerms`, `getTermsStatus`, `acceptTerms` (only the version in force or the scheduled one), `publishTerms` / `cancelScheduledTerms` (Postgres functions `publish_terms_version` / `cancel_terms_version`, one transaction each), `renderTermsUpdateEmail`, `termsContactEmail` (env `TERMS_CONTACT_EMAIL`, falls back to `GMAIL_USER`).
+  - Tables: `terms_versions` (never deleted; `cancelled_at` for cancelled updates), `terms_acceptances` (user, version, time, source ONBOARDING/PROMPT, user agent; CASCADE on user delete).
+  - Publishing queues one `TERMS_UPDATE` email per user in `notification_emails`; `drainNotificationEmailOutbox` (fleet-readiness cron, every 5 min, 20 per run) sends them. Cancelling stops unsent ones.
+  - Pages: public `/terms` (`?v=` for any version, upcoming notice, version history), `/super-admin/terms` (`SuperAdminTermsView`). Prompt: `src/components/common/TermsGate.tsx` in the root layout (blocking dialog when the version in force is not accepted: accept, delete account via `src/lib/delete-account-client.ts`, or contact; dismissible banner for a scheduled update). Mobile: `src/components/TermsGate.tsx`, `src/features/shared/terms.ts`.
 - `src/lib/students/pickup.ts`: `rankPickupStops` (pure), `resolveZone`, `defaultPickup`, `loadPickupCatalog` (Redis `onboarding:pickup-catalog:v1`, 120 s), `findPickupOptions`, `resolveChosenPickup`. Zone/fee only from the stop's own zone; stops on no active route cannot be chosen; stops without `campus_id` count for a campus within 60 km.
 - `src/lib/students/portrait.ts`: `savePortrait`, `portraitKeyFromUrl`, `isPortraitLocked`, `PortraitLockedError`. Deletes the previous portrait blob.
 - `src/lib/onboarding-cache.ts`: `getOnboardingDraftKey`, `saveOnboardingDraft`, `loadOnboardingDraft`, `clearOnboardingDraft` (client draft storage).
@@ -583,7 +588,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 **Purpose:** consent, Face ID enrollment (embedding from the external face-service), gate camera captures with match decisions, security incidents, retention.
 
 **Pages:**
-- `src/app/privacy/biometrics/page.tsx` (`BiometricPrivacyCard`)
+- `src/app/privacy/biometrics/page.tsx` (no Settings card: Face ID is compulsory and cannot be withdrawn from Settings)
 - `src/components/portal/onboarding/LiveFaceCapture.tsx`: camera only, no upload, two separate steps. `photo`: student presses the shutter (enabled only when framed and looking straight), 3 frames, sharpest kept (Laplacian variance), review Use/Retake → `/api/students/portrait`. `faceid` (consent only, after the photo): look straight → turn to the challenge side → straight, auto-captured frames → enroll-v2 (no portrait). Pose from MediaPipe landmarks with the face-service yaw ratio (`lib/face/pose.ts`).
 - `src/components/driver/DriverGateCameraConsole.tsx`: single-camera `CABIN` auto mode posting to `/api/gate/cabin` with `speedKmh` + optional `EXITING` toggle, handling `PRESENCE` heartbeats, and syncing live occupancy via `/api/gate/occupancy` + SSE (dual `IN`/`OUT` door camera UI removed).
 - `DriverConsole.tsx` and `ManifestTab.tsx` / `/conductor` surface CIBO `pastStopAlerts` when a student is still detected onboard past their scheduled drop-off stop.
@@ -596,7 +601,7 @@ Handler helpers in `src/lib/security/actor.ts`:
 
 | Route | Methods | What it does | Auth | Tables |
 |---|---|---|---|---|
-| /api/biometrics/consent | GET, DELETE | Consent status; withdraw and erase | H | biometric_consents, face_templates, students |
+| /api/biometrics/consent | GET | Consent status (no DELETE: consent is withdrawn only by account deletion or the retention job) | H | biometric_consents, face_templates, students |
 | /api/biometrics/challenge | GET | One-time 5-min enrollment token + random turn side (`lib/face/challenge.ts`, Redis `faceid:challenge:<nonce>`) | H (student) | none |
 | /api/biometrics/enroll-v2 | POST | Enroll a face template through the face-service. Needs `challenge`; rejects frames with no straight or no turned pose (`checkEnrollmentPoses`; env `FACE_ENROLL_POSE_CHECK=off`, `FACE_ENROLL_TURN_MIN`, `FACE_ENROLL_FRONTAL_MAX`); saves the portrait via `savePortrait` | H | biometric_access_log, biometric_consents, face_templates, students, users |
 | /api/biometrics/evidence/[incidentId] | GET | Streams private evidence | MW MANAGE | biometric_access_log, bus_security_incidents |
@@ -685,7 +690,7 @@ Runs on Vercel; no bridge VM. API reference: `docs/cmsv6-web-api.html`. Env: `CM
 - Face service 401/403/404/408 and missing config are retryable (only 400/413 are final), so a misconfiguration no longer rejects captures for good.
 - `/api/gate/occupancy`: crew only for the bus they crew today (`crewsBusToday`, shared with `captures/[id]`).
 - Enrollment: anti-spoof counts only on frames that passed quality; the challenge turn side is checked when the face service sends `quality.yaw_signed` (`checkEnrollmentPoses(…, { side, signed })`, code `WRONG_TURN_DIRECTION`); `x-request-id` is a random UUID (was the student id); a missing match threshold returns 503 JSON.
-- Withdrawal: consent update and template delete must succeed (else 500); evidence delete errors are logged and left for the retention job; automated erasure logs `actor_user_id = null`.
+- Withdrawal: students cannot withdraw from Settings; `delete_user_account` cascades `biometric_consents` and `face_templates`, and `runBiometricRetention` calls `withdrawAndErase`. In `withdrawAndErase`, consent update and template delete must succeed (else 500); evidence delete errors are logged and left for the retention job; automated erasure logs `actor_user_id = null`.
 - Onboarding loads `GET /api/biometrics/consent` so an enrolled student sees "Set up" after a reload; the capture screen stores the camera stream before other calls so it is always stopped.
 - Driver gate console shows camera permission / https / no-detector errors to the driver.
 - Not fixed here: face-service `pad` query is outside the signature; `bus_gate_events` / incidents still write 0,0 when GPS is missing (NOT NULL columns, `gps_missing` in metadata).
@@ -1020,6 +1025,7 @@ Replaced the legacy `src/lib/store/*` (whole-DB browser sync, localStorage, cros
 
 ## 21. Environment variables
 - **Middleware:** NEXT_PUBLIC_APP_URL, NODE_ENV, TELEMATICS_DEVICE_KEY.
+- **terms-server.ts:** TERMS_CONTACT_EMAIL (optional; contact address on /terms, the prompt and update emails; falls back to GMAIL_USER).
 - **jwt.ts:** JWT_SECRET.
 - **student-pass.ts:** STUDENT_PASS_SECRET, JWT_SECRET.
 - **rolling-bus-crypto.ts:** BUS_ROLLING_SECRET_KEY.

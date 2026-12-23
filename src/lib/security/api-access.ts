@@ -39,6 +39,7 @@ const PUBLIC_PREFIXES = [
 
 /** Public only for the given methods. */
 const PUBLIC_METHOD_PATHS: Record<string, string[]> = {
+  "/api/terms": ["GET"], // public Terms and Conditions (current, upcoming, history)
   "/api/students/verify": ["GET"], // public ID-card verification page (non-sensitive fields)
   "/api/inter-campus/rsvp": ["POST"], // opaque SHA-256 token verified & rate-limited in handler (GET page is read-only)
   "/api/ota/manifest": ["GET"], // phone apps' OTA update check before sign-in; public JS bundles, code-signed when configured

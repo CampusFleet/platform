@@ -3,12 +3,13 @@ import { db } from "@/lib/supabaseClient";
 import { createStudentId } from "@/lib/id";
 import { cacheDel, invalidateCachedStudentProfile } from "@/lib/redis";
 import { resolveChosenPickup, type PickupOption } from "./pickup";
+import { acceptTerms, TermsError } from "@/lib/terms-server";
 
 /**
  * Onboarding save (POST /api/students/onboarding). Server-only.
  *
  * Creates or updates the signed-in student's row with details, class, home and pickup stop in one
- * upsert. Semester and campus name come from the chosen class and campus rows; zone, fee and route
+ * upsert, after recording acceptance of the Terms and Conditions in force (required). Semester and campus name come from the chosen class and campus rows; zone, fee and route
  * come from the chosen stop on the server. Nothing here trusts a fee, zone or student id from the client.
  */
 
@@ -31,6 +32,9 @@ export const onboardingInput = z.object({
     address: z.string().trim().min(3, "Enter your home address").max(300),
   }),
   stopId: z.string().trim().min(1, "Choose a pickup stop").max(80),
+  // No account without accepting the Terms and Conditions in force (terms_versions); recorded in terms_acceptances.
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: "Accept the Terms and Conditions to continue." }) }),
+  termsVersion: z.string().trim().min(1, "Accept the Terms and Conditions to continue.").max(60),
 });
 export type OnboardingInput = z.infer<typeof onboardingInput>;
 
@@ -45,7 +49,18 @@ export interface OnboardingResult {
   pickup: PickupOption;
 }
 
-export async function saveOnboarding(user: { userId: string; email?: string }, input: OnboardingInput): Promise<OnboardingResult> {
+export async function saveOnboarding(
+  user: { userId: string; email?: string; userAgent?: string | null },
+  input: OnboardingInput
+): Promise<OnboardingResult> {
+  // Acceptance is stored first: if it fails, no student row is created.
+  try {
+    await acceptTerms(user.userId, input.termsVersion, "ONBOARDING", user.userAgent ?? null);
+  } catch (e) {
+    if (e instanceof TermsError) throw new OnboardingError(e.message, e.status, e.code);
+    console.error("[onboarding] terms acceptance:", (e as Error).message);
+    throw new OnboardingError("Could not save your details. Please try again.", 500, "SAVE_FAILED");
+  }
   const { data: existing } = await db
     .from("students_full")
     .select("id, payment_status")

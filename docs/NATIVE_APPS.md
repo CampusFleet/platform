@@ -162,6 +162,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /super-admin/campuses | super-admin-campuses | Done |
 | /super-admin/trips | super-admin-trips | Done |
 | /super-admin/accounts, /approvals, /routes, /audit, /settings, /help | accounts, approvals, routes, audit, settings, help | Partial: routes cannot move an existing stop or set per-stop wait |
+| /super-admin/terms | terms | Done: version in force, schedule an update (effective date ≥ 7 days, emails every user), cancel, all versions. Every app shows the accept prompt (`components/TermsGate.tsx`). |
 
 ### Engineer
 | Web page | App screen | Status |

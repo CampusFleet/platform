@@ -30,7 +30,7 @@ export default function BiometricPrivacyNotice() {
           <li>Door-camera face crops: deleted automatically after {EVIDENCE_RETENTION_DAYS} days.</li>
           <li>Face of an unregistered person: kept at most 24 hours, only to recognise them leaving the bus.</li>
           <li>
-            Your face template: until you withdraw consent, or automatically after {INACTIVE_STUDENT_DAYS} days with no bus activity
+            Your face template: until you delete your account, or automatically after {INACTIVE_STUDENT_DAYS} days with no bus activity
             (treated as having left or graduated).
           </li>
           <li>Your commuter pass photo is your ID photo for conductors; it is stored privately and is not used for matching.</li>
@@ -40,9 +40,9 @@ export default function BiometricPrivacyNotice() {
       <section className="space-y-2 text-sm leading-relaxed">
         <h2 className="text-base font-semibold">Your choices</h2>
         <p>
-          Face ID is optional. You can always board using your digital pass, RFID card or a conductor scan. To withdraw consent and
-          delete your face data, open <strong>Settings → Face ID &amp; privacy</strong> in the student portal. Deletion takes effect
-          immediately: you will no longer be recognised by bus cameras.
+          Face ID is required for bus boarding, so it cannot be turned off in Settings. When you delete your account
+          (<strong>Settings → Danger zone</strong>), your consent is withdrawn and your face templates and door-camera photos are
+          deleted at the same time. You will no longer be recognised by bus cameras.
         </p>
         <p>
           For questions or grievances, contact the university transport office. Every access to your biometric data by staff is

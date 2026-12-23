@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: issue?.message || "Invalid details.", field: issue?.path.join(".") }, { status: 400 });
   }
   try {
-    const result = await saveOnboarding({ userId: session.userId, email: session.email }, parsed.data);
+    const result = await saveOnboarding({ userId: session.userId, email: session.email, userAgent: req.headers.get("user-agent") }, parsed.data);
     return NextResponse.json({ success: true, ...result });
   } catch (e) {
     if (e instanceof OnboardingError) return NextResponse.json({ success: false, error: e.message, code: e.code }, { status: e.status });

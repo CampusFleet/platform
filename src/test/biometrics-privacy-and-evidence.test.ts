@@ -35,7 +35,8 @@ vi.mock("@/lib/supabaseClient", () => ({
 }));
 
 import { GET as evidenceGet } from "@/app/api/biometrics/evidence/[incidentId]/route";
-import { DELETE as consentDelete } from "@/app/api/biometrics/consent/route";
+import * as consentRoute from "@/app/api/biometrics/consent/route";
+import { withdrawAndErase } from "@/lib/biometrics-lifecycle";
 
 const INC = "11111111-1111-1111-1111-111111111111";
 const evReq = () => new NextRequest(`http://localhost/api/biometrics/evidence/${INC}`);
@@ -64,23 +65,18 @@ describe("evidence access", () => {
   });
 });
 
-describe("consent withdrawal", () => {
+describe("consent and erasure", () => {
   beforeEach(() => {
     calls.length = 0;
     deletedBlobs.length = 0;
   });
 
-  it("only students can withdraw their own consent", async () => {
-    session.role = "transport_admin";
-    expect((await consentDelete(new NextRequest("http://localhost/api/biometrics/consent", { method: "DELETE" }))).status).toBe(403);
+  it("students cannot withdraw consent themselves (no DELETE endpoint)", () => {
+    expect("DELETE" in consentRoute).toBe(false);
   });
-
-  it("withdraws consent, deletes templates and purges camera crops (so matching stops)", async () => {
-    session.role = "student";
-    const r = await consentDelete(new NextRequest("http://localhost/api/biometrics/consent", { method: "DELETE" }));
-    expect(r.status).toBe(200);
-    const j = await r.json();
-    expect(j).toMatchObject({ success: true, templatesDeleted: 3, evidenceDeleted: 2 });
+  it("erasure deletes templates and purges camera crops (so matching stops)", async () => {
+    const j = await withdrawAndErase("stud-1", { userId: null, role: "system_retention" }, "INACTIVE_LEFT_OR_GRADUATED");
+    expect(j).toMatchObject({ templatesDeleted: 3, evidenceDeleted: 2 });
     expect(calls.some((c) => c.table === "biometric_consents" && c.method === "update" && c.args[0].withdrawn_at)).toBe(true);
     expect(calls.some((c) => c.table === "face_templates" && c.method === "delete")).toBe(true);
     expect(deletedBlobs).toEqual(["gate-evidence/a.jpg", "gate-evidence/b.jpg"]);

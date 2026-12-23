@@ -3,6 +3,7 @@ import { db } from "@/lib/supabaseClient";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { renderInterCampusEmail, sendEmail, type InterCampusEmailPayload, type InterCampusEmailTemplate } from "@/lib/email";
 import { notifyUsers } from "@/lib/notifications/notify";
+import { renderTermsUpdateEmail, termsContactEmail } from "@/lib/terms-server";
 import { COMMUTER_ROLES, filterRecipientsByRole } from "@/lib/notifications/recipients";
 import { writeAudit, SYSTEM_ACTOR } from "@/lib/audit/log";
 import { assignTripSeats } from "@/lib/students/seating";
@@ -224,24 +225,30 @@ export async function drainNotificationEmailOutbox(limit = OUTBOX_BATCH_LIMIT): 
     const row = claimed[i] as {
       id: string;
       recipient_email: string;
-      template: InterCampusEmailTemplate;
+      template: InterCampusEmailTemplate | "TERMS_UPDATE";
       payload: InterCampusEmailPayload;
       encrypted_token: string | null;
       attempts: number;
     };
-
-    const safePortalPath = row.payload?.portalPath === "/teacher/commute" ? "/teacher/commute" : "/portal";
-    let actionUrl: string | null = null;
-    if (row.template === "IC_INVITE" || row.template === "IC_REMINDER") {
-      const rawToken = row.encrypted_token ? decryptOutboxToken(row.encrypted_token) : null;
-      actionUrl = rawToken
-        ? `${baseUrl}/inter-campus/rsvp?t=${encodeURIComponent(rawToken)}`
-        : `${baseUrl}${safePortalPath}`;
+    let rendered: { subject: string; text: string; html: string };
+    if (row.template === "TERMS_UPDATE") {
+      const tp = row.payload as unknown as { version: string; effectiveAt: string; summary: string };
+      rendered = renderTermsUpdateEmail(tp, baseUrl, termsContactEmail());
     } else {
-      actionUrl = `${baseUrl}${safePortalPath}`;
-    }
 
-    const rendered = renderInterCampusEmail(row.template, row.payload || ({ title: "Inter-campus trip", originCampusName: "", destinationCampusName: "", tripDateLabel: "", departureTimeLabel: "" } as InterCampusEmailPayload), actionUrl);
+      const safePortalPath = row.payload?.portalPath === "/teacher/commute" ? "/teacher/commute" : "/portal";
+      let actionUrl: string | null = null;
+      if (row.template === "IC_INVITE" || row.template === "IC_REMINDER") {
+        const rawToken = row.encrypted_token ? decryptOutboxToken(row.encrypted_token) : null;
+        actionUrl = rawToken
+          ? `${baseUrl}/inter-campus/rsvp?t=${encodeURIComponent(rawToken)}`
+          : `${baseUrl}${safePortalPath}`;
+      } else {
+        actionUrl = `${baseUrl}${safePortalPath}`;
+      }
+
+      rendered = renderInterCampusEmail(row.template, row.payload || ({ title: "Inter-campus trip", originCampusName: "", destinationCampusName: "", tripDateLabel: "", departureTimeLabel: "" } as InterCampusEmailPayload), actionUrl);
+    }
     const res = await sendEmail({
       to: row.recipient_email,
       subject: rendered.subject,

@@ -14,7 +14,6 @@ import { HomeStopSettings } from "@/components/portal/HomeStopSettings";
 import { SeatPreferencesSettings } from "@/components/portal/SeatPreferencesSettings";
 import { ShiftPreferencesSettings } from "@/components/portal/ShiftPreferencesSettings";
 import { TeacherBusSettings } from "@/components/teacher/TeacherBusSettings";
-import { BiometricPrivacyCard } from "@/components/common/BiometricPrivacyCard";
 
 import { ProfileSection, type AcademicData, type ProfileFormState } from "./settings/ProfileSection";
 import { AppearanceSection } from "./settings/AppearanceSection";
@@ -458,11 +457,10 @@ export function SettingsView() {
             onSave={handleSaveProfile}
           />
 
-          {/* Commute settings: home stop, Face ID consent, seat and shift preferences */}
+          {/* Commute settings: home stop, seat and shift preferences */}
           {isCommuter && (
             <>
               {isStudent && <HomeStopSettings />}
-              {isStudent && <BiometricPrivacyCard />}
               {isStudent && <SeatPreferencesSettings />}
               {isStudent && <ShiftPreferencesSettings />}
               {isTeacherRole && <TeacherBusSettings />}

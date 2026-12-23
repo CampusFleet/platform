@@ -41,6 +41,7 @@ const PUBLIC_PREFIXES = [
 const PUBLIC_METHOD_PATHS: Record<string, string[]> = {
   "/api/students/verify": ["GET"], // public ID-card verification page (non-sensitive fields)
   "/api/inter-campus/rsvp": ["POST"], // opaque SHA-256 token verified & rate-limited in handler (GET page is read-only)
+  "/api/ota/manifest": ["GET"], // phone apps' OTA update check before sign-in; public JS bundles, code-signed when configured
 };
 
 /** Device endpoints: session OR a valid x-device-key header. */

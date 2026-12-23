@@ -22,17 +22,32 @@ export interface PlatformReleaseInfo {
   assets: DownloadAsset[];
 }
 
-export const TESTFLIGHT_URL = (() => {
-  const raw = process.env.NEXT_PUBLIC_TESTFLIGHT_URL?.trim() || "";
-  return /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/.test(raw) ? raw : null;
-})();
+const testFlight = (raw: string | undefined) => {
+  const v = raw?.trim() || "";
+  return /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/.test(v) ? v : null;
+};
+export const TESTFLIGHT_URL = testFlight(process.env.NEXT_PUBLIC_TESTFLIGHT_URL);
+export const TESTFLIGHT_URL_STAFF = testFlight(process.env.NEXT_PUBLIC_TESTFLIGHT_URL_STAFF);
+
+/**
+ * Two phone apps from one codebase (campusfleet-mobile app.config.ts): CampusFleet for students and teachers,
+ * CampusFleet Staff for crew and transport/admin roles. Desktop is one app for every role.
+ */
+export type MobileApp = "student" | "staff";
+export const STAFF_APK = "CampusFleet-Staff.apk";
+export const STUDENT_APK = "CampusFleet.apk";
+export const parseMobileApp = (raw: string | null | undefined): MobileApp => (raw === "staff" ? "staff" : "student");
 
 export interface DownloadsCatalog {
+  /** CampusFleet (students, teachers). */
   android: PlatformReleaseInfo;
+  /** CampusFleet Staff (crew, transport and admin roles). */
+  androidStaff: PlatformReleaseInfo;
   windows: PlatformReleaseInfo;
   macos: PlatformReleaseInfo;
   linux: PlatformReleaseInfo;
   iosTestFlightUrl: string | null;
+  iosTestFlightUrlStaff: string | null;
   fetchedAt: string;
 }
 
@@ -127,10 +142,9 @@ function linuxLabel(name: string): string {
   return "Download AppImage (.AppImage)";
 }
 
-/** Two Android apps (one codebase): CampusFleet for students and teachers, CampusFleet Staff for crew and admins. */
 function androidLabel(name: string): string {
-  if (name === "CampusFleet-Staff.apk") return "CampusFleet Staff (crew and admins)";
-  if (name === "CampusFleet.apk") return "CampusFleet (students and teachers)";
+  if (name === STAFF_APK) return "Download CampusFleet Staff APK";
+  if (name === STUDENT_APK) return "Download CampusFleet APK";
   return "Download Android APK";
 }
 function makePlatformInfo(
@@ -154,10 +168,12 @@ export function buildDownloadsCatalog(
 ): DownloadsCatalog {
   const mobileMeta = metaFromRelease(mobileRelease);
   const mobileAssets = validAssets(MOBILE_REPO, mobileRelease);
-  const androidAssets: DownloadAsset[] = mobileAssets
-    .filter((a) => a.name.toLowerCase().endsWith(".apk"))
-    .sort((a, b) => Number(b.name === "CampusFleet.apk") - Number(a.name === "CampusFleet.apk"))
+  const apks = mobileAssets.filter((a) => a.name.toLowerCase().endsWith(".apk"));
+  const androidAssets: DownloadAsset[] = apks
+    .filter((a) => a.name !== STAFF_APK)
+    .sort((a, b) => Number(b.name === STUDENT_APK) - Number(a.name === STUDENT_APK))
     .map((a) => ({ ...a, label: androidLabel(a.name) }));
+  const androidStaffAssets: DownloadAsset[] = apks.filter((a) => a.name === STAFF_APK).map((a) => ({ ...a, label: androidLabel(a.name) }));
 
   const desktopMeta = metaFromRelease(desktopRelease);
   const desktopAssets = validAssets(DESKTOP_REPO, desktopRelease);
@@ -191,10 +207,12 @@ export function buildDownloadsCatalog(
 
   return {
     android: makePlatformInfo(mobileMeta, MOBILE_RELEASES_URL, androidAssets),
+    androidStaff: makePlatformInfo(mobileMeta, MOBILE_RELEASES_URL, androidStaffAssets),
     windows: makePlatformInfo(desktopMeta, DESKTOP_RELEASES_URL, windowsAssets),
     macos: makePlatformInfo(desktopMeta, DESKTOP_RELEASES_URL, macosAssets),
     linux: makePlatformInfo(desktopMeta, DESKTOP_RELEASES_URL, linuxAssets),
     iosTestFlightUrl: TESTFLIGHT_URL,
+    iosTestFlightUrlStaff: TESTFLIGHT_URL_STAFF,
     fetchedAt,
   };
 }

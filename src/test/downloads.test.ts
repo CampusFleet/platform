@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDownloadsCatalog, detectOs, formatBytes, isAllowedDownloadUrl } from "@/lib/downloads";
+import { buildDownloadsCatalog, detectOs, formatBytes, isAllowedDownloadUrl, parseMobileApp } from "@/lib/downloads";
 
 describe("detectOs", () => {
   it("detects Android before Linux when UA contains both", () => {
@@ -108,6 +108,30 @@ describe("buildDownloadsCatalog", () => {
     expect(catalog.macos.tagName).toBeNull();
   });
 
+  it("splits the two phone apps: CampusFleet and CampusFleet Staff", () => {
+    const apk = (name: string) => ({
+      name,
+      size: 40_000_000,
+      state: "uploaded",
+      browser_download_url: `https://github.com/CampusFleet/campusfleet-mobile/releases/download/v1.0.20/${name}`,
+    });
+    const catalog = buildDownloadsCatalog({ tag_name: "v1.0.20", published_at: "2026-12-23T12:00:00Z", assets: [apk("CampusFleet-Staff.apk"), apk("CampusFleet.apk")] }, null);
+    expect(catalog.android.assets.map((a) => a.name)).toEqual(["CampusFleet.apk"]);
+    expect(catalog.androidStaff.assets.map((a) => a.name)).toEqual(["CampusFleet-Staff.apk"]);
+    expect(catalog.androidStaff.tagName).toBe("v1.0.20");
+    expect(catalog.androidStaff.assets[0].label).toBe("Download CampusFleet Staff APK");
+    // A release from before the split has no Staff APK yet: Staff shows "pending", students keep theirs.
+    const old = buildDownloadsCatalog({ tag_name: "v1.0.13", assets: [apk("CampusFleet.apk")] }, null);
+    expect(old.androidStaff.assets).toHaveLength(0);
+    expect(old.androidStaff.tagName).toBeNull();
+    expect(old.android.assets).toHaveLength(1);
+  });
+  it("reads ?app= safely (anything but staff is the student app)", () => {
+    expect(parseMobileApp("staff")).toBe("staff");
+    expect(parseMobileApp("student")).toBe("student");
+    expect(parseMobileApp(null)).toBe("student");
+    expect(parseMobileApp("<script>")).toBe("student");
+  });
   it("formats asset sizes clearly", () => {
     expect(formatBytes(113_136_357)).toBe("107.9 MB");
     expect(formatBytes(512_000)).toBe("500 KB");

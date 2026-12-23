@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Smartphone,
   Terminal,
+  Users,
+  GraduationCap,
   type LucideIcon,
 } from "lucide-react";
 import { Alert, Badge, Button, Card, LinkButton, PageHeader, buttonClasses, cn } from "@/components/ui";
@@ -28,7 +30,9 @@ import {
   MOBILE_RELEASES_URL,
   detectOs,
   formatBytes,
+  parseMobileApp,
   type DownloadsCatalog,
+  type MobileApp,
   type PlatformOs,
   type PlatformReleaseInfo,
 } from "@/lib/downloads";
@@ -54,21 +58,21 @@ const PLATFORMS: PlatformMeta[] = [
   {
     id: "windows",
     name: "Windows",
-    subtitle: "Desktop app · Windows 10/11",
+    subtitle: "Desktop app for every role · Windows 10/11",
     hint: "Run the .exe installer to add CampusFleet to your Start menu. Auto-updates via GitHub Releases.",
     icon: Monitor,
   },
   {
     id: "macos",
     name: "macOS",
-    subtitle: "Desktop app · Apple Silicon & Intel",
+    subtitle: "Desktop app for every role · Apple Silicon & Intel",
     hint: "Choose Apple Silicon (M1–M4) or Intel Mac, drag CampusFleet to Applications. Because builds are ad-hoc signed, right-click → Open (or System Settings → Privacy & Security → Open Anyway) on first launch.",
     icon: Laptop,
   },
   {
     id: "linux",
     name: "Linux",
-    subtitle: "Desktop app · AppImage",
+    subtitle: "Desktop app for every role · AppImage",
     hint: "Allow the file to run as a program (or run chmod +x) and launch the AppImage directly.",
     icon: Terminal,
   },
@@ -88,9 +92,84 @@ function formatDate(iso: string | null): string | null {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(parsed));
 }
 
-function getReleaseForPlatform(catalog: DownloadsCatalog, id: DisplayPlatform): PlatformReleaseInfo | null {
+/** The two phone apps (one codebase). Desktop is one app for every role. */
+const MOBILE_APPS: { id: MobileApp; name: string; who: string; does: string; icon: LucideIcon }[] = [
+  {
+    id: "student",
+    name: "CampusFleet",
+    who: "Students and teachers",
+    does: "Today's ride, bus pass, live bus radar, payments, leave early, class schedule and gate passes.",
+    icon: GraduationCap,
+  },
+  {
+    id: "staff",
+    name: "CampusFleet Staff",
+    who: "Drivers, conductors, transport managers, transport admins, administrators, engineers and developers",
+    does: "Duty, pass scanner, seat map, roll call, live GPS (works with the screen off), fleet, routes, people and hardware.",
+    icon: Users,
+  },
+];
+
+function getReleaseForPlatform(catalog: DownloadsCatalog, id: DisplayPlatform, app: MobileApp): PlatformReleaseInfo | null {
   if (id === "ios") return null;
+  if (id === "android") return app === "staff" ? catalog.androidStaff : catalog.android;
   return catalog[id];
+}
+
+/** Phone platforms show the chosen app's name; desktop cards are the same for everyone. */
+function platformForApp(p: PlatformMeta, app: MobileApp): PlatformMeta {
+  if (p.id !== "android" && p.id !== "ios") return p;
+  const name = app === "staff" ? "CampusFleet Staff" : "CampusFleet";
+  return { ...p, name: `${name} for ${p.id === "android" ? "Android" : "iPhone & iPad"}` };
+}
+
+function AppChooser({ app, onChange }: { app: MobileApp; onChange: (a: MobileApp) => void }) {
+  return (
+    <section aria-labelledby="which-app-heading" className="space-y-3">
+      <h2 id="which-app-heading" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        Which phone app do you need?
+      </h2>
+      <div role="radiogroup" aria-labelledby="which-app-heading" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {MOBILE_APPS.map((a) => {
+          const selected = a.id === app;
+          const Icon = a.icon;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(a.id)}
+              className={cn(
+                "text-left rounded-2xl border p-4 min-h-11 flex items-start gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selected ? "border-primary bg-brand-50/60 dark:bg-brand-950/40" : "border-border bg-card hover:bg-subtle"
+              )}
+            >
+              <span aria-hidden className={cn("w-10 h-10 shrink-0 rounded-xl flex items-center justify-center", selected ? "bg-primary text-primary-foreground" : "bg-subtle text-foreground")}>
+                <Icon className="w-5 h-5" />
+              </span>
+              <span className="min-w-0 space-y-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-semibold text-foreground">{a.name}</span>
+                  {selected && (
+                    <Badge tone="brand">
+                      <CheckCircle2 aria-hidden className="w-3 h-3" />
+                      Selected
+                    </Badge>
+                  )}
+                </span>
+                <span className="block text-sm text-foreground">{a.who}</span>
+                <span className="block text-xs text-muted-foreground">{a.does}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Signed in to the wrong one? The app tells you and links back here. The desktop app below works for every role.
+      </p>
+    </section>
+  );
 }
 
 function IosSteps() {
@@ -230,11 +309,23 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
   const [detectedOs, setDetectedOs] = useState<PlatformOs>("unknown");
   const [pwaInstalling, setPwaInstalling] = useState(false);
   const [pwaDone, setPwaDone] = useState(false);
+  // `?app=staff` comes from the "wrong app" screen in the phone apps. Read in an effect so the page stays static.
+  const [app, setApp] = useState<MobileApp>("student");
 
   useEffect(() => {
     const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
     setDetectedOs(detectOs(nav.userAgent, nav.userAgentData?.platform ?? null, nav.maxTouchPoints ?? 0));
+    setApp(parseMobileApp(new URLSearchParams(window.location.search).get("app")));
   }, []);
+
+  const chooseApp = (next: MobileApp) => {
+    setApp(next);
+    const url = new URL(window.location.href);
+    if (next === "staff") url.searchParams.set("app", "staff");
+    else url.searchParams.delete("app");
+    window.history.replaceState(null, "", url.toString());
+  };
+  const testFlightUrl = app === "staff" ? catalog.iosTestFlightUrlStaff : catalog.iosTestFlightUrl;
 
   const handleBack = () => {
     if (window.history.length > 1) router.back();
@@ -248,8 +339,9 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
     if (res === "accepted") setPwaDone(true);
   };
 
-  const featuredMeta = detectedOs === "unknown" ? null : PLATFORMS.find((p) => p.id === detectedOs) ?? null;
-  const otherPlatforms = featuredMeta ? PLATFORMS.filter((p) => p.id !== featuredMeta.id) : PLATFORMS;
+  const platforms = PLATFORMS.map((p) => platformForApp(p, app));
+  const featuredMeta = detectedOs === "unknown" ? null : platforms.find((p) => p.id === detectedOs) ?? null;
+  const otherPlatforms = featuredMeta ? platforms.filter((p) => p.id !== featuredMeta.id) : platforms;
 
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col">
@@ -282,9 +374,10 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
               Back
             </button>
           }
-          title="Get the CampusFleet app"
-          description="Install the mobile or desktop app for faster access, bus alerts, and your digital pass."
+          title="Get the CampusFleet apps"
+          description="Two phone apps (one for students and teachers, one for staff) and one desktop app for everyone."
         />
+        <AppChooser app={app} onChange={chooseApp} />
 
         {featuredMeta && (
           <Card className="border-primary/40 bg-brand-50/40 dark:bg-brand-950/30 space-y-4">
@@ -305,8 +398,8 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
 
             <PlatformActions
               platform={featuredMeta}
-              release={getReleaseForPlatform(catalog, featuredMeta.id)}
-              testFlightUrl={catalog.iosTestFlightUrl}
+              release={getReleaseForPlatform(catalog, featuredMeta.id, app)}
+              testFlightUrl={testFlightUrl}
               featured
             />
 
@@ -336,8 +429,8 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
 
                   <PlatformActions
                     platform={platform}
-                    release={getReleaseForPlatform(catalog, platform.id)}
-                    testFlightUrl={catalog.iosTestFlightUrl}
+                    release={getReleaseForPlatform(catalog, platform.id, app)}
+                    testFlightUrl={testFlightUrl}
                     featured={false}
                   />
 

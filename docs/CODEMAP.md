@@ -19,6 +19,8 @@ which tables / Redis keys / services each feature touches, and the known traps.
 | 4. Transport admin / manager / admin (merge duplicate screens) | Planned |
 | 5. Remove `src/lib/store/*` and the `/api/db` proxy | Done: replaced by `src/lib/client-store` + `GET /api/client-state` (§18) |
 
+Native apps (phone + desktop, full parity with the web): plan, research and page-by-page checklist in `docs/NATIVE_APPS.md`.
+
 ## Decisions already made (do not reopen without a super admin)
 - Keep Supabase + `supabase-js` (no Prisma). Add generated types; multi-write operations go in Postgres functions (`.rpc`).
 - Keep all four boarding methods (Face ID, conductor scans signed QR pass, student scans bus/seat QR, RFID) behind one server-side policy (`transport_settings.validation_locks`). Screens must read the policy; never hard-code instructions for one method.

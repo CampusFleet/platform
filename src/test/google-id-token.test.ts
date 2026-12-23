@@ -43,9 +43,9 @@ describe("Google ID token (native sign-in)", () => {
   it("rejects another app's token, a wrong issuer, an expired token and a bad signature", async () => {
     process.env.GOOGLE_CLIENT_ID = WEB;
     const { keys, sign } = await setup();
-    expect((await verifyGoogleIdToken(await sign(good, { aud: OTHER }), keys)).ok).toBe(false);
+    expect(await verifyGoogleIdToken(await sign(good, { aud: OTHER }), keys)).toEqual({ ok: false, reason: "wrong_audience", aud: OTHER });
     expect((await verifyGoogleIdToken(await sign(good, { iss: "https://evil.example" }), keys)).ok).toBe(false);
-    expect((await verifyGoogleIdToken(await sign(good, { exp: Math.floor(Date.now() / 1000) - 600 }), keys)).ok).toBe(false);
+    expect(await verifyGoogleIdToken(await sign(good, { exp: Math.floor(Date.now() / 1000) - 600 }), keys)).toEqual({ ok: false, reason: "expired" });
     const other = await setup();
     expect((await verifyGoogleIdToken(await other.sign(good), keys)).ok).toBe(false);
   });

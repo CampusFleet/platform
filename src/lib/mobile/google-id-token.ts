@@ -28,7 +28,7 @@ export interface GoogleClaims {
 
 export type VerifyResult =
   | { ok: true; claims: GoogleClaims }
-  | { ok: false; reason: "not_configured" | "invalid" | "email_not_verified" };
+  | { ok: false; reason: "not_configured" | "invalid" | "email_not_verified" | "wrong_audience" | "expired"; aud?: string };
 
 /** Claims check after the signature is verified (pure). */
 export function checkGoogleClaims(payload: Record<string, unknown>): VerifyResult {
@@ -51,9 +51,15 @@ export async function verifyGoogleIdToken(idToken: string, keys: JWTVerifyGetKey
   const audience = allowedGoogleAudiences();
   if (!audience.length) return { ok: false, reason: "not_configured" };
   try {
-    const { payload } = await jwtVerify(idToken, keys, { issuer: GOOGLE_ISSUERS, audience, clockTolerance: 60 });
+    // Signature, issuer and expiry first; the audience is checked separately so a client mismatch is reported
+    // as such (the commonest setup mistake: the app's webClientId is not the server's GOOGLE_CLIENT_ID).
+    const { payload } = await jwtVerify(idToken, keys, { issuer: GOOGLE_ISSUERS, clockTolerance: 60 });
+    const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!aud.some((a) => typeof a === "string" && audience.includes(a))) {
+      return { ok: false, reason: "wrong_audience", aud: aud.filter((a): a is string => typeof a === "string").join(",") };
+    }
     return checkGoogleClaims(payload as Record<string, unknown>);
-  } catch {
-    return { ok: false, reason: "invalid" };
+  } catch (e) {
+    return { ok: false, reason: (e as { code?: string })?.code === "ERR_JWT_EXPIRED" ? "expired" : "invalid" };
   }
 }

@@ -24,14 +24,20 @@ export async function POST(req: NextRequest) {
   }
   const verified = await verifyGoogleIdToken(parsed.data.idToken);
   if (!verified.ok) {
+    // Project number of the client the token was made for (public, not the token) helps fix setup mistakes.
+    console.warn("[mobile/google/native] rejected:", verified.reason, verified.aud ? `aud project ${verified.aud.split("-")[0]}` : "");
     const status = verified.reason === "not_configured" ? 503 : 401;
     const error =
       verified.reason === "not_configured"
         ? "Google sign-in is not set up on the server yet. Use an email code."
         : verified.reason === "email_not_verified"
           ? "Your Google account email is not verified."
-          : "Google sign-in could not be verified. Please try again.";
-    return NextResponse.json({ success: false, error }, { status });
+          : verified.reason === "wrong_audience"
+            ? "This app's Google client does not match the server."
+            : verified.reason === "expired"
+              ? "Google sign-in took too long. Please try again."
+              : "Google sign-in could not be verified. Please try again.";
+    return NextResponse.json({ success: false, error, code: verified.reason }, { status });
   }
   try {
     const { email, name, picture } = verified.claims;

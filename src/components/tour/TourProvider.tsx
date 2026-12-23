@@ -26,6 +26,8 @@ export interface TourStep {
 }
 
 const TourCtx = createContext<{ startTour: (id: string, steps: TourStep[]) => boolean }>({ startTour: () => false });
+/** Tours already started in this page load. Re-renders, remounts and settings refreshes must not restart them. */
+const startedThisSession = new Set<string>();
 export const useTour = () => useContext(TourCtx);
 const LOCAL_KEY = (id: string) => `campusfleet_tour_${id}`;
 
@@ -57,13 +59,20 @@ async function seenOnAccount(id: string): Promise<boolean> {
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const { locks } = useAttendancePolicy();
   const ctx = useMemo(() => ({ locks }), [locks]);
+  // Read through a ref so `startTour` keeps one identity. When it changed with `locks` (settings fetch after
+  // load, every tab focus), each page's useAutoTour effect re-ran and destroyed + restarted the open tour: flicker.
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
   const active = useRef<Driver | null>(null);
+  const activeId = useRef<string | null>(null);
 
   useEffect(() => () => active.current?.destroy(), []);
 
   const startTour = useCallback(
     (id: string, raw: TourStep[]) => {
       if (typeof window === "undefined") return false;
+      if (activeId.current === id) return true; // already showing: never tear down and redraw
+      const ctx = ctxRef.current;
       const steps: DriveStep[] = raw
         .filter((s) => (!s.when || s.when(ctx)) && document.querySelector(`[data-tour="${s.anchor}"]`))
         .map((s) => ({
@@ -72,8 +81,12 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         }));
       if (steps.length === 0) return false;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      activeId.current = id;
+      startedThisSession.add(id);
       void import("driver.js").then(({ driver }) => {
+        if (activeId.current !== id) return; // superseded before driver.js loaded
         active.current?.destroy();
+        activeId.current = id; // the previous tour's onDestroyed cleared it
         const d = driver({
           steps,
           animate: !reduceMotion,
@@ -105,7 +118,10 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
           },
           onDestroyed: () => {
             markSeen(id);
-            active.current = null;
+            if (active.current === d) {
+              active.current = null;
+              activeId.current = null;
+            }
           },
         });
         active.current = d;
@@ -113,7 +129,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       });
       return true;
     },
-    [ctx]
+    []
   );
 
   return <TourCtx.Provider value={{ startTour }}>{children}</TourCtx.Provider>;
@@ -128,6 +144,7 @@ export function useAutoTour(id: string, steps: TourStep[], ready = true) {
     if (!ready) return;
     let cancelled = false;
     const replay = new URLSearchParams(window.location.search).get("tour") === id;
+    if (!replay && startedThisSession.has(id)) return;
     const t = window.setTimeout(async () => {
       if (cancelled) return;
       if (replay || !(await seenOnAccount(id))) {

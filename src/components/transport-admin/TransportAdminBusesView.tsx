@@ -208,7 +208,7 @@ export default function TransportAdminBusesView({
     <div className="max-w-6xl mx-auto space-y-6">
       <PageHeader
         title="Bus fleet"
-        description="Add buses, set seat layouts and allocate buses to routes."
+        description="Buses, seat layouts and route allocation."
         actions={
           <Button onClick={handleOpenAddModal} data-tour="transport-admin-add-bus">
             <Plus aria-hidden className="w-4 h-4" />

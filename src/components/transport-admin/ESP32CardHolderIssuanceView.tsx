@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
@@ -6,6 +7,7 @@ import { Bus as BusIcon, Cpu, Plus, Power, Radio, Search, Trash2 } from "lucide-
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, useConfirm, useToast } from "@/components/ui";
 import { ESP32AssignSheet, ESP32ManualSheet } from "./ESP32ReaderSheets";
 import type { Bus, Route, Stop } from "@/lib/types";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface ESP32CardHolderIssuanceViewProps {
   initialBuses?: Bus[];
@@ -34,6 +36,7 @@ export default function ESP32CardHolderIssuanceView({
   initialRoutes = [],
   initialStops = [],
 }: ESP32CardHolderIssuanceViewProps) {
+  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   const [buses, setBuses] = useState<Bus[]>(initialBuses);
   const [routes] = useState<Route[]>(initialRoutes);
   const [stops] = useState<Stop[]>(initialStops);
@@ -396,7 +399,8 @@ function formatTimeAgo(isoString?: string | null): string {
 
       <PageHeader
         title="ESP32 bus readers"
-        description="New readers appear at the top. Assign each reader to a bus."
+        description="Assign each reader to a bus."
+        info={{ text: "New readers appear at the top of the list.", href: helpHref }}
         actions={
           <>
             <div className="flex items-center gap-2 min-h-11 px-3 py-1.5 rounded-xl border border-border bg-card min-w-0">

@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card, CardHeader, EmptyState, Input, Segmented, S
 import { store } from "@/lib/client-store";
 import { campusHasZoneFare, parseTripFareField, tripFareFieldFromPaise, zoneFareText } from "@/lib/fares/zone-fare";
 import type { FaresData, FareSettingsRow, FareZone } from "@/lib/fares/settings";
+import { guideHref } from "@/lib/guides/guide-href";
 /**
  * Fees and payments → "Fares and plans" (fares plan F2): per campus, which ways to pay are on (semester pass,
  * pay per trip), and the per-trip fare of each zone. One ride costs the fare of the student's zone, from any stop
@@ -131,7 +132,7 @@ export function BillingFares() {
           checked={form.perTripEnabled}
           onChange={(v) => set("perTripEnabled", v)}
           label="Pay per trip"
-          description="Students pay each ride from their wallet. One ride costs the per-trip fare of the zone of their stop."
+          description="Students pay each ride from their wallet, at the per-trip fare of their stop's zone."
         />
         {formError && <Alert tone="warning">{formError}</Alert>}
         <div className="flex justify-end">
@@ -144,7 +145,8 @@ export function BillingFares() {
         <CardHeader
           icon={<Layers className="w-5 h-5" />}
           title="Per-trip fare by zone"
-          subtitle="One ride, one direction. Every stop in a zone costs the same, whichever bus."
+          subtitle="Price of one ride, one direction."
+          info={{ text: "Every stop in a zone costs the same, whichever bus the student takes.", href: guideHref("transport_admin") }}
         />
         {missing > 0 && (
           <Alert tone="warning">

@@ -240,7 +240,7 @@ export default function StaffMaintenanceView({
     <div className="max-w-6xl mx-auto space-y-6">
       <PageHeader
         title="Bus repairs"
-        description="Report bus defects with photos and track workshop repairs."
+        description="Report defects and track workshop repairs."
         actions={
           <>
             <IconButton

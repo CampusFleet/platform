@@ -9,6 +9,7 @@ import { generateSeatLayout, parseSeatLayout, getTeacherStartingSeats } from "@/
 import type { EnrichedPassenger } from "../ConductorContext";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { CONDUCTOR_SEAT_MAP_TOUR_ID, conductorSeatMapTourSteps } from "@/lib/tours/conductor";
+import { guideHref } from "@/lib/guides/guide-href";
 
 interface SeatMapTabProps {
   bus?: Bus;
@@ -215,7 +216,7 @@ export function SeatMapTab({
       {embedded ? (
         description ? <p className="text-sm text-muted-foreground">{description}</p> : null
       ) : (
-        <PageHeader title="Seat map" description={`Bus ${bus?.busNumber || "not set"}. Tap a seat to see who sits there or to board a student.`} />
+        <PageHeader title="Seat map" description={`Bus ${bus?.busNumber || "not set"} · Tap a seat to see who sits there`} info={{ text: "You can also board a student from their seat.", href: guideHref("conductor") }} />
       )}
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-foreground" aria-label="Seat colours" data-tour="conductor-seatmap-legend">
         {legend.map(({ cls, Icon, label }) => (

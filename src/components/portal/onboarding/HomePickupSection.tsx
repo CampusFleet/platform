@@ -143,7 +143,7 @@ export function HomePickupSection({
 
   return (
     <Card>
-      <CardHeader icon={<MapPin className="w-5 h-5" />} title={title} subtitle="We suggest the nearest stop on a bus route" />
+      <CardHeader icon={<MapPin className="w-5 h-5" />} title={title} subtitle="We suggest the nearest bus stop" />
 
       <div className="space-y-3">
         <div className="relative">

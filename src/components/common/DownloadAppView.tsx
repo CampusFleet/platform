@@ -1,12 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Apple,
   ArrowLeft,
-  BusFront,
   CheckCircle2,
   Clock,
   Download,
@@ -22,8 +20,8 @@ import {
   GraduationCap,
   type LucideIcon,
 } from "lucide-react";
-import { Alert, Badge, Button, Card, LinkButton, PageHeader, buttonClasses, cn } from "@/components/ui";
-import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { Alert, Badge, Button, Card, PageHeader, buttonClasses, cn } from "@/components/ui";
+import { PublicHeader } from "@/components/common/PublicHeader";
 import { usePWAInstall } from "@/lib/usePWAInstall";
 import {
   DESKTOP_RELEASES_URL,
@@ -303,7 +301,7 @@ function PlatformActions({
   );
 }
 
-export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
+export function DownloadAppView({ catalog, account = null }: { catalog: DownloadsCatalog; account?: { role: string } | null }) {
   const router = useRouter();
   const { canInstallNative, isInstalled, promptInstall } = usePWAInstall();
   const [detectedOs, setDetectedOs] = useState<PlatformOs>("unknown");
@@ -345,22 +343,7 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
 
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-border bg-card/85 backdrop-blur-md pt-[env(safe-area-inset-top)]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
-          <Link href="/" className="inline-flex items-center gap-2 min-w-0 font-bold text-foreground">
-            <span aria-hidden className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-              <BusFront className="w-4 h-4" />
-            </span>
-            <span className="truncate">CampusFleet</span>
-          </Link>
-          <div className="flex items-center gap-2 shrink-0">
-            <LinkButton href="/login" variant="ghost" size="sm">
-              Sign in
-            </LinkButton>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <PublicHeader account={account} />
 
       <main id="main" className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <PageHeader
@@ -375,7 +358,7 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
             </button>
           }
           title="Get the CampusFleet apps"
-          description="Two phone apps (one for students and teachers, one for staff) and one desktop app for everyone."
+          description="Two phone apps and one desktop app."
         />
         <AppChooser app={app} onChange={chooseApp} />
 

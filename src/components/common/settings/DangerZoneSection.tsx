@@ -7,6 +7,7 @@ import { store } from "@/lib/client-store";
 import { deleteMyAccount } from "@/lib/delete-account-client";
 import { useTranslation } from "@/components/common/LanguageProvider";
 import { Divider, SettingRow } from "./SettingRow";
+import { guideHref } from "@/lib/guides/guide-href";
 
 /** Data export and permanent account deletion (typed "DELETE" confirmation, DELETE /api/auth/delete-account). */
 export function DangerZoneSection({ currentUser }: { currentUser: any }) {
@@ -86,7 +87,8 @@ export function DangerZoneSection({ currentUser }: { currentUser: any }) {
       <div className="space-y-5">
         <SettingRow
           title="Export your data"
-          description="Download a JSON file with your profile, passes and bookings. Do this before deleting your account."
+          description="Save a JSON copy before deleting your account."
+          info={{ text: "The file holds your profile, passes and bookings.", href: guideHref(currentUser?.role || "") }}
         >
           <Button variant="secondary" onClick={handleExportData} loading={isExportingData}>
             {!isExportingData && <Download aria-hidden className="w-4 h-4" />}
@@ -99,7 +101,7 @@ export function DangerZoneSection({ currentUser }: { currentUser: any }) {
         <SettingRow
           tone="danger"
           title={t("deleteAccount")}
-          description="Permanently erase your identity, transit allocations, seat reservations and boarding pass. There is no recovery once deleted."
+          description="Erases your profile, bus allocation, seat bookings and pass. This can't be undone."
         >
           <Button
             variant="danger"

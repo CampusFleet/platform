@@ -10,6 +10,7 @@ const FLEET_STATUS: Record<string, { label: string; tone: "red" | "amber" | "gre
   OPTIMAL: { label: "Right size", tone: "green" },
 };
 import type { Route, Bus, Student, Trip } from "@/lib/types";
+import { guideHref } from "@/lib/guides/guide-href";
 
 interface TransportManagerDemandViewProps {
   initialRoutes?: Route[];
@@ -59,7 +60,8 @@ export default function TransportManagerDemandView({
     <div className="max-w-6xl mx-auto space-y-5">
       <PageHeader
         title="Passenger demand"
-        description="Buses needed per route, from registered riders, stops and a 10% peak buffer."
+        description="Buses needed on each route."
+        info={{ text: "Worked out from registered riders and stops, plus a 10% buffer for peak times.", href: guideHref("transport_admin") }}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={fetchRouteAnalytics} loading={isLoadingAnalytics}>

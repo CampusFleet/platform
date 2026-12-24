@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, BusFront, Check, Clock, Send } from "lucide-react";
 import { Alert, Badge, Button, Card, EmptyState, Field, PageHeader, Textarea, cn } from "@/components/ui";
 import type { LeaveEarlyRequest, LeaveEarlyState } from "@/lib/students/leave-early";
+import { guideHref } from "@/lib/guides/guide-href";
 
 const STATUS: Record<LeaveEarlyRequest["status"], { label: string; tone: "amber" | "green" | "red" | "neutral" }> = {
   PENDING: { label: "Waiting for teacher", tone: "amber" },
@@ -54,7 +55,11 @@ export default function LeaveEarlyForm({ initial }: { initial: LeaveEarlyState }
           </Link>
         }
         title="Leave early"
-        description="Ask your class teacher to let you go home on an earlier bus today. If they approve, you're booked on that bus and your usual bus home is released."
+        description="Go home on an earlier bus today."
+        info={{
+          text: "Your class teacher gets your request. If they approve, you're booked on the earlier bus and your usual bus home is released.",
+          href: guideHref("student"),
+        }}
       />
       {state.usualRide && (
         <p className="text-sm text-muted-foreground flex items-center gap-1.5 min-w-0">

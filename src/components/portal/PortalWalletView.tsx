@@ -9,6 +9,7 @@ import PendingRideCard, { type PendingRideView } from "@/components/portal/Pendi
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_WALLET_TOUR_ID, studentWalletTourSteps } from "@/lib/tours/student";
 import WalletRefundCard, { type RefundView } from "@/components/portal/WalletRefundCard";
+import { guideHref } from "@/lib/guides/guide-href";
 
 interface WalletData {
   ready: boolean;
@@ -115,7 +116,11 @@ export default function PortalWalletView() {
 
   return (
     <div className="w-full max-w-screen-sm mx-auto space-y-4">
-      <PageHeader title="Wallet" description="Money for your rides. Add money with Razorpay." />
+      <PageHeader
+        title="Wallet"
+        description="Money for your rides."
+        info={{ text: "Add money with Razorpay. Each ride you take is paid from your wallet balance.", href: guideHref("student") }}
+      />
       {verifying && <Alert tone="info" title="Confirming your payment…">Keep this page open. It takes a few seconds.</Alert>}
 
       {pending && (
@@ -130,7 +135,7 @@ export default function PortalWalletView() {
       )}
 
       <Card data-tour="student-wallet-balance">
-        <CardHeader icon={<Wallet className="w-5 h-5" />} title="Wallet balance" subtitle="Money you can use for new rides" />
+        <CardHeader icon={<Wallet className="w-5 h-5" />} title="Wallet balance" />
         <p className="text-4xl font-bold text-foreground tabular-nums">{formatRupees(data.walletBalancePaise)}</p>
         {(data.kept.length > 0 || data.duesPaise > 0) && (
           <ul className="mt-3 space-y-1.5 text-sm">

@@ -1,10 +1,12 @@
 "use client";
+import { usePathname } from "next/navigation";
 
 import React from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, Send } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, cn } from "@/components/ui";
 import type { StaffPayrollRecord } from "../StaffSalaryManagementView";
 import { FREQ_LABELS, inr } from "./shared";
+import { guideHref } from "@/lib/guides/guide-href";
 
 type Cycle = "ALL" | "DAILY" | "WEEKLY" | "MONTHLY";
 
@@ -29,6 +31,7 @@ export function SalaryBatchRun({
   onExecute: () => void;
   onViewLedger: () => void;
 }) {
+  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   const inCycle = staffList.filter((s) => batchCycleFilter === "ALL" || s.paymentFrequency === batchCycleFilter);
   const configured = inCycle.filter((s) => s.isPayoutConfigured).length;
   const cycleName = batchCycleFilter === "ALL" ? "All cycles" : FREQ_LABELS[batchCycleFilter];
@@ -37,7 +40,8 @@ export function SalaryBatchRun({
     <Card className="space-y-6">
       <CardHeader
         title="Pay a whole cycle"
-        subtitle="Choose the pay cycle, check the totals, then send the payouts through RazorpayX."
+        subtitle="Pick a cycle, check totals, then send payouts."
+        info={{ text: "Payouts are sent through RazorpayX.", href: helpHref }}
         action={<Badge tone="blue">Step {wizardStep} of 3</Badge>}
       />
       <ol className="grid grid-cols-3 gap-2" aria-label="Progress">

@@ -8,6 +8,7 @@ import { store } from "@/lib/client-store";
 import { ClassList } from "./classes/ClassList";
 import { ClassDetail } from "./classes/ClassDetail";
 import { AllocateTeacherSheet, CreateClassSheet, EditClassSheet } from "./classes/ClassForms";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface ClassItem {
   id: string;
@@ -552,7 +553,8 @@ export default function StaffClassesView({
     <div className="space-y-6">
       <PageHeader
         title="Classes and timetables"
-        description="Course sections and their shift rules. Boarding is checked against lecture times."
+        description="Course sections and their shift rules."
+        info={{ text: "Boarding is checked against each class's lecture times.", href: guideHref("transport_admin") }}
         actions={
           <Button
             onClick={() => {

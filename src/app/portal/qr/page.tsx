@@ -26,7 +26,7 @@ export default function QRConnectPage() {
     <div className="w-full max-w-screen-sm mx-auto space-y-4">
       <PageHeader
         title="How to board"
-        description={count > 1 ? "Any of these works. Use the one that is easiest at your bus." : "This is how your bus checks you in."}
+        description={count > 1 ? "Use whichever is easiest at your bus." : undefined}
       />
 
       <InterCampusInvitePrompt />

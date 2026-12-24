@@ -8,6 +8,7 @@ import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TEACHER_ATTENDANCE_TOUR_ID, teacherAttendanceTourSteps } from "@/lib/tours/teacher";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface StudentArrivalItem {
   id: string;
@@ -143,7 +144,11 @@ export default function TeacherAttendanceView({
             </Link>
           }
           title="Attendance and arrivals"
-          description="Students in your classes who boarded a bus today."
+          description="Who boarded a bus today."
+          info={{
+            text: "Shows the students in your classes who were checked in on a bus today. Press Refresh to see the latest.",
+            href: guideHref("teacher"),
+          }}
           actions={
             <Button data-tour="teacher-attendance-refresh" variant="secondary" onClick={handleRefresh} loading={isRefreshing}>
               {!isRefreshing && <RefreshCw aria-hidden className="w-4 h-4" />}

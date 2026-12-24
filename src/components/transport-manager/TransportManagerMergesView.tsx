@@ -15,6 +15,7 @@ import type {
 import { DisassemblyList, StitchList } from "./MergesSuggestionCards";
 import { MergesDispatchTab } from "./MergesDispatchTab";
 import { MergeHistoryTab, MergePointsTab } from "./MergesRecordsTabs";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export type {
   DispatchBus,
@@ -298,7 +299,8 @@ export default function TransportManagerMergesView({
     <div className="max-w-6xl mx-auto space-y-5">
       <PageHeader
         title="Combine buses"
-        description="When students are absent, merge half-empty buses at a merge stop or join two quiet routes to save diesel."
+        description="Merge half-empty buses to save diesel."
+        info={{ text: "When students are absent, merge half-empty buses at a merge stop, or join two quiet routes.", href: guideHref("transport_manager") }}
         actions={
           <>
             <Button onClick={handleReconcileAndDetect} loading={isReconciling}>

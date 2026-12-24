@@ -25,6 +25,8 @@ export interface ZoneFormState {
   code: string;
   name: string;
   semesterFee: number;
+  /** Rupees as typed; "" = not set (pay per trip not offered in this zone). */
+  perTripFareRupees: string;
   installmentsAllowed: number;
   corridorDescription: string;
   isActive: boolean;
@@ -223,6 +225,19 @@ export function StaffZoneFormSheet({
             />
           </Field>
         </div>
+        <Field label="Per-trip fare (₹)" hint="One ride, one direction, from any stop in this zone. Leave empty: pay per trip is not offered in this zone.">
+          <Input
+            type="number"
+            min={0}
+            max={10000}
+            step="any"
+            inputMode="decimal"
+            placeholder="Not set"
+            value={zoneForm.perTripFareRupees}
+            onChange={(e) => setZoneForm({ ...zoneForm, perTripFareRupees: e.target.value })}
+            className="tabular-nums"
+          />
+        </Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Zone name" required>
             <Input

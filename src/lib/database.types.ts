@@ -2574,14 +2574,14 @@ isOneToOne: true
                   ]
                 },"transit_zones": {
                   Row: {
-                    "campus_id": string | null,"code": string | null,"corridor_description": string | null,"created_at": string | null,"id": string,"installments_allowed": number | null,"is_active": boolean | null,"name": string | null,"semester_fee": number | null,"updated_at": string | null
+                    "campus_id": string | null,"code": string | null,"corridor_description": string | null,"created_at": string | null,"id": string,"installments_allowed": number | null,"is_active": boolean | null,"name": string | null,"per_trip_fare_paise": number | null,"semester_fee": number | null,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "campus_id"?: string | null,"code"?: string | null,"corridor_description"?: string | null,"created_at"?: string | null,"id": string,"installments_allowed"?: number | null,"is_active"?: boolean | null,"name"?: string | null,"semester_fee"?: number | null,"updated_at"?: string | null
+                    "campus_id"?: string | null,"code"?: string | null,"corridor_description"?: string | null,"created_at"?: string | null,"id": string,"installments_allowed"?: number | null,"is_active"?: boolean | null,"name"?: string | null,"per_trip_fare_paise"?: number | null,"semester_fee"?: number | null,"updated_at"?: string | null
                   }
                   Update: {
-                    "campus_id"?: string | null,"code"?: string | null,"corridor_description"?: string | null,"created_at"?: string | null,"id"?: string,"installments_allowed"?: number | null,"is_active"?: boolean | null,"name"?: string | null,"semester_fee"?: number | null,"updated_at"?: string | null
+                    "campus_id"?: string | null,"code"?: string | null,"corridor_description"?: string | null,"created_at"?: string | null,"id"?: string,"installments_allowed"?: number | null,"is_active"?: boolean | null,"name"?: string | null,"per_trip_fare_paise"?: number | null,"semester_fee"?: number | null,"updated_at"?: string | null
                   }
                   Relationships: [
                     {

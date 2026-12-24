@@ -11,6 +11,7 @@ import { BillingZones } from "./billing/BillingZones";
 import { BillingFares } from "./billing/BillingFares";
 import { BillingWallet } from "./billing/BillingWallet";
 import { ZoneFormSheet } from "./billing/ZoneFormSheet";
+import { parseTripFareField, tripFareFieldFromPaise } from "@/lib/fares/zone-fare";
 
 interface StaffBillingViewProps {
   initialSubmissions: any[];
@@ -47,6 +48,7 @@ export function StaffBillingView({
     code: "ZONE_A",
     name: "",
     semesterFee: 0,
+    perTripFareRupees: "",
     installmentsAllowed: 1,
     corridorDescription: "",
     isActive: true,
@@ -134,6 +136,7 @@ export function StaffBillingView({
       code: `ZONE_${nextCodeLetter}`,
       name: "",
       semesterFee: 0,
+      perTripFareRupees: "",
       installmentsAllowed: 1,
       corridorDescription: "",
       isActive: true,
@@ -153,6 +156,7 @@ export function StaffBillingView({
       code: zone.code,
       name: zone.name,
       semesterFee: zone.semesterFee,
+      perTripFareRupees: tripFareFieldFromPaise(zone.perTripFarePaise),
       installmentsAllowed: zone.installmentsAllowed,
       corridorDescription: zone.corridorDescription,
       isActive: zone.isActive !== false,
@@ -209,6 +213,11 @@ export function StaffBillingView({
       toast("Enter the semester fee for this zone.", { tone: "error" });
       return;
     }
+    const tripFare = parseTripFareField(zoneForm.perTripFareRupees);
+    if (!tripFare.ok) {
+      toast(tripFare.error, { tone: "error" });
+      return;
+    }
     setIsSavingZone(true);
     try {
       if (editingZone) {
@@ -219,6 +228,7 @@ export function StaffBillingView({
           installmentsAllowed: Number(zoneForm.installmentsAllowed) || 3,
           corridorDescription: zoneForm.corridorDescription.trim(),
           isActive: zoneForm.isActive,
+          perTripFareRupees: tripFare.rupees,
           campusId: selectedCampusId,
           assignedStopIds: zoneForm.assignedStopIds,
         });
@@ -231,6 +241,7 @@ export function StaffBillingView({
           installmentsAllowed: Number(zoneForm.installmentsAllowed) || 3,
           corridorDescription: zoneForm.corridorDescription.trim(),
           isActive: zoneForm.isActive,
+          perTripFareRupees: tripFare.rupees,
           campusId: selectedCampusId,
           assignedStopIds: zoneForm.assignedStopIds,
         });

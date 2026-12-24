@@ -8,6 +8,7 @@ import { TeacherScheduleDayCard } from "./TeacherScheduleDayCard";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TEACHER_TIMETABLE_TOUR_ID, teacherTimetableTourSteps } from "@/lib/tours/teacher";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface TeacherClassItem {
   id: string;
@@ -373,7 +374,11 @@ export default function TeacherScheduleShiftView({
             </Link>
           }
           title="Class timetable"
-          description="Pick the bus to campus and the bus home for each day. Student passes follow this timetable."
+          description="The bus to campus and home, by day."
+          info={{
+            text: "Pick the bus to campus and the bus home for each day. Your students' bus passes follow this timetable.",
+            href: guideHref("teacher"),
+          }}
         />
 
         {successMessage && (

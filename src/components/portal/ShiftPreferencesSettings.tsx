@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import { Alert, Button, Card, CardHeader, Field, Select, Skeleton } from "@/components/ui";
+import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Settings → Shift Preferences. Below Seat Preferences.
@@ -96,7 +97,10 @@ export function ShiftPreferencesSettings() {
       <CardHeader
         icon={<Clock className="w-5 h-5" />}
         title="Shift preferences"
-        subtitle="Pick a different bus shift than your class default. The boarding chart uses these when a trip exists."
+        info={{
+          text: "Choose an earlier or later bus than your class's usual one. We use your choice when we plan the buses for the day.",
+          href: guideHref("student"),
+        }}
       />
       {!loaded ? (
         <div className="space-y-3" aria-busy="true">

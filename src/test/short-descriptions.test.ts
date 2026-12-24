@@ -19,11 +19,7 @@ import { describe, expect, it } from "vitest";
 const MAX = 90;
 
 /** Student and teacher screens: components/portal, components/teacher, app/portal, app/teacher. */
-const RIDER_ALLOW_LIST: string[] = [
-  "src/components/portal/ShiftPreferencesSettings.tsx",
-  "src/components/teacher/TeacherGatePassesView.tsx",
-  "src/components/teacher/TeacherScheduleShiftView.tsx",
-];
+const RIDER_ALLOW_LIST: string[] = [];
 
 /** Every other screen (crew, managers, admins, shared). */
 const OFFICE_ALLOW_LIST: string[] = [

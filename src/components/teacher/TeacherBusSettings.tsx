@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { BusFront } from "lucide-react";
 import { Alert, Button, Card, CardHeader, Field, Select, Skeleton, cn } from "@/components/ui";
+import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Teacher Settings → bus. The teacher picks route, pickup stop, morning and evening shift and the
@@ -73,7 +74,14 @@ export function TeacherBusSettings({ userId }: { userId?: string } = {}) {
 
   return (
     <Card>
-      <CardHeader icon={<BusFront className="w-5 h-5" />} title="My bus" subtitle="Teachers get the front seats on the bus." />
+      <CardHeader
+        icon={<BusFront className="w-5 h-5" />}
+        title="My bus"
+        info={{
+          text: "Pick your route, stop, buses and days. The boarding chart puts you on that bus and gives teachers the front seats first.",
+          href: guideHref("teacher"),
+        }}
+      />
       {error && <Alert tone="danger">{error}</Alert>}
       {!opt && !error && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-busy="true">

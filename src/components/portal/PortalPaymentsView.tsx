@@ -103,7 +103,7 @@ export default function PortalPaymentsView({ data }: { data: PaymentsData }) {
 
   return (
     <div className="w-full max-w-screen-sm mx-auto space-y-4">
-      <PageHeader title="Pass and payments" description="Semester bus pass, fees and receipts" actions={<span data-tour="student-pay-status">{statusBadge}</span>} />
+      <PageHeader title="Pass and payments" actions={<span data-tour="student-pay-status">{statusBadge}</span>} />
 
       {verifying && (
         <Alert tone="info" title="Confirming your payment…">Keep this page open. It takes a few seconds.</Alert>

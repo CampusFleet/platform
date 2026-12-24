@@ -54,7 +54,7 @@ interface PlatformMeta {
 /** Phones first (most people), then desktops. */
 const PLATFORMS: PlatformMeta[] = [
   { id: "android", name: "Android", kind: "Phone or tablet", hint: "Open the downloaded APK and allow installs if asked. New versions arrive inside the app.", icon: Smartphone },
-  { id: "ios", name: "iPhone & iPad", kind: "Phone or tablet", hint: "Until the App Store version is out, add CampusFleet to your Home Screen from Safari (iOS 16.4 or newer).", icon: Apple },
+  { id: "ios", name: "iOS", kind: "iPhone or iPad", hint: "Until the App Store version is out, add CampusFleet to your Home Screen from Safari (iOS 16.4 or newer).", icon: Apple },
   { id: "windows", name: "Windows", kind: "Desktop · Windows 10/11", hint: "Run the .exe installer. CampusFleet is added to your Start menu and updates itself.", icon: Monitor },
   { id: "macos", name: "macOS", kind: "Desktop · Apple Silicon & Intel", hint: "Drag CampusFleet to Applications. The first time, right-click it and choose Open.", icon: Laptop },
   { id: "linux", name: "Linux", kind: "Desktop · AppImage", hint: "Make the AppImage executable (Properties → Allow running, or chmod +x), then open it.", icon: Terminal },

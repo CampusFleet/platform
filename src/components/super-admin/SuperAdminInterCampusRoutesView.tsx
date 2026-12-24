@@ -209,7 +209,7 @@ export default function SuperAdminInterCampusRoutesView({ initialData }: { initi
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       <PageHeader
         title="Inter-campus routes"
-        description="Shuttle corridors between your campuses."
+        description="Create and manage shuttle corridors connecting your campuses on the map."
         actions={
           data.campuses.length >= 2 ? (
             <Button onClick={() => setCreateSignal((n) => n + 1)}>

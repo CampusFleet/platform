@@ -878,7 +878,7 @@ export default function CorridorsManager({ mode = "view" }: { mode?: "view" | "c
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       <PageHeader
         title={mode === "create" ? "Create a corridor" : "Routes and corridors"}
-        description={mode === "create" ? "Set the stops in order and check the map." : "Draw and manage your campus corridors."}
+        description={mode === "create" ? "Set the stops in order and check the map." : "Draw and manage corridors for your campus on the map."}
         actions={
           <>
             {/* "Emergency override" removed: it only changed this screen (no reroute, no alerts). Planned as a real feature in docs/PLAN.md R8. */}

@@ -36,7 +36,7 @@ export default function TeacherRidesView() {
   const shown = (rows || []).filter((r) => !q || `${r.name} ${r.email || ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <PageHeader title="Teachers on the bus" description="Teachers get the front seats first." />
+      <PageHeader title="Teachers on the bus" description="Teachers are seated first, in the front teacher seats." />
       <Field label="Search teachers">
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or email" autoComplete="off" />
       </Field>

@@ -4,7 +4,6 @@ import React from "react";
 import { BusFront } from "lucide-react";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, cn } from "@/components/ui";
 import type { DispatchBus, DispatchConfig } from "./merges-types";
-import { guideHref } from "@/lib/guides/guide-href";
 
 const DISPATCH_STATUS: Record<DispatchBus["dispatchStatus"], { label: string; tone: "green" | "blue" | "neutral" }> = {
   READY_TO_DISPATCH: { label: "Ready to leave", tone: "green" },
@@ -28,8 +27,7 @@ export function MergesDispatchTab({
     <Card className="space-y-5">
       <CardHeader
         title="Progressive dispatch"
-        subtitle="Buses leave one by one when full enough."
-        info={{ text: "Each bus leaves when it reaches the target occupancy, so the campus bay does not jam.", href: guideHref("transport_manager") }}
+        subtitle="Buses leave one by one as they reach the target occupancy, so the campus bay does not jam."
       />
       <div className="grid grid-cols-1 sm:grid-cols-[10rem_10rem_auto] gap-3 sm:items-end p-3 rounded-xl bg-subtle">
         <Field label="Leave when full (%)">

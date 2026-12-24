@@ -9,7 +9,6 @@ import { getSafePhotoUrl } from "@/lib/image-utils";
 import type { GatePassItem } from "@/lib/teachers/gate-passes";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TEACHER_GATE_PASSES_TOUR_ID, teacherGatePassesTourSteps } from "@/lib/tours/teacher";
-import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Teacher review of leave-early requests. Approving books the student on the bus they picked
@@ -116,11 +115,7 @@ export default function TeacherGatePassesView({
             </Link>
           }
           title="Gate passes"
-          description="Students asking to leave early today."
-          info={{
-            text: "Students in your classes can ask to go home on an earlier bus. Approving books them on the bus they picked and frees their usual seat.",
-            href: guideHref("teacher"),
-          }}
+          description="Students in your classes asking to go home on an earlier bus today. Approving books them on the bus they picked and frees their usual seat."
         />
         {message && (
           <Alert

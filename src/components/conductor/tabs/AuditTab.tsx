@@ -65,7 +65,7 @@ export function AuditTab({ attendanceRecords, students, onRefresh, isSyncing }: 
     <div className="space-y-4">
       <PageHeader
         title="Attendance audit"
-        description="Every scan, tap and manual mark on this run"
+        description="Every scan, card tap and manual mark on this run"
         actions={
           onRefresh && (
             <Button variant="secondary" onClick={onRefresh} disabled={isSyncing}>

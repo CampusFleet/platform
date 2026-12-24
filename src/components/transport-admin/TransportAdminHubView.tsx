@@ -185,7 +185,7 @@ export default function TransportAdminHubView() {
   return (
     <HubDashboardView
       title="Transport Admin Desk"
-      subtitle="Fees, passes, staff, repairs and fleet."
+      subtitle="Manage fee approvals, student passes, staff accounts, repairs, and fleet logistics."
       modules={modules}
       headerRight={headerRight}
     />

@@ -1,12 +1,11 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Camera, Check, Droplet, Fuel, Pencil, ReceiptText } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, Skeleton, Stat, Textarea, useToast } from "@/components/ui";
 import { FUEL_TYPES, FUEL_TYPE_LABELS, rupees, type FuelType } from "@/lib/fuel/cost";
 import { kmplText, NO_SENSOR_TEXT, PRICE_NOT_SET_TEXT } from "@/lib/fuel/labels";
 import type { FuelBusSummary, FuelEventRow, FuelPriceRow, FuelSummary } from "@/lib/fuel/server";
-import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Fuel desk (/transport-admin/fuel; read-only copy at /super-admin/fuel). Loads on open and on demand, no polling.
@@ -77,11 +76,7 @@ export function FuelView({ readOnly = false }: { readOnly?: boolean }) {
     <div className="space-y-4 max-w-5xl mx-auto min-w-0">
       <PageHeader
         title="Fuel"
-        description={readOnly ? "Fuel use and cost of every campus (read only)." : "Fuel level, refuels and cost of your buses."}
-        info={{
-          text: "Fuel level, refuels, drops and km/L come from each bus's recorder. Cost uses the price on the Prices tab, or the bill amount of a refuel.",
-          href: guideHref(readOnly ? "super_admin" : "transport_admin"),
-        }}
+        description={readOnly ? "Fuel use and cost of every campus (read only)." : "Fuel level, refuels, drops, km/L and cost of your buses, from the bus recorders."}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Month" className="w-40">
@@ -498,7 +493,6 @@ function EventSheet({ event, canEdit, onClose, onSaved }: { event: FuelEventRow;
 }
 
 function PricesSection({ canEdit, onSaved }: { canEdit: boolean; onSaved: () => void }) {
-  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   const toast = useToast();
   const [data, setData] = useState<{ campuses: { id: string; name: string }[]; prices: FuelPriceRow[]; today: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -553,7 +547,7 @@ function PricesSection({ canEdit, onSaved }: { canEdit: boolean; onSaved: () => 
       {error && <Alert tone="danger">{error}</Alert>}
       {canEdit && data && (
         <Card>
-          <CardHeader title="Set a price" subtitle="Applies from the date you choose." info={{ text: "A refuel with a bill amount uses the bill instead of this price.", href: helpHref }} />
+          <CardHeader title="Set a price" subtitle="Applies from the date you choose. A refuel with a bill amount uses the bill instead." />
           <form onSubmit={submit} className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
             {data.campuses.length > 1 && (
               <Field label="Campus">
@@ -649,7 +643,6 @@ function SplitList({ rows }: { rows: { key: string; name: string; costPaise: num
 }
 
 function BreakdownSection({ s }: { s: FuelSummary }) {
-  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   if (s.byRoute.length === 0)
     return (
       <EmptyState icon={<Fuel className="w-6 h-6" />} title="No cost to split yet">
@@ -659,11 +652,11 @@ function BreakdownSection({ s }: { s: FuelSummary }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
       <Card>
-        <CardHeader title="Per route" subtitle="Cost split by km driven." info={{ text: "Each bus-day's fuel cost is shared over that day's runs, by the km of each run.", href: helpHref }} />
+        <CardHeader title="Per route" subtitle="Each bus-day's cost shared over that day's runs by their km" />
         <SplitList rows={s.byRoute.map((r) => ({ key: r.routeId ?? "none", name: r.name, costPaise: r.costPaise }))} />
       </Card>
       <Card>
-        <CardHeader title="Per zone" subtitle="Route cost split across fee zones." info={{ text: "Each route's fuel cost is shared over its stops in each fee zone.", href: helpHref }} />
+        <CardHeader title="Per zone" subtitle="Each route's cost shared over its stops in each fee zone" />
         {s.byZone.length === 0 ? <p className="text-sm text-muted-foreground">No route cost to share yet.</p> : <SplitList rows={s.byZone.map((z) => ({ key: z.zoneId ?? "none", name: z.name, costPaise: z.costPaise }))} />}
       </Card>
     </div>

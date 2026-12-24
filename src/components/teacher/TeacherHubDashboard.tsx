@@ -7,7 +7,6 @@ import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat } from "@/compone
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TEACHER_HUB_TOUR_ID, teacherHubTourSteps } from "@/lib/tours/teacher";
-import { guideHref } from "@/lib/guides/guide-href";
 
 type HubModule = {
   title: string;
@@ -113,7 +112,11 @@ export default function TeacherHubDashboard({
       <main id="main" className="max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 space-y-6">
         <PageHeader
           title="Teacher desk"
-          description={teacher.name ? `Welcome, ${teacher.name}.` : undefined}
+          description={
+            teacher.name
+              ? `Welcome, ${teacher.name}. Attendance, timetable, gate passes and your own commute.`
+              : "Attendance, timetable, gate passes and your own commute."
+          }
         />
 
         <div data-tour="teacher-hub-stats" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -138,10 +141,7 @@ export default function TeacherHubDashboard({
           <CardHeader
             icon={<GraduationCap className="w-5 h-5" />}
             title="Your classes"
-            info={{
-              text: "The classes the transport office linked to your teacher profile. Ask them if a class is missing.",
-              href: guideHref("teacher"),
-            }}
+            subtitle="Classes linked to your teacher profile."
             action={
               <Link
                 href="/teacher/schedule"

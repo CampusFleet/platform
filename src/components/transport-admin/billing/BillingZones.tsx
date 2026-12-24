@@ -37,7 +37,7 @@ export function BillingZones({
       <Card className="space-y-4">
         <CardHeader
           title="Campus"
-          subtitle="Each campus has its own zones and fees."
+          subtitle="Each campus has its own stops, zones and semester fees."
           action={
             <Button onClick={onCreate}>
               <Plus aria-hidden className="w-4 h-4" />

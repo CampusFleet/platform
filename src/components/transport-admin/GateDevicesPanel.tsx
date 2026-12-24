@@ -1,10 +1,8 @@
 "use client";
-import { usePathname } from "next/navigation";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Camera, KeyRound, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, Select, useConfirm, useToast } from "@/components/ui";
-import { guideHref } from "@/lib/guides/guide-href";
 
 interface DeviceRow {
   id: string;
@@ -32,7 +30,6 @@ interface BusOption {
  * see their health, rotate or revoke keys. The device key is shown once at pairing.
  */
 export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
-  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [mac, setMac] = useState("");
   const [busId, setBusId] = useState<string>("");
@@ -137,8 +134,7 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
       <CardHeader
         icon={<Camera className="w-5 h-5" />}
         title="Door cameras and readers"
-        subtitle="Pair, check health, rotate or revoke keys."
-        info={{ text: "Pair each door camera or reader by its MAC address.", href: helpHref }}
+        subtitle="Pair by MAC address, check health, rotate or revoke keys."
         action={<IconButton label="Refresh devices" icon={<RefreshCw className="w-4 h-4" />} variant="secondary" onClick={load} />}
       />
 

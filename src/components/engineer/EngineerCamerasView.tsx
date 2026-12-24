@@ -3,14 +3,13 @@ import React, { useState } from "react";
 import { BusFront, Camera } from "lucide-react";
 import { Button, Card, EmptyState, PageHeader } from "@/components/ui";
 import { BusCamerasSheet } from "@/components/transport-admin/BusCamerasSheet";
-import { guideHref } from "@/lib/guides/guide-href";
 
 /** Engineer: each bus's recorder cameras (functions, live preview, seat marking inside the sheet). */
 export function EngineerCamerasView({ buses }: { buses: { id: number; number: number; registrationNo: string }[] }) {
   const [open, setOpen] = useState<{ id: number; label: string } | null>(null);
   return (
     <div className="space-y-4">
-      <PageHeader title="Bus cameras" description="Set what each recorder camera does." info={{ text: "A camera can do face attendance, head count or seat check. For seat check, mark the seats on a picture of the empty bus.", href: guideHref("engineer") }} />
+      <PageHeader title="Bus cameras" description="What each recorder camera does: face attendance, head count, seat check. Mark seats on an empty-bus picture." />
       {buses.length === 0 ? (
         <Card>
           <EmptyState icon={<BusFront className="w-5 h-5" />} title="No buses on your campus">

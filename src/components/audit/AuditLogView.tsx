@@ -1,12 +1,10 @@
 "use client";
-import { usePathname } from "next/navigation";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { History, RotateCcw, SearchX } from "lucide-react";
 import { Alert, Button, EmptyState, Field, Input, PageHeader, Select, Skeleton } from "@/components/ui";
 import { ACTION_CODES, ROLE_LABELS } from "@/lib/audit/actions";
 import { AuditLogItem, type AuditRow } from "./AuditLogItem";
-import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Audit log viewer: who changed what, by name and role. Data from GET /api/audit-logs (manage roles).
@@ -58,7 +56,6 @@ function RowSkeleton() {
 }
 
 export function AuditLogView() {
-  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [debouncedQ, setDebouncedQ] = useState("");
   const [rows, setRows] = useState<AuditRow[]>([]);
@@ -147,8 +144,7 @@ export function AuditLogView() {
     <div className="mx-auto w-full max-w-6xl space-y-4 pb-6">
       <PageHeader
         title="Audit log"
-        description="Every change and who made it. Times in IST."
-        info={{ text: "Each entry shows the name and role of the person who made the change.", href: helpHref }}
+        description="Every change, with the name and role of the person who made it. Times are in IST."
       />
 
       <form

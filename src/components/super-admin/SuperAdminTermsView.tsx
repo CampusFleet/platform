@@ -3,7 +3,6 @@ import React, { useMemo, useState } from "react";
 import { ExternalLink, FileText, Plus, Send, Trash2, X } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, Field, IconButton, Input, PageHeader, Textarea, useConfirm, useToast } from "@/components/ui";
 import { formatTermsDate, pickVersions, TERMS_MIN_NOTICE_DAYS, type TermsSection, type TermsVersion } from "@/lib/terms";
-import { guideHref } from "@/lib/guides/guide-href";
 
 interface Props {
   initialVersions: TermsVersion[];
@@ -120,8 +119,7 @@ export function SuperAdminTermsView({ initialVersions, contactEmail }: Props) {
     <div className="space-y-4 min-w-0">
       <PageHeader
         title="Terms and Conditions"
-        description="Every user is emailed. From the effective date they must accept or delete their account."
-        info={{ text: `The effective date must be at least ${TERMS_MIN_NOTICE_DAYS} days away. Each user gets an email summary of what changed.`, href: guideHref("super_admin") }}
+        description={`Publish an update with an effective date at least ${TERMS_MIN_NOTICE_DAYS} days away. Every user is emailed a summary; from that date they must accept or delete their account.`}
         actions={
           <a href="/terms" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 underline underline-offset-2">
             Public page <ExternalLink aria-hidden className="w-4 h-4" />

@@ -5,7 +5,6 @@ import { Camera, ScanFace } from "lucide-react";
 import { CONSENT_POINTS, CONSENT_SUMMARY } from "@/lib/biometrics-consent";
 import { Badge, Button, Card, CardHeader } from "@/components/ui";
 import type { CaptureMode } from "./LiveFaceCapture";
-import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Onboarding section 3: live pass photo (step 1) and Face ID (step 2, required while camera
@@ -37,8 +36,7 @@ export function PhotoFaceIdSection({
       <CardHeader
         icon={<Camera className="w-5 h-5" />}
         title="3. Pass photo"
-        subtitle="Taken live with your front camera."
-        info={{ text: "Conductors look at this photo to check it is you when you board.", href: guideHref("student") }}
+        subtitle="Taken live with your front camera. Conductors check it when you board."
         action={photo ? <Badge tone="green" dot>Done</Badge> : <Badge tone="amber">Needed</Badge>}
       />
       <div className="flex items-start gap-4 min-w-0">

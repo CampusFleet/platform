@@ -116,7 +116,7 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
 
   return (
     <div className="w-full max-w-screen-sm mx-auto space-y-4">
-      <PageHeader title="Choose how to pay" description="See what each option costs before you pay." />
+      <PageHeader title="Choose how to pay" description="Pick what suits you. You can see what each option costs before paying." />
       {verifying && <Alert tone="info" title="Confirming your payment…">Keep this page open. It takes a few seconds.</Alert>}
       {error && <Alert tone="danger">{error}</Alert>}
       {!plan.ready && (
@@ -198,13 +198,13 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
 
       {zoneBlocked && (
         <Card className="opacity-80">
-          <CardHeader icon={<Bus className="w-5 h-5" />} title="Pay per trip" subtitle="Pay for each ride from a wallet" action={<Badge>Not available</Badge>} />
+          <CardHeader icon={<Bus className="w-5 h-5" />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not available</Badge>} />
           <p className="text-sm text-muted-foreground">{perTripBlockedMessage("ZONE_NO_FARE", plan.zoneName)}</p>
         </Card>
       )}
       {plan.ready && !plan.campusPerTripEnabled && (
         <Card className="opacity-80">
-          <CardHeader icon={<Bus className="w-5 h-5" />} title="Pay per trip" subtitle="Pay for each ride from a wallet" action={<Badge>Not offered yet</Badge>} />
+          <CardHeader icon={<Bus className="w-5 h-5" />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not offered yet</Badge>} />
           <p className="text-sm text-muted-foreground">
             Your campus's transport office has not switched on pay per trip. When they do, you can choose it here instead of the semester pass.
           </p>
@@ -216,7 +216,7 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
           <CardHeader
             icon={<Bus className="w-5 h-5" />}
             title="Pay per trip"
-            subtitle="Pay for each ride from your wallet"
+            subtitle="Add money to your wallet; each ride is paid from it"
             action={onPerTrip ? <Badge tone="green" dot>Your plan</Badge> : undefined}
           />
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">

@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Armchair, Users } from "lucide-react";
 import { Alert, Button, Card, CardHeader, Field, Segmented, Select, Skeleton } from "@/components/ui";
-import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Settings → seat preferences. The boarding chart assigns every seat; these preferences (row,
@@ -107,11 +106,7 @@ export function SeatPreferencesSettings() {
 
   return (
     <Card data-tour="student-settings-seat">
-      <CardHeader
-        icon={<Armchair className="w-5 h-5" />}
-        title="Seat preferences"
-        info={{ text: "Your seat is given to you when the bus is planned. We follow these choices when we can.", href: guideHref("student") }}
-      />
+      <CardHeader icon={<Armchair className="w-5 h-5" />} title="Seat preferences" subtitle="Your seat is assigned by the boarding chart. It uses these when it can." />
       {!loaded ? (
         <div className="space-y-3" aria-busy="true">
           <Skeleton className="h-10" />

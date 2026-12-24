@@ -143,9 +143,53 @@ export interface Cmsv6Status {
   satellites: number | null;
   gpsTime: string | null;
   network: string | null;
+  /** Fuel in the tank (litres); null = no fuel sensor fitted or no reading. */
+  fuelLitres: number | null;
+  /** Recorder odometer (km); null when the recorder sends none. */
+  odometerKm: number | null;
+  /** Ignition (ACC) from the status bits; null when the recorder sends no status. */
+  engineOn: boolean | null;
 }
 
 const NET = ["3G", "WiFi", "Wired", "4G", "5G"];
+
+/**
+ * Units of the getDeviceStatus fuel / mileage / ignition fields. Source: docs/cmsv6-web-api.html "Get Device
+ * Status" (`yl` "Fuel Unit: L, you must first use divided by 100", `lc` "mileage Unit: m", `s1` "Status 1, see
+ * Device Status Desc") and the standard CMSV6 status table (s1 bit 0 = GPS valid, bit 1 = ACC on). The doc's
+ * example (`s1: 805310851`, `sp: 540`) has bit 1 set on a moving bus, which fits.
+ * The secondary tank (`viceYl`) is not read.
+ * TODO confirm against first bus with a sensor (tools/capture-cmsv6-status.mjs saves one raw reply).
+ */
+export const CMSV6_FUEL_UNITS = Object.freeze({
+  /** `yl` is in 1/100 litre. */
+  fuelPerLitre: 100,
+  /** `lc` is in metres. */
+  metresPerKm: 1000,
+  /** `s1` bit for ACC (ignition) on. */
+  accOnMask: 1 << 1,
+});
+
+const finite = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Fuel, odometer and ignition from one getDeviceStatus row. Missing or odd values become null, never 0:
+ * a recorder without a fuel sensor sends `yl: 0` (or nothing), so 0 or less is "no sensor" too.
+ */
+export function parseFuelFields(s: Record<string, unknown>): Pick<Cmsv6Status, "fuelLitres" | "odometerKm" | "engineOn"> {
+  const yl = finite(s.yl);
+  const lc = finite(s.lc);
+  const s1 = finite(s.s1);
+  return {
+    fuelLitres: yl != null && yl > 0 ? Math.round((yl / CMSV6_FUEL_UNITS.fuelPerLitre) * 100) / 100 : null,
+    odometerKm: lc != null && lc > 0 ? Math.round((lc / CMSV6_FUEL_UNITS.metresPerKm) * 1000) / 1000 : null,
+    engineOn: s1 != null && Number.isInteger(s1) ? (s1 & CMSV6_FUEL_UNITS.accOnMask) !== 0 : null,
+  };
+}
 
 /** Live status of the given recorders. Coordinates converted to Google Maps (toMap=1). */
 export async function getStatuses(deviceIds: string[]): Promise<Cmsv6Status[]> {
@@ -168,6 +212,7 @@ export async function getStatuses(deviceIds: string[]): Promise<Cmsv6Status[]> {
       satellites: s.sn != null ? Number(s.sn) : null,
       gpsTime: s.gt ? String(s.gt) : null,
       network: Number.isFinite(Number(s.net)) ? NET[Number(s.net)] ?? null : null,
+      ...parseFuelFields(s),
     };
   });
 }

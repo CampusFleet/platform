@@ -9,7 +9,7 @@ import { filterStaffRaw } from "@/lib/security/campus-filter";
  * with the reason it is not campus data.
  */
 const STAFF_API_DIRS = ["transport-manager", "transport-admin", "staff", "payments", "merges", "dispatch", "bookings", "fleet", "admin"];
-const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/user-directory|lib\/fares\/settings|lib\/fares\/refunds|lib\/fares\/wallet-report|lib\/transport-admin\/trip-history|lib\/fleet\/places|lib\/fleet\/day-store|lib\/fleet\/live-merge-server/;
+const SCOPE_MARKERS = /campus-scope|campus-views|getStaffServerData|loadStaffData|getClientState|lib\/admin\/user-directory|lib\/fares\/settings|lib\/fares\/refunds|lib\/fares\/wallet-report|lib\/transport-admin\/trip-history|lib\/fleet\/places|lib\/fleet\/day-store|lib\/fleet\/live-merge-server|lib\/fuel\/server/;
 const NOT_CAMPUS_DATA: Record<string, string> = {
   "transport-admin/users/route.ts": "invites via invite_user_scoped RPC (live DB role + campus)",
   "transport-admin/special-allocations/route.ts": "retired endpoint (returns 410 Gone, zero DB access)",

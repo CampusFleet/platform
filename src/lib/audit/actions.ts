@@ -70,6 +70,11 @@ export const ACTION_CODES: Record<string, string> = {
   CIBO_TRIP_END_RECONCILED: "Reconciled camera boarding counts after a trip",
   // Cameras, devices, Face ID
   MDVR_LINKED: "Linked a bus camera recorder",
+  // Fuel
+  FUEL_PRICE_SET: "Set a fuel price",
+  FUEL_EVENT_UPDATED: "Changed a refuel or fuel drop",
+  FUEL_RECEIPT_SAVED: "Added a fuel bill receipt",
+  FUEL_BUS_SETTINGS: "Changed a bus's fuel settings",
   MDVR_CONFIG_UPDATED: "Changed bus camera settings",
   MDVR_CAMERA_TEST: "Tested a bus camera",
   MDVR_CAMERA_FUNCTIONS: "Changed bus camera functions",

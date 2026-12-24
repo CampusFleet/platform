@@ -30,6 +30,8 @@ const PLAIN_NAMES: Readonly<Record<number, string>> = {
   17: "Recorder online",
   18: "GPS signal lost",
   36: "Anti-hijack alarm",
+  46: "Fuel added (refuel)",
+  47: "Fuel level dropped",
   66: "Ignition off (ACC off)",
   67: "Recorder offline",
   125: "Fatigue alarm",
@@ -65,6 +67,7 @@ const CRITICAL = new Set<number>([
 
 const INFORMATIONAL = new Set<number>([
   16, 66, 547, // ignition on / off
+  46, 47, // fuel add / reduce: the fuel feature records them and tells transport admins (src/lib/fuel/poll.ts)
   17, 67, 140, // recorder online / offline
   14, 33, 34, 307, 1312, // parking
   48, 109, 110, 113, 116, 117, 124, 130, 135, 143, 144, 147, 182, 183, 437, 438, 439, 440, 442, 443, 526, 616, 617, 628, 629,

@@ -116,7 +116,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 |---|---|---|
 | /transport-manager | manager home | Rebuild (manager-fleet) |
 | /transport-manager/live | live fleet map | Done |
-| /transport-manager/buses, /buses/[busId] | buses, bus detail | Partial: live camera opens in the in-app browser; recordings play on the website (H.265 FLV) |
+| /transport-manager/buses, /buses/[busId] | buses, bus detail | Partial: live camera opens in the in-app browser; recordings play on the website (H.265 FLV). Fuel level / odometer line done |
 | /transport-manager/trips | trips | Done |
 | /transport-manager/combine-buses | combine buses | Done |
 | /transport-manager/scan | scan | Done |
@@ -143,6 +143,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-admin/salary | salary | Done |
 | /transport-admin/demand | demand | Done |
 | /transport-admin/maintenance | maintenance | Done |
+| /transport-admin/fuel | fuel (Overview, Events, Prices) | Partial: bus fuel settings (fuel type, tank, expected km/L) are edited on the website; per-bus km/L trend bars are web only. Bill amount, receipt photo (camera), review and prices done; fuel-drop push opens the event |
 | /transport-admin/esp32, /rfid | hardware | Done |
 | /transport-admin/audit, /system/reports, /system/users | audit, reports, users | Done |
 | /transport-admin/settings, /help | settings, help | Done |
@@ -163,6 +164,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /super-admin/trips | super-admin-trips | Done |
 | /super-admin/accounts, /approvals, /routes, /audit, /settings, /help | accounts, approvals, routes, audit, settings, help | Partial: routes cannot move an existing stop or set per-stop wait |
 | /super-admin/terms | terms | Done: version in force, schedule an update (effective date ≥ 7 days, emails every user), cancel, all versions. Every app shows the accept prompt (`components/TermsGate.tsx`). |
+| /super-admin/fuel | (none) | Web only for now: read-only fuel report of every campus (transport admins manage fuel in the app) |
 
 ### Engineer
 | Web page | App screen | Status |

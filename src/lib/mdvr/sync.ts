@@ -10,11 +10,13 @@ import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { alarmName } from "./alarm-types";
 import { ALARM_DEDUPE_SECONDS, alarmDedupeKey, alarmMessage, alarmTitle, nearestPlace, planAlarmNotifications, type FreshAlarm } from "./alarm-notify";
 import { busNumberFromPlate, getAlarms, getDeviceInfo, getStatuses, isCmsv6Configured, listVehicles } from "./cmsv6";
+import { recordFuel } from "@/lib/fuel/poll";
 
 /**
  * Lagaam CMSV6 → CampusFleet (server-only). Called every minute by /api/cron/mdvr-poll.
  * - GPS of every linked recorder → the bus's live position (same store as the driver phone).
  * - Recorder status → mdvr_device_config (online, last fix, speed, satellites, network).
+ * - Fuel level, odometer and ignition → bus_fuel_readings / fuel_events (src/lib/fuel/poll.ts).
  * - New alarms → mdvr_alarms (once per guid, readable name in description) + notification to managers:
  *   informational alarms are only stored, normal ones at most once per bus per type per hour, critical ones at once
  *   (alarm-types.ts, alarm-notify.ts).
@@ -29,6 +31,9 @@ export interface PollResult {
   alarms: number;
   headcounts: number;
   seatChecks: number;
+  /** Fuel readings stored / fuel events added (src/lib/fuel/poll.ts). */
+  fuelReadings: number;
+  fuelEvents: number;
   /** Runs started / ended by themselves from the recorder (src/lib/trips/auto-run-server.ts). */
   autoStarted: number;
   autoEnded: number;
@@ -36,7 +41,7 @@ export interface PollResult {
 }
 
 export async function pollMdvr(): Promise<PollResult> {
-  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, headcounts: 0, seatChecks: 0, autoStarted: 0, autoEnded: 0, errors: [] };
+  const out: PollResult = { configured: isCmsv6Configured(), buses: 0, positions: 0, alarms: 0, headcounts: 0, seatChecks: 0, fuelReadings: 0, fuelEvents: 0, autoStarted: 0, autoEnded: 0, errors: [] };
   if (!out.configured) return out;
 
   const { data: links, error } = await db
@@ -154,10 +159,19 @@ export async function pollMdvr(): Promise<PollResult> {
             out.errors.push(`passivescan ${bus.busId}: ${(e as Error).message}`);
           })
       );
+      let fresh: FreshAlarm[] = [];
       try {
-        out.alarms += await recordAlarms(s.deviceId, bus);
+        fresh = await recordAlarms(s.deviceId, bus);
+        out.alarms += fresh.length;
       } catch (e) {
         out.errors.push(`alarms ${bus.busId}: ${(e as Error).message}`);
+      }
+      try {
+        const f = await recordFuel(bus, s, fresh);
+        if (f.stored) out.fuelReadings++;
+        out.fuelEvents += f.events;
+      } catch (e) {
+        out.errors.push(`fuel ${bus.busId}: ${(e as Error).message}`);
       }
     }
   }
@@ -216,9 +230,10 @@ async function notifyManagers(title: string, message: string, busId: number, tag
   });
 }
 
-async function recordAlarms(deviceId: string, bus: { busId: number; busNumber: number | null }): Promise<number> {
+/** Stores the recorder's current alarms and notifies managers; returns the alarms that were new in this poll. */
+async function recordAlarms(deviceId: string, bus: { busId: number; busNumber: number | null }): Promise<FreshAlarm[]> {
   const alarms = await getAlarms(deviceId);
-  if (alarms.length === 0) return 0;
+  if (alarms.length === 0) return [];
   const { data: inserted } = await db
     .from("mdvr_alarms")
     .upsert(
@@ -243,9 +258,9 @@ async function recordAlarms(deviceId: string, bus: { busId: number; busNumber: n
     latitude: r.latitude ?? null,
     longitude: r.longitude ?? null,
   }));
-  if (fresh.length === 0) return 0;
+  if (fresh.length === 0) return [];
   const planned = planAlarmNotifications(fresh);
-  if (planned.length === 0) return fresh.length;
+  if (planned.length === 0) return fresh;
   let managers: string[] | null = null;
   let stops: { name: string | null; latitude: number | null; longitude: number | null }[] | null = null;
   for (const a of planned) {
@@ -265,7 +280,7 @@ async function recordAlarms(deviceId: string, bus: { busId: number; busNumber: n
           : { tag: `mdvr-alarm-${bus.busId}-${a.type}`, data: { kind: "MDVR_ALARM", severity: "normal" } },
     });
   }
-  return fresh.length;
+  return fresh;
 }
 
 /**

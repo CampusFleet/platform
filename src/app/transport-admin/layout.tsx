@@ -29,6 +29,7 @@ import {
   Cpu,
   Clock,
   Banknote,
+  Fuel,
 } from "lucide-react";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
@@ -145,6 +146,14 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin/academics/students", label: "Student List", shortLabel: "Students", icon: GraduationCap },
       ]
     },
+    fuel: {
+      title: "Fuel",
+      items: [
+        { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-admin/fuel", label: "Fuel", shortLabel: "Fuel", icon: Fuel },
+        { href: "/transport-admin/buses", label: "Bus Fleet", shortLabel: "Buses", icon: BusFront },
+      ]
+    },
     salary: {
       title: "Staff Payroll & Salary Automation",
       items: [
@@ -159,7 +168,10 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   let currentNavLinks: any[] = [];
   let currentTitle = "Transport Admin Desk";
 
-  if (pathname.startsWith("/transport-admin/salary")) {
+  if (pathname.startsWith("/transport-admin/fuel")) {
+    currentNavLinks = subPortals.fuel.items;
+    currentTitle = subPortals.fuel.title;
+  } else if (pathname.startsWith("/transport-admin/salary")) {
     currentNavLinks = subPortals.salary.items;
     currentTitle = subPortals.salary.title;
   } else if (pathname.startsWith("/transport-admin/rfid") || pathname.startsWith("/transport-admin/esp32")) {

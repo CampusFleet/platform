@@ -52,7 +52,7 @@ interface RoleRule {
   prefix: string;
   /** Roles for all methods unless `write` is given. */
   roles?: Roles;
-  /** Roles required for non-GET methods (GET then only needs a session). */
+  /** Roles required for non-GET methods (GET then only needs a session, or `roles` when both are given). */
   write?: Roles;
 }
 
@@ -95,6 +95,8 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/transport-admin/wallet-refunds", roles: ["transport_admin"] }, // Fees and payments → Refunds
   { prefix: "/api/transport-admin/wallet-report", roles: ["transport_admin"] }, // Fees and payments → Wallet report / CSV
   { prefix: "/api/transport-admin/data-sources", roles: ["transport_engineer"] }, // engineer portal only
+  // Fuel: transport admin manages (own campus), super admin reads every campus (src/lib/fuel/access.ts).
+  { prefix: "/api/transport-admin/fuel", roles: ["transport_admin", ...SUPER_ADMIN], write: ["transport_admin"] },
   // Bus setup (cameras, seat marking, seat map, device ids): handlers decide who may change what.
   { prefix: "/api/transport-admin/buses", roles: ENGINEERING },
   { prefix: "/api/transport-admin/engineering", roles: ENGINEERING },
@@ -142,8 +144,8 @@ export function resolveApiAccess(pathname: string, method: string): ApiAccessDec
 
   const rule = ROLE_RULES.filter((r) => matches(pathname, r.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0];
   if (!rule) return { kind: "session", roles: null };
-  if (rule.roles) return { kind: "session", roles: rule.roles };
   const isRead = method === "GET" || method === "HEAD" || method === "OPTIONS";
+  if (rule.roles) return { kind: "session", roles: !isRead && rule.write ? rule.write : rule.roles };
   return { kind: "session", roles: isRead ? null : rule.write || null };
 }
 

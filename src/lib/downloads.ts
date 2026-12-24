@@ -245,3 +245,13 @@ export async function fetchLatestDownloads(): Promise<DownloadsCatalog> {
   ]);
   return buildDownloadsCatalog(mobile, desktop);
 }
+
+/** Phones get two apps; desktops get one app for every role. */
+export const isPhoneOs = (os: PlatformOs): os is "android" | "ios" => os === "android" || os === "ios";
+
+/** The phone app to recommend: students and teachers use CampusFleet, every other role CampusFleet Staff. Null when signed out. */
+export function recommendedMobileApp(role: string | null | undefined): MobileApp | null {
+  if (!role) return null;
+  const r = role.toLowerCase();
+  return r === "student" || r === "teacher" ? "student" : "staff";
+}

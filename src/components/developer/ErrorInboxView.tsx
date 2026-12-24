@@ -6,6 +6,7 @@ import { ROLE_LABELS, type AppRole } from "@/lib/security/roles";
 import type { ErrorEvent, ErrorGroup } from "@/lib/errors/inbox";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { DEV_INBOX_TOUR_ID, devInboxTourSteps } from "@/lib/tours/developer";
+import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Developer error inbox (/developer). Errors from every role, grouped by kind. Tap one to see the last
@@ -96,7 +97,8 @@ export function ErrorInboxView({
     <div className="space-y-4">
       <PageHeader
         title="Errors"
-        description="Every error any role hits, with the request that caused it. Secrets are removed before saving; errors are kept 30 days."
+        description="Errors from every role."
+        info={{ text: "Each error shows the request that caused it. Secrets are removed before saving, and errors are kept for 30 days.", href: guideHref("developer") }}
         actions={
           <Button data-tour="dev-inbox-refresh" variant="secondary" onClick={load} loading={loading}>
             {!loading && <RefreshCw aria-hidden className="w-4 h-4" />} Refresh

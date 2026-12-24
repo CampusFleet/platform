@@ -7,6 +7,7 @@ import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, cn } from "@
 import { RecordingPlayer } from "./RecordingPlayer";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_BUS_RECORDINGS_TOUR_ID, tmBusRecordingsTourSteps } from "@/lib/tours/transport-manager";
+import { guideHref } from "@/lib/guides/guide-href";
 
 interface Recording {
   channel: string;
@@ -67,7 +68,8 @@ export function BusRecordingsTab({
       <CardHeader
         icon={<Film className="w-5 h-5" />}
         title="Recordings"
-        subtitle="Video stored on the bus recorder's disk. The bus must be switched on to search it."
+        subtitle="The bus must be on to search its video."
+        info={{ text: "Video is stored on the bus recorder's own disk.", href: guideHref("transport_manager") }}
       />
       {!detail.mdvr ? (
         <EmptyState icon={<Film className="w-5 h-5" />} title="No recorder linked">

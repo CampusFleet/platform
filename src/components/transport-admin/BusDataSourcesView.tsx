@@ -7,6 +7,7 @@ import { LOCATION_KIND_LABEL, LOCATION_KINDS, type LocationSourceSetting } from 
 import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, SelectMenu, Sheet, Skeleton, useToast } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_DATA_SOURCES_TOUR_ID, taDataSourcesTourSteps } from "@/lib/tours/transport-admin";
+import { guideHref } from "@/lib/guides/guide-href";
 /**
  * Bus Data Sources (/engineer/data-sources, transport engineers only): one card per bus showing which device feeds it,
  * like the RFID-card → student and ESP32 → bus pairing, but for every kind of bus data:
@@ -126,7 +127,11 @@ export function BusDataSourcesView() {
   const busLabel = (id: number | null) => (id == null ? null : rows?.find((r) => r.busId === id)?.busNumber);
   return (
     <div className="max-w-6xl mx-auto space-y-4">
-      <PageHeader title="Bus Data Sources" description="Which device feeds each bus: its live position, cameras, GPS unit, RFID reader and door cameras." />
+      <PageHeader
+        title="Bus Data Sources"
+        description="Which device feeds each bus."
+        info={{ text: "Shows the device behind each bus's live position, cameras, GPS unit, RFID reader and door cameras.", href: guideHref("engineer") }}
+      />
       {!settingSaved && (
         <Alert tone="warning" title="Position source cannot be saved yet">
           Apply migration 20261211_bus_location_source.sql in Supabase. Until then every bus uses Automatic.

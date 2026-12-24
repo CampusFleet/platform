@@ -9,6 +9,7 @@ import { Button, PageHeader, useConfirm, useToast } from "@/components/ui";
 import { TransportAdminTripForm } from "./TransportAdminTripForm";
 import { TransportAdminTripsDrill } from "./TransportAdminTripsDrill";
 import type { Trip, Bus, Route, Shift, Staff, Booking } from "@/lib/types";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface TransportAdminTripsProps {
   initialTrips?: Trip[];
@@ -134,7 +135,8 @@ export default function TransportAdminTripsView({
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
       <PageHeader
         title="Trips"
-        description="Pick a date, then a shift, a route and a bus to see who rides it."
+        description="See who rides each bus."
+        info={{ text: "Pick a date, then a shift, a route and a bus to see who rides it.", href: guideHref("transport_admin") }}
         actions={
           <>
             <Link

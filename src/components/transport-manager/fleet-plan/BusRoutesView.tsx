@@ -29,6 +29,7 @@ import { BusChip, PoolDrop, RouteHead, Slot, routeHealth, slotId, type SlotData 
 import { Notice, PageHead, Stat, useFleetPlan } from "./shared";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_BUS_ROUTES_TOUR_ID, taBusRoutesTourSteps } from "@/lib/tours/transport-admin";
+import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Bus → route board. Route cards show one slot per bus needed (riders × 1.1 ÷ average seats) plus one
@@ -215,7 +216,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
       }}
     >
       <div className="max-w-7xl mx-auto py-2 space-y-4 pb-44 lg:pb-28">
-        <PageHead tour="ta-bus-routes-stats" title="Bus routes" subtitle="Drag a bus onto an empty slot, or onto a bus to replace it (same or more seats). Or tap a bus, then a slot. Publish to save and tell riders.">
+        <PageHead tour="ta-bus-routes-stats" title="Bus routes" subtitle="Drag or tap a bus into a slot. Publish to save and tell riders." info={{ text: "Drop a bus on an empty slot, or on another bus to replace it (it needs the same or more seats). You can also tap a bus, then a slot.", href: guideHref("transport_admin") }}>
           <Stat label="Buses in service" value={plan.buses.filter(isInService).length} />
           <Stat label="On a route" value={plan.buses.filter((b) => draft[b.id] && routeIds.has(draft[b.id] as string)).length} />
           <Stat label="Not on a route" value={poolReady.length} />
@@ -419,7 +420,7 @@ export default function BusRoutesView({ initial }: { initial: FleetPlan }) {
             checked={notify}
             onChange={(e) => setNotify(e.target.checked)}
             label={`Tell riders of the ${changedRoutes.size} changed route${changedRoutes.size === 1 ? "" : "s"} (about ${ridersTold})`}
-            description="Riders booked on a moved run, and its driver and conductor, are told about that run. Other students and teachers of the route get the new bus numbers. My commute shows the new bus."
+            description="Riders and crew of moved runs are told. Others on the route get the new bus numbers."
           />
           <p className="text-sm text-muted-foreground">
             Permanent. A run already under way keeps its bus. A bus only moved to or from the side panel keeps today&apos;s runs; the change starts tomorrow (00:05 IST).

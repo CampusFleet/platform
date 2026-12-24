@@ -12,6 +12,7 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { ADMIN_USERS_TOUR_ID, adminUsersTourSteps } from "@/lib/tours/admin";
 import { canChangeRole, grantableRoles, roleChoices, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
 import type { CampusGap, CampusOption } from "@/lib/admin/user-directory";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface AdminStaffProps {
   initialUsers?: UserAccount[];
@@ -360,10 +361,17 @@ export default function AdminStaffView({
         title="Accounts and roles"
         description={
           isSuperAdmin
-            ? "Manage super admins, administrators and developers, and assign each administrator their campus."
+            ? "Super admins, administrators and developers."
             : myCampus
-            ? `People on ${myCampus.name} (and new accounts without a campus). Adding or changing a role sets them to ${myCampus.name}.`
+            ? `People on ${myCampus.name}.`
             : "Find people and change what they can open."
+        }
+        info={
+          isSuperAdmin
+            ? { text: "Assign each administrator their campus here.", href: guideHref("super_admin") }
+            : myCampus
+            ? { text: `Also shows new accounts with no campus. Adding or changing someone's role moves them to ${myCampus.name}.`, href: guideHref("admin") }
+            : undefined
         }
         actions={
           <Button onClick={() => setIsAddUserOpen(true)} disabled={missingActorCampus} data-tour="admin-add-user">

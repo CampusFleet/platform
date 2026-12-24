@@ -23,5 +23,3 @@ export const GUIDES: Record<GuideRole, Guide> = {
   transport_engineer: engineerGuide,
   developer: developerGuide,
 };
-/** Prefer importing from "@/lib/guides/guide-href" in client screens: this index pulls in every guide. */
-export { guideHref } from "./guide-href";

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import {
   Camera,
   Cpu,
+  Fuel,
   HardDrive,
   MapPin,
   Radio,
@@ -14,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { BusMonitorDetail } from "@/lib/manager/bus-monitor";
+import { fuelLine } from "@/lib/fuel/labels";
 import { ChannelHealthBadge, healthAgeText } from "./channel-health";
 import type { LiveBusLocation, Stop } from "@/lib/types";
 import { freshnessLabel, gpsFreshness } from "@/lib/telematics/freshness";
@@ -205,6 +207,12 @@ export function BusOverviewTab({
                     {mdvr?.sdUsedGb != null && mdvr?.sdTotalGb != null
                       ? `${mdvr.sdUsedGb.toFixed(1)} / ${mdvr.sdTotalGb.toFixed(1)} GB`
                       : "Not set"}
+                  </span>
+                </InfoTile>
+                <InfoTile label="Fuel and odometer (from the recorder)">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Fuel aria-hidden className="w-4 h-4 text-muted-foreground shrink-0" />
+                    <span className="min-w-0 break-words">{fuelLine(detail.fuel)}</span>
                   </span>
                 </InfoTile>
               </div>

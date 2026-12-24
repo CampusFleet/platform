@@ -1205,6 +1205,31 @@ export interface RouteStitchOpportunity {
   status: "PENDING" | "APPROVED" | "REJECTED" | "EXECUTED";
 }
 
+/** Default fuel figures, used only when no measured data is passed (bus fuel from Lagaam, src/lib/fuel). */
+export const DEFAULT_FUEL_KMPL = 3.8;
+export const DEFAULT_FUEL_PRICE_PER_LITER = 90;
+/** Measured median km/L and current price (₹/L); null/undefined = not known yet. */
+export interface FuelBasisInput {
+  medianKmpl?: number | null;
+  pricePerLiter?: number | null;
+}
+export interface FuelBasis {
+  kmpl: number;
+  pricePerLiter: number;
+  /** True when either figure is the default (the screen says "estimate"). */
+  estimated: boolean;
+}
+/** Measured figures where known, else the defaults (3.8 km/L, ₹90/L). A number is a price (old callers). */
+export function resolveFuelBasis(input?: FuelBasisInput | number | null): FuelBasis {
+  const b: FuelBasisInput = typeof input === "number" ? { pricePerLiter: input } : input ?? {};
+  const kmOk = b.medianKmpl != null && Number.isFinite(b.medianKmpl) && b.medianKmpl > 0;
+  const priceOk = b.pricePerLiter != null && Number.isFinite(b.pricePerLiter) && b.pricePerLiter > 0;
+  return {
+    kmpl: kmOk ? (b.medianKmpl as number) : DEFAULT_FUEL_KMPL,
+    pricePerLiter: priceOk ? (b.pricePerLiter as number) : DEFAULT_FUEL_PRICE_PER_LITER,
+    estimated: !kmOk || !priceOk,
+  };
+}
 export interface FleetOrchestrationPlan {
   summary: AttendanceReconciliationSummary;
   disassemblyOpportunities: IntraCorridorDisassemblyOpportunity[];
@@ -1212,6 +1237,8 @@ export interface FleetOrchestrationPlan {
   totalVehiclesStoodDown: number;
   totalFuelSavedLiters: number;
   totalCostSavedINR: number;
+  /** km/L and price used for the fuel figures, and whether they are defaults ("estimate"). */
+  fuelBasis: FuelBasis;
 }
 
 /**
@@ -1284,7 +1311,8 @@ export function detectIntraCorridorDisassemblies(
   buses: Bus[],
   routes: Route[],
   mergePoints: any[],
-  reconciledStats: AttendanceReconciliationSummary
+  reconciledStats: AttendanceReconciliationSummary,
+  kmpl: number = DEFAULT_FUEL_KMPL
 ): IntraCorridorDisassemblyOpportunity[] {
   const statsMap = new Map(reconciledStats.reconciledBusStats.map((s) => [String(s.busId), s]));
   const routeMap = new Map(routes.map((r) => [r.id, r]));
@@ -1315,8 +1343,8 @@ export function detectIntraCorridorDisassemblies(
 
     const route = routeMap.get(routeId);
     const routeDistanceKm = route?.totalDistanceKm || 22;
-    // Fuel consumption: ~3.8 km/L
-    const estimatedFuelSaved = Math.round((routeDistanceKm / 3.8) * 10) / 10;
+    // Fuel consumption: measured median km/L when passed, else ~3.8 km/L.
+    const estimatedFuelSaved = Math.round((routeDistanceKm / kmpl) * 10) / 10;
 
     for (let i = 0; i < busesOnRoute.length; i++) {
       for (let j = i + 1; j < busesOnRoute.length; j++) {
@@ -1384,7 +1412,8 @@ export function computeClarkeWrightRouteStitches(
   buses: Bus[],
   reconciledStats: AttendanceReconciliationSummary,
   outgoingBookings: Booking[],
-  maxDetourMinutes: number = 15
+  maxDetourMinutes: number = 15,
+  kmpl: number = DEFAULT_FUEL_KMPL
 ): RouteStitchOpportunity[] {
   const statsMap = new Map(reconciledStats.reconciledBusStats.map((s) => [String(s.busId), s]));
   const routeMap = new Map(routes.map((r) => [r.id, r]));
@@ -1477,7 +1506,7 @@ export function computeClarkeWrightRouteStitches(
 
       // Calculate net fuel saved: standing down source bus saves its entire run minus extra detour
       const netKmSaved = Math.max(0, source.route.totalDistanceKm - extraKm);
-      const fuelSavedLiters = Math.round((netKmSaved / 3.8) * 10) / 10;
+      const fuelSavedLiters = Math.round((netKmSaved / kmpl) * 10) / 10;
 
       // Total empty intermediate stops bypassed across both full routes
       const totalPossibleStops = (c1.route.stops?.length || 0) + (c2.route.stops?.length || 0);
@@ -1526,16 +1555,17 @@ export function computeFleetOrchestrationPlan(
   routes: Route[],
   mergePoints: any[] = [],
   maxDetourMinutes: number = 15,
-  fuelPricePerLiter: number = 90
+  fuel: FuelBasisInput | number = {}
 ): FleetOrchestrationPlan {
+  const basis = resolveFuelBasis(fuel);
   // 1. Reconcile attendance
   const summary = reconcileShiftAttendance(incomingAttendeeStudentIds, outgoingBookings, buses);
 
   // 2. Intra-corridor disassemblies
-  const disassemblies = detectIntraCorridorDisassemblies(buses, routes, mergePoints, summary);
+  const disassemblies = detectIntraCorridorDisassemblies(buses, routes, mergePoints, summary, basis.kmpl);
 
   // 3. Inter-corridor route stitches (Clarke-Wright)
-  const stitches = computeClarkeWrightRouteStitches(routes, buses, summary, outgoingBookings, maxDetourMinutes);
+  const stitches = computeClarkeWrightRouteStitches(routes, buses, summary, outgoingBookings, maxDetourMinutes, basis.kmpl);
 
   const totalFuel = Math.round(
     ([...disassemblies, ...stitches].reduce((acc, curr) => acc + curr.fuelSavedLiters, 0)) * 10
@@ -1547,7 +1577,8 @@ export function computeFleetOrchestrationPlan(
     routeStitchOpportunities: stitches,
     totalVehiclesStoodDown: disassemblies.length + stitches.length,
     totalFuelSavedLiters: totalFuel,
-    totalCostSavedINR: Math.round(totalFuel * fuelPricePerLiter),
+    totalCostSavedINR: Math.round(totalFuel * basis.pricePerLiter),
+    fuelBasis: basis,
   };
 }
 

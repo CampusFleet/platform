@@ -13,6 +13,7 @@ import { isAuthorizedCron } from "@/lib/security/cron-auth";
 import { writeAudit, actorFromSession, SYSTEM_ACTOR } from "@/lib/audit/log";
 import { isManageRole } from "@/lib/security/actor";
 import { getCampusFleet } from "@/lib/security/campus-scope";
+import { loadFuelBasis } from "@/lib/fuel/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -306,14 +307,17 @@ export async function POST(req: NextRequest) {
         currentRouteId: b.current_route_id,
       }));
 
-      // 8. Run master Attendance-Reconciled Orchestration Engine (Approach C)
+      // 8. Run master Attendance-Reconciled Orchestration Engine (Approach C). Fuel figures use the measured
+      //    median km/L and today's price of these buses when known (plan.fuelBasis.estimated says otherwise).
+      const fuelBasis = await loadFuelBasis(domainBuses.map((b) => Number(b.id)).filter(Number.isFinite)).catch(() => ({}));
       const orchestrationPlan = computeFleetOrchestrationPlan(
         effectiveAttendees,
         outgoingBookings,
         domainBuses,
         domainRoutes,
         rawMergePoints || [],
-        Number(maxDetourMinutes) || 15
+        Number(maxDetourMinutes) || 15,
+        fuelBasis
       );
 
       // 9. Riders with no morning boarding are NOT marked absent here (that charged per-trip students a

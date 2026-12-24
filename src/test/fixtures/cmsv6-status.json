@@ -1,0 +1,11 @@
+{
+  "note": "SYNTHETIC getDeviceStatus reply (not captured from Lagaam). Shapes follow docs/cmsv6-web-api.html. Replace or add a captured file with tools/capture-cmsv6-status.mjs once a bus has a fuel sensor.",
+  "result": 0,
+  "status": [
+    { "id": "DEV-NOSENSOR", "ol": 1, "mlat": "29.2357", "mlng": "79.5095", "sp": 0, "hx": 0, "sn": 9, "net": 3, "s1": 3, "lc": 152340000, "yl": 0 },
+    { "id": "DEV-SENSOR", "ol": 1, "mlat": "29.2400", "mlng": "79.5100", "sp": 452, "hx": 90, "sn": 11, "net": 3, "s1": 805310851, "lc": 161446267, "yl": 10644 },
+    { "id": "DEV-ENGINE-OFF", "ol": 1, "mlat": "29.2400", "mlng": "79.5100", "sp": 0, "hx": 0, "sn": 8, "net": 3, "s1": 1, "lc": 98765432, "yl": 4520 },
+    { "id": "DEV-MISSING", "ol": 1, "mlat": "29.2400", "mlng": "79.5100", "sp": 0, "hx": 0, "net": 3 },
+    { "id": "DEV-ODD", "ol": 0, "lat": 0, "lng": 0, "sp": 0, "hx": 0, "net": 3, "s1": "abc", "lc": -5, "yl": "not-a-number" }
+  ]
+}

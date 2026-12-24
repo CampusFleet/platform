@@ -24,6 +24,7 @@ import {
   Layers,
   Sliders,
   ArrowLeftRight,
+  Fuel,
 } from "lucide-react";
 import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
 import { useAttendancePolicy } from "@/lib/attendance";
@@ -146,6 +147,12 @@ export default function TransportAdminHubView() {
         description: "Manage academic departments, student batches, sections, timetables, and class advisors.",
         icon: BookOpen,
         href: "/transport-admin/classes",
+      },
+      {
+        title: "Fuel",
+        description: "Fuel level, refuels, drops, km/L and cost of each bus, from the bus recorders. Set fuel prices here.",
+        icon: Fuel,
+        href: "/transport-admin/fuel",
       },
       {
         title: "Bus Repairs",

@@ -1,7 +1,6 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { PORTAL_OF_ROLE } from "@/lib/security/roles";
 
 // ThemeToggle needs ThemeProvider; the header only has to place it.
 vi.mock("@/components/common/ThemeToggle", () => ({
@@ -30,19 +29,12 @@ describe("PublicHeader", () => {
     expect(html).toContain('data-testid="theme-toggle"');
   });
 
-  it("signed in: Open my portal → the role's portal home", () => {
+  it("signed in: no account button", () => {
     const html = renderToStaticMarkup(<PublicHeader account={{ role: "transport_admin" }} />);
-    const btn = accountButton(html);
-    expect(btn).toMatchObject({ href: PORTAL_OF_ROLE.transport_admin, text: "Open my portal" });
-    expect(btn?.href).toBe("/transport-admin");
+    expect(accountButton(html)).toBeUndefined();
     expect(html).not.toContain("Sign in");
+    expect(html).not.toContain("Open my portal");
   });
-
-  it("unknown role falls back to the student portal", () => {
-    const html = renderToStaticMarkup(<PublicHeader account={{ role: "nobody" }} />);
-    expect(accountButton(html)?.href).toBe("/portal");
-  });
-
   it("showAccountButton={false}: no account button", () => {
     const signedOut = renderToStaticMarkup(<PublicHeader showAccountButton={false} />);
     const signedIn = renderToStaticMarkup(<PublicHeader showAccountButton={false} account={{ role: "student" }} />);

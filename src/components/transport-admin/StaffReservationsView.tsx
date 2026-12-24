@@ -101,7 +101,7 @@ export default function StaffReservationsView({
     <div className="space-y-6">
       <PageHeader
         title="Seat reservations"
-        description="Check student seat bookings, bus allocations and cancellations."
+        description="Seat bookings, bus allocations and cancellations."
       />
 
       <Card className="space-y-3">

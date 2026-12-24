@@ -39,6 +39,7 @@ import type { Trip } from "@/lib/types";
 
 import { useRoutesContext } from "@/components/transport-admin/routes/RoutesContext";
 import { FleetAreasPanel } from "./FleetAreasPanel";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export default function CampusLocationsManager() {
   const { routes, stops, buses, trips, campuses, selectedRouteId, setSelectedRouteId, showToast } = useRoutesContext();
@@ -114,7 +115,8 @@ export default function CampusLocationsManager() {
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       <PageHeader
         title="Campus locations"
-        description="Your campuses and bus depots. A super admin adds campuses; administrators edit their details."
+        description="Your campuses and bus depots."
+        info={{ text: "A super admin adds campuses. Administrators edit their details.", href: guideHref("transport_admin") }}
       />
 
       {campuses.length === 0 ? (

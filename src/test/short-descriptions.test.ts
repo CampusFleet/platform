@@ -22,23 +22,7 @@ const MAX = 90;
 const RIDER_ALLOW_LIST: string[] = [];
 
 /** Every other screen (crew, managers, admins, shared). */
-const OFFICE_ALLOW_LIST: string[] = [
-  "src/components/common/DownloadAppView.tsx",
-  "src/components/common/settings/DangerZoneSection.tsx",
-  "src/components/developer/ErrorInboxView.tsx",
-  "src/components/engineer/EngineerCamerasView.tsx",
-  "src/components/super-admin/SuperAdminInterCampusTripsView.tsx",
-  "src/components/super-admin/SuperAdminTermsView.tsx",
-  "src/components/transport-admin/BusDataSourcesView.tsx",
-  "src/components/transport-admin/StaffBillingView.tsx",
-  "src/components/transport-admin/StaffTransportSettingsView.tsx",
-  "src/components/transport-admin/billing/BillingFares.tsx",
-  "src/components/transport-admin/routes/locations/CampusLocationsManager.tsx",
-  "src/components/transport-manager/FaceIdMetricsView.tsx",
-  "src/components/transport-manager/SecurityIncidentsCenterView.tsx",
-  "src/components/transport-manager/TransportManagerMergesView.tsx",
-  "src/components/transport-manager/fleet-plan/BusRoutesView.tsx",
-];
+const OFFICE_ALLOW_LIST: string[] = [];
 
 const ALLOW_LIST = new Set<string>(RIDER_ALLOW_LIST.concat(OFFICE_ALLOW_LIST));
 

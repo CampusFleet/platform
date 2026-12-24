@@ -9,6 +9,7 @@ import type { TransportSettings, SeatSelectionMode, TransitAttendanceMode, Valid
 import { DEFAULT_VALIDATION_LOCKS } from "@/lib/types";
 import { broadcastAttendanceModeChange } from "@/lib/attendance";
 import { store } from "@/lib/client-store";
+import { guideHref } from "@/lib/guides/guide-href";
 
 // ─── Default settings (before DB load) ──────────────────────────────────────
 
@@ -226,7 +227,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
     <div className="max-w-6xl mx-auto space-y-6">
       <PageHeader
         title={editingCampus && targets && targets.campuses.length === 1 && !targets.canEditDefault ? `Transit settings for ${campusName}` : "Transit settings"}
-        description="Boarding checks, walking distance, ride time and bus switch rules."
+        description="Boarding, walking, ride time and bus switch rules."
         actions={
           <>
             <Button variant="secondary" onClick={resetToDefaults} disabled={readOnly}>
@@ -289,7 +290,8 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
           fullWidth
           icon={<ScanFace className="w-5 h-5" />}
           title="Boarding checks"
-          description="Turn on the ways students can check in at the bus door. All active checks work at the same time; a student is only counted once."
+          description="How students check in at the bus door."
+          info={{ text: "All active checks work at the same time. A student is only counted once.", href: guideHref("engineer") }}
         >
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-subtle border border-border" data-tour="transport-admin-checks-summary">
@@ -362,7 +364,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
           </div>
         </SettingsCard>
 
-        <SettingsCard tour="transport-admin-walk-distance" icon={<MapPin className="w-5 h-5" />} title="Walking distance" description="How far a student may walk from home to their bus stop.">
+        <SettingsCard tour="transport-admin-walk-distance" icon={<MapPin className="w-5 h-5" />} title="Walking distance" description="Longest walk from home to the bus stop.">
           <div className="space-y-4">
             <RangeField
               id="max-walk"
@@ -399,7 +401,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
           tour="ta-transit-rollcall"
           icon={<BellRing className="w-5 h-5" />}
           title="Roll call before departure"
-          description="Asks every student on the bus list: are you in the bus?"
+          description="Asks each listed student if they're on the bus."
         >
           <RangeField
             id="roll-call-minutes"
@@ -418,7 +420,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
           fullWidth
           icon={<ArrowRightLeft className="w-5 h-5" />}
           title="Bus switch requests"
-          description="When a student's request to change bus is approved automatically."
+          description="When bus changes are approved automatically."
         >
           <div className="space-y-4">
             <RangeField
@@ -469,6 +471,7 @@ function SettingsCard({
   icon,
   title,
   description,
+  info,
   children,
   fullWidth,
   tour,
@@ -478,12 +481,14 @@ function SettingsCard({
   icon: React.ReactNode;
   title: string;
   description: string;
+  /** Longer explanation behind an ⓘ button after the title (design.md 7b). */
+  info?: { text: string; href?: string };
   children: React.ReactNode;
   fullWidth?: boolean;
 }) {
   return (
     <Card className={fullWidth ? "lg:col-span-2" : ""} data-tour={tour}>
-      <CardHeader icon={icon} title={title} subtitle={description} />
+      <CardHeader icon={icon} title={title} subtitle={description} info={info} />
       {children}
     </Card>
   );

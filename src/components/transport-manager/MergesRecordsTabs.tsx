@@ -4,6 +4,7 @@ import React from "react";
 import { Clock, Fuel, MapPin, Plus } from "lucide-react";
 import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
 import type { MergePoint, MergeSuggestion } from "./merges-types";
+import { guideHref } from "@/lib/guides/guide-href";
 
 /** Stops where buses are allowed to merge. */
 export function MergePointsTab({ points, onAdd }: { points: MergePoint[]; onAdd: () => void }) {
@@ -11,7 +12,8 @@ export function MergePointsTab({ points, onAdd }: { points: MergePoint[]; onAdd:
     <Card>
       <CardHeader
         title="Merge stops"
-        subtitle="Route stops where riders may change bus and a bus may stand down."
+        subtitle="Stops where riders can change bus."
+        info={{ text: "At a merge stop, riders may move to another bus and the emptied bus can stand down.", href: guideHref("transport_manager") }}
         action={
           <Button onClick={onAdd}>
             <Plus aria-hidden className="w-4 h-4" /> Add merge stop
@@ -44,7 +46,7 @@ export function MergePointsTab({ points, onAdd }: { points: MergePoint[]; onAdd:
 export function MergeHistoryTab({ history }: { history: MergeSuggestion[] }) {
   return (
     <Card>
-      <CardHeader title="Merge history and fuel saved" subtitle="Every approved or rejected merge, with who reviewed it." />
+      <CardHeader title="Merge history and fuel saved" subtitle="Approved and rejected merges, with the reviewer." />
       {history.length === 0 ? (
         <EmptyState icon={<Clock className="w-5 h-5" />} title="No merges reviewed yet">
           Approved and rejected suggestions are listed here.

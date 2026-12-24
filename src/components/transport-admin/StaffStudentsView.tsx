@@ -25,6 +25,7 @@ import {
   useConfirm,
   useToast,
 } from "@/components/ui";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface StaffStudentsProps {
   initialStudents?: Student[];
@@ -252,7 +253,8 @@ export default function StaffStudentsView({
     <div className="space-y-6">
       <PageHeader
         title="Students"
-        description="Class, pickup stop, emergency contact, pass photo and transport access for each student."
+        description="Pickup stop, pass and access for each student."
+        info={{ text: "Each student's class, pickup stop, emergency contact, pass photo and transport access in one place.", href: guideHref("transport_admin") }}
       />
 
       <Card>

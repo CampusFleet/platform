@@ -375,7 +375,7 @@ export function DownloadAppView({ catalog }: { catalog: DownloadsCatalog }) {
             </button>
           }
           title="Get the CampusFleet apps"
-          description="Two phone apps (one for students and teachers, one for staff) and one desktop app for everyone."
+          description="Two phone apps and one desktop app."
         />
         <AppChooser app={app} onChange={chooseApp} />
 

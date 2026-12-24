@@ -9,6 +9,7 @@ import { Alert, Badge, Button, PageHeader, useConfirm, useToast } from "@/compon
 import { RfidCardList } from "./RfidCardList";
 import { RfidAssignSheet, RfidDeviceSheet, RfidManualUidSheet, StudentPhotoBadge } from "./RfidCardSheets";
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface RfidCardIssuanceViewProps {
   initialStudents?: Student[];
@@ -39,6 +40,7 @@ export default function RfidCardIssuanceView({
   initialRoutes = [],
   initialBuses = [],
 }: RfidCardIssuanceViewProps) {
+  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   const [students, setStudents] = useState<Student[]>(initialStudents);
   const [stops] = useState<Stop[]>(initialStops);
   const [routes] = useState<Route[]>(initialRoutes);
@@ -478,7 +480,8 @@ function formatTimeAgo(isoString?: string | null): string {
 
       <PageHeader
         title="RFID cards"
-        description="New taps from the reader appear at the top. Assign a card to a student or remove it."
+        description="Assign each card to a student."
+        info={{ text: "New taps from the reader appear at the top of the list. Assign a card to a student, or remove it.", href: helpHref }}
         actions={
           <>
             <button

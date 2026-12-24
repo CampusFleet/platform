@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 
 import React, { useState, useEffect, useMemo } from "react";
 import { LayoutGrid, RefreshCw, Table as TableIcon, Zap } from "lucide-react";
@@ -11,6 +12,7 @@ import { SalaryLedger } from "./salary/SalaryLedger";
 import { StaffDetailSheet } from "./salary/StaffDetailSheet";
 import { BonusSheet, EditSalarySheet, PayoutDetailsSheet, PayslipSheet } from "./salary/SalaryForms";
 import { inr, payoutDestination, roleLabel } from "./salary/shared";
+import { guideHref } from "@/lib/guides/guide-href";
 
 export interface StaffPayrollRecord {
   staffId: string;
@@ -77,6 +79,7 @@ export interface PayoutTransaction {
 
 
 export default function StaffSalaryManagementView() {
+  const helpHref = guideHref((usePathname() || "").split("/")[1] || "");
   const toast = useToast();
   const confirm = useConfirm();
   const { theme } = useTheme();
@@ -678,7 +681,8 @@ bankIfsc: "",
     <div className="space-y-6 pb-20">
       <PageHeader
         title="Staff pay"
-        description="Salaries, bonuses and RazorpayX payouts for drivers, conductors, managers and admins."
+        description="Salaries, bonuses and payouts for staff."
+        info={{ text: "Pay drivers, conductors, managers and admins through RazorpayX.", href: helpHref }}
         actions={
           <>
             <Button variant="secondary" onClick={fetchData} loading={loading}>

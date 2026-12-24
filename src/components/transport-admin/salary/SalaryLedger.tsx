@@ -21,7 +21,7 @@ export function SalaryLedger({
     <Card className="space-y-4">
       <CardHeader
         title="Payout history"
-        subtitle="Every salary payout with its RazorpayX reference and payslip."
+        subtitle="Payouts with RazorpayX reference and payslip."
         action={<span className="text-xs text-muted-foreground">{recentPayouts.length} payouts</span>}
       />
       {recentPayouts.length === 0 ? (

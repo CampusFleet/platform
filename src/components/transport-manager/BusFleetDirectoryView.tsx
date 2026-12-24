@@ -19,6 +19,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segme
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_BUSES_TOUR_ID, tmBusesTourSteps } from "@/lib/tours/transport-manager";
 import { CHANNEL_STATE_META, ChannelDot } from "./bus-monitor/channel-health";
+import { guideHref } from "@/lib/guides/guide-href";
 
 type DirectoryFilter = "ALL" | "GPS_LIVE" | "MDVR_READY" | "ALERTS";
 
@@ -87,7 +88,8 @@ export default function BusFleetDirectoryView({
     <div className="space-y-4 max-w-6xl mx-auto">
       <PageHeader
         title="Bus monitor"
-        description="Pick a bus to see its recorder health, live camera, alerts and boarding roster."
+        description="Pick a bus to check it."
+        info={{ text: "Each bus shows its recorder health, live camera, alerts and boarding roster.", href: guideHref("transport_manager") }}
         actions={
           <>
             <Link

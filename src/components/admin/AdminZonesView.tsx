@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/utils";
 import { Badge, Button, Card, EmptyState, IconButton, PageHeader, useConfirm, useToast } from "@/components/ui";
 import { StaffZoneFormSheet, type ZoneFormState } from "@/components/transport-admin/StaffCampusForms";
 import { parseTripFareField, tripFareFieldFromPaise, zoneFareText } from "@/lib/fares/zone-fare";
+import { guideHref } from "@/lib/guides/guide-href";
 
 interface AdminZonesViewProps {
   initialCampus: Campus | null;
@@ -201,7 +202,8 @@ export function AdminZonesView({ initialCampus, initialZones, initialStops }: Ad
             "Fare zones"
           )
         }
-        description="Students pay the semester fee of the zone of their boarding stop."
+        description="Semester fees by boarding-stop zone."
+        info={{ text: "Each student pays the semester fee of the zone their boarding stop is in.", href: guideHref("admin") }}
         actions={
           campus ? (
             <Button onClick={handleOpenCreateZone}>

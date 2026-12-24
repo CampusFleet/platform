@@ -54,6 +54,7 @@ function mapZoneRow(z: any): TransitZone {
     corridorDescription: z.corridor_description || "",
     semesterFee: Number(z.semester_fee) || 0,
     installmentsAllowed: Number(z.installments_allowed) || 3,
+    perTripFarePaise: z.per_trip_fare_paise != null && Number(z.per_trip_fare_paise) > 0 ? Number(z.per_trip_fare_paise) : null,
     campusId: z.campus_id || "",
     isActive: z.is_active ?? true,
     createdAt: z.created_at,

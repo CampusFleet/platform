@@ -54,3 +54,6 @@ scratch/
 *.pptx
 *.pdf
 .kiro/
+
+# Raw Lagaam replies saved by tools/capture-cmsv6-status.mjs (review before committing a redacted copy)
+src/test/fixtures/*.captured.json

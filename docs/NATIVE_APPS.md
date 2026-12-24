@@ -73,7 +73,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 |---|---|---|
 | /portal | (tabs)/index | Done |
 | /portal/onboarding | onboarding | Partial: Face ID steps are a guided shutter; the server judges each frame (no on-device face model) |
-| /portal/plan | plan | Done |
+| /portal/plan | plan | Done (Jan 2027: "Fare each way: ₹40 (Zone B)" from the zone fare; "Pay per trip · Not available" when the campus allows it but the zone has no fare, `campusPerTripEnabled`) |
 | /portal/payments | payments | Partial: no route-name row (no API returns it) |
 | /portal/wallet | wallet | Done |
 | /portal/qr, /qr/show, /qr/scan | (tabs)/pass, pass-scan | Done |
@@ -116,7 +116,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 |---|---|---|
 | /transport-manager | manager home | Rebuild (manager-fleet) |
 | /transport-manager/live | live fleet map | Done |
-| /transport-manager/buses, /buses/[busId] | buses, bus detail | Partial: live camera opens in the in-app browser; recordings play on the website (H.265 FLV) |
+| /transport-manager/buses, /buses/[busId] | buses, bus detail | Partial: live camera opens in the in-app browser; recordings play on the website (H.265 FLV). Fuel level / odometer line done |
 | /transport-manager/trips | trips | Done |
 | /transport-manager/combine-buses | combine buses | Done |
 | /transport-manager/scan | scan | Done |
@@ -139,10 +139,11 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-admin/teachers | teachers | Done |
 | /transport-admin/classes | classes | Done |
 | /transport-admin/academics/students, /academics/reservations | students, reservations | Partial: students list cannot hide NOT_A_STUDENT rows (API); reservations done |
-| /transport-admin/billing | billing | Done |
+| /transport-admin/billing | billing | Done (Jan 2027: Fares and plans = two switches + per-zone per-trip fare list, inline edit via `PATCH /api/zones/[id]`; no rate fields or distances; zone form has "Per-trip fare (₹)") |
 | /transport-admin/salary | salary | Done |
 | /transport-admin/demand | demand | Done |
 | /transport-admin/maintenance | maintenance | Done |
+| /transport-admin/fuel | fuel (Overview, Events, Prices) | Partial: bus fuel settings (fuel type, tank, expected km/L) are edited on the website; per-bus km/L trend bars are web only. Bill amount, receipt photo (camera), review and prices done; fuel-drop push opens the event |
 | /transport-admin/esp32, /rfid | hardware | Done |
 | /transport-admin/audit, /system/reports, /system/users | audit, reports, users | Done |
 | /transport-admin/settings, /help | settings, help | Done |
@@ -152,7 +153,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 |---|---|---|
 | /admin | admin home | Done |
 | /admin/users | admin-users | Done |
-| /admin/zones | admin-zones | Done |
+| /admin/zones | admin-zones | Done (Jan 2027: "Per-trip fare (₹)" field, "Not set" badge) |
 | /admin/salary, /maintenance, /audit, /settings, /help | salary, maintenance, audit, settings, help | Partial: repairs use camera-only photos and suggest only registered buses; export is Share as CSV |
 
 ### Super admin
@@ -163,6 +164,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /super-admin/trips | super-admin-trips | Done |
 | /super-admin/accounts, /approvals, /routes, /audit, /settings, /help | accounts, approvals, routes, audit, settings, help | Partial: routes cannot move an existing stop or set per-stop wait |
 | /super-admin/terms | terms | Done: version in force, schedule an update (effective date ≥ 7 days, emails every user), cancel, all versions. Every app shows the accept prompt (`components/TermsGate.tsx`). |
+| /super-admin/fuel | (none) | Web only for now: read-only fuel report of every campus (transport admins manage fuel in the app) |
 
 ### Engineer
 | Web page | App screen | Status |

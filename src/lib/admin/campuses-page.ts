@@ -50,6 +50,7 @@ export async function loadCampusesPage(session: { userId: string; role: string }
         corridorDescription: z.corridor_description || "",
         semesterFee: Number(z.semester_fee) || 0,
         installmentsAllowed: Number(z.installments_allowed) || 3,
+        perTripFarePaise: z.per_trip_fare_paise != null && Number(z.per_trip_fare_paise) > 0 ? Number(z.per_trip_fare_paise) : null,
         isActive: z.is_active ?? true,
         createdAt: z.created_at,
         updatedAt: z.updated_at,

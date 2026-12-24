@@ -4,6 +4,7 @@ import { getSessionFromRequest } from "@/lib/jwt";
 import { isAdminRole } from "@/lib/security/roles";
 import { isSafeId } from "@/lib/security/safe-id";
 import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-scope";
+import { mapZoneRow, parseZoneFare } from "@/lib/admin/zones";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
     const { id } = params;
     const body = await req.json();
+    const fare = parseZoneFare(body);
+    if (!fare.ok) return NextResponse.json({ success: false, error: fare.error }, { status: 400 });
     const denied = await guardZone(session, id, body.campusId);
     if (denied) return denied;
 
@@ -48,6 +51,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (body.installmentsAllowed !== undefined) dbUpdates.installments_allowed = Number(body.installmentsAllowed);
     if (body.campusId !== undefined) dbUpdates.campus_id = body.campusId;
     if (body.isActive !== undefined) dbUpdates.is_active = Boolean(body.isActive);
+    if (fare.paise !== undefined) dbUpdates.per_trip_fare_paise = fare.paise;
 
     const { data, error } = await supabaseAdmin
       .from("transit_zones")
@@ -91,21 +95,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       }
     }
 
-    const updatedZone = {
-      id: data.id,
-      campusId: data.campus_id,
-      campusName: data.campuses?.name || undefined,
-      campusCode: data.campuses?.code || undefined,
-      code: data.code,
-      name: data.name,
-      corridorDescription: data.corridor_description || "",
-      semesterFee: Number(data.semester_fee) || 0,
-      installmentsAllowed: Number(data.installments_allowed) || 1,
-      isActive: data.is_active,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
-    };
-
+    const updatedZone = mapZoneRow(data);
     return NextResponse.json({ success: true, zone: updatedZone });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

@@ -7,6 +7,7 @@ import type { Campus, Stop, TransitZone } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { Badge, Button, Card, EmptyState, IconButton, PageHeader, useConfirm, useToast } from "@/components/ui";
 import { StaffZoneFormSheet, type ZoneFormState } from "@/components/transport-admin/StaffCampusForms";
+import { parseTripFareField, tripFareFieldFromPaise, zoneFareText } from "@/lib/fares/zone-fare";
 
 interface AdminZonesViewProps {
   initialCampus: Campus | null;
@@ -18,6 +19,7 @@ const EMPTY_ZONE_FORM: ZoneFormState = {
   code: "ZONE_A",
   name: "",
   semesterFee: 0,
+  perTripFareRupees: "",
   installmentsAllowed: 1,
   corridorDescription: "",
   isActive: true,
@@ -80,6 +82,7 @@ export function AdminZonesView({ initialCampus, initialZones, initialStops }: Ad
       code: zone.code,
       name: zone.name,
       semesterFee: zone.semesterFee,
+      perTripFareRupees: tripFareFieldFromPaise(zone.perTripFarePaise),
       installmentsAllowed: zone.installmentsAllowed,
       corridorDescription: zone.corridorDescription,
       isActive: zone.isActive !== false,
@@ -133,6 +136,11 @@ export function AdminZonesView({ initialCampus, initialZones, initialStops }: Ad
       notify("Enter the semester fee for this zone", { tone: "error" });
       return;
     }
+    const tripFare = parseTripFareField(zoneForm.perTripFareRupees);
+    if (!tripFare.ok) {
+      notify(tripFare.error, { tone: "error" });
+      return;
+    }
     setIsSavingZone(true);
     try {
       const payload = {
@@ -142,6 +150,7 @@ export function AdminZonesView({ initialCampus, initialZones, initialStops }: Ad
         installmentsAllowed: Number(zoneForm.installmentsAllowed) || 3,
         corridorDescription: zoneForm.corridorDescription.trim(),
         isActive: zoneForm.isActive,
+        perTripFareRupees: tripFare.rupees,
         campusId: campus.id,
         assignedStopIds: zoneForm.assignedStopIds,
       };
@@ -264,6 +273,14 @@ export function AdminZonesView({ initialCampus, initialZones, initialStops }: Ad
                         <span className="text-xs font-medium text-muted-foreground ml-1">/ semester</span>
                       </p>
                       <p className="text-xs text-muted-foreground">Up to {zone.installmentsAllowed || 3} installments</p>
+                      <div className="mt-2 pt-2 border-t border-border flex items-center justify-between gap-2 text-sm">
+                        <span className="text-muted-foreground">Per-trip fare</span>
+                        {zone.perTripFarePaise ? (
+                          <span className="font-semibold tabular-nums text-foreground">{zoneFareText(zone.perTripFarePaise)}</span>
+                        ) : (
+                          <Badge>Not set</Badge>
+                        )}
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">

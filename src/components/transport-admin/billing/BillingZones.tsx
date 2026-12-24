@@ -5,6 +5,7 @@ import { Layers, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import type { Campus, Stop, TransitZone } from "@/lib/types";
 import { Badge, Button, Card, CardHeader, EmptyState, IconButton, cn } from "@/components/ui";
+import { zoneFareText } from "@/lib/fares/zone-fare";
 
 export function BillingZones({
   campuses,
@@ -140,6 +141,14 @@ export function BillingZones({
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {zone.installmentsAllowed ? `Up to ${zone.installmentsAllowed} instalments` : "Instalments not set"}
+                    </div>
+                    <div className="mt-2 pt-2 border-t border-border flex items-center justify-between gap-2 text-sm">
+                      <span className="text-muted-foreground">Per-trip fare</span>
+                      {zone.perTripFarePaise ? (
+                        <span className="font-semibold tabular-nums text-foreground">{zoneFareText(zone.perTripFarePaise)}</span>
+                      ) : (
+                        <Badge>Not set</Badge>
+                      )}
                     </div>
                   </div>
 

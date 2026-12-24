@@ -356,7 +356,7 @@ export const store = {
 
   // Transit zones
   async createTransitZone(
-    zoneData: Omit<TransitZone, "id"> & { id?: string; campusId: string; assignedStopIds?: string[] }
+    zoneData: Omit<TransitZone, "id"> & { id?: string; campusId: string; assignedStopIds?: string[]; perTripFareRupees?: number | null }
   ): Promise<TransitZone> {
     const code = zoneData.code.trim().toUpperCase();
     const id = zoneData.id || `zone-${zoneData.campusId.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${code.toLowerCase()}-${Date.now().toString(36)}`;
@@ -378,7 +378,7 @@ export const store = {
     await serverWrite("POST", "/api/zones", { ...newZone, assignedStopIds: zoneData.assignedStopIds });
     return state.transitZones.find((z) => z.id === id) || newZone;
   },
-  async updateTransitZone(idOrCode: string, updates: Partial<TransitZone> & { assignedStopIds?: string[] }): Promise<TransitZone | null> {
+  async updateTransitZone(idOrCode: string, updates: Partial<TransitZone> & { assignedStopIds?: string[]; perTripFareRupees?: number | null }): Promise<TransitZone | null> {
     const target = state.transitZones.find((z) => z.id === idOrCode || z.code === idOrCode);
     const id = target?.id || idOrCode;
     await serverWrite("PATCH", `/api/zones/${encodeURIComponent(id)}`, updates);

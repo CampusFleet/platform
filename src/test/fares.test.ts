@@ -1,26 +1,89 @@
 import { describe, expect, it } from "vitest";
-import { computeFare, formatRupees, rupeesToPaise, stopDistancesToCampus } from "@/lib/fares/fare";
+import { formatRupees, rupeesToPaise, stopDistancesToCampus } from "@/lib/fares/fare";
+import { campusHasZoneFare, perTripAvailability, perTripBlockedMessage, perTripFareLabel, studentTripFarePaise, zoneTripFarePaise } from "@/lib/fares/zone-fare";
 
-const rates = { basePaise: 1000, perKmPaise: 800, minPaise: 2000, roundToPaise: 500 };
+describe("zoneTripFarePaise (same rule as SQL ride_fare, 20270129)", () => {
+  it("is the zone's per-trip fare when set", () => {
+    expect(zoneTripFarePaise({ perTripFarePaise: 4000, isActive: true })).toBe(4000);
+    expect(zoneTripFarePaise({ perTripFarePaise: 4000 })).toBe(4000); // is_active missing = active
+  });
+  it("is null when the fare is not set (never a default)", () => {
+    expect(zoneTripFarePaise({ perTripFarePaise: null, isActive: true })).toBeNull();
+    expect(zoneTripFarePaise({ isActive: true })).toBeNull();
+    expect(zoneTripFarePaise({ perTripFarePaise: 0 })).toBeNull();
+    expect(zoneTripFarePaise({ perTripFarePaise: -100 })).toBeNull();
+    expect(zoneTripFarePaise(null)).toBeNull();
+    expect(zoneTripFarePaise(undefined)).toBeNull();
+  });
+  it("is null when the zone is switched off", () => {
+    expect(zoneTripFarePaise({ perTripFarePaise: 4000, isActive: false })).toBeNull();
+  });
+});
 
-describe("computeFare (same formula as SQL fare_for)", () => {
-  it("adds base and per-km, then rounds up to ₹5", () => {
-    // 1000 + 12.345 × 800 = 10876 → 11000 (the migration test gets the same value)
-    expect(computeFare(12345, rates)).toBe(11000);
+describe("studentTripFarePaise", () => {
+  const zones = [
+    { id: "zA", perTripFarePaise: 3000, isActive: true },
+    { id: "zB", perTripFarePaise: 4000, isActive: true },
+    { id: "zC", perTripFarePaise: null, isActive: true },
+  ];
+  it("prices by the student's zone, whatever the stop or bus", () => {
+    expect(studentTripFarePaise({ zoneId: "zA" }, zones)).toBe(3000);
   });
-  it("does not round an exact multiple up a step", () => {
-    expect(computeFare(5000, { ...rates, basePaise: 1000, perKmPaise: 800 })).toBe(5000);
+  it("gives the new zone's fare when the student's stop moves to another zone", () => {
+    const before = { zoneId: "zA" };
+    const after = { ...before, zoneId: "zB" }; // updateHome sets students.zone_id to the new stop's zone
+    expect(studentTripFarePaise(before, zones)).toBe(3000);
+    expect(studentTripFarePaise(after, zones)).toBe(4000);
+    expect(studentTripFarePaise({ zoneId: "zC" }, zones)).toBeNull();
   });
-  it("applies the minimum fare", () => {
-    expect(computeFare(100, rates)).toBe(2000);
+  it("is null without a zone or for an unknown zone", () => {
+    expect(studentTripFarePaise({ zoneId: null }, zones)).toBeNull();
+    expect(studentTripFarePaise({ zoneId: "nope" }, zones)).toBeNull();
   });
-  it("returns null when the distance is unknown", () => {
-    expect(computeFare(null, rates)).toBeNull();
-    expect(computeFare(undefined, rates)).toBeNull();
-    expect(computeFare(Number.NaN, rates)).toBeNull();
+});
+
+describe("perTripAvailability (getPlanOptions / choosePlan / student_pays_per_trip)", () => {
+  it("open when the campus allows it and the zone has a fare", () => {
+    expect(perTripAvailability(true, { perTripFarePaise: 4000, isActive: true })).toEqual({ perTripEnabled: true, farePaise: 4000, blocked: null });
   });
-  it("treats a round step below 1 paisa as 1", () => {
-    expect(computeFare(1000, { basePaise: 0, perKmPaise: 333, minPaise: 0, roundToPaise: 0 })).toBe(333);
+  it("not available when the zone has no fare", () => {
+    expect(perTripAvailability(true, { perTripFarePaise: null, isActive: true })).toEqual({ perTripEnabled: false, farePaise: null, blocked: "ZONE_NO_FARE" });
+    expect(perTripAvailability(true, null).blocked).toBe("ZONE_NO_FARE");
+  });
+  it("not available when the zone is inactive", () => {
+    expect(perTripAvailability(true, { perTripFarePaise: 4000, isActive: false }).blocked).toBe("ZONE_NO_FARE");
+  });
+  it("not offered when the campus has it off", () => {
+    const r = perTripAvailability(false, { perTripFarePaise: 4000, isActive: true });
+    expect(r.perTripEnabled).toBe(false);
+    expect(r.blocked).toBe("CAMPUS_OFF");
+  });
+  it("explains why", () => {
+    expect(perTripBlockedMessage("CAMPUS_OFF", "Zone B")).toBe("Pay per trip is not offered on your campus.");
+    expect(perTripBlockedMessage("ZONE_NO_FARE", "Zone B")).toContain("not available for Zone B");
+    expect(perTripBlockedMessage("ZONE_NO_FARE", null)).toContain("your zone");
+    expect(perTripBlockedMessage(null, "Zone B")).toBeNull();
+  });
+});
+
+describe("campusHasZoneFare (turning pay per trip on)", () => {
+  it("needs an active zone of that campus with a fare", () => {
+    expect(campusHasZoneFare([{ campusId: "c1", perTripFarePaise: 4000, isActive: true }], "c1")).toBe(true);
+    expect(campusHasZoneFare([{ campusId: "c1", perTripFarePaise: null, isActive: true }], "c1")).toBe(false);
+    expect(campusHasZoneFare([{ campusId: "c1", perTripFarePaise: 4000, isActive: false }], "c1")).toBe(false);
+    expect(campusHasZoneFare([{ campusId: "c2", perTripFarePaise: 4000, isActive: true }], "c1")).toBe(false);
+    expect(campusHasZoneFare([], "c1")).toBe(false);
+  });
+});
+
+describe("plan label", () => {
+  it("shows the fare per trip with the zone", () => {
+    expect(perTripFareLabel(4000, "Zone B")).toBe("₹40 per trip (Zone B)");
+    expect(perTripFareLabel(4050, null)).toBe("₹40.50 per trip");
+  });
+  it("is null when the fare is not set", () => {
+    expect(perTripFareLabel(null, "Zone B")).toBeNull();
+    expect(perTripFareLabel(0, "Zone B")).toBeNull();
   });
 });
 
@@ -51,14 +114,36 @@ describe("stopDistancesToCampus", () => {
   });
 });
 
-import { fareInput } from "@/lib/fares/settings";
+import { checkFareSave, fareInput, NO_ZONE_FARE_ERROR, toFareZone } from "@/lib/fares/settings";
 describe("fare settings input", () => {
-  const ok = { campusId: "c1", subscriptionEnabled: true, perTripEnabled: true, baseRupees: 10, perKmRupees: 8, minRupees: 20, roundToRupees: 5 };
+  const ok = { campusId: "c1", subscriptionEnabled: true, perTripEnabled: true };
   it("accepts a normal setting", () => expect(fareInput.safeParse(ok).success).toBe(true));
   it("refuses both ways to pay off", () => expect(fareInput.safeParse({ ...ok, subscriptionEnabled: false, perTripEnabled: false }).success).toBe(false));
-  it("refuses per trip with no fare", () => expect(fareInput.safeParse({ ...ok, baseRupees: 0, perKmRupees: 0, minRupees: 0 }).success).toBe(false));
-  it("refuses negative amounts and round-to below ₹1", () => {
-    expect(fareInput.safeParse({ ...ok, perKmRupees: -1 }).success).toBe(false);
-    expect(fareInput.safeParse({ ...ok, roundToRupees: 0 }).success).toBe(false);
+  it("ignores the old distance rates sent by older app builds", () => {
+    const r = fareInput.safeParse({ ...ok, baseRupees: 10, perKmRupees: 8, minRupees: 20, roundToRupees: 5 });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data).toEqual(ok);
+  });
+  it("refuses a missing campus or switch", () => {
+    expect(fareInput.safeParse({ subscriptionEnabled: true, perTripEnabled: false }).success).toBe(false);
+    expect(fareInput.safeParse({ campusId: "c1", subscriptionEnabled: true }).success).toBe(false);
+  });
+});
+describe("checkFareSave (server rule)", () => {
+  const zone = (over: Record<string, unknown>) => toFareZone({ id: "z1", campus_id: "c1", code: "ZONE_B", name: "Zone B", is_active: true, per_trip_fare_paise: 4000, ...over });
+  const input = { campusId: "c1", subscriptionEnabled: true, perTripEnabled: true };
+  it("allows pay per trip with an active zone fare", () => expect(checkFareSave(input, [zone({})])).toBeNull());
+  it("refuses pay per trip while no active zone of the campus has a fare", () => {
+    expect(checkFareSave(input, [])).toBe(NO_ZONE_FARE_ERROR);
+    expect(checkFareSave(input, [zone({ per_trip_fare_paise: null })])).toBe(NO_ZONE_FARE_ERROR);
+    expect(checkFareSave(input, [zone({ is_active: false })])).toBe(NO_ZONE_FARE_ERROR);
+    expect(checkFareSave(input, [zone({ campus_id: "c2" })])).toBe(NO_ZONE_FARE_ERROR);
+  });
+  it("does not need a fare for the semester pass only", () => {
+    expect(checkFareSave({ ...input, perTripEnabled: false }, [])).toBeNull();
+  });
+  it("reads a zone without the fare column (before 20270128) as not set", () => {
+    const z = toFareZone({ id: "z1", campus_id: "c1", code: "ZONE_B", name: "Zone B", is_active: null });
+    expect(z).toEqual({ id: "z1", campusId: "c1", code: "ZONE_B", name: "Zone B", isActive: true, perTripFarePaise: null });
   });
 });

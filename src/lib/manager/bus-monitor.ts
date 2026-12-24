@@ -12,6 +12,7 @@ import type { BusSecurityIncident } from "@/lib/types";
 
 import { buildRecorderChannels, type RecorderChannel } from "@/lib/mdvr/channels";
 import { readBusFix } from "@/lib/telematics/last-location";
+import { latestFuelReading, type LatestFuel } from "@/lib/fuel/server";
 export type { ChannelHealthState, RecorderChannel } from "@/lib/mdvr/channels";
 
 export interface MdvrConfigInfo {
@@ -159,6 +160,8 @@ export interface BusMonitorDetail {
     timestamp: string | null;
   } | null;
   mdvr: MdvrConfigInfo | null;
+  /** Latest fuel / odometer from the recorder (bus_fuel_readings); null = nothing stored yet. fuelL null = no fuel sensor. */
+  fuel: LatestFuel | null;
   gateDevices: {
     id: string;
     deviceMac: string;
@@ -392,6 +395,7 @@ export async function getBusMonitorDetail(busId: number): Promise<BusMonitorDeta
     mdvrRes,
     clipsRes,
     gps,
+    fuel,
   ] = await Promise.all([
     bus.current_route_id ? db.from("routes").select("id, name").eq("id", bus.current_route_id).maybeSingle() : Promise.resolve({ data: null }),
     rawDb.from("bus_crew_assignments").select("driver_id, conductor_id").eq("bus_id", busId).maybeSingle(),
@@ -419,6 +423,7 @@ export async function getBusMonitorDetail(busId: number): Promise<BusMonitorDeta
     rawDb.from("mdvr_device_config").select("*").eq("bus_id", busId).maybeSingle(),
     rawDb.from("mdvr_video_clips").select("*").eq("bus_id", busId).order("created_at", { ascending: false }).limit(25),
     readBusGps(busId),
+    latestFuelReading(busId).catch(() => null),
   ]);
 
   const trips = (tripsRes.data || []) as any[];
@@ -530,6 +535,7 @@ export async function getBusMonitorDetail(busId: number): Promise<BusMonitorDeta
         }
       : null,
     mdvr: !mdvrRes.error && mdvrRes.data ? mapMdvrRow(mdvrRes.data) : null,
+    fuel,
     gateDevices: (gateDevsRes.data || []).map((d) => ({
       id: d.id,
       deviceMac: d.device_mac,

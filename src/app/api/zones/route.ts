@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { getSessionFromRequest } from "@/lib/jwt";
 import { isAdminRole } from "@/lib/security/roles";
 import { assertCampusAccess, CampusAccessError } from "@/lib/security/campus-scope";
+import { mapZoneRow, parseZoneFare } from "@/lib/admin/zones";
 
 export const dynamic = "force-dynamic";
 
@@ -29,21 +30,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    const zones = (data || []).map((z: any) => ({
-      id: z.id,
-      campusId: z.campus_id,
-      campusName: z.campuses?.name || undefined,
-      campusCode: z.campuses?.code || undefined,
-      code: z.code,
-      name: z.name,
-      corridorDescription: z.corridor_description || "",
-      semesterFee: Number(z.semester_fee) || 0,
-      installmentsAllowed: Number(z.installments_allowed) || 1,
-      isActive: z.is_active ?? true,
-      createdAt: z.created_at,
-      updatedAt: z.updated_at,
-    }));
-
+    const zones = (data || []).map(mapZoneRow);
     return NextResponse.json(
       { success: true, zones },
       {
@@ -82,6 +69,8 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    const fare = parseZoneFare(body);
+    if (!fare.ok) return NextResponse.json({ success: false, error: fare.error }, { status: 400 });
     try {
       await assertCampusAccess(session, String(campusId)); // own campuses only
     } catch (e) {
@@ -117,6 +106,7 @@ export async function POST(req: NextRequest) {
         semester_fee: Number(semesterFee),
         installments_allowed: Number(installmentsAllowed),
         is_active: Boolean(isActive),
+        ...(fare.paise !== undefined ? { per_trip_fare_paise: fare.paise } : {}),
         updated_at: new Date().toISOString(),
       })
       .select("*, campuses(name, code)")
@@ -134,21 +124,7 @@ export async function POST(req: NextRequest) {
         .in("id", assignedStopIds);
     }
 
-    const createdZone = {
-      id: data.id,
-      campusId: data.campus_id,
-      campusName: data.campuses?.name || undefined,
-      campusCode: data.campuses?.code || undefined,
-      code: data.code,
-      name: data.name,
-      corridorDescription: data.corridor_description || "",
-      semesterFee: Number(data.semester_fee) || 0,
-      installmentsAllowed: Number(data.installments_allowed) || 1,
-      isActive: data.is_active,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
-    };
-
+    const createdZone = mapZoneRow(data);
     return NextResponse.json({ success: true, zone: createdZone });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

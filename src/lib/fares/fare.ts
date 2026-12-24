@@ -1,26 +1,9 @@
 /**
- * Per-trip fare rules (pure; no database). The database applies the same formula in
- * fare_for() (migration 20261220_fares_wallet.sql); keep the two in step.
- *
- * fare = max(minimum, base + km × per-km rate, rounded up to the next round_to). Money is in paise.
+ * Money helpers for fares (pure; no database). Money is in paise.
+ * The price of a ride is the per-trip fare of the student's zone: see ./zone-fare.ts (zoneTripFarePaise) and SQL
+ * ride_fare() in migration 20270129_zone_trip_fare_pricing.sql. The old distance formula (computeFare / SQL
+ * fare_for) is gone; stop distances are still worked out for history (fare_holds.distance_m) and route data.
  */
-
-export interface FareRates {
-  basePaise: number;
-  perKmPaise: number;
-  minPaise: number;
-  roundToPaise: number;
-}
-
-/** Fare in paise for a ride of `meters` road distance, or null when the distance is not known. */
-export function computeFare(meters: number | null | undefined, rates: FareRates): number | null {
-  if (meters === null || meters === undefined || !Number.isFinite(meters) || meters < 0) return null;
-  const round = Math.max(1, Math.round(rates.roundToPaise));
-  const raw = rates.basePaise + (meters / 1000) * rates.perKmPaise;
-  // Same as SQL ceil(raw / round) * round; the epsilon keeps 1000.0000001 from rounding up a step.
-  const rounded = Math.ceil(raw / round - 1e-9) * round;
-  return Math.max(Math.round(rates.minPaise), rounded);
-}
 
 /** "₹45" or "₹45.50". */
 export function formatRupees(paise: number): string {

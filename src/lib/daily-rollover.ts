@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabaseClient";
+import { zoneTripFarePaise } from "./fares/zone-fare";
 import { getTodayIST } from "./time-manager";
 import { createTripId } from "./id";
 import { planTrips, toMinutes, type PlanShift, type PlannedTrip } from "./trip-planner";
@@ -378,15 +379,20 @@ async function loadRouteShiftDemand(date: string): Promise<Map<string, Set<strin
   const routeOfStop = new Map<string, string>();
   for (const r of rs || []) if (r.stop_id && r.route_id && !routeOfStop.has(r.stop_id)) routeOfStop.set(r.stop_id, r.route_id);
 
-  // Pay-per-trip students (fares F5) ride too: PER_TRIP chosen on a campus with pay per trip on (same rule
-  // as student_pays_per_trip). Before migration 20261220 these queries fail and nobody is added.
+  // Pay-per-trip students (fares F5) ride too: PER_TRIP chosen on a campus with pay per trip on and a per-trip
+  // fare on their zone (same rule as student_pays_per_trip, 20270129). Before migration 20261220 these queries
+  // fail and nobody is added.
   const perTrip = new Set<string>();
-  const [{ data: ptRows }, { data: ptCampuses }] = await Promise.all([
-    supabaseAdmin.from("students").select("id, campus_id").eq("billing_mode", "PER_TRIP"),
+  const [{ data: ptRows }, { data: ptCampuses }, { data: ptZones }] = await Promise.all([
+    supabaseAdmin.from("students").select("id, campus_id, zone_id").eq("billing_mode", "PER_TRIP"),
     supabaseAdmin.from("fare_settings").select("campus_id").eq("per_trip_enabled", true),
+    supabaseAdmin.from("transit_zones").select("*"),
   ]);
   const ptOn = new Set(((ptCampuses || []) as { campus_id: string }[]).map((c) => c.campus_id));
-  for (const r of (ptRows || []) as { id: string; campus_id: string | null }[]) if (r.campus_id && ptOn.has(r.campus_id)) perTrip.add(r.id);
+  const fareZones = new Set(((ptZones || []) as any[]).filter((z) => zoneTripFarePaise({ perTripFarePaise: z.per_trip_fare_paise ?? null, isActive: z.is_active }) != null).map((z) => z.id as string));
+  for (const r of (ptRows || []) as { id: string; campus_id: string | null; zone_id: string | null }[]) {
+    if (r.campus_id && ptOn.has(r.campus_id) && r.zone_id && fareZones.has(r.zone_id)) perTrip.add(r.id);
+  }
 
   const demand = new Map<string, Set<string>>();
   for (const s of students || []) {

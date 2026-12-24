@@ -14,6 +14,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
       role="super_admin"
       title="Super Admin"
       subtitle="Campuses and administrators"
+      hubHref="/super-admin"
       navLinks={[
         { href: "/super-admin", label: "Hub" },
         { href: "/super-admin/campuses", label: "Campuses" },

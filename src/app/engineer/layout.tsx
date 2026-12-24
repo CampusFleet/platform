@@ -14,6 +14,7 @@ export default async function EngineerLayout({ children }: { children: React.Rea
       role="transport_engineer"
       title="Transport engineer"
       subtitle="Hardware and technical setup"
+      hubHref="/engineer"
       navLinks={[
         { href: "/engineer", label: "Hub" },
         { href: "/engineer/cameras", label: "Bus cameras" },

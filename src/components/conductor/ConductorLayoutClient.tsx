@@ -60,7 +60,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
         role="conductor"
         portalTitle={title}
         portalSubtitle={bus ? `Bus ${bus.busNumber}${shift ? ` • ${shift.name}` : ""}` : "No trip assigned today"}
-        navLinks={links}
+        navLinks={pathname === "/conductor" ? [] : links}
         customActions={
           <div className="flex items-center gap-2 min-w-0">
             <Badge tone="green" className="hidden md:inline-flex">

@@ -73,7 +73,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 |---|---|---|
 | /portal | (tabs)/index | Done |
 | /portal/onboarding | onboarding | Partial: Face ID steps are a guided shutter; the server judges each frame (no on-device face model) |
-| /portal/plan | plan | Done |
+| /portal/plan | plan | Done (Jan 2027: "Fare each way: ₹40 (Zone B)" from the zone fare; "Pay per trip · Not available" when the campus allows it but the zone has no fare, `campusPerTripEnabled`) |
 | /portal/payments | payments | Partial: no route-name row (no API returns it) |
 | /portal/wallet | wallet | Done |
 | /portal/qr, /qr/show, /qr/scan | (tabs)/pass, pass-scan | Done |
@@ -139,7 +139,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-admin/teachers | teachers | Done |
 | /transport-admin/classes | classes | Done |
 | /transport-admin/academics/students, /academics/reservations | students, reservations | Partial: students list cannot hide NOT_A_STUDENT rows (API); reservations done |
-| /transport-admin/billing | billing | Done |
+| /transport-admin/billing | billing | Done (Jan 2027: Fares and plans = two switches + per-zone per-trip fare list, inline edit via `PATCH /api/zones/[id]`; no rate fields or distances; zone form has "Per-trip fare (₹)") |
 | /transport-admin/salary | salary | Done |
 | /transport-admin/demand | demand | Done |
 | /transport-admin/maintenance | maintenance | Done |
@@ -152,7 +152,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 |---|---|---|
 | /admin | admin home | Done |
 | /admin/users | admin-users | Done |
-| /admin/zones | admin-zones | Done |
+| /admin/zones | admin-zones | Done (Jan 2027: "Per-trip fare (₹)" field, "Not set" badge) |
 | /admin/salary, /maintenance, /audit, /settings, /help | salary, maintenance, audit, settings, help | Partial: repairs use camera-only photos and suggest only registered buses; export is Share as CSV |
 
 ### Super admin

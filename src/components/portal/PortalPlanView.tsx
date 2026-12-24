@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Bus, CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, LinkButton, PageHeader, useConfirm, useToast } from "@/components/ui";
 import { formatRupees } from "@/lib/fares/wallet-shared";
+import { perTripBlockedMessage, perTripFareLabel } from "@/lib/fares/zone-fare";
 import { startPayment, usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
 
 /** Server-built view model from src/app/portal/plan/page.tsx (no ids). null = not set. */
@@ -11,11 +12,14 @@ export interface PlanViewData {
   ready: boolean;
   passActive: boolean;
   passEnabled: boolean;
+  /** Pay per trip open to this student (campus allows it and their zone has a per-trip fare). */
   perTripEnabled: boolean;
+  /** The campus allows pay per trip, whatever the zone. */
+  campusPerTripEnabled: boolean;
   billingMode: "SUBSCRIPTION" | "PER_TRIP" | null;
   /** Semester fee in rupees. */
   fee: number | null;
-  /** Per-trip fare from the student's stop, in paise. */
+  /** Per-trip fare of the student's zone, in paise. */
   farePaise: number | null;
   stopName: string | null;
   zoneName: string | null;
@@ -107,7 +111,8 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
   };
 
   const onPerTrip = plan.hasAccess && plan.billingMode === "PER_TRIP" && !plan.passActive;
-  const nothingOffered = !plan.passEnabled && !plan.perTripEnabled;
+  const nothingOffered = !plan.passEnabled && !plan.campusPerTripEnabled;
+  const zoneBlocked = plan.ready && plan.campusPerTripEnabled && !plan.perTripEnabled;
 
   return (
     <div className="w-full max-w-screen-sm mx-auto space-y-4">
@@ -191,7 +196,13 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
         </Card>
       )}
 
-      {plan.ready && !plan.perTripEnabled && (
+      {zoneBlocked && (
+        <Card className="opacity-80">
+          <CardHeader icon={<Bus className="w-5 h-5" />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not available</Badge>} />
+          <p className="text-sm text-muted-foreground">{perTripBlockedMessage("ZONE_NO_FARE", plan.zoneName)}</p>
+        </Card>
+      )}
+      {plan.ready && !plan.campusPerTripEnabled && (
         <Card className="opacity-80">
           <CardHeader icon={<Bus className="w-5 h-5" />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not offered yet</Badge>} />
           <p className="text-sm text-muted-foreground">
@@ -212,7 +223,7 @@ export default function PortalPlanView({ plan }: { plan: PlanViewData }) {
             <dt className="text-muted-foreground">Your stop</dt>
             <dd className="font-semibold text-foreground text-right truncate">{plan.stopName || "Not set"}</dd>
             <dt className="text-muted-foreground">Fare each way</dt>
-            <dd className="text-xl font-bold text-foreground text-right tabular-nums">{plan.farePaise != null ? formatRupees(plan.farePaise) : "Fare not set yet"}</dd>
+            <dd className="text-xl font-bold text-foreground text-right tabular-nums">{perTripFareLabel(plan.farePaise, plan.zoneName) ?? "Fare not set yet"}</dd>
           </dl>
           <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
             <li className="flex gap-2"><CheckCircle2 aria-hidden className="w-4 h-4 mt-0.5 shrink-0 text-success" />Your rides are assigned as usual.</li>

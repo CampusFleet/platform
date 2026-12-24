@@ -1,34 +1,21 @@
 "use client";
-
-import React, { useEffect, useMemo, useState } from "react";
-import { Calculator, RefreshCw, Route as RouteIcon } from "lucide-react";
-import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, Segmented, Skeleton, Switch, useConfirm, useToast } from "@/components/ui";
-import { computeFare, formatRupees } from "@/lib/fares/fare";
-import type { FaresData, FareSettingsRow } from "@/lib/fares/settings";
-
+import React, { useEffect, useState } from "react";
+import { Calculator, Layers, Pencil } from "lucide-react";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Input, Segmented, Skeleton, Switch, useConfirm, useToast } from "@/components/ui";
+import { store } from "@/lib/client-store";
+import { campusHasZoneFare, parseTripFareField, tripFareFieldFromPaise, zoneFareText } from "@/lib/fares/zone-fare";
+import type { FaresData, FareSettingsRow, FareZone } from "@/lib/fares/settings";
 /**
  * Fees and payments → "Fares and plans" (fares plan F2): per campus, which ways to pay are on (semester pass,
- * per trip) and the per-trip fare (base + per km, minimum, rounded up). Preview of the fare from every stop.
- * Saves through PUT /api/transport-admin/fares (own campuses only, audited).
+ * pay per trip), and the per-trip fare of each zone. One ride costs the fare of the student's zone, from any stop
+ * in that zone, whichever bus. Switches save through PUT /api/transport-admin/fares (own campuses only, audited;
+ * pay per trip needs an active zone with a fare); a zone fare saves through PATCH /api/zones/[id].
  */
 interface Form {
   subscriptionEnabled: boolean;
   perTripEnabled: boolean;
-  baseRupees: string;
-  perKmRupees: string;
-  minRupees: string;
-  roundToRupees: string;
 }
-const toForm = (r: FareSettingsRow): Form => ({
-  subscriptionEnabled: r.subscriptionEnabled,
-  perTripEnabled: r.perTripEnabled,
-  baseRupees: String(r.basePaise / 100),
-  perKmRupees: String(r.perKmPaise / 100),
-  minRupees: String(r.minPaise / 100),
-  roundToRupees: String(r.roundToPaise / 100),
-});
-const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
-
+const toForm = (r: FareSettingsRow): Form => ({ subscriptionEnabled: r.subscriptionEnabled, perTripEnabled: r.perTripEnabled });
 export function BillingFares() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -37,8 +24,6 @@ export function BillingFares() {
   const [campusId, setCampusId] = useState("");
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
-  const [recalcing, setRecalcing] = useState(false);
-
   const load = async () => {
     try {
       const r = await fetch("/api/transport-admin/fares", { cache: "no-store" });
@@ -60,31 +45,28 @@ export function BillingFares() {
     if (id) setForm(toForm(data.settings[id]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
-
   const pick = (id: string) => {
     setCampusId(id);
     if (data?.settings[id]) setForm(toForm(data.settings[id]));
   };
-
-  const rates = useMemo(() => {
-    if (!form) return null;
-    const [b, k, m, r] = [num(form.baseRupees), num(form.perKmRupees), num(form.minRupees), num(form.roundToRupees)];
-    if ([b, k, m, r].some((x) => Number.isNaN(x) || x < 0) || r < 1) return null;
-    return { basePaise: Math.round(b * 100), perKmPaise: Math.round(k * 100), minPaise: Math.round(m * 100), roundToPaise: Math.round(r * 100) };
-  }, [form]);
-
+  /** A zone fare was saved: update it in place (keeps unsaved switch changes). */
+  const onZoneSaved = (zoneId: string, perTripFarePaise: number | null) => {
+    setData((d) =>
+      d ? { ...d, zones: { ...d.zones, [campusId]: (d.zones[campusId] || []).map((z) => (z.id === zoneId ? { ...z, perTripFarePaise } : z)) } } : d
+    );
+    void store.syncFromSupabase().catch(() => undefined); // Zones and fees tab reads the client store
+  };
+  const zones = (data && data.zones[campusId]) || [];
+  const hasFare = campusHasZoneFare(zones.map((z) => ({ ...z, campusId })), campusId);
   const formError = !form
     ? null
     : !form.subscriptionEnabled && !form.perTripEnabled
     ? "Keep at least one way to pay on."
-    : !rates
-    ? "Enter amounts of ₹0 or more; round to at least ₹1."
-    : form.perTripEnabled && rates.basePaise + rates.perKmPaise + rates.minPaise === 0
-    ? "Set a fare before turning per trip on."
+    : form.perTripEnabled && !hasFare
+    ? "Set a per-trip fare for at least one active zone below before turning pay per trip on."
     : null;
-
   const save = async () => {
-    if (!form || !rates || formError) return;
+    if (!form || formError) return;
     const before = data?.settings[campusId];
     if (before && before.subscriptionEnabled && !form.subscriptionEnabled) {
       const ok = await confirm({
@@ -100,15 +82,7 @@ export function BillingFares() {
       const r = await fetch("/api/transport-admin/fares", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          campusId,
-          subscriptionEnabled: form.subscriptionEnabled,
-          perTripEnabled: form.perTripEnabled,
-          baseRupees: rates.basePaise / 100,
-          perKmRupees: rates.perKmPaise / 100,
-          minRupees: rates.minPaise / 100,
-          roundToRupees: rates.roundToPaise / 100,
-        }),
+        body: JSON.stringify({ campusId, subscriptionEnabled: form.subscriptionEnabled, perTripEnabled: form.perTripEnabled }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.success) throw new Error(d.error || "Could not save the fares.");
@@ -120,24 +94,6 @@ export function BillingFares() {
       setSaving(false);
     }
   };
-
-  const recalc = async () => {
-    setRecalcing(true);
-    try {
-      const r = await fetch("/api/transport-admin/fares", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "RECALC", campusId }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.success) throw new Error(d.error || "Could not work out the distances.");
-      setData(d);
-      toast(d.failed?.length ? `${d.done} routes done. ${d.failed.length} could not be worked out.` : `Distances worked out for ${d.done} routes.`, {
-        tone: d.failed?.length ? "error" : "success",
-      });
-    } catch (e) {
-      toast((e as Error).message, { tone: "error" });
-    } finally {
-      setRecalcing(false);
-    }
-  };
-
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!data || !form) {
     if (data && data.campuses.length === 0) {
@@ -156,18 +112,13 @@ export function BillingFares() {
       </Alert>
     );
   }
-
-  const routes = data.routes[campusId] || [];
-  const missing = routes.reduce((n, r) => n + r.stops.filter((s) => s.meters == null).length, 0);
-  const set = (k: keyof Form, v: string | boolean) => setForm((f) => (f ? { ...f, [k]: v } : f));
-  const example = rates ? computeFare(10_000, rates) : null;
-
+  const set = (k: keyof Form, v: boolean) => setForm((f) => (f ? { ...f, [k]: v } : f));
+  const missing = zones.filter((z) => z.isActive && z.perTripFarePaise == null).length;
   return (
     <div className="space-y-4">
       {data.campuses.length > 1 && (
         <Segmented label="Campus" value={campusId} onChange={pick} options={data.campuses.map((c) => ({ value: c.id, label: c.name }))} />
       )}
-
       <Card className="space-y-4">
         <CardHeader icon={<Calculator className="w-5 h-5" />} title="How students pay" subtitle={data.settings[campusId]?.saved ? undefined : "Not saved yet: this campus uses the semester pass only."} />
         <Switch
@@ -180,23 +131,8 @@ export function BillingFares() {
           checked={form.perTripEnabled}
           onChange={(v) => set("perTripEnabled", v)}
           label="Pay per trip"
-          description="Students pay each ride from their wallet. The fare depends on the road distance from their stop to campus."
+          description="Students pay each ride from their wallet. One ride costs the per-trip fare of the zone of their stop."
         />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Base fare (₹)" hint="Added to every ride.">
-            <Input inputMode="decimal" value={form.baseRupees} onChange={(e) => set("baseRupees", e.target.value)} />
-          </Field>
-          <Field label="Per km (₹)" hint="Times the road distance from the stop to campus.">
-            <Input inputMode="decimal" value={form.perKmRupees} onChange={(e) => set("perKmRupees", e.target.value)} />
-          </Field>
-          <Field label="Minimum fare (₹)" hint="No ride costs less than this.">
-            <Input inputMode="decimal" value={form.minRupees} onChange={(e) => set("minRupees", e.target.value)} />
-          </Field>
-          <Field label="Round up to (₹)" hint="For example 5: ₹43 becomes ₹45.">
-            <Input inputMode="decimal" value={form.roundToRupees} onChange={(e) => set("roundToRupees", e.target.value)} />
-          </Field>
-        </div>
-        {example != null && <p className="text-sm text-muted-foreground">Example: a 10 km ride costs {formatRupees(example)}.</p>}
         {formError && <Alert tone="warning">{formError}</Alert>}
         <div className="flex justify-end">
           <Button loading={saving} disabled={Boolean(formError)} onClick={save}>
@@ -204,51 +140,112 @@ export function BillingFares() {
           </Button>
         </div>
       </Card>
-
       <Card className="space-y-3">
         <CardHeader
-          icon={<RouteIcon className="w-5 h-5" />}
-          title="Fare from each stop"
-          subtitle="Road distance along the route to campus. Worked out when a route is saved."
-          action={
-            <Button size="sm" variant="secondary" loading={recalcing} onClick={recalc} disabled={!routes.length}>
-              <RefreshCw aria-hidden className="w-4 h-4" /> Work out distances
-            </Button>
-          }
+          icon={<Layers className="w-5 h-5" />}
+          title="Per-trip fare by zone"
+          subtitle="One ride, one direction. Every stop in a zone costs the same, whichever bus."
         />
         {missing > 0 && (
           <Alert tone="warning">
-            {missing} {missing === 1 ? "stop has" : "stops have"} no distance yet. Students at those stops cannot book per-trip rides. Tap “Work out distances”.
+            {missing} active {missing === 1 ? "zone has" : "zones have"} no per-trip fare. Students in {missing === 1 ? "that zone" : "those zones"} cannot pay per trip.
           </Alert>
         )}
-        {routes.length === 0 ? (
-          <EmptyState title="No routes on this campus">Add routes in Routes & Stops.</EmptyState>
+        {zones.length === 0 ? (
+          <EmptyState title="No zones on this campus">Create zones in the Zones and fees tab first.</EmptyState>
         ) : (
-          <ul className="space-y-3">
-            {routes.map((r) => (
-              <li key={r.id} className="rounded-xl border border-border p-3 min-w-0">
-                <p className="font-semibold text-foreground truncate">{r.name}</p>
-                <ul className="mt-2 divide-y divide-border">
-                  {r.stops.map((s) => (
-                    <li key={s.stopId} className="flex items-center justify-between gap-3 py-2 text-sm min-w-0">
-                      <span className="truncate text-foreground">{s.name}</span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {s.meters == null ? (
-                          "Distance not set"
-                        ) : (
-                          <>
-                            {(s.meters / 1000).toFixed(1)} km · <span className="font-semibold text-foreground">{rates ? formatRupees(computeFare(s.meters, rates)!) : "—"}</span>
-                          </>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
+          <ul className="divide-y divide-border">
+            {zones.map((z) => (
+              <ZoneFareRow key={z.id} zone={z} onSaved={onZoneSaved} />
             ))}
           </ul>
         )}
       </Card>
     </div>
+  );
+}
+function ZoneFareRow({ zone, onSaved }: { zone: FareZone; onSaved: (zoneId: string, perTripFarePaise: number | null) => void }) {
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = zone.name || zone.code || "Zone";
+  const open = () => {
+    setValue(tripFareFieldFromPaise(zone.perTripFarePaise));
+    setError(null);
+    setEditing(true);
+  };
+  const save = async () => {
+    const parsed = parseTripFareField(value);
+    if (!parsed.ok) {
+      setError(parsed.error);
+      return;
+    }
+    setSaving(true);
+    try {
+      const r = await fetch(`/api/zones/${encodeURIComponent(zone.id)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ perTripFareRupees: parsed.rupees }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || "Could not save the fare.");
+      onSaved(zone.id, d.zone?.perTripFarePaise ?? null);
+      setEditing(false);
+      toast(parsed.rupees == null ? `Per-trip fare for ${label} cleared.` : `Per-trip fare for ${label} saved.`, { tone: "success" });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <li className="py-3 min-w-0 space-y-2">
+      <div className="flex items-center justify-between gap-3 min-w-0">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground truncate">{label}</p>
+          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+            {zone.code && <Badge tone="blue" className="font-mono">{zone.code}</Badge>}
+            {!zone.isActive && <Badge>Inactive</Badge>}
+          </div>
+        </div>
+        {!editing && (
+          <div className="flex items-center gap-2 shrink-0">
+            {zone.perTripFarePaise != null ? (
+              <span className="text-base font-bold tabular-nums text-foreground">{zoneFareText(zone.perTripFarePaise)}</span>
+            ) : (
+              <Badge tone="amber">Not set</Badge>
+            )}
+            <Button size="sm" variant="secondary" onClick={open} aria-label={`Edit the per-trip fare for ${label}`}>
+              <Pencil aria-hidden className="w-4 h-4" /> Edit
+            </Button>
+          </div>
+        )}
+      </div>
+      {editing && (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <Input
+            type="number"
+            min={0}
+            max={10000}
+            step="any"
+            inputMode="decimal"
+            placeholder="Not set"
+            aria-label={`Per-trip fare for ${label} in rupees`}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="tabular-nums sm:max-w-40"
+            autoFocus
+          />
+          <div className="flex gap-2">
+            <Button size="sm" loading={saving} onClick={save}>Save</Button>
+            <Button size="sm" variant="secondary" onClick={() => setEditing(false)} disabled={saving}>Cancel</Button>
+          </div>
+        </div>
+      )}
+      {editing && <p className="text-xs text-muted-foreground">In rupees. Leave empty to clear: students in this zone then cannot pay per trip.</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+    </li>
   );
 }

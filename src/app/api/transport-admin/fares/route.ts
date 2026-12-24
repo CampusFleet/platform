@@ -9,7 +9,9 @@ export const maxDuration = 120;
 
 /**
  * Fares and plans (transport admin, own campuses; lib/fares/settings.ts, campus scope via getCampusScope).
- * GET → FaresData. PUT fareInput → save one campus. POST { action: "RECALC", campusId } → stop distances again.
+ * GET → FaresData (settings + zones with per-trip fares). PUT fareInput { campusId, subscriptionEnabled, perTripEnabled }
+ * → save one campus (pay per trip needs an active zone with a fare: 409). Zone fares are saved via PATCH /api/zones/[id].
+ * POST { action: "RECALC", campusId } → stop distances again (history only; not used by the web screen any more).
  */
 const onlyTransportAdmin = (role: string) => role === "transport_admin";
 

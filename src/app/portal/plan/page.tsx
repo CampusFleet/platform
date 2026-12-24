@@ -41,6 +41,7 @@ export default async function PlanPage({ searchParams }: { searchParams?: Promis
           passActive: p.passActive,
           passEnabled: p.passEnabled,
           perTripEnabled: p.perTripEnabled,
+          campusPerTripEnabled: p.campusPerTripEnabled,
           billingMode: p.billingMode,
           fee: p.fee,
           farePaise: p.farePaise,

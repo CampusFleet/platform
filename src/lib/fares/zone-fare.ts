@@ -71,3 +71,25 @@ export function parseTripFareField(text: string): { ok: true; rupees: number | n
 export function tripFareFieldFromPaise(paise: number | null | undefined): string {
   return paise != null && paise > 0 ? String(paise / 100) : "";
 }
+
+export type PerTripBlock = "CAMPUS_OFF" | "ZONE_NO_FARE" | null;
+
+/**
+ * Is pay per trip open to this student? Their campus allows it (fare_settings.per_trip_enabled) AND their zone
+ * has a per-trip fare (zone active). Same rule as SQL student_pays_per_trip (20270129).
+ */
+export function perTripAvailability(campusAllows: boolean, zone: ZoneFareSource | null | undefined): { perTripEnabled: boolean; farePaise: number | null; blocked: PerTripBlock } {
+  const farePaise = zoneTripFarePaise(zone);
+  if (!campusAllows) return { perTripEnabled: false, farePaise, blocked: "CAMPUS_OFF" };
+  if (farePaise == null) return { perTripEnabled: false, farePaise: null, blocked: "ZONE_NO_FARE" };
+  return { perTripEnabled: true, farePaise, blocked: null };
+}
+
+/** Message when a student cannot choose pay per trip. */
+export function perTripBlockedMessage(blocked: PerTripBlock, zoneName: string | null | undefined): string | null {
+  if (blocked === "CAMPUS_OFF") return "Pay per trip is not offered on your campus.";
+  if (blocked === "ZONE_NO_FARE") {
+    return `Pay per trip is not available for ${zoneName ? zoneName : "your zone"} yet: the transport office has not set a per-trip fare. Choose the semester pass or contact the transport office.`;
+  }
+  return null;
+}

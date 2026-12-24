@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Apple,
   ArrowLeft,
+  Sparkles,
   CheckCircle2,
   Clock,
   Download,
@@ -28,7 +29,9 @@ import {
   MOBILE_RELEASES_URL,
   detectOs,
   formatBytes,
+  isPhoneOs,
   parseMobileApp,
+  recommendedMobileApp,
   type DownloadsCatalog,
   type MobileApp,
   type PlatformOs,
@@ -39,48 +42,22 @@ type DisplayPlatform = Exclude<PlatformOs, "unknown">;
 
 interface PlatformMeta {
   id: DisplayPlatform;
+  /** Card label, e.g. "Android". */
   name: string;
-  subtitle: string;
+  /** One short line under the label. */
+  kind: string;
+  /** The install step, shown under the download button. */
   hint: string;
   icon: LucideIcon;
 }
 
+/** Phones first (most people), then desktops. */
 const PLATFORMS: PlatformMeta[] = [
-  {
-    id: "android",
-    name: "Android (Phone & Tablet)",
-    subtitle: "Mobile app · APK installer",
-    hint: "Works on both Android phones and tablets. Open the downloaded APK and allow installs from your browser if prompted. Updates appear inside the app.",
-    icon: Smartphone,
-  },
-  {
-    id: "windows",
-    name: "Windows",
-    subtitle: "Desktop app for every role · Windows 10/11",
-    hint: "Run the .exe installer to add CampusFleet to your Start menu. Auto-updates via GitHub Releases.",
-    icon: Monitor,
-  },
-  {
-    id: "macos",
-    name: "macOS",
-    subtitle: "Desktop app for every role · Apple Silicon & Intel",
-    hint: "Choose Apple Silicon (M1–M4) or Intel Mac, drag CampusFleet to Applications. Because builds are ad-hoc signed, right-click → Open (or System Settings → Privacy & Security → Open Anyway) on first launch.",
-    icon: Laptop,
-  },
-  {
-    id: "linux",
-    name: "Linux",
-    subtitle: "Desktop app for every role · AppImage",
-    hint: "Allow the file to run as a program (or run chmod +x) and launch the AppImage directly.",
-    icon: Terminal,
-  },
-  {
-    id: "ios",
-    name: "iPhone & iPad",
-    subtitle: "Native iOS/iPadOS · TestFlight & Web app",
-    hint: "iPhone and iPad responsive layouts (including Split View) are ready. While awaiting Apple Developer / TestFlight publishing, install CampusFleet from Safari for full-screen access and alerts (iOS 16.4+).",
-    icon: Apple,
-  },
+  { id: "android", name: "Android", kind: "Phone or tablet", hint: "Open the downloaded APK and allow installs if asked. New versions arrive inside the app.", icon: Smartphone },
+  { id: "ios", name: "iPhone & iPad", kind: "Phone or tablet", hint: "Until the App Store version is out, add CampusFleet to your Home Screen from Safari (iOS 16.4 or newer).", icon: Apple },
+  { id: "windows", name: "Windows", kind: "Desktop · Windows 10/11", hint: "Run the .exe installer. CampusFleet is added to your Start menu and updates itself.", icon: Monitor },
+  { id: "macos", name: "macOS", kind: "Desktop · Apple Silicon & Intel", hint: "Drag CampusFleet to Applications. The first time, right-click it and choose Open.", icon: Laptop },
+  { id: "linux", name: "Linux", kind: "Desktop · AppImage", hint: "Make the AppImage executable (Properties → Allow running, or chmod +x), then open it.", icon: Terminal },
 ];
 
 function formatDate(iso: string | null): string | null {
@@ -91,83 +68,85 @@ function formatDate(iso: string | null): string | null {
 }
 
 /** The two phone apps (one codebase). Desktop is one app for every role. */
-const MOBILE_APPS: { id: MobileApp; name: string; who: string; does: string; icon: LucideIcon }[] = [
-  {
-    id: "student",
-    name: "CampusFleet",
-    who: "Students and teachers",
-    does: "Today's ride, bus pass, live bus radar, payments, leave early, class schedule and gate passes.",
-    icon: GraduationCap,
-  },
-  {
-    id: "staff",
-    name: "CampusFleet Staff",
-    who: "Drivers, conductors, transport managers, transport admins, administrators, engineers and developers",
-    does: "Duty, pass scanner, seat map, roll call, live GPS (works with the screen off), fleet, routes, people and hardware.",
-    icon: Users,
-  },
+const MOBILE_APPS: { id: MobileApp; name: string; who: string; icon: LucideIcon }[] = [
+  { id: "student", name: "CampusFleet", who: "Students and teachers", icon: GraduationCap },
+  { id: "staff", name: "CampusFleet Staff", who: "Drivers, conductors and office staff", icon: Users },
 ];
+
+/** Glowing green border for the option we recommend (with a "Recommended" badge, never colour alone). */
+const RECOMMENDED_GLOW =
+  "border-success shadow-[0_0_0_3px_hsl(var(--success)/0.18),0_0_22px_-2px_hsl(var(--success)/0.45)]";
+
+/** One choice card (radio). Selected = brand border; recommended = green glow + badge. */
+function ChoiceCard({
+  selected,
+  recommended,
+  icon: Icon,
+  title,
+  line,
+  onSelect,
+}: {
+  selected: boolean;
+  recommended: boolean;
+  icon: LucideIcon;
+  title: string;
+  line: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        "relative w-full min-w-0 text-left rounded-2xl border-2 bg-card p-4 min-h-11 flex flex-col gap-3 transition-[border-color,box-shadow,background-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        recommended ? RECOMMENDED_GLOW : selected ? "border-primary" : "border-border hover:border-muted-foreground/40",
+        selected && "bg-brand-50/60 dark:bg-brand-950/40"
+      )}
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span
+          aria-hidden
+          className={cn("w-10 h-10 shrink-0 rounded-xl flex items-center justify-center", selected ? "bg-primary text-primary-foreground" : "bg-subtle text-foreground")}
+        >
+          <Icon className="w-5 h-5" />
+        </span>
+        {selected ? (
+          <CheckCircle2 aria-hidden className="w-5 h-5 text-primary shrink-0" />
+        ) : (
+          <span aria-hidden className="w-5 h-5 shrink-0 rounded-full border-2 border-border" />
+        )}
+      </span>
+      <span className="min-w-0 space-y-0.5">
+        <span className="block text-base font-semibold text-foreground truncate">{title}</span>
+        <span className="block text-sm text-muted-foreground">{line}</span>
+      </span>
+      {recommended && (
+        <Badge tone="success" className="self-start">
+          <Sparkles aria-hidden className="w-3 h-3" />
+          Recommended
+        </Badge>
+      )}
+    </button>
+  );
+}
+
+function StepHeading({ n, id, children }: { n: number; id: string; children: React.ReactNode }) {
+  return (
+    <h2 id={id} className="flex items-center gap-2.5 text-base font-semibold text-foreground">
+      <span aria-hidden className="w-7 h-7 shrink-0 rounded-full bg-primary text-primary-foreground text-sm font-bold tabular-nums flex items-center justify-center">
+        {n}
+      </span>
+      {children}
+    </h2>
+  );
+}
 
 function getReleaseForPlatform(catalog: DownloadsCatalog, id: DisplayPlatform, app: MobileApp): PlatformReleaseInfo | null {
   if (id === "ios") return null;
   if (id === "android") return app === "staff" ? catalog.androidStaff : catalog.android;
   return catalog[id];
-}
-
-/** Phone platforms show the chosen app's name; desktop cards are the same for everyone. */
-function platformForApp(p: PlatformMeta, app: MobileApp): PlatformMeta {
-  if (p.id !== "android" && p.id !== "ios") return p;
-  const name = app === "staff" ? "CampusFleet Staff" : "CampusFleet";
-  return { ...p, name: `${name} for ${p.id === "android" ? "Android" : "iPhone & iPad"}` };
-}
-
-function AppChooser({ app, onChange }: { app: MobileApp; onChange: (a: MobileApp) => void }) {
-  return (
-    <section aria-labelledby="which-app-heading" className="space-y-3">
-      <h2 id="which-app-heading" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        Which phone app do you need?
-      </h2>
-      <div role="radiogroup" aria-labelledby="which-app-heading" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {MOBILE_APPS.map((a) => {
-          const selected = a.id === app;
-          const Icon = a.icon;
-          return (
-            <button
-              key={a.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(a.id)}
-              className={cn(
-                "text-left rounded-2xl border p-4 min-h-11 flex items-start gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                selected ? "border-primary bg-brand-50/60 dark:bg-brand-950/40" : "border-border bg-card hover:bg-subtle"
-              )}
-            >
-              <span aria-hidden className={cn("w-10 h-10 shrink-0 rounded-xl flex items-center justify-center", selected ? "bg-primary text-primary-foreground" : "bg-subtle text-foreground")}>
-                <Icon className="w-5 h-5" />
-              </span>
-              <span className="min-w-0 space-y-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-base font-semibold text-foreground">{a.name}</span>
-                  {selected && (
-                    <Badge tone="brand">
-                      <CheckCircle2 aria-hidden className="w-3 h-3" />
-                      Selected
-                    </Badge>
-                  )}
-                </span>
-                <span className="block text-sm text-foreground">{a.who}</span>
-                <span className="block text-xs text-muted-foreground">{a.does}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Signed in to the wrong one? The app tells you and links back here. The desktop app below works for every role.
-      </p>
-    </section>
-  );
 }
 
 function IosSteps() {
@@ -305,16 +284,27 @@ export function DownloadAppView({ catalog, account = null }: { catalog: Download
   const router = useRouter();
   const { canInstallNative, isInstalled, promptInstall } = usePWAInstall();
   const [detectedOs, setDetectedOs] = useState<PlatformOs>("unknown");
+  const [os, setOs] = useState<DisplayPlatform | null>(null);
   const [pwaInstalling, setPwaInstalling] = useState(false);
   const [pwaDone, setPwaDone] = useState(false);
-  // `?app=staff` comes from the "wrong app" screen in the phone apps. Read in an effect so the page stays static.
-  const [app, setApp] = useState<MobileApp>("student");
+  const roleApp = recommendedMobileApp(account?.role);
+  // `?app=staff` comes from the "wrong app" screen in the phone apps; else the signed-in role decides.
+  const [linkApp, setLinkApp] = useState<MobileApp | null>(null);
+  const [app, setApp] = useState<MobileApp>(roleApp ?? "student");
 
   useEffect(() => {
     const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-    setDetectedOs(detectOs(nav.userAgent, nav.userAgentData?.platform ?? null, nav.maxTouchPoints ?? 0));
-    setApp(parseMobileApp(new URLSearchParams(window.location.search).get("app")));
+    const found = detectOs(nav.userAgent, nav.userAgentData?.platform ?? null, nav.maxTouchPoints ?? 0);
+    setDetectedOs(found);
+    if (found !== "unknown") setOs(found);
+    const fromLink = new URLSearchParams(window.location.search).get("app");
+    if (fromLink) {
+      const parsed = parseMobileApp(fromLink);
+      setLinkApp(parsed);
+      setApp(parsed);
+    }
   }, []);
+  const recommendedApp = linkApp ?? roleApp;
 
   const chooseApp = (next: MobileApp) => {
     setApp(next);
@@ -337,15 +327,20 @@ export function DownloadAppView({ catalog, account = null }: { catalog: Download
     if (res === "accepted") setPwaDone(true);
   };
 
-  const platforms = PLATFORMS.map((p) => platformForApp(p, app));
-  const featuredMeta = detectedOs === "unknown" ? null : platforms.find((p) => p.id === detectedOs) ?? null;
-  const otherPlatforms = featuredMeta ? platforms.filter((p) => p.id !== featuredMeta.id) : platforms;
+  const platform = os ? PLATFORMS.find((p) => p.id === os) ?? null : null;
+  const phone = os ? isPhoneOs(os) : false;
+  const appMeta = MOBILE_APPS.find((a) => a.id === app)!;
+  const downloadTitle = platform
+    ? phone
+      ? `${appMeta.name} for ${platform.name}`
+      : `CampusFleet for ${platform.name}`
+    : null;
 
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col">
       <PublicHeader account={account} />
 
-      <main id="main" className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main id="main" className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
         <PageHeader
           back={
             <button
@@ -357,71 +352,73 @@ export function DownloadAppView({ catalog, account = null }: { catalog: Download
               Back
             </button>
           }
-          title="Get the CampusFleet apps"
-          description="Two phone apps (one for students and teachers, one for staff) and one desktop app for everyone."
+          title="Get CampusFleet"
+          description="Pick your device, then download."
         />
-        <AppChooser app={app} onChange={chooseApp} />
 
-        {featuredMeta && (
-          <Card className="border-primary/40 bg-brand-50/40 dark:bg-brand-950/30 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div aria-hidden className="w-11 h-11 shrink-0 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
-                  <featuredMeta.icon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <Badge tone="brand" dot className="mb-1.5">
-                    Recommended for your device
-                  </Badge>
-                  <h2 className="text-lg font-bold text-foreground">{featuredMeta.name}</h2>
-                  <p className="text-sm text-muted-foreground">{featuredMeta.subtitle}</p>
-                </div>
-              </div>
+        <section aria-labelledby="step-device" className="space-y-3">
+          <StepHeading n={1} id="step-device">
+            Choose your device
+          </StepHeading>
+          <div role="radiogroup" aria-labelledby="step-device" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {PLATFORMS.map((p) => (
+              <ChoiceCard
+                key={p.id}
+                selected={os === p.id}
+                recommended={detectedOs === p.id}
+                icon={p.icon}
+                title={p.name}
+                line={p.kind}
+                onSelect={() => setOs(p.id)}
+              />
+            ))}
+          </div>
+        </section>
+
+        {phone && (
+          <section aria-labelledby="step-app" className="space-y-3">
+            <StepHeading n={2} id="step-app">
+              Choose your app
+            </StepHeading>
+            <div role="radiogroup" aria-labelledby="step-app" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {MOBILE_APPS.map((a) => (
+                <ChoiceCard
+                  key={a.id}
+                  selected={app === a.id}
+                  recommended={recommendedApp === a.id}
+                  icon={a.icon}
+                  title={a.name}
+                  line={a.who}
+                  onSelect={() => chooseApp(a.id)}
+                />
+              ))}
             </div>
-
-            <PlatformActions
-              platform={featuredMeta}
-              release={getReleaseForPlatform(catalog, featuredMeta.id, app)}
-              testFlightUrl={testFlightUrl}
-              featured
-            />
-
-            <p className="text-xs text-muted-foreground">{featuredMeta.hint}</p>
-          </Card>
+          </section>
         )}
 
-        <section aria-labelledby="all-platforms-heading" className="space-y-3">
-          <h2 id="all-platforms-heading" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            {featuredMeta ? "Other platforms" : "Choose your platform"}
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {otherPlatforms.map((platform) => {
-              const Icon = platform.icon;
-              return (
-                <Card key={platform.id} className={cn("flex flex-col gap-4", platform.id === "ios" && "md:col-span-2")}>
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div aria-hidden className="w-10 h-10 shrink-0 rounded-xl bg-subtle text-foreground flex items-center justify-center">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-base font-semibold text-foreground">{platform.name}</h3>
-                      <p className="text-xs text-muted-foreground">{platform.subtitle}</p>
-                    </div>
-                  </div>
-
-                  <PlatformActions
-                    platform={platform}
-                    release={getReleaseForPlatform(catalog, platform.id, app)}
-                    testFlightUrl={testFlightUrl}
-                    featured={false}
-                  />
-
-                  <p className="text-xs text-muted-foreground mt-auto">{platform.hint}</p>
-                </Card>
-              );
-            })}
-          </div>
+        <section aria-labelledby="step-download" className="space-y-3">
+          <StepHeading n={phone ? 3 : 2} id="step-download">
+            Download
+          </StepHeading>
+          {platform && downloadTitle ? (
+            <Card className="space-y-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span aria-hidden className="w-11 h-11 shrink-0 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
+                  <platform.icon className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-foreground truncate">{downloadTitle}</h3>
+                  <p className="text-sm text-muted-foreground">{phone ? appMeta.who : "One desktop app for every role"}</p>
+                </div>
+              </div>
+              <PlatformActions platform={platform} release={getReleaseForPlatform(catalog, platform.id, app)} testFlightUrl={testFlightUrl} featured />
+              <p className="text-sm text-muted-foreground">{platform.hint}</p>
+            </Card>
+          ) : (
+            <Card>
+              <p className="text-sm text-muted-foreground">Choose your device above to see the download.</p>
+            </Card>
+          )}
         </section>
 
         {(pwaDone || (canInstallNative && !isInstalled)) && (

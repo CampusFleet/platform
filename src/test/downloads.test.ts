@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isPhoneOs, recommendedMobileApp } from "@/lib/downloads";
 import { buildDownloadsCatalog, detectOs, formatBytes, isAllowedDownloadUrl, parseMobileApp } from "@/lib/downloads";
 
 describe("detectOs", () => {
@@ -136,5 +137,21 @@ describe("buildDownloadsCatalog", () => {
     expect(formatBytes(113_136_357)).toBe("107.9 MB");
     expect(formatBytes(512_000)).toBe("500 KB");
     expect(formatBytes(null)).toBeNull();
+  });
+});
+
+describe("download page choices", () => {
+  it("recommends the riders app to students and teachers, the Staff app to every other role", () => {
+    expect(recommendedMobileApp("student")).toBe("student");
+    expect(recommendedMobileApp("TEACHER")).toBe("student");
+    expect(recommendedMobileApp("conductor")).toBe("staff");
+    expect(recommendedMobileApp("transport_admin")).toBe("staff");
+    expect(recommendedMobileApp(null)).toBeNull();
+  });
+  it("asks which app only on phones", () => {
+    expect(isPhoneOs("android")).toBe(true);
+    expect(isPhoneOs("ios")).toBe(true);
+    expect(isPhoneOs("macos")).toBe(false);
+    expect(isPhoneOs("unknown")).toBe(false);
   });
 });

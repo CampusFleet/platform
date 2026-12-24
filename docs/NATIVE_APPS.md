@@ -66,6 +66,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /chat | (tabs)/chat | Done |
 | /download, /account-deleted, /privacy/biometrics | settings → about / privacy | Web only: download is for the website; others open on the website from Account |
 | /verify/student | verify (deep link) | Web only (public verification page) |
+| Short headings + info tips (all portals) | ⓘ sheet on shared and kit headers / toggles | Done (Dec 2026): explanations behind an ⓘ (web `InfoTip` popover; app `InfoTip` sheet, none inside modal sheets), 1–2 sentences + "Learn more" to the role's How it works. Guards: web `src/test/short-descriptions.test.ts`, app `__tests__/short-descriptions.test.ts` (literal description / subtitle ≤ 90 chars). Web `PublicHeader` on /download, /login, /terms (Sign in, or Open my portal when signed in) |
 | /inter-campus/rsvp | InterCampusRsvpCard + rsvp deep link | Partial: RSVP works from in-app cards; the emailed link opens the website |
 
 ### Student (`/portal`)

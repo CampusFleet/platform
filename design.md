@@ -82,7 +82,13 @@ Rules: no `text-[8px]`–`text-[11px]`; `font-black` (900) only for the boarding
 `Button` (primary, secondary, ghost, danger; sizes sm 36 px desktop-only, md 44 px, lg 56 px), `IconButton` (label required),
 `Field` + `Input`/`Select`/`Textarea` (label, hint, error wired with ids), `Card`/`CardHeader`, `Badge`, `Stat`,
 `Segmented` (tabs, arrow keys), `SelectMenu` (dropdown: APG select-only combobox, top-layer list that flips above the trigger), `Sheet` (dialog / bottom sheet), `ConfirmDialog` (`useConfirm`), `Toast` (`useToast`),
-`Alert` (inline banner), `Skeleton`, `EmptyState`, `PageHeader`.
+`Alert` (inline banner), `Skeleton`, `EmptyState`, `PageHeader`, `InfoTip` (ⓘ popup tip, 7b).
+
+## 7b. Popup tips (ⓘ) and short descriptions
+Screens stay simple: the line under a heading is optional and at most one short line (about 8 words, ≤ 90 characters), shown only when it helps. Anything longer goes behind an ⓘ button after the heading: `info={{ text, href: guideHref(role) }}` on `PageHeader`, `CardHeader`, `SettingRow` or `PageHead` (or `InfoTip` directly). The tip holds 1–2 sentences and an optional "Learn more" link to the role's How it works page.
+- **Behaviour** (NN/g popup tip, WCAG 2.2 SC 1.4.13): opens on click, tap, Enter or Space, never on hover; stays open until Escape (focus returns to the ⓘ), a press outside, or the ⓘ again. One tip open at a time. 44 px target, 16 px muted icon, named "About <heading>".
+- **Never hide behind a tip:** form hints (`Field` `hint`), errors, warnings (`Alert`), empty-state text, data subtitles ("Bus 4 · Seat 12"), anything needed to finish the task or understand a status.
+- Guard: `src/test/short-descriptions.test.ts` fails on literal `description` / `subtitle` props over 90 characters.
 
 ## 8. Interaction rules
 - **Focus:** every control shows a 2 px `ring` on `:focus-visible`; never `outline-none` without a replacement. Sticky headers must not cover the focused element (2.4.11).

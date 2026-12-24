@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
-import { cn } from "@/components/ui";
+import { InfoTip, cn } from "@/components/ui";
 
 /** One setting: title + description on the left, its control on the right (stacked on phones). */
 export function SettingRow({
   title,
   description,
+  info,
   children,
   titleId,
   tone,
@@ -14,6 +15,8 @@ export function SettingRow({
 }: {
   title: React.ReactNode;
   description?: React.ReactNode;
+  /** Longer explanation behind an ⓘ button after the title (design.md 7b). */
+  info?: { text: string; href?: string };
   children?: React.ReactNode;
   titleId?: string;
   tone?: "danger";
@@ -23,9 +26,18 @@ export function SettingRow({
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0" data-tour={tour}>
       <div className="min-w-0">
-        <h3 id={titleId} className={cn("text-sm font-semibold", tone === "danger" ? "text-danger" : "text-foreground")}>
-          {title}
-        </h3>
+        {info ? (
+          <div className="flex min-w-0 items-center gap-0.5">
+            <h3 id={titleId} className={cn("min-w-0 text-sm font-semibold", tone === "danger" ? "text-danger" : "text-foreground")}>
+              {title}
+            </h3>
+            <InfoTip text={info.text} href={info.href} label={typeof title === "string" ? title : "this setting"} />
+          </div>
+        ) : (
+          <h3 id={titleId} className={cn("text-sm font-semibold", tone === "danger" ? "text-danger" : "text-foreground")}>
+            {title}
+          </h3>
+        )}
         {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
       </div>
       {children && <div className="shrink-0 flex items-center gap-2">{children}</div>}

@@ -25,7 +25,18 @@ export function useAnchoredPopover(
   open: boolean,
   anchorRef: RefObject<HTMLElement | null>,
   panelRef: RefObject<HTMLElement | null>,
-  { gap = 6, maxHeight = 320, minHeight = 132 }: { gap?: number; maxHeight?: number; minHeight?: number } = {}
+  {
+    gap = 6,
+    maxHeight = 320,
+    minHeight = 132,
+    width: fixedWidth,
+  }: {
+    gap?: number;
+    maxHeight?: number;
+    minHeight?: number;
+    /** Panel width in px (still capped at the screen width). Default: the trigger's width, at least 180 px. */
+    width?: number;
+  } = {}
 ): { style: CSSProperties; placement: PopoverPlacement; ready: boolean } {
   const [state, setState] = useState<{ style: CSSProperties; placement: PopoverPlacement } | null>(null);
   const place = useCallback(() => {
@@ -39,7 +50,7 @@ export function useAnchoredPopover(
     const wanted = Math.min(maxHeight, panel.scrollHeight);
     const placement: PopoverPlacement = below < wanted && above > below ? "top" : "bottom";
     const room = placement === "top" ? above : below;
-    const width = Math.min(Math.max(a.width, 180), vw - 2 * EDGE_PX);
+    const width = Math.min(fixedWidth ?? Math.max(a.width, 180), vw - 2 * EDGE_PX);
     const left = Math.min(Math.max(a.left, EDGE_PX), vw - EDGE_PX - width);
     setState({
       placement,
@@ -57,7 +68,7 @@ export function useAnchoredPopover(
         maxHeight: Math.max(minHeight, Math.min(maxHeight, room)),
       },
     });
-  }, [anchorRef, panelRef, gap, maxHeight, minHeight]);
+  }, [anchorRef, panelRef, gap, maxHeight, minHeight, fixedWidth]);
   useLayoutEffect(() => {
     if (!open) {
       setState(null);

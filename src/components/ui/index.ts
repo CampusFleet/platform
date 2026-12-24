@@ -19,5 +19,6 @@ export { SelectMenu, type SelectMenuOption, type SelectMenuProps } from "./Selec
 export { useAnchoredPopover } from "./useAnchoredPopover";
 export { Alert } from "./Alert";
 export { Skeleton } from "./Skeleton";
-export { PageHeader } from "./PageHeader";
+export { PageHeader, type HeadingInfo } from "./PageHeader";
+export { InfoTip, type InfoTipProps } from "./InfoTip";
 export { FeedbackProvider, useToast, useConfirm } from "./Feedback";

@@ -35,10 +35,23 @@ export function useFleetPlan(initial: FleetPlan) {
   return { plan, saving, notice, setNotice, save };
 }
 
-export function PageHead({ title, subtitle, children, tour }: { title: string; subtitle: string; children?: React.ReactNode; tour?: string }) {
+export function PageHead({
+  title,
+  subtitle,
+  info,
+  children,
+  tour,
+}: {
+  title: string;
+  subtitle: string;
+  /** Longer explanation behind an ⓘ button after the title (design.md 7b). */
+  info?: { text: string; href?: string };
+  children?: React.ReactNode;
+  tour?: string;
+}) {
   return (
     <div className="space-y-3">
-      <PageHeader title={title} description={subtitle} />
+      <PageHeader title={title} description={subtitle} info={info} />
       {children && <div data-tour={tour} className="grid grid-cols-2 sm:grid-cols-4 gap-3">{children}</div>}
     </div>
   );

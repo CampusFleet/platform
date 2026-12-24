@@ -7,7 +7,6 @@ import { Badge, Button, Card, PageHeader, Segmented, Skeleton, cn } from "@/comp
 import { Bus, Trip, Route } from "@/lib/types";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { CONDUCTOR_BUS_QR_TOUR_ID, conductorBusQrTourSteps } from "@/lib/tours/conductor";
-import { guideHref } from "@/lib/guides/guide-href";
 // Rolling tokens are minted server-side only (/api/boarding/rolling-token).
 // Never import rolling-bus-crypto here: it would ship the HMAC secret to the browser.
 interface RollingQrState {
@@ -109,7 +108,7 @@ export function BusQrTab({ activeTrip, bus, route }: BusQrTabProps) {
       {/* Controls (hidden when printing) */}
       <div className={cn("space-y-3 print:hidden", isFullscreen && "w-full max-w-4xl")}>
         {!isFullscreen && (
-          <PageHeader title="Bus door QR" description="Students scan this to check in." info={{ text: "Students scan this code with their phone camera to check in, so no card is needed.", href: guideHref("conductor") }} />
+          <PageHeader title="Bus door QR" description="Students scan this code with their phone to check in. No card needed." />
         )}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0" data-tour="conductor-busqr-views">

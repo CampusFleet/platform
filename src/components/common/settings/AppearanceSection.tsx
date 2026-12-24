@@ -104,7 +104,7 @@ export function AppearanceSection() {
 
         <Divider />
 
-        <SettingRow title={<label htmlFor="settings-nav">Navigation</label>} description="Top bar or side menu.">
+        <SettingRow title={<label htmlFor="settings-nav">Navigation</label>} description="Choose between top navigation and side navigation">
           <Select
             id="settings-nav"
             value={navStyle}
@@ -118,7 +118,7 @@ export function AppearanceSection() {
 
         <Divider />
 
-        <SettingRow title="Zoom level" description="Make everything smaller or larger.">
+        <SettingRow title="Zoom level" description="Make everything smaller to fit more, or larger to read more easily">
           <div className="inline-flex items-center gap-2" role="group" aria-label="Zoom level">
             <IconButton variant="secondary" label="Zoom out" onClick={() => handleZoom("out")} disabled={zoomLevel <= 80} icon={<Minus className="w-4 h-4" />} />
             <span className="w-14 text-center text-sm font-semibold tabular-nums text-foreground" aria-live="polite">

@@ -102,7 +102,7 @@ export default function StaffReportsView({
     <div className="space-y-6">
       <PageHeader
         title="Reports"
-        description="CSV files for audits, safety and finance."
+        description="Download CSV files for transport audits, safety boards and finance."
         actions={
           <Button onClick={handleExportCSV} loading={isExporting}>
             <Download aria-hidden className="w-4 h-4" />
@@ -117,6 +117,7 @@ export default function StaffReportsView({
         <CardHeader
           icon={<FileSpreadsheet className="w-5 h-5" />}
           title={`Preview: ${currentLabel}`}
+          subtitle="The download is a standard CSV file."
         />
 
         {reportType === "ATTENDANCE" && (

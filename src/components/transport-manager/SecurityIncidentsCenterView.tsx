@@ -11,7 +11,6 @@ import type { BusSecurityIncident, IncidentStatus, SecuritySeverity } from "@/li
 import { useAttendancePolicy, PolicyStandbyScreen } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_SECURITY_TOUR_ID, tmSecurityTourSteps } from "@/lib/tours/transport-manager";
-import { guideHref } from "@/lib/guides/guide-href";
 
 type SecurityTab = "seats" | "door";
 
@@ -257,8 +256,7 @@ export function SecurityIncidentsCenterView({
     <div className="max-w-6xl mx-auto space-y-5">
       <PageHeader
         title="Security"
-        description="Seat checks and face-camera alerts."
-        info={{ text: "Each alert has proof photos, and you can track it until it's resolved.", href: guideHref("transport_manager") }}
+        description="Cabin seat checks and face-camera alerts with proof photos and resolution tracking."
         actions={
           <>
             <Button variant="secondary" onClick={refreshAll} loading={anyLoading}>
@@ -315,8 +313,7 @@ export function SecurityIncidentsCenterView({
             <CardHeader
               icon={<Camera className="w-5 h-5" />}
               title="Recent face-camera check-ins"
-              subtitle="Students boarded by the face camera."
-              info={{ text: "Students are boarded automatically when the bus slows below 10 km/h, or when they tap “I'm in front of the camera”.", href: guideHref("transport_manager") }}
+              subtitle="Auto-boarded when the bus slows below 10 km/h, or when students tap “I'm in front of the camera”."
             />
             {faceScansLoading && faceScans.length === 0 ? (
               <Skeleton className="h-20 rounded-xl" />

@@ -52,7 +52,6 @@ import type {
   InterCampusTripView,
   InterCampusWorkspaceData,
 } from "@/lib/super-admin/inter-campus-trips";
-import { guideHref } from "@/lib/guides/guide-href";
 
 const STATUS_BADGE: Record<string, { label: string; tone: "neutral" | "blue" | "green" | "amber" | "red"; dot?: boolean }> = {
   SCHEDULED: { label: "Scheduled", tone: "blue" },
@@ -585,8 +584,7 @@ export function SuperAdminInterCampusTripsView({ initial }: { initial: InterCamp
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
       <PageHeader
         title="Inter-campus trips"
-        description="Shuttles between campuses for students and teachers."
-        info={{ text: "The app picks the best route, bus and crew for each trip.", href: guideHref("super_admin") }}
+        description="Schedule occasional shuttles between campuses for students and teachers. Our app automatically allocates the best route, bus, and crew."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link

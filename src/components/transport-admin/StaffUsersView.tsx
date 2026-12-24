@@ -11,7 +11,6 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_USERS_TOUR_ID, taUsersTourSteps } from "@/lib/tours/transport-admin";
 import { isAdminRole, canChangeRole, grantableRoles, roleChoices, ROLE_LABELS as ROLE_NAMES, type AppRole } from "@/lib/security/roles";
 import type { CampusOption } from "@/lib/admin/user-directory";
-import { guideHref } from "@/lib/guides/guide-href";
 
 export interface StaffStaffProps {
   initialUsers?: UserAccount[];
@@ -262,11 +261,10 @@ export default function StaffUsersView({
     <div className="space-y-6">
       <PageHeader
         title="Users and roles"
-        description={myCampus ? `People on ${myCampus.name}.` : "Everyone who can sign in, and what they can access."}
-        info={
+        description={
           myCampus
-            ? { text: `Also shows new accounts with no campus. Adding or changing someone's role moves them to ${myCampus.name}.`, href: guideHref("transport_admin") }
-            : undefined
+            ? `People on ${myCampus.name} (and new accounts without a campus). Adding or changing a role sets them to ${myCampus.name}.`
+            : "Everyone who can sign in, and what they can access."
         }
         actions={
           <Button onClick={() => setIsAddUserOpen(true)} disabled={missingActorCampus} data-tour="transport-admin-add-user">

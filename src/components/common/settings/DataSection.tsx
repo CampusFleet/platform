@@ -31,8 +31,7 @@ export function DataSection() {
         <SettingRow
           tour="settings-install-why"
           title={t("installApp")}
-          description="Get CampusFleet on your phone or computer."
-          info={{ text: "Apps for Android, Windows, macOS and Linux. On iPhone, add it to your home screen." }}
+          description="Download CampusFleet for Android, Windows, macOS, or Linux, or add it on iPhone."
         >
           <LinkButton href="/download" variant="secondary" data-tour="settings-install-button">
             <Download aria-hidden className="w-4 h-4" />
@@ -51,7 +50,7 @@ export function DataSection() {
 
         <Divider />
 
-        <SettingRow title="Clear chat cache" description="Remove chat search and previews on this device." info={{ text: "Removes the local search index, message previews and decrypted caches from this device." }}>
+        <SettingRow title="Clear chat cache" description="Remove local search index, previews, and decrypted caches on this device">
           <Badge>Not available yet</Badge>
         </SettingRow>
 

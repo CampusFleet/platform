@@ -7,7 +7,6 @@ import type { FleetPlan, PlanBus } from "@/lib/manager/fleet-plan";
 import { NotReady, Notice, PageHead, Stat, Toolbar, useFleetPlan } from "./shared";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TM_CREW_TOUR_ID, tmCrewTourSteps } from "@/lib/tours/transport-manager";
-import { guideHref } from "@/lib/guides/guide-href";
 
 /**
  * Staff → bus. Each bus's regular driver and conductor. A person is the regular crew of one bus:
@@ -77,7 +76,7 @@ export default function CrewAssignmentView({ initial }: { initial: FleetPlan }) 
 
   return (
     <div className="max-w-5xl mx-auto py-2 space-y-4">
-      <PageHead tour="tm-crew-stats" title="Bus crew" subtitle="Regular driver and conductor of each bus." info={{ text: "Every run of the bus uses this crew.", href: guideHref("transport_admin") }}>
+      <PageHead tour="tm-crew-stats" title="Bus crew" subtitle="The regular driver and conductor of each bus. Every run of the bus uses them.">
         <Stat label="Buses in service" value={inService.length} />
         <Stat label="Fully crewed" value={inService.length - missing.length} />
         <Stat label="Missing crew" value={missing.length} />

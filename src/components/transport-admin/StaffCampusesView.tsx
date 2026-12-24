@@ -6,7 +6,6 @@ import { store } from "@/lib/client-store";
 import type { Campus, Stop, TransitZone } from "@/lib/types";
 import { Card, EmptyState, IconButton, PageHeader, Stat, Button, useConfirm, useToast } from "@/components/ui";
 import { StaffCampusFormSheet } from "./StaffCampusForms";
-import { guideHref } from "@/lib/guides/guide-href";
 
 interface StaffCampusesViewProps {
   initialCampuses?: Campus[];
@@ -159,8 +158,7 @@ export function StaffCampusesView({
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
       <PageHeader
         title="Campuses"
-        description="Add, edit and remove campuses."
-        info={{ text: "Administrators manage the fee zones for their own campus.", href: guideHref("super_admin") }}
+        description="Add, edit and remove campuses. Administrators manage fee zones for their campus."
         actions={
           <Button onClick={handleOpenCreateCampus}>
             <Plus aria-hidden className="w-4 h-4" />

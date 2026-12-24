@@ -12,7 +12,6 @@ import { BillingFares } from "./billing/BillingFares";
 import { BillingWallet } from "./billing/BillingWallet";
 import { ZoneFormSheet } from "./billing/ZoneFormSheet";
 import { parseTripFareField, tripFareFieldFromPaise } from "@/lib/fares/zone-fare";
-import { guideHref } from "@/lib/guides/guide-href";
 
 interface StaffBillingViewProps {
   initialSubmissions: any[];
@@ -282,8 +281,7 @@ export function StaffBillingView({
     <div className="space-y-6 pb-12">
       <PageHeader
         title="Fees and payments"
-        description="Payments and zone fees per campus."
-        info={{ text: "Students pay by Razorpay and their pass turns on by itself.", href: guideHref("transport_admin") }}
+        description="Students pay by Razorpay and their pass activates by itself. See every payment and set zone fees per campus."
       />
 
       <Segmented

@@ -54,6 +54,22 @@ export interface VerificationResult {
   timeDeltaSec?: number;
   error?: string;
   code?: "INVALID_TOKEN" | "EXPIRED_OR_DRIFT" | "REPLAY_ATTACK_DETECTED" | "CORRUPTED_PAYLOAD";
+  /** DOOR_DISPLAY: signed with the bus's active door display key (src/lib/bus-display); ROLLING_KEY: this module's key. */
+  source?: "DOOR_DISPLAY" | "ROLLING_KEY";
+}
+
+type DoorDisplayMatch = Awaited<ReturnType<typeof import("@/lib/bus-display/verify").matchDisplayCode>>;
+
+/** Door display codes use a per-display key (only when BUS_DISPLAY_SECRET is set). Errors count as "no match". */
+async function doorDisplayMatch(busId: string, block: number, token: string): Promise<DoorDisplayMatch> {
+  if ((process.env.BUS_DISPLAY_SECRET || "").length < 32) return { kind: "none" };
+  try {
+    const { matchDisplayCode } = await import("@/lib/bus-display/verify");
+    return await matchDisplayCode(busId, block, token);
+  } catch (err: any) {
+    console.error("[rolling-bus-crypto] door display check failed:", err?.message);
+    return { kind: "none" };
+  }
 }
 
 /**
@@ -123,7 +139,8 @@ export function generateRollingBusPayload(
  * Supports:
  * - Scanned string format: `cf://b/{busId}?t={timeBlock}&k={token}`
  * - Scanned JSON format: `{"type":"ROLLING_BUS_QR","busId":"...","timeBlock":...,"token":"..."}`
- * - Tolerance window: current timeBlock ± DEFAULT_TOLERANCE_STEPS (±6 s)
+ * - Tolerance window: current timeBlock ± DEFAULT_TOLERANCE_STEPS (±6 s); door display codes: ± the same steps
+ *   around that display's measured clock (src/lib/bus-display/clock.ts)
  * - Constant-time signature comparison
  * - Anti-Replay: atomic single-use claim per student per bus per time block (Redis SET NX);
  *   fails closed in production when Redis is unavailable
@@ -132,7 +149,7 @@ export async function verifyRollingBusToken(
   scannedData: string | { busId: string; timeBlock?: number; timestampSec?: number; token: string },
   studentId?: string,
   toleranceSteps: number = DEFAULT_TOLERANCE_STEPS,
-  secretKey: string = getRollingMasterSecret(),
+  secretKey?: string,
   stepSeconds: number = DEFAULT_TIME_STEP_SECONDS
 ): Promise<VerificationResult> {
   let busId = "";
@@ -175,31 +192,45 @@ export async function verifyRollingBusToken(
     return { valid: false, error: "Missing bus ID, time block, or cryptographic token.", code: "CORRUPTED_PAYLOAD" };
   }
 
-  // 2. Compute Current Server Time Block & Allow Window Drift Tolerance
-  const nowSec = Math.floor(Date.now() / 1000);
-  const currentServerTimeBlock = Math.floor(nowSec / stepSeconds);
-  const timeDeltaBlocks = Math.abs(currentServerTimeBlock - scannedTimeBlock);
-
-  if (timeDeltaBlocks > toleranceSteps) {
+  // 2. ESP32 door display: its own sealed key, window around the display's measured clock (src/lib/bus-display).
+  const display = await doorDisplayMatch(busId, scannedTimeBlock, scannedToken);
+  if (display.kind === "expired") {
     return {
       valid: false,
       busId,
-      timeDeltaSec: timeDeltaBlocks * stepSeconds,
-      error: `QR code expired (${timeDeltaBlocks * stepSeconds}s clock delta). Please point your camera at the live rolling screen.`,
+      timeDeltaSec: display.deltaSec,
+      error: `QR code expired (${display.deltaSec}s clock delta). Please point your camera at the live rolling screen.`,
       code: "EXPIRED_OR_DRIFT",
     };
   }
 
-  // 3. Cryptographic Signature Match
-  const expectedToken = Buffer.from(computeRollingToken(busId, scannedTimeBlock, secretKey), "utf8");
-  const receivedToken = Buffer.from(scannedToken, "utf8");
-  if (expectedToken.length !== receivedToken.length || !crypto.timingSafeEqual(expectedToken, receivedToken)) {
-    return {
-      valid: false,
-      busId,
-      error: "Cryptographic signature mismatch. Possible fraudulent or forged QR code.",
-      code: "INVALID_TOKEN",
-    };
+  // 3. Current Server Time Block & Allow Window Drift Tolerance
+  const nowSec = Math.floor(Date.now() / 1000);
+  const currentServerTimeBlock = Math.floor(nowSec / stepSeconds);
+  const timeDeltaBlocks = Math.abs(currentServerTimeBlock - scannedTimeBlock);
+
+  if (display.kind !== "valid") {
+    if (timeDeltaBlocks > toleranceSteps) {
+      return {
+        valid: false,
+        busId,
+        timeDeltaSec: timeDeltaBlocks * stepSeconds,
+        error: `QR code expired (${timeDeltaBlocks * stepSeconds}s clock delta). Please point your camera at the live rolling screen.`,
+        code: "EXPIRED_OR_DRIFT",
+      };
+    }
+
+    // Cryptographic Signature Match (this module's rolling key: conductor screen)
+    const expectedToken = Buffer.from(computeRollingToken(busId, scannedTimeBlock, secretKey ?? getRollingMasterSecret()), "utf8");
+    const receivedToken = Buffer.from(scannedToken, "utf8");
+    if (expectedToken.length !== receivedToken.length || !crypto.timingSafeEqual(expectedToken, receivedToken)) {
+      return {
+        valid: false,
+        busId,
+        error: "Cryptographic signature mismatch. Possible fraudulent or forged QR code.",
+        code: "INVALID_TOKEN",
+      };
+    }
   }
 
   // 4. Anti-Replay Protection via Redis (atomic SET NX).
@@ -230,9 +261,15 @@ export async function verifyRollingBusToken(
     return { valid: false, busId, error: "Verification service temporarily unavailable. Please rescan.", code: "REPLAY_ATTACK_DETECTED" };
   }
 
+  if (display.kind === "valid") {
+    const { recordDisplayScan } = await import("@/lib/bus-display/verify");
+    recordDisplayScan(display);
+  }
+
   return {
     valid: true,
     busId,
     timeDeltaSec: (currentServerTimeBlock - scannedTimeBlock) * stepSeconds,
+    source: display.kind === "valid" ? "DOOR_DISPLAY" : "ROLLING_KEY",
   };
 }

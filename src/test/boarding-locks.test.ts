@@ -146,6 +146,10 @@ describe("boardingWays", () => {
     expect(boardingWays(locks({ gps: true }))).toEqual(["tap “Mark me on the bus” at your bus"]);
     expect(boardingWays(locks({}))).toEqual([]);
   });
+  it("says the door screen is on some buses only when the list is set", () => {
+    expect(boardingWays(locks({ dynamicQr: true, dynamicQrBusIds: [5] }))).toEqual(["scan the bus door screen (door display buses only)"]);
+    expect(boardingWays(locks({ dynamicQr: true }))).toEqual(["scan the bus door screen"]);
+  });
   it("says Face ID is on some buses only during a pilot", () => {
     expect(boardingWays(locks({ faceId: true, faceIdBusIds: [2] }))).toEqual(["look at the bus camera (Face ID buses only)"]);
   });

@@ -15,14 +15,7 @@ import {
   Route,
   Navigation,
   BookOpen,
-  Radio,
   Banknote,
-  Settings2,
-  ScanFace,
-  QrCode,
-  ScanLine,
-  Layers,
-  Sliders,
   ArrowLeftRight,
   Fuel,
 } from "lucide-react";
@@ -30,23 +23,7 @@ import { HubDashboardView, HubModule } from "@/components/common/HubDashboardVie
 import { useAttendancePolicy } from "@/lib/attendance";
 
 export default function TransportAdminHubView() {
-  const { mode, rules } = useAttendancePolicy();
-
-  const attendanceIcon = useMemo(() => {
-    switch (mode) {
-      case "DYNAMIC_QR":
-        return <QrCode aria-hidden className="w-4 h-4 text-primary" />;
-      case "RFID":
-        return <Radio aria-hidden className="w-4 h-4 text-primary" />;
-      case "STATIC_QR":
-        return <ScanLine aria-hidden className="w-4 h-4 text-warning" />;
-      case "ALL":
-        return <Layers aria-hidden className="w-4 h-4 text-success" />;
-      case "FACE_ID":
-      default:
-        return <ScanFace aria-hidden className="w-4 h-4 text-primary" />;
-    }
-  }, [mode]);
+  const { mode } = useAttendancePolicy();
 
   const modules = useMemo<HubModule[]>(() => {
     const list: HubModule[] = [
@@ -81,17 +58,6 @@ export default function TransportAdminHubView() {
         href: "/transport-admin/audit",
       },
     ];
-
-    // Only display RFID Smart Cards card if RFID is primary or hybrid
-    if (rules.isRfidIssuancePrimary) {
-      list.push({
-        title: "RFID Smart Cards",
-        description: "Pair physical IoT cards to student IDs, replace lost tags, and monitor live terminal taps.",
-        icon: Radio,
-        href: "/transport-admin/rfid",
-        badge: "Smart Cards",
-              });
-    }
 
     list.push(
       {
@@ -169,25 +135,13 @@ export default function TransportAdminHubView() {
     );
 
     return list;
-  }, [mode, rules]);
-
-  const headerRight = (
-    <div
-      className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card text-sm font-medium text-foreground min-w-0"
-      title="Boarding checks are set by the transport engineer (Transit settings)"
-    >
-      {attendanceIcon}
-      <span className="text-muted-foreground">Attendance:</span>
-      <span className="font-semibold truncate">{rules.modeLabel}</span>
-    </div>
-  );
+  }, [mode]);
 
   return (
     <HubDashboardView
       title="Transport Admin Desk"
       subtitle="Manage fee approvals, student passes, staff accounts, repairs, and fleet logistics."
       modules={modules}
-      headerRight={headerRight}
     />
   );
 }

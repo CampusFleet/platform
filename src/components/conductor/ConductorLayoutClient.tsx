@@ -37,7 +37,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
     { href: "/conductor/seat-map", label: t("seatMap"), icon: LayoutGrid },
     { href: "/conductor/late-requests", label: t("sosHalt"), icon: AlertTriangle },
     { href: "/conductor/audit", label: t("audit"), icon: ShieldCheck },
-    ...(attendanceRules.isConductorBusQrActive ? [{ href: "/conductor/bus-qr", label: "Bus QR", icon: QrCode }] : []),
+    { href: "/conductor/bus-qr", label: "Live QR", icon: QrCode },
     { href: "/conductor/help", label: "How it works", icon: CircleHelp },
   ];
   // The help page works without a trip (new conductors read it before their first run).
@@ -48,7 +48,7 @@ export default function ConductorLayoutClient({ children }: { children: React.Re
     : pathname.includes("/seat-map") ? "Live Seat Map"
     : pathname.includes("/late-requests") ? "SOS / Halt Requests"
     : pathname.includes("/audit") ? "Attendance Audit"
-    : pathname.includes("/bus-qr") ? "Bus QR"
+    : pathname.includes("/bus-qr") ? "Live check-in QR"
     : isHelp ? "How it works"
     : "Conductor Hub";
 

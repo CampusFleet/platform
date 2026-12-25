@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { AlertTriangle, ArrowRightLeft, BellRing, CheckCircle2, CreditCard, MapPin, QrCode, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
-import { Alert, Badge, Button, Card, CardHeader, Field, PageHeader, Select, Skeleton, cn, useConfirm, useToast } from "@/components/ui";
+import { AlertTriangle, ArrowRightLeft, BellRing, Check, CheckCircle2, CreditCard, LifeBuoy, MapPin, Navigation, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select, Skeleton, cn, useConfirm, useToast } from "@/components/ui";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_TRANSIT_TOUR_ID, taTransitTourSteps } from "@/lib/tours/transport-admin";
-import type { TransportSettings, SeatSelectionMode, TransitAttendanceMode, ValidationLocksConfig } from "@/lib/types";
-import { DEFAULT_VALIDATION_LOCKS } from "@/lib/types";
-import { broadcastAttendanceModeChange } from "@/lib/attendance";
+import type { TransportSettings, ValidationLocksConfig } from "@/lib/types";
+import { DEFAULT_VALIDATION_LOCKS, GPS_RADIUS_MAX_M, GPS_RADIUS_MIN_M } from "@/lib/types";
+import { ALWAYS_ON_BACKUPS, broadcastAttendanceModeChange } from "@/lib/attendance";
+import { activeMethodCount, normalizeLocks } from "@/lib/attendance/locks";
+import { attendanceModeFor } from "@/lib/settings/validation-locks";
 import { store } from "@/lib/client-store";
 
 // ─── Default settings (before DB load) ──────────────────────────────────────
@@ -29,6 +31,8 @@ const DEFAULT_SETTINGS: TransportSettings = {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 type Targets = { campuses: { id: string; name: string; hasOwn: boolean }[]; canEditDefault: boolean };
+type CampusBus = { id: number; busNumber: string };
+type SwitchKey = "gps" | "faceId" | "rfid" | "dynamicQr";
 
 /** `readOnlyReason`: shown when the viewer may not change technical setup (src/lib/security/engineering.ts). */
 export default function StaffTransportSettingsView({ readOnlyReason = null }: { readOnlyReason?: string | null } = {}) {
@@ -43,6 +47,9 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   const [target, setTarget] = useState<string | null>(null);
   const [targets, setTargets] = useState<Targets | null>(null);
   const [source, setSource] = useState<"campus" | "default">("default");
+  // Buses of the selected campus (Face ID pilot chips) and whether Face ID runs on some buses only.
+  const [buses, setBuses] = useState<CampusBus[]>([]);
+  const [pilot, setPilot] = useState(false);
 
   const fetchSettings = useCallback(async (which: string | null) => {
     setLoading(true);
@@ -52,6 +59,8 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       if (data.success && data.settings) {
         setSettings(data.settings);
         setOriginalSettings(data.settings);
+        setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
+        setBuses(Array.isArray(data.buses) ? data.buses : []);
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.targets) setTargets(data.targets);
         if (!which && data.targets) {
@@ -116,6 +125,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       if (data.success) {
         setOriginalSettings(data.settings);
         setSettings(data.settings);
+        setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.settings?.attendanceMode) {
           broadcastAttendanceModeChange(data.settings.attendanceMode, data.settings.validationLocks);
@@ -137,6 +147,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
 
   const resetToDefaults = () => {
     setSettings(DEFAULT_SETTINGS);
+    setPilot(false);
   };
 
   // Update individual setting
@@ -144,42 +155,43 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
     setSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  const currentLocks: ValidationLocksConfig = settings.validationLocks || DEFAULT_VALIDATION_LOCKS;
+  const currentLocks: ValidationLocksConfig = normalizeLocks(settings.validationLocks ?? DEFAULT_VALIDATION_LOCKS);
+  // Always-on backups (conductor's QR, campus QR, pass scan, card check) are not counted.
+  const activeLocksCount = activeMethodCount(currentLocks);
 
-  // The rotating QR pass is a permanent backup (not a switchable method), so it is not counted.
-  const activeLocksCount = [
-    Boolean(currentLocks.faceId),
-    Boolean(currentLocks.rfid),
-    Boolean(currentLocks.staticQr),
-  ].filter(Boolean).length;
+  const setLocks = (next: ValidationLocksConfig) => {
+    setSettings((prev) => ({ ...prev, validationLocks: next, attendanceMode: attendanceModeFor(next) }));
+  };
 
-  const toggleLock = (lockKey: keyof ValidationLocksConfig) => {
-    const isCurrentlyActive = Boolean(currentLocks[lockKey]);
+  const toggleLock = (lockKey: SwitchKey) => {
+    const isCurrentlyActive = currentLocks[lockKey];
     if (isCurrentlyActive && activeLocksCount <= 1) {
-      showToast("At least one gate validation lock must remain active to allow commuter boarding.", "error");
+      showToast("Keep at least one boarding check on so students can board.", "error");
       return;
     }
-
-    const updatedLocks: ValidationLocksConfig = {
-      ...currentLocks,
-      [lockKey]: !isCurrentlyActive,
-      dynamicQr: false,
-    };
-
-    const updatedCount = [updatedLocks.faceId, updatedLocks.rfid, updatedLocks.staticQr].filter(Boolean).length;
-    let computedMode: TransitAttendanceMode = "ALL";
-    if (updatedCount === 1) {
-      if (updatedLocks.faceId) computedMode = "FACE_ID";
-      else if (updatedLocks.rfid) computedMode = "RFID";
-      else if (updatedLocks.staticQr) computedMode = "STATIC_QR";
-    }
-
-    setSettings(prev => ({
-      ...prev,
-      validationLocks: updatedLocks,
-      attendanceMode: computedMode,
-    }));
+    setLocks({ ...currentLocks, [lockKey]: !isCurrentlyActive });
   };
+
+  const setPilotMode = (mode: "all" | "some") => {
+    setPilot(mode === "some");
+    if (mode === "all") setLocks({ ...currentLocks, faceIdBusIds: [] });
+  };
+
+  const togglePilotBus = (busId: number) => {
+    const ids = currentLocks.faceIdBusIds.includes(busId)
+      ? currentLocks.faceIdBusIds.filter((id) => id !== busId)
+      : [...currentLocks.faceIdBusIds, busId].sort((x, y) => x - y);
+    setLocks({ ...currentLocks, faceIdBusIds: ids });
+  };
+
+  const radius = currentLocks.gpsRadiusM;
+  const rawRadius = Number(settings.validationLocks?.gpsRadiusM);
+  const radiusError =
+    currentLocks.gps && !(Number.isInteger(rawRadius) && rawRadius >= GPS_RADIUS_MIN_M && rawRadius <= GPS_RADIUS_MAX_M)
+      ? `Enter a whole number from ${GPS_RADIUS_MIN_M} to ${GPS_RADIUS_MAX_M}.`
+      : null;
+  const pilotError = currentLocks.faceId && pilot && currentLocks.faceIdBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
+  const blockSave = Boolean(radiusError || pilotError);
 
   if (loading) {
     return (
@@ -197,28 +209,31 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
     );
   }
 
-  const LOCKS: { key: keyof ValidationLocksConfig; icon: React.ReactNode; title: string; tag: string; recommended?: boolean; description: string }[] = [
+  const LOCKS: { key: SwitchKey; icon: React.ReactNode; title: string; badge?: string; description: string }[] = [
+    {
+      key: "gps",
+      icon: <Navigation className="w-5 h-5" />,
+      title: "GPS check-in",
+      badge: "Default",
+      description: "Students tap “Mark me on the bus” near their own bus.",
+    },
     {
       key: "faceId",
       icon: <ScanFace className="w-5 h-5" />,
       title: "Face ID",
-      tag: "MobileFaceNet ONNX",
-      recommended: true,
-      description: "Door cameras identify students by face. No phone or card needed.",
+      description: "The bus camera checks the student's face.",
     },
     {
       key: "rfid",
       icon: <CreditCard className="w-5 h-5" />,
       title: "RFID smart card",
-      tag: "MIFARE Classic 1K / NFC",
       description: "Students tap a card on the door reader (ESP32/RC522). Works offline and syncs later.",
     },
     {
-      key: "staticQr",
+      key: "dynamicQr",
       icon: <ScanLine className="w-5 h-5" />,
-      title: "Bus QR (ESP32 display or poster)",
-      tag: "GPS geofence checked",
-      description: "Students scan the rolling QR on the bus display, or the door poster, with their phone while near the bus.",
+      title: "ESP32 door display",
+      description: "Rolling QR on a screen at the bus door.",
     },
   ];
 
@@ -232,7 +247,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
             <Button variant="secondary" onClick={resetToDefaults} disabled={readOnly}>
               Reset to defaults
             </Button>
-            <Button onClick={handleSave} loading={saving} disabled={!hasChanges || readOnly} data-tour="transport-admin-save-settings">
+            <Button onClick={handleSave} loading={saving} disabled={!hasChanges || readOnly || blockSave} data-tour="transport-admin-save-settings">
               {!saving && <Save aria-hidden className="w-4 h-4" />}
               {saving ? "Saving…" : "Save settings"}
             </Button>
@@ -279,8 +294,8 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       )}
 
       {hasChanges && (
-        <Alert tone="info" title="Unsaved changes">
-          Save to apply these settings to all buses.
+        <Alert tone={blockSave ? "warning" : "info"} title="Unsaved changes">
+          {blockSave ? "Fix the boarding checks below before saving." : "Save to apply these settings to all buses."}
         </Alert>
       )}
 
@@ -289,30 +304,23 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
           fullWidth
           icon={<ScanFace className="w-5 h-5" />}
           title="Boarding checks"
-          description="Turn on the ways students can check in at the bus door. All active checks work at the same time; a student is only counted once."
+          description="Turn on the ways students can check in at their bus. All checks that are on work at the same time; a student is only counted once."
         >
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-subtle border border-border" data-tour="transport-admin-checks-summary">
               <p className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-2">
-                <span className="tabular-nums">{activeLocksCount} of 3 checks on</span>
+                <span className="tabular-nums">{activeLocksCount} of {LOCKS.length} checks on</span>
                 <Badge tone={activeLocksCount > 1 ? "green" : "blue"}>{activeLocksCount > 1 ? "Any check works" : "Single check"}</Badge>
               </p>
-              <p className="text-xs text-muted-foreground">
-                {activeLocksCount > 1 ? "Students can use any active check." : "Only this check is accepted at the bus door."}
-              </p>
+              <p className="text-xs text-muted-foreground">At least one check must stay on.</p>
             </div>
 
             <ul className="space-y-2" data-tour="transport-admin-boarding-checks">
               {LOCKS.map((lock) => {
-                const on = Boolean(currentLocks[lock.key]);
+                const on = currentLocks[lock.key];
                 return (
-                  <li key={lock.key}>
-                    <label
-                      className={cn(
-                        "flex items-center justify-between gap-4 p-4 rounded-xl border cursor-pointer select-none transition-colors",
-                        on ? "border-primary/40 bg-brand-50/60 dark:bg-brand-950/30" : "border-border bg-card hover:bg-subtle"
-                      )}
-                    >
+                  <li key={lock.key} className={cn("rounded-xl border transition-colors", on ? "border-primary/40 bg-brand-50/60 dark:bg-brand-950/30" : "border-border bg-card")}>
+                    <label className={cn("flex items-center justify-between gap-4 p-4 select-none", readOnly ? "cursor-default" : "cursor-pointer")}>
                       <span className="flex items-start gap-3 min-w-0">
                         <span
                           aria-hidden
@@ -323,8 +331,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-semibold text-foreground">{lock.title}</span>
-                            {lock.recommended && <Badge tone="blue">Recommended</Badge>}
-                            <span className="text-xs font-mono text-muted-foreground">{lock.tag}</span>
+                            {lock.badge && <Badge tone="brand">{lock.badge}</Badge>}
                           </span>
                           <span className="block text-xs text-muted-foreground mt-1">{lock.description}</span>
                         </span>
@@ -335,6 +342,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                           type="checkbox"
                           role="switch"
                           checked={on}
+                          disabled={readOnly}
                           onChange={() => toggleLock(lock.key)}
                           className="peer sr-only"
                           aria-label={lock.title}
@@ -342,7 +350,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                         <span
                           aria-hidden
                           className={cn(
-                            "relative inline-flex h-7 w-12 items-center rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background",
+                            "relative inline-flex h-7 w-12 items-center rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-60",
                             on ? "bg-primary" : "bg-muted-foreground/40"
                           )}
                         >
@@ -350,14 +358,94 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                         </span>
                       </span>
                     </label>
+
+                    {lock.key === "gps" && on && (
+                      <div className="px-4 pb-4" data-tour="transit-gps-distance">
+                        <Field
+                          label="Check-in distance (metres)"
+                          error={radiusError}
+                          hint={`How close the student's phone must be to the bus's live GPS (${GPS_RADIUS_MIN_M}–${GPS_RADIUS_MAX_M} m). Default 100 m.`}
+                          className="max-w-xs"
+                        >
+                          <Input
+                            type="number"
+                            inputMode="numeric"
+                            min={GPS_RADIUS_MIN_M}
+                            max={GPS_RADIUS_MAX_M}
+                            step={10}
+                            disabled={readOnly}
+                            value={Number.isFinite(rawRadius) ? rawRadius : ""}
+                            onChange={(e) => setLocks({ ...currentLocks, gpsRadiusM: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
+                            onBlur={() => setLocks({ ...currentLocks, gpsRadiusM: radius })}
+                          />
+                        </Field>
+                      </div>
+                    )}
+
+                    {lock.key === "faceId" && on && (
+                      <div className="px-4 pb-4 space-y-3" data-tour="transit-face-id-buses">
+                        <Segmented<"all" | "some">
+                          label="Buses that use Face ID"
+                          value={pilot ? "some" : "all"}
+                          onChange={(v) => {
+                            if (readOnly) return;
+                            if (v === "some" && !editingCampus) {
+                              showToast("Pick a campus first. The shared settings cannot have a Face ID pilot.", "error");
+                              return;
+                            }
+                            setPilotMode(v);
+                          }}
+                          options={[
+                            { value: "all", label: "All buses" },
+                            { value: "some", label: "Only these buses" },
+                          ]}
+                        />
+                        {pilot && (
+                          <>
+                            {buses.length ? (
+                              <div className="flex flex-wrap gap-2" role="group" aria-label="Face ID buses">
+                                {buses.map((bus) => {
+                                  const picked = currentLocks.faceIdBusIds.includes(bus.id);
+                                  return (
+                                    <button
+                                      key={bus.id}
+                                      type="button"
+                                      aria-pressed={picked}
+                                      disabled={readOnly}
+                                      onClick={() => togglePilotBus(bus.id)}
+                                      className={cn(
+                                        "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                                        picked ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-subtle"
+                                      )}
+                                    >
+                                      {picked && <Check aria-hidden className="w-4 h-4" />}
+                                      Bus {bus.busNumber}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">This campus has no buses yet.</p>
+                            )}
+                            {pilotError ? (
+                              <p role="alert" className="text-xs font-medium text-danger">
+                                {pilotError}
+                              </p>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">Face ID is optional at onboarding while it runs on some buses.</p>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
                   </li>
                 );
               })}
             </ul>
 
-            <p className="flex items-start gap-2 text-xs text-muted-foreground">
-              <QrCode aria-hidden className="w-4 h-4 shrink-0 mt-px" />
-              <span>Students can always show their QR pass to the conductor or a manager as a backup.</span>
+            <p className="flex items-start gap-2 text-xs text-muted-foreground" data-tour="transit-always-on">
+              <LifeBuoy aria-hidden className="w-4 h-4 shrink-0 mt-px" />
+              <span>{ALWAYS_ON_BACKUPS}</span>
             </p>
           </div>
         </SettingsCard>

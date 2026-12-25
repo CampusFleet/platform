@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bus as BusIcon, Cpu, Plus, Power, Radio, Search, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, useConfirm, useToast } from "@/components/ui";
 import { ESP32AssignSheet, ESP32ManualSheet } from "./ESP32ReaderSheets";
@@ -34,6 +35,8 @@ export default function ESP32CardHolderIssuanceView({
   initialRoutes = [],
   initialStops = [],
 }: ESP32CardHolderIssuanceViewProps) {
+  // RFID card issuance lives in the transport engineer portal only.
+  const rfidHref = (usePathname() || "").startsWith("/engineer") ? "/engineer/rfid" : null;
   const [buses, setBuses] = useState<Bus[]>(initialBuses);
   const [routes] = useState<Route[]>(initialRoutes);
   const [stops] = useState<Stop[]>(initialStops);
@@ -380,13 +383,15 @@ function formatTimeAgo(isoString?: string | null): string {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <nav aria-label="Hardware desk" className="flex gap-2">
+        {rfidHref && (
         <Link
-          href="/transport-admin/rfid"
+          href={rfidHref}
           className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-card border border-border text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Radio aria-hidden className="w-4 h-4" />
           RFID cards
         </Link>
+        )}
         <span aria-current="page" className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium">
           <Cpu aria-hidden className="w-4 h-4" />
           ESP32 readers

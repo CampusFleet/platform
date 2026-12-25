@@ -27,6 +27,7 @@ import {
 } from "./roll-call-rules";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { campusOfBus } from "@/lib/settings/campus-of";
+import { busPositionNow } from "@/lib/telematics/bus-position";
 
 /**
  * Pre-departure roll call (server-only). Tables roll_calls + roll_call_answers and RPC roll_call_answer
@@ -409,16 +410,8 @@ export async function closeRollCall(tripId: string, actor: RollCallActor): Promi
 // ── Student side ─────────────────────────────────────────────────────────────
 
 async function latestBusFix(busId: number | null): Promise<BusFix | null> {
-  if (busId == null) return null;
-  const loc = await cacheGet<any>(`telematics:bus:${busId}`).catch(() => null);
-  if (loc && Number.isFinite(Number(loc.latitude)) && Number.isFinite(Number(loc.longitude))) {
-    return { latitude: Number(loc.latitude), longitude: Number(loc.longitude), at: loc.timestamp || null };
-  }
-  const { data } = await db.from("mdvr_device_config").select("last_latitude, last_longitude, last_gps_at").eq("bus_id", busId).maybeSingle();
-  if (data?.last_latitude != null && data?.last_longitude != null) {
-    return { latitude: Number(data.last_latitude), longitude: Number(data.last_longitude), at: data.last_gps_at ?? null };
-  }
-  return null;
+  const pos = await busPositionNow(busId);
+  return pos ? { latitude: pos.latitude, longitude: pos.longitude, at: pos.at } : null;
 }
 
 export interface AnswerInput {

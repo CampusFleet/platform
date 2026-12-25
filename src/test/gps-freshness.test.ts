@@ -27,7 +27,7 @@ describe("GPS freshness", () => {
   it("puts the bus number on the marker and colours it by freshness", () => {
     const live = svg(createBusMarkerSvgUri("Bus 37", 90));
     expect(live).toContain(">37<");
-    expect(live).toContain("#1A73E8");
+    expect(live).toContain("#7C3AED"); // brand violet when live
     expect(live).toContain("rotate(90");
     const off = svg(createBusMarkerSvgUri("37", 90, "offline"));
     expect(off).toContain("#DC2626");

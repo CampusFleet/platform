@@ -1,11 +1,10 @@
 import { LiveBusLocation, Stop, FleetBusMarkerData, Campus } from "@/lib/types";
 
+/** Road distance / time of the drawn route (from /api/geo/directions). */
 export interface RouteMetrics {
   totalDistanceKm: number;
   totalDurationMins: number;
-  sourceProvenance: "google_directions_api";
-  isGoogleAuthoritative: true;
-  isDegradedFallback: false;
+  sourceProvenance: "road_directions";
   legs: {
     distanceKm: number;
     durationMins: number;
@@ -14,18 +13,8 @@ export interface RouteMetrics {
   }[];
 }
 
-export interface AuthoritativeGoogleDirectionsEnvelope {
-  version: "4.0";
-  provider: "google";
-  sourceProvenance: "google_directions_api";
-  isGoogleAuthoritative: true;
-  isDegradedFallback: false;
-  cachedAt: number;
-  directionsResult: google.maps.DirectionsResult;
-}
-
+/** Props of the fleet / route map (MapLibre; the old Google name is kept so callers do not change). */
 export interface GoogleTransitMapProps {
-  apiKey?: string;
   busLocation?: LiveBusLocation;
   busName?: string;
   tripStatus?: string;
@@ -59,6 +48,7 @@ export interface GoogleTransitMapProps {
   userAddress?: string | null;
   userPickupStopId?: string | null;
   campusDestinationId?: string | null;
+  /** GOOGLE_STREETS / CARTO_VOYAGER / AUTO follow the app theme, CARTO_DARK is dark, GOOGLE_HYBRID is the street map (no free satellite). */
   tileTheme?: "GOOGLE_STREETS" | "CARTO_VOYAGER" | "CARTO_DARK" | "GOOGLE_HYBRID" | "AUTO";
   onRouteMetricsCalculated?: (metrics: RouteMetrics) => void;
   onError?: (err: any) => void;

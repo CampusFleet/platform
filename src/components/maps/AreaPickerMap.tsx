@@ -1,11 +1,30 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
-import { setOptions, importLibrary } from "@googlemaps/js-api-loader";
-import { DARK_MAP_STYLES } from "./google/mapStyles";
+import { BRAND, addArea, createPin, loadMap, onMapClick, type AreaHandle, type MLMap, type PinMarker } from "@/lib/maps/maplibre";
 
 export interface LatLng {
   latitude: number;
   longitude: number;
+}
+
+/** Brand-violet pin for the area centre, anchored at its tip. */
+const CENTRE_PIN =
+  "data:image/svg+xml;charset=UTF-8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="40" viewBox="0 0 28 40"><path d="M14 1C7 1 1.5 6.4 1.5 13.3 1.5 22.5 14 39 14 39s12.5-16.5 12.5-25.7C26.5 6.4 21 1 14 1z" fill="${BRAND.violet}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`
+  );
+
+/** Grey dot with a text label (reference place such as the campus gate). Text is set with textContent. */
+function referenceElement(label?: string): HTMLElement {
+  const dot = document.createElement("div");
+  dot.style.cssText = "position:relative;width:14px;height:14px;border-radius:50%;background:#64748b;border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.3);box-sizing:border-box";
+  if (label) {
+    const t = document.createElement("div");
+    t.textContent = label;
+    t.style.cssText = "position:absolute;top:16px;left:50%;transform:translateX(-50%);font:600 12px Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;background:rgba(255,255,255,.9);padding:1px 6px;border-radius:6px;white-space:nowrap";
+    dot.appendChild(t);
+  }
+  return dot;
 }
 
 /**
@@ -28,89 +47,69 @@ export function AreaPickerMap({
   className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const map = useRef<google.maps.Map | null>(null);
-  const pin = useRef<google.maps.Marker | null>(null);
-  const circle = useRef<google.maps.Circle | null>(null);
+  const map = useRef<MLMap | null>(null);
+  const pin = useRef<PinMarker | null>(null);
+  const circle = useRef<AreaHandle | null>(null);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+  const radiusRef = useRef(radiusM);
+  radiusRef.current = radiusM;
   const [error, setError] = useState<string | null>(null);
-  const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
 
   useEffect(() => {
-    if (!key) {
-      setError("The map is not set up (no Google Maps key). Enter the position below.");
-      return;
-    }
     let alive = true;
-    (window as any).gm_authFailure = () => alive && setError("The map could not load. Enter the position below.");
-    setOptions({ key, v: "weekly" });
-    importLibrary("maps")
-      .then((lib) => {
-        if (!alive || !box.current || map.current) return;
-        const center = { lat: value.latitude, lng: value.longitude };
-        const dark = document.documentElement.classList.contains("dark");
-        const m = new lib.Map(box.current, {
-          center,
-          zoom: 17,
-          disableDefaultUI: true,
-          zoomControl: true,
-          mapTypeControl: true,
-          gestureHandling: "greedy",
-          clickableIcons: false,
-          styles: dark ? DARK_MAP_STYLES : [],
-        });
-        map.current = m;
-        if (reference) {
-          new google.maps.Marker({
-            map: m,
-            position: { lat: reference.latitude, lng: reference.longitude },
-            title: referenceLabel,
-            label: referenceLabel ? { text: referenceLabel, fontSize: "12px", fontWeight: "600" } : undefined,
-            icon: { path: google.maps.SymbolPath.CIRCLE, scale: 7, fillColor: "#64748b", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 2 },
-            clickable: false,
-          });
+    if (!box.current) return;
+    loadMap(box.current, { center: value, zoom: 17, navigation: true, isCancelled: () => !alive })
+      .then(({ lib, map: m }) => {
+        if (!alive) {
+          m.remove();
+          return;
         }
-        circle.current = new google.maps.Circle({
-          map: m,
-          center,
-          radius: radiusM,
-          fillColor: "#7c3aed",
-          fillOpacity: 0.15,
-          strokeColor: "#7c3aed",
-          strokeWeight: 2,
-          clickable: false,
-        });
-        const p = new google.maps.Marker({ map: m, position: center, draggable: true, title: "Drag to move the area", cursor: "grab" });
-        pin.current = p;
-        const move = (ll: google.maps.LatLng | null | undefined) => {
-          if (!ll) return;
-          circle.current?.setCenter(ll);
-          changeRef.current({ latitude: Number(ll.lat().toFixed(6)), longitude: Number(ll.lng().toFixed(6)) });
+        map.current = m;
+        if (reference) createPin(lib, m, { position: reference, element: referenceElement(referenceLabel), title: referenceLabel, passive: true });
+        circle.current = addArea(m, value, radiusRef.current, { color: BRAND.violet, fillOpacity: 0.15, strokeWidth: 2 });
+        const move = (c: LatLng) => {
+          circle.current?.setCenter(c);
+          changeRef.current(c);
         };
-        p.addListener("drag", () => circle.current?.setCenter(p.getPosition() ?? center));
-        p.addListener("dragend", () => move(p.getPosition()));
-        m.addListener("click", (e: google.maps.MapMouseEvent) => {
-          if (!e.latLng) return;
-          p.setPosition(e.latLng);
-          move(e.latLng);
+        pin.current = createPin(lib, m, {
+          position: value,
+          iconUrl: CENTRE_PIN,
+          width: 28,
+          height: 40,
+          anchor: [14, 39],
+          draggable: true,
+          title: "Drag to move the area",
+          zIndex: 10,
+          onDrag: (c) => circle.current?.setCenter(c),
+          onDragEnd: move,
+        });
+        pin.current.el.style.cursor = "grab";
+        onMapClick(m, (latitude, longitude) => {
+          const c = { latitude, longitude };
+          pin.current?.setPosition(c);
+          move(c);
         });
       })
       .catch(() => alive && setError("The map could not load. Enter the position below."));
     return () => {
       alive = false;
+      map.current?.remove();
+      map.current = null;
+      pin.current = null;
+      circle.current = null;
     };
     // The map is made once; later changes are applied by the effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, []);
 
   // Position changed from outside (typed in, or "use my position").
   useEffect(() => {
-    const ll = { lat: value.latitude, lng: value.longitude };
     const cur = pin.current?.getPosition();
-    if (!pin.current || (cur && Math.abs(cur.lat() - ll.lat) < 1e-7 && Math.abs(cur.lng() - ll.lng) < 1e-7)) return;
-    pin.current.setPosition(ll);
-    circle.current?.setCenter(ll);
-    map.current?.panTo(ll);
+    if (!pin.current || (cur && Math.abs(cur.latitude - value.latitude) < 1e-6 && Math.abs(cur.longitude - value.longitude) < 1e-6)) return;
+    pin.current.setPosition(value);
+    circle.current?.setCenter(value);
+    map.current?.easeTo({ center: [value.longitude, value.latitude], duration: 300 });
   }, [value.latitude, value.longitude]);
 
   useEffect(() => {

@@ -499,11 +499,11 @@ export async function getStaffServerData(redirectPath: string = "/transport-admi
 
 /**
  * Ultra-fast server data loader specifically for Hardware Management desks:
- * /transport-admin/rfid and /transport-admin/esp32.
+ * /engineer/rfid, /engineer/esp32 and /transport-admin/esp32.
  * Queries only the 4 required tables (buses, routes, stops, students) in parallel,
  * bypassing heavyweight bookings, full trips, and users tables for instant navigation.
  */
-export async function getHardwareDeskServerData(redirectPath: string = "/transport-admin/rfid") {
+export async function getHardwareDeskServerData(redirectPath: string = "/engineer/rfid") {
   const session = await getSession();
 
   if (!session) {

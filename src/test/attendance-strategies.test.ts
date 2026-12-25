@@ -2,9 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   AttendanceEngine,
   FaceIdStrategy,
-  DynamicQrStrategy,
+  BusPassStrategy,
   RfidStrategy,
-  StaticQrStrategy,
 } from "@/lib/attendance";
 import {
   matchStudentFace,
@@ -108,12 +107,12 @@ describe("Step 2: Modular Multi-Modal Attendance Strategy Architecture", () => {
     });
   });
 
-  // ── 2. DynamicQrStrategy ───────────────────────────────────────────────────
-  describe("DynamicQrStrategy", () => {
-    const strategy = new DynamicQrStrategy();
+  // ── 2. BusPassStrategy (student bus pass HMAC) ───────────────────────────────────────────────────
+  describe("BusPassStrategy", () => {
+    const strategy = new BusPassStrategy();
 
-    it("identifies modality as DYNAMIC_QR", () => {
-      expect(strategy.modality).toBe("DYNAMIC_QR");
+    it("identifies modality as BUS_PASS", () => {
+      expect(strategy.modality).toBe("BUS_PASS");
     });
 
     it("rejects expired dynamic tokens (>2 min old screenshot)", async () => {
@@ -228,54 +227,16 @@ describe("Step 2: Modular Multi-Modal Attendance Strategy Architecture", () => {
     });
   });
 
-  // ── 4. StaticQrStrategy ────────────────────────────────────────────────────
-  describe("StaticQrStrategy", () => {
-    const strategy = new StaticQrStrategy();
-
-    it("identifies modality as STATIC_QR", () => {
-      expect(strategy.modality).toBe("STATIC_QR");
-    });
-
-    it("rejects when commuter scans QR of a different bus", async () => {
-      const outcome = await strategy.validate(
-        {
-          busIdScanned: 99, // Wrong bus
-          studentId: "stu-101",
-          commuterLat: 29.0222,
-          commuterLng: 79.4897,
-        },
-        baseContext // Duty bus is 40
-      );
-      expect(outcome.isValid).toBe(false);
-      expect(outcome.status).toBe("WRONG_BUS");
-    });
-
-    it("rejects when commuter is outside the geofence radius", async () => {
-      const outcome = await strategy.validate(
-        {
-          busIdScanned: 40,
-          studentId: "stu-101",
-          commuterLat: 28.5355, // Noida coordinates (far away from campus 29.0222, 79.4897)
-          commuterLng: 77.3910,
-          maxRadiusMeters: 150,
-        },
-        baseContext
-      );
-      expect(outcome.isValid).toBe(false);
-      expect(outcome.status).toBe("OUT_OF_GEOFENCE");
-      if (!outcome.isValid) expect(outcome.reason).toContain("exceeds 150m geofence");
-    });
-  });
-
-  // ── 5. AttendanceEngine Orchestrator ───────────────────────────────────────
+  // ── 4. AttendanceEngine Orchestrator ───────────────────────────────────────
   describe("AttendanceEngine Orchestrator", () => {
-    it("registers all 4 production modalities by default", () => {
+    it("registers the 3 production modalities by default (no static QR)", () => {
       const engine = new AttendanceEngine();
       const modalities = engine.getSupportedModalities();
       expect(modalities).toContain("BIOMETRIC_FACE_ID");
-      expect(modalities).toContain("DYNAMIC_QR");
+      expect(modalities).toContain("BUS_PASS");
+      expect(modalities).not.toContain("DYNAMIC_QR");
       expect(modalities).toContain("RFID");
-      expect(modalities).toContain("STATIC_QR");
+      expect(modalities).toHaveLength(3);
     });
 
     it("orchestrates full boarding lifecycle on authorized match", async () => {

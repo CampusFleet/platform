@@ -17,6 +17,8 @@ const Body = z.object({
  * POST /api/students/bus-face-scan { latitude?, longitude? }
  * "Scan my face on the bus": the signed-in student stands in front of the bus camera; the server takes the picture
  * through Lagaam and matches only this student's face. Students only; identity from the session.
+ * The campus Face ID switch is checked here; whether the booked bus is in the Face ID pilot is checked in
+ * `scanStudentOnBus` (code NOT_PILOT).
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);

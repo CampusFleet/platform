@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAttendancePolicy } from "@/lib/attendance";
+import { faceIdRequiredAtOnboarding } from "@/lib/attendance/locks";
 import { saveOnboardingDraft, loadOnboardingDraft, clearOnboardingDraft } from "@/lib/onboarding-cache";
 import { Alert, Button, Skeleton } from "@/components/ui";
 import {
@@ -26,7 +27,8 @@ import {
 
 /**
  * Single-page onboarding, details only (fares plan F4): details → home and pickup stop → live pass photo →
- * Face ID (required while camera boarding is on in validation_locks). "Save and continue" goes to
+ * Face ID (required only when Face ID runs on every bus: `faceIdRequiredAtOnboarding`; optional during a
+ * pilot on some buses). "Save and continue" goes to
  * /portal/plan, where the student picks the semester pass or pay per trip. No payment here.
  *
  * - Everything shown comes from the server: campuses (/api/students/onboarding GET), classes
@@ -63,9 +65,10 @@ export default function StudentOnboardingPage() {
 
   const [photo, setPhoto] = useState<{ url: string; preview: string } | null>(null);
   const [faceIdDone, setFaceIdDone] = useState(false);
-  // Door cameras check riders in by face, so Face ID is required while that method is on.
+  // Face ID blocks "Save and continue" only when it runs on every bus; during a pilot it stays optional.
   const { locks } = useAttendancePolicy();
-  const faceIdRequired = locks.faceId;
+  const faceIdRequired = faceIdRequiredAtOnboarding(locks);
+  const faceIdPilot = locks.faceId && !faceIdRequired;
   const [consent, setConsent] = useState(false);
   // Nothing is saved (so no student account exists) until the Terms are accepted.
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -383,6 +386,7 @@ export default function StudentOnboardingPage() {
         <PhotoFaceIdSection
           photo={photo}
           faceIdRequired={faceIdRequired}
+          faceIdPilot={faceIdPilot}
           faceIdDone={faceIdDone}
           consent={consent}
           onConsent={setConsent}
@@ -422,7 +426,9 @@ export default function StudentOnboardingPage() {
               <a href="/privacy/biometrics" target="_blank" rel="noreferrer" className="font-semibold text-brand-600 underline underline-offset-2">
                 Face ID privacy notice<span className="sr-only"> (opens in a new tab)</span>
               </a>
-              , including that Face ID is required and is deleted only when I delete my account.
+              {faceIdRequired
+                ? ", including that Face ID is required and is deleted only when I delete my account."
+                : ", including that my Face ID, if I set it up, is deleted only when I delete my account."}
             </span>
           </label>
           <Button

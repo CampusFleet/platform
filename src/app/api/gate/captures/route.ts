@@ -4,7 +4,7 @@ import { authenticateDevice, hasDeviceSignature, touchDevice } from "@/lib/gate/
 import { ingestCaptures, resolvePhoneDevice, MAX_BATCH } from "@/lib/gate/ingest";
 import { processPending } from "@/lib/gate/processor";
 import { getSessionFromRequest } from "@/lib/jwt";
-import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-policy";
+import { faceIdNotOnBusBody, isBoardingMethodOn, isFaceIdOnForBus, methodDisabledBody } from "@/lib/attendance/server-policy";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,7 +17,7 @@ const CREW_ROLES = ["driver", "conductor"];
  *   Bus devices: signed with the per-device key (see src/lib/gate/device-auth.ts).
  *   Crew phones (pilot fallback): session cookie; the bus is taken from the crew member's trip today.
  * Body: { captures: [{ idempotencyKey, door, capturedAt, latitude?, longitude?, gpsAccuracyM?, trackId?, image }] }
- * Refused with 403 METHOD_DISABLED while Face ID boarding is switched off.
+ * Refused with 403 METHOD_DISABLED while Face ID boarding is switched off, or when the bus is outside the Face ID pilot.
  * Response 200: { accepted: [...], rejected: [...] } — devices delete accepted items from their queue.
  */
 export async function POST(req: NextRequest) {
@@ -55,6 +55,10 @@ export async function POST(req: NextRequest) {
   // Face ID setting of the bus's campus (checked once the bus is known).
   if (!(await isBoardingMethodOn("faceId", { busId: device.bus_id }))) {
     return NextResponse.json(methodDisabledBody("faceId"), { status: 403 });
+  }
+  // Face ID pilot: only the buses picked in the settings (empty list = every bus).
+  if (!(await isFaceIdOnForBus(device.bus_id))) {
+    return NextResponse.json(faceIdNotOnBusBody(), { status: 403 });
   }
   const result = await ingestCaptures(device, captures, tripId);
   waitUntil(touchDevice(device.id, { last_ip: req.headers.get("x-forwarded-for")?.split(",")[0] || null }));

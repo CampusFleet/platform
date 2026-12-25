@@ -14,7 +14,7 @@ Framework (do not edit): `src/lib/guides/types.ts` (Guide, GuideTask, WelcomeCar
    - `welcome`: 3–5 cards, one task each, `href` to the real screen.
    - `tasks`: 5–10 tasks in the order people need them; 3–6 short steps each; `tryHref` = an existing route.
    - `faqs`: 4–8 real "what if" questions (locked pass, missed bus, no GPS, wrong stop, scanner fails…).
-   - Boarding steps must use `when`/`dynamicSteps` with `ctx.locks` (`faceId`, `dynamicQr`, `staticQr`, `rfid`);
+   - Boarding steps must use `when`/`dynamicSteps` with `ctx.locks` (`faceId`, `dynamicQr`, `dynamicQr`, `rfid`);
      you may use `boardingWays`/`joinWays` from `@/lib/attendance`. Never hard-code a method that may be off.
 3. Create the help page `src/app/<portal>/help/page.tsx`: a server component with `metadata` title
    "How it works | CampusFleet" rendering `<GuidePage guide={<role>Guide} />` (GuidePage is a client component).

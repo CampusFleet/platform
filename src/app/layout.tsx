@@ -13,6 +13,7 @@ import { RingingScreen } from "@/components/common/RingingScreen";
 import { TourProvider } from "@/components/tour/TourProvider";
 import { ErrorReporter } from "@/components/common/ErrorReporter";
 import { TermsGate } from "@/components/common/TermsGate";
+import { IntroVideoGate } from "@/components/guide/IntroVideoGate";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -77,6 +78,7 @@ export default function RootLayout({
               {children}
               <RingingScreen />
               <TermsGate />
+              <IntroVideoGate />
             </CampusTimeProvider>
           </LanguageProvider>
             </TourProvider>

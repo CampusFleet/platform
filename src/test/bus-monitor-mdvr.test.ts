@@ -15,6 +15,7 @@ const { createFaceTemplateMock, state } = vi.hoisted(() => ({
   state: { currentDeviceKind: "MDVR_STREAM" },
 }));
 
+vi.mock("@/lib/attendance/server-policy", () => ({ isFaceIdOnForBus: async () => true }));
 vi.mock("@/lib/gate/evidence", () => ({
   readEvidence: vi.fn(async () => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])),
 }));

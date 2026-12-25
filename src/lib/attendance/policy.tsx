@@ -13,11 +13,13 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  MapPin,
   Sparkles,
   SlidersHorizontal,
 } from "lucide-react";
 import type { TransitAttendanceMode, ValidationLocksConfig } from "@/lib/types";
 import { DEFAULT_VALIDATION_LOCKS } from "@/lib/types";
+import { activeMethodCount, normalizeLocks } from "./locks";
 
 /**
  * Universal Feature & Page Activation Matrix based on Institutional Attendance Policy.
@@ -29,13 +31,14 @@ export interface ModalityPageRules {
   modeDescription: string;
 
   // Student Portal
-  studentPassBadge: "FACE_ID" | "DYNAMIC_QR" | "RFID" | "STATIC_QR" | "HYBRID";
+  /** The one switchable method that is on, else HYBRID. DYNAMIC_QR = ESP32 door display. */
+  studentPassBadge: "GPS" | "FACE_ID" | "DYNAMIC_QR" | "RFID" | "HYBRID";
   isStudentDoorScannerActive: boolean; // /portal/qr/scan
   isStudentShowQrActive: boolean;      // /portal/qr/show
   studentQrConnectLabel: string;       // Bottom nav and portal hub label
 
   // Conductor Cockpit
-  isConductorBusQrActive: boolean;     // /conductor/bus-qr (print static/rolling bus door poster)
+  isConductorBusQrActive: boolean;     // /conductor/bus-qr (live check-in QR, always on)
   conductorScannerRole: "PRIMARY" | "BACKUP_EXCEPTION" | "HYBRID";
   conductorGateMirroringEnabled: boolean; // Manifest APC HUD
 
@@ -44,107 +47,80 @@ export interface ModalityPageRules {
   driverCameraStandbyReason?: string;
 
   // Transport Admin Desk
-  isRfidIssuancePrimary: boolean;      // /transport-admin/rfid
+  isRfidIssuancePrimary: boolean;      // /engineer/rfid
   isEsp32ProvisioningPrimary: boolean; // /transport-admin/esp32
 }
 
 /**
  * Resolves active validation locks, falling back to legacy single mode if needed.
- * The rotating QR pass is no longer a boarding method: it is a permanent backup that staff scan
- * (/portal/qr/show → /api/boarding/scan). `dynamicQr` stays in the shape for compatibility but is
- * always false; stored values and the legacy "ALL" / "DYNAMIC_QR" modes never turn it on.
+ * `dynamicQr` is the ESP32 door display (rolling QR). The student's bus pass is not a method: staff always
+ * scan it (/portal/qr/show → /api/boarding/scan). There is no static QR (docs/BOARDING_LAYERS.md).
  */
 export function resolveValidationLocks(
   mode?: TransitAttendanceMode,
   locks?: Partial<ValidationLocksConfig> | null
 ): ValidationLocksConfig {
-  if (locks && typeof locks === "object") {
-    return {
-      faceId: Boolean(locks.faceId),
-      dynamicQr: false,
-      rfid: Boolean(locks.rfid),
-      staticQr: Boolean(locks.staticQr),
-    };
-  }
+  return normalizeLocks(locks, mode);
+}
 
-  switch (mode) {
-    case "DYNAMIC_QR":
-      return { faceId: false, dynamicQr: false, rfid: false, staticQr: false };
-    case "RFID":
-      return { faceId: false, dynamicQr: false, rfid: true, staticQr: false };
-    case "STATIC_QR":
-      return { faceId: false, dynamicQr: false, rfid: false, staticQr: true };
-    case "FACE_ID":
-      return { faceId: true, dynamicQr: false, rfid: false, staticQr: false };
-    case "ALL":
-    default:
-      return { faceId: true, dynamicQr: false, rfid: true, staticQr: true };
-  }
+/** Staff wording: the fallbacks that are always on and are not settings (docs/BOARDING_LAYERS.md). */
+export const ALWAYS_ON_BACKUPS = "Always on as backup: conductor's QR, transport manager's QR, bus pass scan, bus card check.";
+
+/** "a", "a and b", "a, b and c". */
+function joinAnd(items: string[]): string {
+  return items.length <= 1 ? items[0] || "" : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 /**
  * Evaluates the authoritative page activation rules for a given transit attendance mode and lock config.
+ * Labels are staff wording built from the switchable methods that are on (GPS check-in, Face ID or its pilot,
+ * ESP32 door display, RFID smart card); the always-on backups are never counted (docs/BOARDING_LAYERS.md).
  */
 export function getModalityPageRules(
   mode: TransitAttendanceMode = "FACE_ID",
-  customLocks?: ValidationLocksConfig
+  customLocks?: Partial<ValidationLocksConfig> | null
 ): ModalityPageRules {
   const effectiveMode = mode || "FACE_ID";
   const locks = resolveValidationLocks(effectiveMode, customLocks);
-  const activeCount = [locks.faceId, locks.dynamicQr, locks.rfid, locks.staticQr].filter(Boolean).length;
+  const activeCount = activeMethodCount(locks);
+  const pilotBuses = locks.faceId ? locks.faceIdBusIds.length : 0;
 
-  let badge: "FACE_ID" | "DYNAMIC_QR" | "RFID" | "STATIC_QR" | "HYBRID" = "HYBRID";
+  let badge: ModalityPageRules["studentPassBadge"] = "HYBRID";
   if (activeCount === 1) {
-    if (locks.faceId) badge = "FACE_ID";
-    else if (locks.dynamicQr) badge = "DYNAMIC_QR";
+    if (locks.gps) badge = "GPS";
+    else if (locks.faceId) badge = "FACE_ID";
     else if (locks.rfid) badge = "RFID";
-    else if (locks.staticQr) badge = "STATIC_QR";
+    else if (locks.dynamicQr) badge = "DYNAMIC_QR";
   }
 
+  // Same order as the student's Boarding screen: GPS first, then the bus door screen.
   let studentQrConnectLabel = "Bus Pass";
-  if (locks.dynamicQr && locks.staticQr) {
-    studentQrConnectLabel = "QR & Passes";
-  } else if (locks.dynamicQr) {
-    studentQrConnectLabel = "QR Pass";
-  } else if (locks.staticQr) {
-    studentQrConnectLabel = "Scan Bus QR";
-  } else if (locks.rfid) {
-    studentQrConnectLabel = "Smart Card";
-  }
+  if (locks.gps) studentQrConnectLabel = "Mark me on the bus";
+  else if (locks.dynamicQr) studentQrConnectLabel = "Scan the bus door screen";
+  else if (locks.rfid) studentQrConnectLabel = "Smart Card";
 
-  let driverCameraStandbyReason: string | undefined = undefined;
-  if (!locks.faceId) {
-    if (locks.dynamicQr && activeCount === 1) {
-      driverCameraStandbyReason = "Institutional attendance policy is set to Dynamic QR Pass. Conductor handles boarding scans.";
-    } else if (locks.rfid && activeCount === 1) {
-      driverCameraStandbyReason = "Institutional attendance policy is set to RFID Smart Cards. Door reader handles tap-ins.";
-    } else if (locks.staticQr && activeCount === 1) {
-      driverCameraStandbyReason = "Institutional attendance policy is set to Bus Door QR. Students scan via phone within geofence.";
-    } else {
-      driverCameraStandbyReason = "Face ID Biometric lock is currently disabled in Transport Settings.";
-    }
-  }
+  // Other methods students use while the cabin camera is not used (staff wording).
+  const otherWays = [locks.gps && "GPS check-in", locks.dynamicQr && "the ESP32 door display", locks.rfid && "RFID cards"].filter(Boolean) as string[];
+  const driverCameraStandbyReason = locks.faceId
+    ? undefined
+    : otherWays.length
+      ? `Face ID is off on your campus. Students board with ${joinWays(otherWays)}.`
+      : "Face ID is off on your campus. The conductor checks students in.";
 
-  let label = "Multi-Modal Parallel Gate";
-  let description = "Multiple gate validation locks active simultaneously across fleet vehicles.";
-  if (locks.faceId && locks.rfid && locks.staticQr) {
-    label = "Universal Parallel Gate (All Checks Active)";
-    description = "Autonomous Face ID, RFID Smart Cards, and Bus QR active simultaneously. The QR pass stays a staff-scanned backup.";
-  } else if (activeCount === 1) {
-    if (locks.faceId) {
-      label = "Autonomous Face ID";
-      description = "Ceiling-mounted dual-gate AI cameras autonomously log boardings and alightings.";
-    } else if (locks.dynamicQr) {
-      label = "Dynamic Rotating QR";
-      description = "Students present rolling time-synced QR tokens on their phones; conductors scan at bus doors.";
-    } else if (locks.rfid) {
-      label = "RFID Smart Card";
-      description = "Students tap physical Mifare/NFC smart cards on vehicle door readers.";
-    } else if (locks.staticQr) {
-      label = "Physical Bus & Seat QR";
-      description = "Physical QR posters on bus doors and seats scanned by student phones within geofence.";
-    }
-  }
+  const names = [
+    locks.gps && "GPS check-in",
+    locks.faceId && (pilotBuses ? "Face ID pilot" : "Face ID"),
+    locks.dynamicQr && "ESP32 door display",
+    locks.rfid && "RFID smart card",
+  ].filter(Boolean) as string[];
+  const label = activeCount === 4 ? "All boarding checks" : names.join(" + ") || "Backups only";
+  const onNow = [
+    locks.gps && "GPS check-in",
+    locks.faceId && (pilotBuses ? `Face ID on ${pilotBuses} pilot ${pilotBuses === 1 ? "bus" : "buses"}` : "Face ID on every bus"),
+    locks.dynamicQr && "ESP32 door display",
+    locks.rfid && "RFID smart card",
+  ].filter(Boolean) as string[];
+  const description = `${onNow.length ? `On: ${joinAnd(onNow)}. ` : ""}${ALWAYS_ON_BACKUPS}`;
 
   return {
     mode: effectiveMode,
@@ -152,17 +128,23 @@ export function getModalityPageRules(
     modeLabel: label,
     modeDescription: description,
     studentPassBadge: badge,
-    isStudentDoorScannerActive: locks.staticQr,
+    // The check-in scanner is an always-on fallback: it reads the conductor's and manager's rolling QR
+    // (and the ESP32 door display when that is on). docs/BOARDING_LAYERS.md.
+    isStudentDoorScannerActive: true,
     // The bus pass is always available to an active student (shown to staff).
     isStudentShowQrActive: true,
     studentQrConnectLabel,
-    isConductorBusQrActive: locks.staticQr,
-    conductorScannerRole: locks.dynamicQr ? (activeCount > 1 ? "HYBRID" : "PRIMARY") : "BACKUP_EXCEPTION",
+    // The conductor's live check-in QR is an always-on fallback (own bus only).
+    isConductorBusQrActive: true,
+    // The conductor's pass scanner is always the backup tool.
+    conductorScannerRole: "BACKUP_EXCEPTION",
     conductorGateMirroringEnabled: true,
+    // Campus level. During a Face ID pilot the driver console also checks the trip's bus (faceIdOnForBus).
     isDriverGateCameraActive: locks.faceId,
     driverCameraStandbyReason,
     isRfidIssuancePrimary: locks.rfid,
-    isEsp32ProvisioningPrimary: locks.rfid || locks.faceId,
+    // ESP32 hardware: RFID readers, door cameras and the door display.
+    isEsp32ProvisioningPrimary: locks.rfid || locks.faceId || locks.dynamicQr,
   };
 }
 
@@ -172,8 +154,9 @@ export function getModalityPageRules(
  */
 export function boardingWays(locks: ValidationLocksConfig): string[] {
   const ways: string[] = [];
-  if (locks.faceId) ways.push("look at the door camera");
-  if (locks.staticQr) ways.push("scan the bus QR");
+  if (locks.gps) ways.push("tap “Mark me on the bus” at your bus");
+  if (locks.faceId) ways.push(locks.faceIdBusIds.length ? "look at the bus camera (Face ID buses only)" : "look at the bus camera");
+  if (locks.dynamicQr) ways.push("scan the bus door screen");
   if (locks.rfid) ways.push("tap your RFID card");
   return ways;
 }
@@ -297,14 +280,16 @@ export function PolicyStandbyScreen({
     <div className="min-h-[60dvh] w-full flex items-center justify-center p-4 animate-in fade-in duration-200">
       <div className="max-w-md w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-5">
         <div className="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto">
-          {locks.faceId ? (
-            <ScanFace className="w-8 h-8 text-emerald-500" />
-          ) : locks.dynamicQr || locks.staticQr ? (
-            <QrCode className="w-8 h-8 text-brand-500" />
+          {locks.gps ? (
+            <MapPin aria-hidden className="w-8 h-8 text-brand-500" />
+          ) : locks.faceId ? (
+            <ScanFace aria-hidden className="w-8 h-8 text-emerald-500" />
+          ) : locks.dynamicQr ? (
+            <QrCode aria-hidden className="w-8 h-8 text-brand-500" />
           ) : locks.rfid ? (
-            <Radio className="w-8 h-8 text-brand-500" />
+            <Radio aria-hidden className="w-8 h-8 text-brand-500" />
           ) : (
-            <Layers className="w-8 h-8 text-amber-500" />
+            <Layers aria-hidden className="w-8 h-8 text-amber-500" />
           )}
         </div>
 
@@ -323,8 +308,8 @@ export function PolicyStandbyScreen({
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
             {isStudentPage
               ? ways.length
-                ? `At the bus, ${joinWays(ways)}. The conductor can also check you in.`
-                : "The conductor checks you in at the bus."
+                ? `At the bus, ${joinWays(ways)}. If that does not work, scan the conductor's QR or show your bus pass.`
+                : "At the bus, scan the conductor's QR or show your bus pass."
               : rules.modeDescription}
           </p>
         </div>

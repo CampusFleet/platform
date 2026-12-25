@@ -95,8 +95,13 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/transport-admin/wallet-refunds", roles: ["transport_admin"] }, // Fees and payments → Refunds
   { prefix: "/api/transport-admin/wallet-report", roles: ["transport_admin"] }, // Fees and payments → Wallet report / CSV
   { prefix: "/api/transport-admin/data-sources", roles: ["transport_engineer"] }, // engineer portal only
+  // Shift form "Final boarding chart" advice (same roles as shift writes); fleet standby buses for the manager's Today's trips.
+  { prefix: "/api/transport-admin/shifts", roles: MANAGE },
+  { prefix: "/api/transport-manager/standby", roles: MANAGE },
   // Fuel: transport admin manages (own campus), super admin reads every campus (src/lib/fuel/access.ts).
   { prefix: "/api/transport-admin/fuel", roles: ["transport_admin", ...SUPER_ADMIN], write: ["transport_admin"] },
+  // Fuel bill capture: driver of the bus today or transport admin of its campus (checked in src/lib/fuel/bills-server.ts).
+  { prefix: "/api/fuel", roles: ["driver", "transport_admin"] },
   // Bus setup (cameras, seat marking, seat map, device ids): handlers decide who may change what.
   { prefix: "/api/transport-admin/buses", roles: ENGINEERING },
   { prefix: "/api/transport-admin/engineering", roles: ENGINEERING },
@@ -107,7 +112,15 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/dispatch/halt-requests", write: [...STAFF, "student", "teacher"] },
   { prefix: "/api/dispatch", roles: STAFF },
   { prefix: "/api/boarding/scan", roles: STAFF },
-  { prefix: "/api/boarding/rolling-token", roles: STAFF },
+  // Conductor's live check-in QR: crew of that bus today or a manager of its campus (checked in the handler).
+  { prefix: "/api/boarding/rolling-token", roles: [...CREW, "transport_manager"] },
+  // Campus check-in QR and its live list: the transport manager's own campus (docs/BOARDING_LAYERS.md).
+  { prefix: "/api/boarding/campus-token", roles: ["transport_manager"] },
+  { prefix: "/api/transport-manager/campus-check-ins", roles: ["transport_manager"] },
+  // Student self check-in (session → students.id; own booking for the shift now only).
+  { prefix: "/api/students/boarding-options", roles: ["student"] },
+  { prefix: "/api/students/gps-check-in", roles: ["student"] },
+  { prefix: "/api/students/board-self-service", roles: ["student"] },
   // Bus pass colour of each second (conductor Scan button matches the students' passes).
   { prefix: "/api/boarding/pass-colours", roles: STAFF },
   { prefix: "/api/conductor", roles: STAFF },

@@ -1,13 +1,13 @@
 import type { AttendanceMethod, BusGateType, BusGateEvent, BusSecurityIncident } from "@/lib/types";
 
 /**
- * The 4 supported attendance validation modalities in CampusFleet.
+ * Attendance validation modalities run by AttendanceEngine. `BUS_PASS` = the student's rotating bus pass
+ * (HMAC-signed) scanned by staff. There is no static QR (docs/BOARDING_LAYERS.md).
  */
 export type AttendanceModality =
   | "BIOMETRIC_FACE_ID"
-  | "DYNAMIC_QR"
-  | "RFID"
-  | "STATIC_QR";
+  | "BUS_PASS"
+  | "RFID";
 
 /**
  * Universal transit operational context passed to any validation strategy.
@@ -80,7 +80,7 @@ export interface FaceIdPayload {
   livenessPassed?: boolean;
 }
 
-export interface DynamicQrPayload {
+export interface BusPassPayload {
   rawToken: string;
   studentId?: string;
   window?: number;
@@ -91,13 +91,6 @@ export interface RfidPayload {
   cardUid: string;
 }
 
-export interface StaticQrPayload {
-  busIdScanned: number;
-  studentId: string;
-  commuterLat: number;
-  commuterLng: number;
-  maxRadiusMeters?: number;
-}
 
 /**
  * Comprehensive execution record after the engine orchestrates attendance sinks.

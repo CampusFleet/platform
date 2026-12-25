@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Building2, Check, Home } from "lucide-react";
+import { AlertTriangle, Building2, Check, Home } from "lucide-react";
 import type { Shift, ShiftDirection, ShiftType } from "@/lib/types";
 import { Button, Field, Input, Sheet, cn } from "@/components/ui";
+import { CUTOFF_WARNING, cutoffAdvice, cutoffHint } from "@/lib/shifts/cutoff-advice";
 
 const SHIFT_TYPES: ShiftType[] = ["MORNING", "AFTERNOON", "EVENING", "NIGHT"];
 
@@ -24,6 +25,26 @@ const chip = (selected: boolean) =>
   );
 
 type SetShift = React.Dispatch<React.SetStateAction<Partial<Shift> | null>>;
+type Advice = { recommendedMin: number | null; longestDriveMin: number | null };
+/**
+ * Depot drive advice for the outgoing chart cutoff (GET /api/transport-admin/shifts/cutoff-advice). Null while
+ * loading, on errors, or when the campus has no depots: the form then shows only the usual hint.
+ */
+function useCutoffAdvice(open: boolean, shiftId: string | undefined, outgoing: boolean): Advice | null {
+  const [advice, setAdvice] = React.useState<Advice | null>(null);
+  React.useEffect(() => {
+    if (!open || !outgoing) return;
+    let live = true;
+    fetch(`/api/transport-admin/shifts/cutoff-advice${shiftId ? `?shiftId=${encodeURIComponent(shiftId)}` : ""}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => live && d?.success && setAdvice({ recommendedMin: d.recommendedMin ?? null, longestDriveMin: d.longestDriveMin ?? null }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open, shiftId, outgoing]);
+  return outgoing ? advice : null;
+}
 
 /** Create / edit shift sheet. Pure presentation: state lives in TransportAdminShiftsView. */
 export function TransportAdminShiftForm({
@@ -42,6 +63,10 @@ export function TransportAdminShiftForm({
   onCancel: () => void;
 }) {
   const formId = "transport-admin-shift-form";
+  const advice = useCutoffAdvice(open, editingShift?.id, editingShift?.direction === "CAMPUS_TO_HOME");
+  const cutoff = Number(editingShift?.bookingCutoffMins ?? 30);
+  const hasAdvice = advice?.recommendedMin != null && advice.longestDriveMin != null;
+  const lowCutoff = hasAdvice && cutoffAdvice(cutoff, advice!.recommendedMin) === "warn";
   return (
     <Sheet
       open={open && editingShift != null}
@@ -186,6 +211,13 @@ export function TransportAdminShiftForm({
                 className="max-w-[8rem] tabular-nums"
               />
             </Field>
+            {hasAdvice && <p className="text-xs text-muted-foreground">{cutoffHint(advice!.longestDriveMin!, advice!.recommendedMin!)}</p>}
+            {lowCutoff && (
+              <p role="status" className="flex items-start gap-1.5 text-xs font-medium text-warning">
+                <AlertTriangle aria-hidden className="w-4 h-4 shrink-0" />
+                <span>{CUTOFF_WARNING}</span>
+              </p>
+            )}
           </div>
         </form>
       )}

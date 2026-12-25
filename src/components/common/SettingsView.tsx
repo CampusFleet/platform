@@ -13,6 +13,7 @@ import { StaffPayoutCredentialsCard } from "@/components/common/StaffPayoutCrede
 import { HomeStopSettings } from "@/components/portal/HomeStopSettings";
 import { SeatPreferencesSettings } from "@/components/portal/SeatPreferencesSettings";
 import { ShiftPreferencesSettings } from "@/components/portal/ShiftPreferencesSettings";
+import { FaceIdSettingsCard } from "@/components/portal/FaceIdSettingsCard";
 import { TeacherBusSettings } from "@/components/teacher/TeacherBusSettings";
 
 import { ProfileSection, type AcademicData, type ProfileFormState } from "./settings/ProfileSection";
@@ -463,6 +464,7 @@ export function SettingsView() {
               {isStudent && <HomeStopSettings />}
               {isStudent && <SeatPreferencesSettings />}
               {isStudent && <ShiftPreferencesSettings />}
+              {isStudent && <FaceIdSettingsCard />}
               {isTeacherRole && <TeacherBusSettings />}
             </>
           )}

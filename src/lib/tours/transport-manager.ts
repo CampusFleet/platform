@@ -239,3 +239,25 @@ export const tmScanTourSteps: TourStep[] = [
     side: "top",
   },
 ];
+/** Campus check-in QR (/transport-manager/campus-qr, CampusQrView). */
+export const TM_CAMPUS_QR_TOUR_ID = "transport-manager-campus-qr-v1";
+export const tmCampusQrTourSteps: TourStep[] = [
+  {
+    anchor: "tm-campus-qr-code",
+    title: "Campus check-in QR",
+    description: "Any student of your campus scans it to mark their own bus. A new code shows every 2 s.",
+    side: "bottom",
+  },
+  {
+    anchor: "tm-campus-qr-fullscreen",
+    title: "Full screen",
+    description: "Fills the screen with the code, so many students can scan it at a bus bay.",
+    side: "bottom",
+  },
+  {
+    anchor: "tm-campus-qr-list",
+    title: "Who checked in",
+    description: "Everyone who checked in with this QR today, with their bus and seat. It refreshes by itself.",
+    side: "top",
+  },
+];

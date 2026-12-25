@@ -43,14 +43,17 @@ export function studentHomeTourSteps(locks: ValidationLocksConfig): TourStep[] {
     },
   ];
 }
-/** How to board (/portal/qr). Cards exist only for methods the transport office switched on (at most 5 steps). */
-export const STUDENT_BOARD_TOUR_ID = "student-board-v4";
+/**
+ * How to board (/portal/qr). GPS check-in first, then the methods on for the student's bus, then the backups.
+ * Steps whose card is not on screen are skipped (at most 5 shown).
+ */
+export const STUDENT_BOARD_TOUR_ID = "student-board-v5";
 export const studentBoardTourSteps: TourStep[] = [
   {
-    anchor: "student-board-face",
-    title: "Face ID at the door",
-    description: "Look at the camera above the door as you get on. Nothing to show or scan.",
-    when: (c) => c.locks.faceId,
+    anchor: "student-board-gps",
+    title: "Mark me on the bus",
+    description: "Stand at your bus and tap the button. We check your phone's location against your bus's live GPS.",
+    when: (c) => c.locks.gps,
   },
   {
     anchor: "student-bus-face-scan",
@@ -59,25 +62,24 @@ export const studentBoardTourSteps: TourStep[] = [
     when: (c) => c.locks.faceId,
   },
   {
-    anchor: "student-board-scan",
-    title: "Scan the bus QR",
-    description: "Tap “Open scanner” and scan the QR on the bus door or your seat.",
-    when: (c) => c.locks.staticQr,
+    anchor: "student-board-door",
+    title: "Scan the bus door screen",
+    description: "Tap “Open scanner” and scan the QR on the screen at your bus door.",
+    when: (c) => c.locks.dynamicQr,
   },
   {
-    anchor: "student-board-rfid",
-    title: "Tap your RFID card",
-    description: "Hold your campus card on the reader at the bus door.",
-    when: (c) => c.locks.rfid,
+    anchor: "student-board-conductor-qr",
+    title: "Scan the conductor's QR",
+    description: "If that does not work, ask your conductor to show the live QR and scan it. It works only for your own bus.",
   },
   {
     anchor: "student-board-pass",
-    title: "If that does not work",
-    description: "Tap “Show my bus pass” for the conductor or a transport manager. They can also check you in from the list.",
+    title: "Show my bus pass",
+    description: "The conductor scans it or checks it against other students' cards.",
   },
 ];
 /** Bus pass (/portal/qr/show). Always available; staff scan it. */
-export const STUDENT_PASS_TOUR_ID = "student-pass-v2";
+export const STUDENT_PASS_TOUR_ID = "student-pass-v3";
 
 export const studentPassTourSteps: TourStep[] = [
   {
@@ -99,6 +101,11 @@ export const studentPassTourSteps: TourStep[] = [
     anchor: "student-pass-name",
     title: "Your name and student ID",
     description: "If either is wrong, tell the transport office before you travel.",
+  },
+  {
+    anchor: "student-pass-bus",
+    title: "Your bus and seat",
+    description: "No phone signal? The conductor compares your card with other students' cards: same colour and clock.",
   },
 ];
 

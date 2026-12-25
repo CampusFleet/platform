@@ -7,6 +7,7 @@ import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { DriverGateCameraConsole } from "@/components/driver/DriverGateCameraConsole";
 import { telematicsService } from "@/lib/telematicsService";
 import { useAttendancePolicy } from "@/lib/attendance";
+import { showDriverGateCamera } from "@/lib/driver/gate-camera";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { DRIVER_HOME_TOUR_ID, driverHomeTourSteps } from "@/lib/tours/driver";
 import type { CrewDuty, DutyTrip } from "@/lib/crew/duty";
@@ -360,8 +361,8 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
               </Card>
             )}
 
-            {/* Cabin / Gate camera (Face ID boarding) */}
-            {locks.faceId && (
+            {/* Cabin / Gate camera (Face ID boarding): only on buses where Face ID runs (pilot) */}
+            {showDriverGateCamera(locks, trip.bus.id) && (
               <DriverGateCameraConsole
                 busId={trip.bus.id}
                 busNumber={String(trip.bus.busNumber)}

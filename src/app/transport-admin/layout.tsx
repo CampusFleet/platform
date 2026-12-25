@@ -25,7 +25,6 @@ import {
   MapPin,
   Navigation,
   Settings2,
-  Radio,
   Cpu,
   Clock,
   Banknote,
@@ -141,7 +140,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       title: "RFID & IoT Hardware",
       items: [
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-admin/rfid", label: "RFID Card Issuance", shortLabel: "Cards", icon: Radio },
         { href: "/transport-admin/esp32", label: "ESP32 Terminals", shortLabel: "ESP32", icon: Cpu },
         { href: "/transport-admin/academics/students", label: "Student List", shortLabel: "Students", icon: GraduationCap },
       ]
@@ -174,7 +172,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/transport-admin/salary")) {
     currentNavLinks = subPortals.salary.items;
     currentTitle = subPortals.salary.title;
-  } else if (pathname.startsWith("/transport-admin/rfid") || pathname.startsWith("/transport-admin/esp32")) {
+  } else if (pathname.startsWith("/transport-admin/esp32")) {
     currentNavLinks = subPortals.rfid.items;
     currentTitle = subPortals.rfid.title;
   } else if (pathname.startsWith("/transport-admin/buses") || pathname.startsWith("/transport-admin/bus-routes") || pathname.startsWith("/transport-admin/demand") || pathname.startsWith("/transport-admin/live")) {

@@ -8,6 +8,7 @@ import { writeAudit, actorFromSession, SYSTEM_ACTOR } from "@/lib/audit/log";
 import { getTodayIST } from "@/lib/time-manager";
 import { isSafeId } from "@/lib/security/safe-id";
 import { decideMerge, UNDO_SECONDS, type LiveRun } from "./live-merge";
+import { applyFreedBus } from "./standby-server";
 /**
  * Incoming merges at merge stops (Task 9), server-only. Table live_merges (migration 20270107).
  *
@@ -16,7 +17,8 @@ import { decideMerge, UNDO_SECONDS, type LiveRun } from "./live-merge";
  * 3. decideMerge says one can go → PENDING merge, executes in 2 minutes; both crews are told to hold, the campus's
  *    managers get an Undo link (platform policy: automatic, 2-minute undo).
  * 4. executeDueMerges (next GPS reading or the 5-minute cron) moves the riders with move_riders_between_runs
- *    (trip + bus, teachers, notifications); the bus taken off drives on empty to campus parking (day plan updated).
+ *    (trip + bus, teachers, notifications); the bus taken off goes home, waits at its depot (standby) or drives on
+ *    to campus (applyFreedBus, src/lib/fleet/standby-server.ts; day plan updated).
  */
 const db = typedDb as any;
 const LIVE = ["ASSIGNED", "SEAT_SELECTED", "BOARDED"];
@@ -156,9 +158,16 @@ export async function executeDueMerges(): Promise<number> {
       await notifyUsers(await managersOf(m.campus_id), { title: "Bus merge not done", message: `Bus ${m.from_bus} could not move to Bus ${m.to_bus} at ${m.merge_stop_name}: ${r?.error || "error"}. Both buses carry on.`, type: "FLEET_MERGE" });
       continue;
     }
-    await db.from("live_merges").update({ result: r }).eq("id", m.id);
-    // The bus taken off drives on empty to campus (its day plan step becomes an empty drive).
-    await db.from("bus_day_plans").update({ kind: "EMPTY" }).eq("trip_id", m.from_trip).eq("kind", "RUN");
+    // The bus taken off: home depot (no later run), standby at its depot until the later run's chart lock, or on
+    // to campus when there is no time to go back (src/lib/fleet/freed-bus.ts). Falls back to "on to campus".
+    const freed = await applyFreedBus(m);
+    await db.from("live_merges").update({ result: { ...r, freed } }).eq("id", m.id);
+    await notifyUsers(await managersOf(m.campus_id), {
+      title: "Buses merged",
+      message: `Bus ${m.from_bus} riders moved to Bus ${m.to_bus} at ${m.merge_stop_name}. ${freed.note}.`,
+      url: `/transport-admin/trips?day=${m.merge_date}`,
+      type: "FLEET_MERGE",
+    });
     n++;
   }
   return n;
@@ -177,8 +186,11 @@ export async function undoLiveMerge(session: { userId: string; role: string } & 
 }
 
 export async function listLiveMerges(who: { userId: string; role: string }, date = getTodayIST()) {
-  const { data, error } = await db.from("live_merges").select("id, merge_stop_name, from_bus, to_bus, moving, status, execute_at, campus_id, created_at").eq("merge_date", date).order("created_at", { ascending: false });
+  const { data, error } = await db.from("live_merges").select("id, merge_stop_name, from_bus, to_bus, moving, status, execute_at, campus_id, created_at, result").eq("merge_date", date).order("created_at", { ascending: false });
   if (error) return [];
   const scope = await getCampusScope(who);
-  return (data || []).filter((m: any) => scopeAllows(scope, m.campus_id)).map(({ campus_id: _c, ...m }: any) => m);
+  // freed_note: where the bus taken off went ("Bus 12 → home depot (not needed today)"), set once the merge is done.
+  return (data || [])
+    .filter((m: any) => scopeAllows(scope, m.campus_id))
+    .map(({ campus_id: _c, result, ...m }: any) => ({ ...m, freed_note: typeof result?.freed?.note === "string" ? result.freed.note : null }));
 }

@@ -407,7 +407,8 @@ export const store = {
   },
 
   // Shifts
-  async createShift(shift: Partial<Shift> & { name: string; startTime: string; endTime: string }): Promise<Shift> {
+  /** `warning`: advice from POST /api/shifts (e.g. chart cutoff shorter than the depot drive); the shift is saved. */
+  async createShift(shift: Partial<Shift> & { name: string; startTime: string; endTime: string }): Promise<Shift & { warning?: string }> {
     const newShift: Shift = {
       id: shift.id || `shift-${Date.now()}`,
       name: shift.name,
@@ -418,8 +419,9 @@ export const store = {
       direction: shift.direction || "HOME_TO_CAMPUS",
       isSpecial: Boolean(shift.isSpecial),
     };
-    await serverWrite("POST", "/api/shifts", newShift);
-    return state.shifts.find((s) => s.id === newShift.id) || newShift;
+    const res = await serverWrite("POST", "/api/shifts", newShift);
+    const saved = state.shifts.find((s) => s.id === newShift.id) || newShift;
+    return typeof res?.warning === "string" ? { ...saved, warning: res.warning } : saved;
   },
   /** Returns the server's reply (scheduledFrom: the new time applies from that day). */
   async updateShift(shiftId: string, updates: Partial<Shift> & { cancelPending?: boolean }): Promise<any> {

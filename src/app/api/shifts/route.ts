@@ -16,6 +16,7 @@ import {
 } from "@/lib/shifts/changes";
 import { actorFromSession } from "@/lib/audit/log";
 import { pendingChangeOf } from "@/lib/transport-admin-data";
+import { cutoffWarningFor } from "@/lib/shifts/cutoff-advice-server";
 
 export const dynamic = "force-dynamic";
 
@@ -181,8 +182,12 @@ export async function POST(req: NextRequest) {
 
     await cacheDel("api:shifts:all");
 
+    // Advice only (src/lib/shifts/cutoff-advice.ts): a cutoff shorter than the longest depot drive + 10 still saves.
+    const warning = await cutoffWarningFor({ direction, cutoffMin: bookingCutoffMins, campusIds: scope.all ? null : [scope.campusIds[0]] });
+
     return NextResponse.json({
       success: true,
+      ...(warning ? { warning } : {}),
       shift: {
         id: data.id,
         name: data.name,
@@ -258,6 +263,11 @@ export async function PUT(req: NextRequest) {
     if (direction !== undefined) updates.direction = direction;
     if (isActive !== undefined) updates.is_active = isActive;
 
+    const cutoffWarning = await cutoffWarningFor({
+      direction: direction ?? old.direction,
+      cutoffMin: bookingCutoffMins,
+      campusIds: old.campus_id ? [old.campus_id] : scope.all ? null : scope.campusIds,
+    });
     const blocked = await checkShiftChange(old as ShiftRow, updates);
     let scheduledFrom: string | null = null;
     if (blocked?.code === "RUNS_TODAY_STARTED") {
@@ -280,7 +290,7 @@ export async function PUT(req: NextRequest) {
     }
     if (scheduledFrom && Object.keys(updates).length === 0) {
       await cacheDel("api:shifts:all");
-      return NextResponse.json({ success: true, scheduledFrom, message: `The new time applies from ${scheduledFrom}. Today's runs keep the old time.` });
+      return NextResponse.json({ success: true, scheduledFrom, message: `The new time applies from ${scheduledFrom}. Today's runs keep the old time.`, ...(cutoffWarning ? { warning: cutoffWarning } : {}) });
     }
 
     const { data, error } = await supabaseAdmin
@@ -314,9 +324,13 @@ export async function PUT(req: NextRequest) {
       },
       effects,
       ...(scheduledFrom ? { scheduledFrom } : {}),
-      ...(effects?.overlappingBuses.length
-        ? { warning: `Bus ${effects.overlappingBuses.join(", ")} now has overlapping runs today. Re-assign on the dispatch board.` }
-        : {}),
+      ...(() => {
+        const parts = [
+          effects?.overlappingBuses.length ? `Bus ${effects.overlappingBuses.join(", ")} now has overlapping runs today. Re-assign on the dispatch board.` : null,
+          cutoffWarning,
+        ].filter(Boolean);
+        return parts.length ? { warning: parts.join(" ") } : {};
+      })(),
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

@@ -11,6 +11,7 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_PASS_TOUR_ID, studentPassTourSteps } from "@/lib/tours/student";
 import { usePassColour } from "@/lib/boarding/use-pass-colour";
 import { PASS_TEXT } from "@/lib/boarding/pass-colour-shared";
+import { PASS_STAFF_CHECK_LINE, passBusLine } from "@/lib/boarding/check-in-copy";
 
 type SignedPass = { type: "DYNAMIC_PASS"; studentId: string; window: number; sig: string; refreshInMs: number };
 
@@ -29,8 +30,8 @@ export default function ShowQRPage() {
   const [expiresAt, setExpiresAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const { colour, serverNowMs, accept } = usePassColour();
-  /** Today's assigned bus (bus number + shift name); null = nothing booked today; undefined = not loaded yet. */
-  const [bus, setBus] = useState<{ busNumber: number | null; shiftName: string | null } | null | undefined>(undefined);
+  /** Today's assigned bus (bus number, seat, shift name); null = nothing booked today; undefined = not loaded yet. */
+  const [bus, setBus] = useState<{ busNumber: number | string | null; shiftName: string | null; seatNumber?: string | null } | null | undefined>(undefined);
 
   const resolveStudent = useCallback(() => {
     const user = store.getCurrentUser();
@@ -187,7 +188,7 @@ export default function ShowQRPage() {
             {bus?.busNumber != null ? (
               <>
                 <p className="text-xs font-medium">Assigned bus</p>
-                <p className="text-3xl font-bold tabular-nums leading-tight">Bus {bus.busNumber}</p>
+                <p className="text-2xl font-bold tabular-nums leading-tight">{passBusLine(bus.busNumber, bus.seatNumber)}</p>
                 {bus.shiftName && <p className="text-sm truncate">{bus.shiftName}</p>}
               </>
             ) : (
@@ -198,6 +199,9 @@ export default function ShowQRPage() {
 
         <p className={live ? "text-sm max-w-[260px]" : "text-sm text-muted-foreground max-w-[260px]"}>
           Show this to the conductor. The colour changes every second and matches the conductor&apos;s Scan button; a screenshot does not.
+        </p>
+        <p data-tour="student-pass-staff-check" className={live ? "text-sm font-medium max-w-[260px]" : "text-sm font-medium text-foreground max-w-[260px]"}>
+          {PASS_STAFF_CHECK_LINE}
         </p>
       </Card>
     </div>

@@ -8,8 +8,10 @@
  * - A tour only points; it never clicks or submits. Steps whose element is missing or whose feature is off
  *   (`when`) are skipped; if none remain the tour does not start.
  * - URL is read in an effect (not useSearchParams in the root layout, which made every page client-rendered).
+ * - `holdTours(key, on)`: overlays that must come first (the intro video, IntroVideoGate) hold auto-start, including
+ *   `?tour=` replays. Held = any key on. Released → tours start normally (600 ms timer). A running tour is never destroyed.
  */
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { DriveStep, Driver } from "driver.js";
 import type { ValidationLocksConfig } from "@/lib/types";
 import { useAttendancePolicy } from "@/lib/attendance";
@@ -25,7 +27,13 @@ export interface TourStep {
   side?: "top" | "bottom" | "left" | "right";
 }
 
-const TourCtx = createContext<{ startTour: (id: string, steps: TourStep[]) => boolean }>({ startTour: () => false });
+interface TourCtxValue {
+  startTour: (id: string, steps: TourStep[]) => boolean;
+  /** Turn one hold on/off. Auto tours wait while any hold is on. */
+  holdTours: (key: string, on: boolean) => void;
+  held: boolean;
+}
+const TourCtx = createContext<TourCtxValue>({ startTour: () => false, holdTours: () => {}, held: false });
 /** Tours already started in this page load. Re-renders, remounts and settings refreshes must not restart them. */
 const startedThisSession = new Set<string>();
 export const useTour = () => useContext(TourCtx);
@@ -54,6 +62,45 @@ async function seenOnAccount(id: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Adds or removes `key` in `holds`; returns whether tours are held afterwards. */
+export function applyHold(holds: Set<string>, key: string, on: boolean): boolean {
+  if (on) holds.add(key);
+  else holds.delete(key);
+  return holds.size > 0;
+}
+
+/** May an auto tour be scheduled now? Never while held; otherwise once per page load, or on a `?tour=` replay. */
+export function canAutoStart({ ready, held, replay, startedBefore }: { ready: boolean; held: boolean; replay: boolean; startedBefore: boolean }): boolean {
+  return ready && !held && (replay || !startedBefore);
+}
+
+/**
+ * Body of useAutoTour's effect (pure apart from the timer; tested in src/test/tour-hold.test.ts). Schedules the
+ * tour after `delayMs` when `canAutoStart`; returns the cleanup, which cancels a pending start (e.g. a hold came on).
+ */
+export function runAutoTour(o: {
+  ready: boolean;
+  held: boolean;
+  replay: boolean;
+  startedBefore: boolean;
+  isSeen: () => Promise<boolean>;
+  start: () => void;
+  delayMs?: number;
+}): () => void {
+  if (!canAutoStart(o)) return () => {};
+  let cancelled = false;
+  const t = setTimeout(async () => {
+    if (cancelled) return;
+    if (o.replay || !(await o.isSeen())) {
+      if (!cancelled) o.start();
+    }
+  }, o.delayMs ?? 600);
+  return () => {
+    cancelled = true;
+    clearTimeout(t);
+  };
 }
 
 export function TourProvider({ children }: { children: React.ReactNode }) {
@@ -132,28 +179,34 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  return <TourCtx.Provider value={{ startTour }}>{children}</TourCtx.Provider>;
+  const holds = useRef(new Set<string>());
+  const [held, setHeld] = useState(false);
+  // Only blocks new auto starts; never touches `active` (a tour already on screen keeps running).
+  const holdTours = useCallback((key: string, on: boolean) => setHeld(applyHold(holds.current, key, on)), []);
+  const value = useMemo(() => ({ startTour, holdTours, held }), [startTour, holdTours, held]);
+  return <TourCtx.Provider value={value}>{children}</TourCtx.Provider>;
 }
 
-/** Start `id` once per user when `ready`, and whenever the URL has `?tour=<id>` (replay from "How it works"). */
+/**
+ * Start `id` once per user when `ready`, and whenever the URL has `?tour=<id>` (replay from "How it works").
+ * Waits while tours are held (`holdTours`); the `?tour=` replay runs once per mount, after the hold is released.
+ */
 export function useAutoTour(id: string, steps: TourStep[], ready = true) {
-  const { startTour } = useTour();
+  const { startTour, held } = useTour();
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
+  const replayed = useRef(false);
   useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    const replay = new URLSearchParams(window.location.search).get("tour") === id;
-    if (!replay && startedThisSession.has(id)) return;
-    const t = window.setTimeout(async () => {
-      if (cancelled) return;
-      if (replay || !(await seenOnAccount(id))) {
-        if (!cancelled) startTour(id, stepsRef.current);
-      }
-    }, 600);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [id, ready, startTour]);
+    const replay = !replayed.current && new URLSearchParams(window.location.search).get("tour") === id;
+    return runAutoTour({
+      ready,
+      held,
+      replay,
+      startedBefore: startedThisSession.has(id),
+      isSeen: () => seenOnAccount(id),
+      start: () => {
+        if (startTour(id, stepsRef.current) && replay) replayed.current = true;
+      },
+    });
+  }, [id, ready, held, startTour]);
 }

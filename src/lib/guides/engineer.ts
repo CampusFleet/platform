@@ -5,7 +5,7 @@ import { TA_TRANSIT_TOUR_ID } from "@/lib/tours/transport-admin";
 /** "How it works" for the transport engineer portal (src/app/engineer). */
 export const engineerGuide: Guide = {
   role: "transport_engineer",
-  version: 1,
+  version: 2,
   title: "Welcome, transport engineer",
   intro: "Set up the bus hardware and technical settings of the campuses your administrator gave you.",
   helpHref: HELP_HREF.transport_engineer,
@@ -18,12 +18,14 @@ export const engineerGuide: Guide = {
     {
       id: "boarding-methods",
       title: "Change how students board",
-      summary: "Turn boarding checks on or off for all buses.",
+      summary: "Turn boarding checks on or off for a campus, set the GPS distance and pick Face ID buses.",
       steps: [
-        "Open Transit settings.",
-        "Under “Boarding checks”, switch Face ID, RFID smart card or Bus QR (ESP32 display or poster) on or off.",
-        "At least one check must stay on. Students can always show their bus pass to the conductor.",
-        "Tap “Save settings”. Every bus and student app uses the new checks.",
+        "Open Transit settings and pick the campus under “Settings for”.",
+        "Under “Boarding checks”, switch GPS check-in, Face ID, RFID smart card or ESP32 door display on or off.",
+        "For GPS check-in, set the “Check-in distance (metres)”, from 30 to 300.",
+        "For Face ID, choose “All buses”, or “Only these buses” and tap each bus.",
+        "At least one check must stay on. The conductor's QR, campus QR, pass scan and card check always work.",
+        "Tap “Save settings”. Every bus and student app of that campus uses the new checks.",
       ],
       tryHref: "/engineer/transit",
       tryLabel: "Open Transit settings",
@@ -97,6 +99,22 @@ export const engineerGuide: Guide = {
   faqs: [
     { q: "I see no buses.", a: "You only see buses on your assigned campus. Ask your administrator to check your account on Accounts and roles." },
     { q: "An admin changed a setting I set.", a: "Admins can change technical setup only while their campus has no transport engineer. Once you are assigned, only engineers can." },
+    {
+      q: "How close must a student be for GPS check-in?",
+      a: "Within the “Check-in distance (metres)” of their own bus's live GPS, 30–300 m (100 m by default). If the bus's GPS is not live, the student scans the conductor's QR instead.",
+    },
+    {
+      q: "Can I try Face ID on a few buses first?",
+      a: "Yes. Under Face ID choose “Only these buses” and tap the buses. Face ID is optional at onboarding while it runs on some buses. Pilots are set per campus, not in the shared settings.",
+    },
+    {
+      q: "What is the ESP32 door display?",
+      a: "A screen at the bus door that shows a rolling QR. Students scan it with their phone. It only works while “ESP32 door display” is on.",
+    },
+    {
+      q: "What if every check fails on a bus?",
+      a: "The backups are always on: the conductor's live QR, the transport manager's campus QR, the bus pass scan and the bus card check.",
+    },
     { q: "A camera shows nothing in “Watch live”.", a: "Check that the recorder is online in Bus data sources. The live picture needs the recorder to be on." },
   ],
 };

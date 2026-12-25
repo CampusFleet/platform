@@ -9,18 +9,24 @@ import { canReadEngineering, engineeringWriteDenied } from "@/lib/security/engin
 import { settingsTargets } from "@/lib/settings/settings-targets";
 import { campusOfUser } from "@/lib/settings/campus-of";
 import { isSafeId } from "@/lib/security/safe-id";
+import { getCampusScope, scopeAllows } from "@/lib/security/campus-scope";
+import { activeMethodCount, normalizeLocks } from "@/lib/attendance/locks";
+import { attendanceModeFor, locksInputError, validationLocksInput } from "@/lib/settings/validation-locks";
+import { DEFAULT_VALIDATION_LOCKS, type TransitAttendanceMode } from "@/lib/types";
 
-// The rotating QR pass is a permanent staff-scanned backup, not a switchable method:
-// dynamicQr is always stored and returned as false.
-const ALL_LOCKS = { faceId: true, dynamicQr: false, rfid: true, staticQr: true };
+const LEGACY_MODES: readonly TransitAttendanceMode[] = ["FACE_ID", "DYNAMIC_QR", "RFID", "ALL"];
 
 /**
  * Transit settings, per campus (a campus row overrides the shared default row; migration 20261217).
  * GET ?campusId=<id>|default — that campus (or the default). Without campusId: the caller's own campus
  *   (students, teachers, crew), so boarding screens follow their campus. Staff also get `targets`:
- *   the campuses they may edit and whether they may edit the shared default.
+ *   the campuses they may edit and whether they may edit the shared default, and `buses` (id, busNumber) of
+ *   that campus when it is in their campus scope (Face ID pilot chips).
+ *   `validationLocks` is always the full normalized set (normalizeLocks, docs/BOARDING_LAYERS.md).
  * POST { campusId?: <id>|"default", ...settings } — engineers save only their campuses; the shared default
  *   only super_admin (or an admin who works on every campus while no engineer is appointed).
+ *   `validationLocks` is checked with a strict zod schema (unknown keys such as `staticQr` → 400); pilot bus ids
+ *   must be buses of that campus, and the shared default cannot have pilot buses.
  * DELETE ?campusId=<id> — the campus goes back to the shared default.
  */
 export async function GET(req: NextRequest) {
@@ -32,17 +38,11 @@ export async function GET(req: NextRequest) {
     const data = own || (await readTransportSettings<any>("*"));
     const targets = session && canReadEngineering(session.role) ? await settingsTargets(session) : null;
 
-    // Return settings or defaults
-    const defaultLocks = ALL_LOCKS;
+    const buses = session && campusId && canReadEngineering(session.role) ? await campusBuses(session, campusId) : null;
 
-    const resolvedLocks = data?.validation_locks && typeof data.validation_locks === "object"
-      ? {
-          faceId: Boolean(data.validation_locks.faceId),
-          dynamicQr: false,
-          rfid: Boolean(data.validation_locks.rfid),
-          staticQr: Boolean(data.validation_locks.staticQr),
-        }
-      : defaultLocks;
+    // Return settings or defaults (always the full normalized lock set).
+    const defaultLocks = { ...DEFAULT_VALIDATION_LOCKS };
+    const resolvedLocks = data ? normalizeLocks(data.validation_locks, data.attendance_mode) : defaultLocks;
 
     const settings = data
       ? {
@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
           updatedBy: null,
         };
 
-    return NextResponse.json({ success: true, settings, campusId, source: own ? "campus" : "default", targets });
+    return NextResponse.json({ success: true, settings, campusId, source: own ? "campus" : "default", targets, buses });
   } catch (error: any) {
     return NextResponse.json(
       { success: false, message: error.message || "Failed to fetch transport settings." },
@@ -136,55 +136,27 @@ export async function POST(req: NextRequest) {
     if (autoAssignmentEnabled !== undefined) updates.auto_assignment_enabled = Boolean(autoAssignmentEnabled);
     if (seatSelectionMode !== undefined) updates.seat_selection_mode = seatSelectionMode;
     
-    // Process validation locks
-    if (validationLocks && typeof validationLocks === "object") {
-      const activeLocksCount = [
-        Boolean(validationLocks.faceId),
-        Boolean(validationLocks.rfid),
-        Boolean(validationLocks.staticQr),
-      ].filter(Boolean).length;
-
-      if (activeLocksCount === 0) {
-        return NextResponse.json(
-          { success: false, message: "At least one gate validation lock must remain active." },
-          { status: 400 },
-        );
+    // Boarding methods (docs/BOARDING_LAYERS.md).
+    if (validationLocks !== undefined && validationLocks !== null) {
+      const parsed = validationLocksInput.safeParse(validationLocks);
+      if (!parsed.success) return bad(locksInputError(parsed.error));
+      const locks = parsed.data;
+      if (activeMethodCount(locks) === 0) {
+        return bad("Keep at least one boarding check on: GPS check-in, Face ID, RFID smart card or ESP32 door display.");
       }
-
-      const cleanLocks = {
-        faceId: Boolean(validationLocks.faceId),
-        dynamicQr: false,
-        rfid: Boolean(validationLocks.rfid),
-        staticQr: Boolean(validationLocks.staticQr),
-      };
-
-      updates.validation_locks = cleanLocks;
-
-      // Compute attendance_mode compatible with DB CHECK constraint:
-      // ('FACE_ID', 'DYNAMIC_QR', 'RFID', 'STATIC_QR', 'ALL')
-      if (activeLocksCount > 1) {
-        updates.attendance_mode = "ALL";
-      } else if (cleanLocks.faceId) {
-        updates.attendance_mode = "FACE_ID";
-      } else if (cleanLocks.rfid) {
-        updates.attendance_mode = "RFID";
-      } else if (cleanLocks.staticQr) {
-        updates.attendance_mode = "STATIC_QR";
+      if (locks.faceIdBusIds.length) {
+        if (!target) return bad("The shared settings cannot have a Face ID pilot. Pick a campus to choose its buses.");
+        const foreign = await busesNotOnCampus(target, locks.faceIdBusIds);
+        if (foreign === null) return NextResponse.json({ success: false, error: "Could not check the buses. Try again.", message: "Could not check the buses. Try again." }, { status: 500 });
+        if (foreign.length) return bad(`These buses are not on this campus: ${foreign.join(", ")}.`);
       }
-    } else if (attendanceMode !== undefined && attendanceMode !== "DYNAMIC_QR") {
-      // Legacy single-mode callers. "DYNAMIC_QR" is retired (it would leave no method on), so it is ignored.
+      updates.validation_locks = locks;
+      updates.attendance_mode = attendanceModeFor(locks);
+    } else if (attendanceMode !== undefined) {
+      // Legacy single-mode callers: the mode decides Face ID / RFID / ESP32; GPS stays on at the default distance.
+      if (!LEGACY_MODES.includes(attendanceMode)) return bad("Unknown attendance mode.");
       updates.attendance_mode = attendanceMode;
-      // Derive locks from legacy mode
-      if (attendanceMode === "ALL") {
-        updates.validation_locks = ALL_LOCKS;
-      } else {
-        updates.validation_locks = {
-          faceId: attendanceMode === "FACE_ID",
-          dynamicQr: false,
-          rfid: attendanceMode === "RFID",
-          staticQr: attendanceMode === "STATIC_QR",
-        };
-      }
+      updates.validation_locks = normalizeLocks(null, attendanceMode);
     }
 
     if (minFillPercent !== undefined) updates.min_fill_percent = Number(minFillPercent);
@@ -244,7 +216,7 @@ export async function POST(req: NextRequest) {
           auto_assignment_enabled: autoAssignmentEnabled ?? true,
           seat_selection_mode: seatSelectionMode ?? "AT_ATTENDANCE",
           attendance_mode: updates.attendance_mode ?? "ALL",
-          validation_locks: updates.validation_locks ?? ALL_LOCKS,
+          validation_locks: updates.validation_locks ?? DEFAULT_VALIDATION_LOCKS,
           min_fill_percent: minFillPercent ?? 60,
           max_ride_time_mins: maxRideTimeMins ?? 90,
           capacity_buffer_percent: capacityBufferPercent ?? 10,
@@ -284,7 +256,7 @@ function shape(result: any) {
     autoAssignmentEnabled: result.auto_assignment_enabled,
     seatSelectionMode: result.seat_selection_mode,
     attendanceMode: result.attendance_mode || "ALL",
-    validationLocks: result.validation_locks ? { ...result.validation_locks, dynamicQr: false } : ALL_LOCKS,
+    validationLocks: normalizeLocks(result.validation_locks, result.attendance_mode),
     minFillPercent: result.min_fill_percent,
     maxRideTimeMins: result.max_ride_time_mins,
     capacityBufferPercent: result.capacity_buffer_percent,
@@ -293,6 +265,24 @@ function shape(result: any) {
     updatedAt: result.updated_at,
     updatedBy: result.updated_by,
   };
+}
+
+const bad = (error: string) => NextResponse.json({ success: false, error, message: error }, { status: 400 });
+
+/** Pilot bus ids that are not buses of this campus (null when the lookup failed). */
+async function busesNotOnCampus(campusId: string, ids: number[]): Promise<number[] | null> {
+  const { data, error } = await (supabaseAdmin as any).from("buses").select("id").eq("campus_id", campusId).in("id", ids);
+  if (error) return null;
+  const mine = new Set(((data || []) as { id: number | string }[]).map((b) => Number(b.id)));
+  return ids.filter((id) => !mine.has(id));
+}
+
+/** Buses of a campus in the caller's scope, for the Face ID pilot picker (empty outside their scope). */
+async function campusBuses(session: { userId: string; role: string }, campusId: string): Promise<{ id: number; busNumber: string }[]> {
+  if (!scopeAllows(await getCampusScope(session), campusId)) return [];
+  const { data, error } = await (supabaseAdmin as any).from("buses").select("id, bus_number").eq("campus_id", campusId).order("bus_number", { ascending: true });
+  if (error) return [];
+  return ((data || []) as { id: number | string; bus_number: number | string | null }[]).map((b) => ({ id: Number(b.id), busNumber: String(b.bus_number ?? b.id) }));
 }
 
 /** The campus's own settings row, or null (no override, or campus_id column missing). */

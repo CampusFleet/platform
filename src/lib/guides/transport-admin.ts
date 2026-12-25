@@ -15,7 +15,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 7,
+  version: 8,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, see bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,
@@ -210,8 +210,8 @@ export const transportAdminGuide: Guide = {
       title: "Suspend or restore a student's transport",
       summary: "A suspended student cannot board until you restore access.",
       dynamicSteps: (c) => {
-        // Staff wording (boardingWays is written to the student: "scan the bus QR").
-        const names = [c.locks.faceId && "Face ID", c.locks.staticQr && "bus QR", c.locks.rfid && "RFID card"].filter(Boolean) as string[];
+        // Staff wording (boardingWays is written to the student).
+        const names = [c.locks.gps && "GPS check-in", c.locks.faceId && "Face ID", c.locks.dynamicQr && "ESP32 door display", c.locks.rfid && "RFID card"].filter(Boolean) as string[];
         return [
           "Open Students & Passes and search for the student.",
           "Tap “Suspend”, then “Suspend access”.",
@@ -223,6 +223,59 @@ export const transportAdminGuide: Guide = {
       tryHref: "/transport-admin/academics/students",
       tryLabel: "Open students",
       tourId: TA_STUDENTS_TOUR_ID,
+    },
+    {
+      id: "fuel-add-bill",
+      title: "Add a fuel bill",
+      summary: "Take a live photo of the bill next to the bus at the pump. Drivers do the same in the Staff app.",
+      steps: [
+        "Open Fuel and tap “Add fuel bill”.",
+        "Choose the bus and allow the camera and location.",
+        "Take the photo, then fill in “Litres”, “Amount (₹)” and “Odometer (km)”.",
+        "The odometer is filled in when the bus recorder knows it.",
+        "Tap “Save bill”. The photo must be taken next to the bus; if you're too far the app says how far.",
+      ],
+      tryHref: "/transport-admin/fuel?tab=refuels",
+      tryLabel: "Open Refuels",
+    },
+    {
+      id: "fuel-pumps",
+      title: "Set the approved pumps",
+      summary: "Bills taken outside every pump circle are flagged “Away from approved pumps”.",
+      steps: [
+        "Open Fuel, then Pumps, and tap “Add pump”.",
+        "Enter the “Pump name”, then drag the pin or tap “Use my position”.",
+        "Set the “Circle (m)” (150 m by default) and tap “Save pump”.",
+        "To remove a pump, tap its bin button.",
+      ],
+      tryHref: "/transport-admin/fuel?tab=pumps",
+      tryLabel: "Open Pumps",
+    },
+    {
+      id: "fuel-review-flags",
+      title: "Check flagged fuel bills",
+      summary: "Warnings such as “Bill and sensor differ” or “Photo used before” are sent to you and shown on the bill.",
+      steps: [
+        "Open Fuel, then Refuels, and tick “Flagged only”.",
+        "Tap a bill to see its photo, place on the map, litres, ₹/L, odometer and warnings.",
+        "Ask the driver if something looks wrong and add a “Note”.",
+        "Switch on “Reviewed” when it is checked.",
+      ],
+      tryHref: "/transport-admin/fuel?tab=refuels",
+      tryLabel: "Open Refuels",
+    },
+    {
+      id: "fuel-expenses",
+      title: "See the month's fuel spend",
+      summary: "Spend from bills against your budget, cost per km and the buses that cost most.",
+      steps: [
+        "Open Fuel, then Expenses, and pick the “Month”.",
+        "Enter the “Budget (₹ a month)” and tap “Save”.",
+        "Read “Paid on bills”, “Month forecast” and “Cost per km”; buses without bills show an estimate apart.",
+        "Tap “CSV” to download the month's bills.",
+      ],
+      tryHref: "/transport-admin/fuel?tab=expenses",
+      tryLabel: "Open Expenses",
     },
     {
       id: "invite-user",
@@ -238,16 +291,6 @@ export const transportAdminGuide: Guide = {
       tryHref: "/transport-admin/system/users",
       tryLabel: "Open user accounts",
       tourId: TA_USERS_TOUR_ID,
-    },
-    {
-      id: "bus-qr",
-      title: "Print the bus door QR",
-      summary: "Students scan this poster or seat sticker to check in.",
-      when: (c) => c.locks.staticQr,
-      steps: ["Open Bus Fleet.", "On the bus card, tap “QR”.", "Tap “Print bus QR”, or print the seat QR codes."],
-      tryHref: "/transport-admin/buses",
-      tryLabel: "Open Bus Fleet",
-      tourId: TA_BUSES_TOUR_ID,
     },
   ],
   faqs: [

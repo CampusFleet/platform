@@ -11,8 +11,8 @@ interface Done {
   alreadyBoarded: boolean;
 }
 
-/** Error codes where trying again cannot help (no booking now, no face camera, Face ID not set up). */
-const FINAL_CODES = new Set(["NO_TRIP", "NO_CAMERA", "NOT_ENROLLED"]);
+/** Error codes where trying again cannot help (no booking now, bus not in the Face ID pilot, no face camera, Face ID not set up). */
+const FINAL_CODES = new Set(["NO_TRIP", "NOT_PILOT", "NO_CAMERA", "NOT_ENROLLED"]);
 /** Whether "Try again" is shown after an error (exported for tests). */
 export const canRetry = (code: string | undefined, retry: boolean | undefined) => !(code && FINAL_CODES.has(code)) && retry !== false;
 

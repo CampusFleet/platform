@@ -4,6 +4,7 @@ import {
   TM_BUS_LIVE_TOUR_ID,
   TM_BUS_OVERVIEW_TOUR_ID,
   TM_BUS_RECORDINGS_TOUR_ID,
+  TM_CAMPUS_QR_TOUR_ID,
   TM_FLEET_TOUR_ID,
   TM_SCAN_TOUR_ID,
   TM_SECURITY_TOUR_ID,
@@ -12,7 +13,7 @@ import {
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 6,
+  version: 7,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -138,6 +139,21 @@ export const transportManagerGuide: Guide = {
       tryHref: "/transport-manager/scan",
       tryLabel: "Open Scan a pass",
       tourId: TM_SCAN_TOUR_ID,
+    },
+    {
+      id: "campus-qr",
+      title: "Show the campus check-in QR",
+      summary: "Students of your campus scan it to mark their own bus when a bus's GPS or camera is down.",
+      steps: [
+        "Open “Campus check-in QR” from the hub.",
+        "Tap “Full screen” and hold the phone or a screen where students can scan it.",
+        "Each student scans it with their scanner. It marks them on their own bus for the shift now.",
+        "A student with no bus booked right now is not marked.",
+        "The list under the code shows who checked in today, with bus and seat.",
+      ],
+      tryHref: "/transport-manager/campus-qr",
+      tryLabel: "Open Campus check-in QR",
+      tourId: TM_CAMPUS_QR_TOUR_ID,
     },
     {
       id: "dispatch",

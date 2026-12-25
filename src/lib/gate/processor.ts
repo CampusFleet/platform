@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { isBoardingMethodOn } from "@/lib/attendance/server-policy";
+import { isFaceIdOnForBus } from "@/lib/attendance/server-policy";
 import { createFaceTemplate, FaceServiceError, toVectorLiteral, cosineDistance } from "@/lib/face/client";
 import { readEvidence } from "@/lib/gate/evidence";
 import { decideSingleCamera, stopAtPosition, type Decision, type Door, type MotionHint, type StopGeo } from "@/lib/gate/decision";
@@ -131,6 +131,8 @@ export interface ProcessResult {
 
 /** A gate match must be this far inside the threshold before its crop is kept as a template. */
 const ADAPTIVE_FRACTION = 0.6;
+/** Error stored on a capture skipped because Face ID does not run on its bus. */
+export const NOT_FACE_ID_BUS = "Face ID is not on for this bus";
 
 export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
   const fail = async (error: string, retryable: boolean): Promise<ProcessResult> => {
@@ -148,6 +150,15 @@ export async function processCapture(c: CaptureRow): Promise<ProcessResult> {
     return { id: c.id, status: retryable ? "FAILED" : "REJECTED", error };
   };
 
+  // 0. Face ID pilot: buses outside it get no Face ID attendance and no intruder handling. Quiet skip:
+  // the capture is closed without calling the face service (docs/BOARDING_LAYERS.md).
+  if (!(await isFaceIdOnForBus(c.bus_id))) {
+    await supabaseAdmin
+      .from("gate_captures")
+      .update({ status: "REJECTED", error: NOT_FACE_ID_BUS, processed_at: new Date().toISOString(), locked_until: null })
+      .eq("id", c.id);
+    return { id: c.id, status: "REJECTED", error: NOT_FACE_ID_BUS };
+  }
   // 1. Image → template (server-side, never trusts the device)
   const image = await readEvidence(c.evidence_blob_key).catch(() => null);
   if (!image) return fail("Evidence image missing", false);
@@ -377,8 +388,8 @@ async function applyDecision(args: {
 }) {
   const { c, decision, matched, reservation, trip, stopId, busLabel } = args;
   if (decision.outcome === "DUPLICATE") return;
-  // Face ID switched off after this capture was queued: keep the security log, skip attendance.
-  const faceIdOn = await isBoardingMethodOn("faceId", { busId: c.bus_id });
+  // Face ID switched off for this bus while the capture was being processed: keep the security log, skip attendance.
+  const faceIdOn = await isFaceIdOnForBus(c.bus_id);
 
   const at = c.captured_at;
   const studentId = matched?.student_id || null;

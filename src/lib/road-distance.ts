@@ -1,36 +1,40 @@
 /**
  * Road Distance Provider — CampusFleet Smart Transit
  *
- * Enterprise-grade multi-provider routing engine with:
- * 1. Strict Physical Cache Partitioning (Google, OSRM, and Haversine data are stored in separated stores)
- * 2. Immutable Data Provenance Envelopes (Every result declares sourceProvenance and isGoogleAuthoritative)
- * 3. Anti-Poisoning Gatekeeper (Degraded error fallbacks are NEVER committed to primary Google cache)
- * 4. High-Performance Multi-Tier Caching (24-hour TTL for stable corridor geometries)
+ * Multi-provider routing with:
+ * 1. Provider-partitioned Redis caches (Google, OSRM and haversine results never share a key)
+ * 2. Provenance on every result (sourceProvenance, isGoogleAuthoritative)
+ * 3. Degraded fallbacks are never cached
  *
- * Switching providers is a 1-line env var change:
- *   ROUTING_PROVIDER=google      → Google Routes API (production, paid, traffic-aware)
- *   ROUTING_PROVIDER=osrm        → OSRM self-hosted (free, OSM data)
- *   ROUTING_PROVIDER=haversine   → Pure math (zero API cost, synthetic estimate)
+ * ROUTING_PROVIDER (see docs/MAPS.md):
+ *   osrm (default)  OSRM car profile (free, OSM data). OSRM_CAR_URL in production; without it production
+ *                   uses haversine (public demo servers are development-only).
+ *   haversine       pure math (no road data)
+ *   google          Google Routes API (paid). Explicit opt-in only, never chosen automatically.
  */
 
+import { createHash } from "crypto";
 import { calculateHaversineDistanceKm } from "./eta-calculator";
+import { cacheGet, cacheSet } from "./redis";
+import { osrmRoute as fetchOsrmRoute, osrmTable, resolveOsrmEndpoint } from "./geo/osrm";
 
 // ─── Provider Configuration ────────────────────────────────────────────────
 
 export type RoutingProvider = "haversine" | "osrm" | "google";
 export type SourceProvenance = "google_routes_api" | "google_directions_api" | "osrm_mirror" | "haversine_math";
 
-/** Resolve provider from environment with auto-detection */
-function getProvider(): RoutingProvider {
-  const env = process.env.ROUTING_PROVIDER?.toLowerCase();
-  if (env === "google" || env === "osrm" || env === "haversine") return env;
-  if (getGoogleApiKey()) return "google";
-  return "haversine";
+/**
+ * Provider in effect: ROUTING_PROVIDER (default osrm). osrm without a usable car endpoint
+ * (production with no OSRM_CAR_URL) resolves to haversine.
+ */
+export function resolveRoutingProvider(): RoutingProvider {
+  const env = process.env.ROUTING_PROVIDER?.trim().toLowerCase();
+  if (env === "google" || env === "haversine") return env;
+  return resolveOsrmEndpoint("car") ? "osrm" : "haversine";
 }
 
-/** OSRM server URL (self-hosted or public demo) */
-function getOSRMBaseUrl(): string {
-  return process.env.OSRM_BASE_URL || "https://router.project-osrm.org";
+function getProvider(): RoutingProvider {
+  return resolveRoutingProvider();
 }
 
 /** Google Maps API key */
@@ -180,26 +184,22 @@ function haversineMatrix(origins: Coordinate[], destinations: Coordinate[]): Dis
   };
 }
 
-// ─── OSRM Provider (Free, Self-Hosted, OSM Data) ────────────────────────────
+// ─── OSRM Provider (Free, OSM Data; src/lib/geo/osrm.ts) ────────────────────
+
+function osrmUnavailable(): Error {
+  return new Error("no OSRM car endpoint");
+}
 
 async function osrmDistance(from: Coordinate, to: Coordinate): Promise<RoadDistanceResult> {
   const straightLine = calculateHaversineDistanceKm(from.latitude, from.longitude, to.latitude, to.longitude);
-
   try {
-    const baseUrl = getOSRMBaseUrl();
-    const url = `${baseUrl}/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}?overview=false`;
-
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) throw new Error(`OSRM ${res.status}`);
-
-    const data = await res.json();
-    if (data.code !== "Ok" || !data.routes?.[0]) throw new Error("OSRM no route");
-
-    const route = data.routes[0];
+    const endpoint = resolveOsrmEndpoint("car");
+    if (!endpoint) throw osrmUnavailable();
+    const route = await fetchOsrmRoute(endpoint, [from, to]);
     return {
       straightLineKm: straightLine,
-      roadDistanceKm: Math.round((route.distance / 1000) * 100) / 100,
-      durationMins: Math.round((route.duration / 60) * 10) / 10,
+      roadDistanceKm: Math.round((route.distanceMeters / 1000) * 100) / 100,
+      durationMins: Math.round((route.durationSeconds / 60) * 10) / 10,
       provider: "osrm",
       isRoadData: true,
       sourceProvenance: "osrm_mirror",
@@ -208,38 +208,21 @@ async function osrmDistance(from: Coordinate, to: Coordinate): Promise<RoadDista
     };
   } catch (err) {
     console.warn("[RoadDistance] OSRM fallback to haversine:", (err as Error).message);
-    const fallback = haversineDistance(from, to);
-    return {
-      ...fallback,
-      provider: "haversine",
-      sourceProvenance: "haversine_math",
-      isGoogleAuthoritative: false,
-      isDegradedFallback: true,
-    };
+    return { ...haversineDistance(from, to), isDegradedFallback: true };
   }
 }
 
 async function osrmRoute(waypoints: Coordinate[]): Promise<RouteResult> {
   try {
-    const baseUrl = getOSRMBaseUrl();
-    const coords = waypoints.map(w => `${w.longitude},${w.latitude}`).join(";");
-    const url = `${baseUrl}/route/v1/driving/${coords}?overview=full&steps=false&annotations=distance,duration`;
-
-    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) throw new Error(`OSRM ${res.status}`);
-
-    const data = await res.json();
-    if (data.code !== "Ok" || !data.routes?.[0]) throw new Error("OSRM no route");
-
-    const route = data.routes[0];
-    const legs = route.legs || [];
-
+    const endpoint = resolveOsrmEndpoint("car");
+    if (!endpoint) throw osrmUnavailable();
+    const route = await fetchOsrmRoute(endpoint, waypoints, "polyline");
     return {
-      totalDistanceKm: Math.round((route.distance / 1000) * 100) / 100,
-      totalDurationMins: Math.round((route.duration / 60) * 10) / 10,
-      legDistancesKm: legs.map((l: any) => Math.round(((Number(l.distance) || 0) / 1000) * 100) / 100),
-      legDurationsMins: legs.map((l: any) => Math.round((l.duration / 60) * 10) / 10),
-      polyline: route.geometry,
+      totalDistanceKm: Math.round((route.distanceMeters / 1000) * 100) / 100,
+      totalDurationMins: Math.round((route.durationSeconds / 60) * 10) / 10,
+      legDistancesKm: route.legs.map((l) => Math.round((l.distanceMeters / 1000) * 100) / 100),
+      legDurationsMins: route.legs.map((l) => Math.round((l.durationSeconds / 60) * 10) / 10),
+      polyline: route.polyline,
       provider: "osrm",
       isRoadData: true,
       sourceProvenance: "osrm_mirror",
@@ -248,18 +231,10 @@ async function osrmRoute(waypoints: Coordinate[]): Promise<RouteResult> {
     };
   } catch (err) {
     console.warn("[RoadDistance] OSRM route fallback to haversine:", (err as Error).message);
-    const fallback = haversineRoute(waypoints);
-    return {
-      ...fallback,
-      provider: "haversine",
-      sourceProvenance: "haversine_math",
-      isGoogleAuthoritative: false,
-      isDegradedFallback: true,
-    };
+    return { ...haversineRoute(waypoints), isDegradedFallback: true };
   }
 }
 
-const MAX_OSRM_MATRIX_AXIS = 40;
 const MAX_GOOGLE_MATRIX_AXIS = 25; // computeRouteMatrix caps DRIVE calls at 625 elements (25 x 25)
 
 async function osrmMatrix(origins: Coordinate[], destinations: Coordinate[]): Promise<DistanceMatrixResult> {
@@ -275,42 +250,13 @@ async function osrmMatrix(origins: Coordinate[], destinations: Coordinate[]): Pr
     };
   }
   try {
-    const baseUrl = getOSRMBaseUrl();
-    const distancesKm: number[][] = origins.map(() => destinations.map(() => 0));
-    const durationsMins: number[][] = origins.map(() => destinations.map(() => 0));
-
-    for (let oi = 0; oi < origins.length; oi += MAX_OSRM_MATRIX_AXIS) {
-      const oChunk = origins.slice(oi, oi + MAX_OSRM_MATRIX_AXIS);
-      for (let di = 0; di < destinations.length; di += MAX_OSRM_MATRIX_AXIS) {
-        const dChunk = destinations.slice(di, di + MAX_OSRM_MATRIX_AXIS);
-        const allCoords = [...oChunk, ...dChunk];
-        const coords = allCoords.map(w => `${w.longitude},${w.latitude}`).join(";");
-        const sourceIndices = oChunk.map((_, i) => i).join(";");
-        const destIndices = dChunk.map((_, i) => i + oChunk.length).join(";");
-        const url = `${baseUrl}/table/v1/driving/${coords}?sources=${sourceIndices}&destinations=${destIndices}&annotations=distance,duration`;
-
-        const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-        if (!res.ok) throw new Error(`OSRM ${res.status}`);
-
-        const data = await res.json();
-        if (data.code !== "Ok") throw new Error("OSRM table failed");
-
-        (data.distances || []).forEach((row: number[], rIdx: number) => {
-          row.forEach((d, cIdx) => {
-            distancesKm[oi + rIdx][di + cIdx] = Math.round((d / 1000) * 100) / 100;
-          });
-        });
-        (data.durations || []).forEach((row: number[], rIdx: number) => {
-          row.forEach((d, cIdx) => {
-            durationsMins[oi + rIdx][di + cIdx] = Math.round((d / 60) * 10) / 10;
-          });
-        });
-      }
-    }
-
+    const endpoint = resolveOsrmEndpoint("car");
+    if (!endpoint) throw osrmUnavailable();
+    // Tiled into <= 100 x 100 (self-hosted) or <= 25 x 25 (public demo) requests.
+    const table = await osrmTable(endpoint, origins, destinations);
     return {
-      distancesKm,
-      durationsMins,
+      distancesKm: table.distances.map((row) => row.map((d) => Math.round((d / 1000) * 100) / 100)),
+      durationsMins: table.durations.map((row) => row.map((t) => Math.round((t / 60) * 10) / 10)),
       provider: "osrm",
       isRoadData: true,
       sourceProvenance: "osrm_mirror",
@@ -319,14 +265,7 @@ async function osrmMatrix(origins: Coordinate[], destinations: Coordinate[]): Pr
     };
   } catch (err) {
     console.warn("[RoadDistance] OSRM matrix fallback to haversine:", (err as Error).message);
-    const fallback = haversineMatrix(origins, destinations);
-    return {
-      ...fallback,
-      provider: "haversine",
-      sourceProvenance: "haversine_math",
-      isGoogleAuthoritative: false,
-      isDegradedFallback: true,
-    };
+    return { ...haversineMatrix(origins, destinations), isDegradedFallback: true };
   }
 }
 
@@ -538,36 +477,28 @@ async function googleMatrix(origins: Coordinate[], destinations: Coordinate[]): 
   }
 }
 
-// ─── Physically Partitioned In-Memory Caches (24-hour TTL) ───────────────────
-// Google, OSRM, and Haversine data are strictly isolated in separate memory structures.
-// It is structurally impossible for non-Google or fallback data to enter the Google caches.
+// ─── Provider-partitioned Redis caches (30 days) ─────────────────────────────
+// Keys carry the provider, so Google, OSRM and haversine data never mix. Degraded fallbacks are never
+// stored. Haversine is pure math and is not cached. Durable copies live in the callers' tables
+// (place_road_times, depot_drive_times, route_stops distances, stop ETAs).
 
-const googleDistanceCache = new Map<string, { result: RoadDistanceResult; expiresAt: number }>();
-const osrmDistanceCache = new Map<string, { result: RoadDistanceResult; expiresAt: number }>();
-const haversineDistanceCache = new Map<string, { result: RoadDistanceResult; expiresAt: number }>();
+export const ROAD_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
-const googleRouteCache = new Map<string, { result: RouteResult; expiresAt: number }>();
-const osrmRouteCache = new Map<string, { result: RouteResult; expiresAt: number }>();
-const haversineRouteCache = new Map<string, { result: RouteResult; expiresAt: number }>();
+function coordToken(c: Coordinate): string {
+  return `${c.latitude.toFixed(5)},${c.longitude.toFixed(5)}`;
+}
 
-const googleMatrixCache = new Map<string, { result: DistanceMatrixResult; expiresAt: number }>();
-const osrmMatrixCache = new Map<string, { result: DistanceMatrixResult; expiresAt: number }>();
-const haversineMatrixCache = new Map<string, { result: DistanceMatrixResult; expiresAt: number }>();
-
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-function canonicalCoordKey(from: Coordinate, to: Coordinate): string {
-  return `${from.latitude.toFixed(5)},${from.longitude.toFixed(5)}->${to.latitude.toFixed(5)},${to.longitude.toFixed(5)}`;
+/** Redis key `geo:rd:v1:<kind>:<provider>:<sha256/32>` for a canonical coordinate list. */
+export function roadCacheKey(kind: "dist" | "route" | "matrix", provider: RoutingProvider, canonical: string): string {
+  return `geo:rd:v1:${kind}:${provider}:${createHash("sha256").update(canonical).digest("hex").slice(0, 32)}`;
 }
 
 function canonicalRouteKey(waypoints: Coordinate[]): string {
-  return waypoints.map(w => `${w.latitude.toFixed(5)},${w.longitude.toFixed(5)}`).join(";");
+  return waypoints.map(coordToken).join(";");
 }
 
 function canonicalMatrixKey(origins: Coordinate[], destinations: Coordinate[]): string {
-  const oKey = origins.map(o => `${o.latitude.toFixed(5)},${o.longitude.toFixed(5)}`).join(";");
-  const dKey = destinations.map(d => `${d.latitude.toFixed(5)},${d.longitude.toFixed(5)}`).join(";");
-  return `O:[${oKey}]->D:[${dKey}]`;
+  return `O:[${origins.map(coordToken).join(";")}]->D:[${destinations.map(coordToken).join(";")}]`;
 }
 
 /**
@@ -588,51 +519,40 @@ function isAuthenticGoogleData(result: {
   );
 }
 
-/**
- * Get road distance between two points.
- * Cached in provider-isolated storage to prevent cross-contamination.
- */
-export async function getRoadDistance(from: Coordinate, to: Coordinate): Promise<RoadDistanceResult> {
-  const key = canonicalCoordKey(from, to);
-  const provider = getProvider();
+function isCacheable(provider: RoutingProvider, result: Parameters<typeof isAuthenticGoogleData>[0]): boolean {
+  if (result.isDegradedFallback || result.provider !== provider) return false;
+  if (provider === "google") return isAuthenticGoogleData(result);
+  return provider === "osrm" && result.sourceProvenance === "osrm_mirror";
+}
 
-  if (provider === "google") {
-    const cached = googleDistanceCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
-    const result = await googleDistance(from, to);
-    if (isAuthenticGoogleData(result)) {
-      googleDistanceCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
-    return result;
-  }
-
-  if (provider === "osrm") {
-    const cached = osrmDistanceCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
-    const result = await osrmDistance(from, to);
-    if (!result.isDegradedFallback) {
-      osrmDistanceCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
-    return result;
-  }
-
-  // Haversine
-  const cached = haversineDistanceCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.result;
-  }
-  const result = haversineDistance(from, to);
-  haversineDistanceCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
+async function cachedCall<T extends Parameters<typeof isAuthenticGoogleData>[0]>(
+  kind: "dist" | "route" | "matrix",
+  provider: RoutingProvider,
+  canonical: string,
+  compute: () => Promise<T>,
+): Promise<T> {
+  const key = roadCacheKey(kind, provider, canonical);
+  const cached = await cacheGet<T>(key);
+  if (cached && cached.provider === provider && !cached.isDegradedFallback) return cached;
+  const result = await compute();
+  if (isCacheable(provider, result)) await cacheSet(key, result, ROAD_CACHE_TTL_SECONDS);
   return result;
 }
 
 /**
- * Get full route through multiple waypoints (with leg-by-leg breakdown).
- * Cached in provider-isolated storage to prevent cross-contamination.
+ * Get road distance between two points (car).
+ */
+export async function getRoadDistance(from: Coordinate, to: Coordinate): Promise<RoadDistanceResult> {
+  const provider = getProvider();
+  if (provider === "haversine") return haversineDistance(from, to);
+  const canonical = `${coordToken(from)}->${coordToken(to)}`;
+  return cachedCall("dist", provider, canonical, () =>
+    provider === "google" ? googleDistance(from, to) : osrmDistance(from, to),
+  );
+}
+
+/**
+ * Get full route through multiple waypoints (car, with leg-by-leg breakdown).
  */
 export async function getRoute(waypoints: Coordinate[]): Promise<RouteResult> {
   if (waypoints.length < 2) {
@@ -648,85 +568,25 @@ export async function getRoute(waypoints: Coordinate[]): Promise<RouteResult> {
       isDegradedFallback: false,
     };
   }
-
-  const key = canonicalRouteKey(waypoints);
   const provider = getProvider();
-
-  if (provider === "google") {
-    const cached = googleRouteCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
-    const result = await googleRoute(waypoints);
-    if (isAuthenticGoogleData(result)) {
-      googleRouteCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
-    return result;
-  }
-
-  if (provider === "osrm") {
-    const cached = osrmRouteCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
-    const result = await osrmRoute(waypoints);
-    if (!result.isDegradedFallback) {
-      osrmRouteCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
-    return result;
-  }
-
-  const cached = haversineRouteCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.result;
-  }
-  const result = haversineRoute(waypoints);
-  haversineRouteCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-  return result;
+  if (provider === "haversine") return haversineRoute(waypoints);
+  return cachedCall("route", provider, canonicalRouteKey(waypoints), () =>
+    provider === "google" ? googleRoute(waypoints) : osrmRoute(waypoints),
+  );
 }
 
 /**
- * Get distance matrix (many-to-many) between origins and destinations.
- * Cached in provider-isolated storage to prevent redundant elements billing.
+ * Get distance matrix (many-to-many, car) between origins and destinations.
  */
 export async function getDistanceMatrix(
   origins: Coordinate[],
   destinations: Coordinate[],
 ): Promise<DistanceMatrixResult> {
-  const key = canonicalMatrixKey(origins, destinations);
   const provider = getProvider();
-
-  if (provider === "google") {
-    const cached = googleMatrixCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
-    const result = await googleMatrix(origins, destinations);
-    if (isAuthenticGoogleData(result)) {
-      googleMatrixCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
-    return result;
-  }
-
-  if (provider === "osrm") {
-    const cached = osrmMatrixCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
-    const result = await osrmMatrix(origins, destinations);
-    if (!result.isDegradedFallback) {
-      osrmMatrixCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
-    return result;
-  }
-
-  const cached = haversineMatrixCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.result;
-  }
-  const result = haversineMatrix(origins, destinations);
-  haversineMatrixCache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-  return result;
+  if (provider === "haversine") return haversineMatrix(origins, destinations);
+  return cachedCall("matrix", provider, canonicalMatrixKey(origins, destinations), () =>
+    provider === "google" ? googleMatrix(origins, destinations) : osrmMatrix(origins, destinations),
+  );
 }
 
 /**
@@ -745,7 +605,7 @@ export function getProviderInfo(): {
       return {
         provider: "google",
         name: "Google Routes API",
-        description: "Production-grade road data with traffic awareness. Requires GOOGLE_MAPS_API_KEY.",
+        description: "Paid Google Routes API. Only when ROUTING_PROVIDER=google; requires GOOGLE_MAPS_API_KEY.",
         hasRoadData: true,
         costPerRequest: "~$0.005/request (Essentials tier)",
       };
@@ -753,9 +613,9 @@ export function getProviderInfo(): {
       return {
         provider: "osrm",
         name: "OSRM (OpenStreetMap)",
-        description: "Self-hosted routing with OSM data. Free, but data may be outdated for some roads.",
+        description: "OSRM car profile on OpenStreetMap data (self-hosted OSRM_CAR_URL; public demo in development only).",
         hasRoadData: true,
-        costPerRequest: "Free (self-hosted)",
+        costPerRequest: "Free",
       };
     default:
       return {

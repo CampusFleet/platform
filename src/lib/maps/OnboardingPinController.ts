@@ -1,32 +1,30 @@
 /**
- * Onboarding home-pin map (Google Maps JavaScript API).
- * - Draggable home pin; tap the map to move it.
- * - Assigned route drawn along the roads (Directions via /api/geo/directions), other stops as dots.
- * - Boarding stop marker and a dashed walking path home → stop with distance and time.
- * Public methods are unchanged from the Leaflet version, so OnboardingPinMap.tsx is untouched.
+ * Onboarding home-pin map (MapLibre GL JS + OpenFreeMap tiles, see ./maplibre.ts).
+ * - Draggable home pin; tap the map to move it (tap is the non-drag alternative, WCAG 2.5.7).
+ * - Assigned route drawn along the roads (/api/geo/directions), other stops as dots.
+ * - Boarding stop marker and a dotted walking path home → stop with distance and time.
+ * Public methods are unchanged, so OnboardingPinMap.tsx is untouched.
  */
 import { BaseMapController, MapCoordinates } from "./BaseMapController";
 import type { Stop, Route } from "@/lib/types";
 import { createHomePinMarkerSvgUri, createPickupStopMarkerSvgUri } from "@/components/maps/google/markerIcons";
 import {
-  createCorridor,
-  createMap,
-  createWalkLine,
-  fetchRoad,
-  fitPoints,
-  ll,
-  loadGoogleMaps,
-  midpoint,
-  pillIcon,
-  routeDotIcon,
-  routeStopsOrdered,
+  BRAND,
+  LINE_STYLES,
+  addLine,
+  createPin,
+  fitToPoints,
+  isMapLoadCancelled,
+  loadMap,
+  onMapClick,
+  pillElement,
+  routeDotElement,
   showMapError,
-  straightMeters,
-  svgIcon,
-  validCoords,
-  type Corridor,
-  type LatLngTuple,
-} from "./google-layers";
+  type LineHandle,
+  type MapLib,
+  type PinMarker,
+} from "./maplibre";
+import { fetchRoad, midpoint, routeStopsOrdered, straightMeters, validCoords, type LatLngTuple } from "./road-path";
 
 export interface OnboardingPinControllerConfig {
   zoom?: number;
@@ -34,13 +32,14 @@ export interface OnboardingPinControllerConfig {
 }
 
 export class OnboardingPinController extends BaseMapController {
-  private g: typeof google | null = null;
-  private homeMarker: google.maps.Marker | null = null;
-  private stopMarker: google.maps.Marker | null = null;
-  private walkLine: google.maps.Polyline | null = null;
-  private walkLabel: google.maps.Marker | null = null;
-  private corridor: Corridor | null = null;
-  private routeDots: google.maps.Marker[] = [];
+  private lib: MapLib | null = null;
+  private homeMarker: PinMarker | null = null;
+  private stopMarker: PinMarker | null = null;
+  private walkLine: LineHandle | null = null;
+  private walkLabel: PinMarker | null = null;
+  private walkLabelText = "";
+  private corridor: LineHandle | null = null;
+  private routeDots: PinMarker[] = [];
   private home: MapCoordinates = { latitude: 29.220936, longitude: 79.514496 };
   private pickupStop: Stop | null = null;
   private catalog: Stop[] = [];
@@ -55,68 +54,67 @@ export class OnboardingPinController extends BaseMapController {
   public async initialize(container: HTMLElement, initialCoords: MapCoordinates): Promise<void> {
     this.container = container;
     this.home = initialCoords;
-    let g: typeof google;
     try {
-      g = await loadGoogleMaps();
+      const { lib, map } = await loadMap(container, { center: initialCoords, zoom: this.options.zoom ?? 15, isCancelled: () => this.isDestroyed });
+      if (this.isDestroyed || !this.container) {
+        map.remove();
+        return;
+      }
+      this.lib = lib;
+      this.mapInstance = map;
     } catch (e) {
+      if (this.isDestroyed || isMapLoadCancelled(e)) return;
       showMapError(container, (e as Error).message);
       throw e;
     }
-    if (this.isDestroyed || !this.container) return;
-    this.g = g;
-    const map = createMap(g, container, initialCoords, this.options.zoom ?? 15);
-    this.mapInstance = map;
-    map.addListener("click", (e: google.maps.MapMouseEvent) => {
-      if (!e.latLng) return;
-      const c = { latitude: Number(e.latLng.lat().toFixed(6)), longitude: Number(e.latLng.lng().toFixed(6)) };
+    const lib = this.lib!;
+    const map = this.mapInstance!;
+    onMapClick(map, (latitude, longitude) => {
+      const c = { latitude, longitude };
       this.setHomePin(c, true);
       this.config.onLocationChange(c);
     });
-    this.homeMarker = new g.maps.Marker({
-      map,
-      position: ll(initialCoords),
+    this.homeMarker = createPin(lib, map, {
+      position: initialCoords,
       draggable: true,
-      icon: svgIcon(g, createHomePinMarkerSvgUri(), 44, true),
+      iconUrl: createHomePinMarkerSvgUri(),
+      width: 44,
+      anchor: [22, 44],
       title: "Your home (drag or tap the map)",
       zIndex: 1500,
-    });
-    this.homeMarker.addListener("dragend", () => {
-      const p = this.homeMarker?.getPosition();
-      if (!p) return;
-      const c = { latitude: Number(p.lat().toFixed(6)), longitude: Number(p.lng().toFixed(6)) };
-      this.home = c;
-      map.panTo(ll(c));
-      this.config.onLocationChange(c);
-      this.updateWalk();
+      onDragEnd: (c) => {
+        this.home = c;
+        this.panTo(c);
+        this.config.onLocationChange(c);
+        this.updateWalk();
+      },
     });
   }
 
   public setHomePin(coords: MapCoordinates, shouldPan = false): void {
     if (this.isDestroyed || !validCoords(coords)) return;
     this.home = coords;
-    this.homeMarker?.setPosition(ll(coords));
-    if (shouldPan) this.mapInstance?.panTo(ll(coords));
+    this.homeMarker?.setPosition(coords);
+    if (shouldPan) this.panTo(coords);
     this.updateWalk();
   }
 
-  public invalidateSize(): void {
-    // Google Maps resizes with its container automatically.
-  }
-
   public setPickupStop(stop?: Stop | null, distMeters?: number, walkMins?: number): void {
-    const g = this.g;
-    if (this.isDestroyed || !g || !this.mapInstance) return;
+    const lib = this.lib;
+    const map = this.mapInstance;
+    if (this.isDestroyed || !lib || !map) return;
     this.pickupStop = stop || null;
-    this.stopMarker?.setMap(null);
+    this.stopMarker?.remove();
     this.stopMarker = null;
     if (!stop || !validCoords(stop)) {
       this.clearWalk();
       return;
     }
-    this.stopMarker = new g.maps.Marker({
-      map: this.mapInstance,
-      position: ll(stop),
-      icon: svgIcon(g, createPickupStopMarkerSvgUri(), 40, true),
+    this.stopMarker = createPin(lib, map, {
+      position: stop,
+      iconUrl: createPickupStopMarkerSvgUri(),
+      width: 40,
+      anchor: [20, 40],
       title: `Boarding: ${stop.name}`,
       zIndex: 1200,
     });
@@ -128,22 +126,23 @@ export class OnboardingPinController extends BaseMapController {
   }
 
   public setAssignedRoute(route?: Route | null, allStops?: Stop[]): void {
-    const g = this.g;
-    if (this.isDestroyed || !g || !this.mapInstance) return;
+    const lib = this.lib;
+    const map = this.mapInstance;
+    if (this.isDestroyed || !lib || !map) return;
     if (allStops) this.catalog = allStops;
     this.corridor?.remove();
     this.corridor = null;
-    this.routeDots.forEach((m) => m.setMap(null));
+    this.routeDots.forEach((m) => m.remove());
     this.routeDots = [];
     if (!route) return;
     const stops = routeStopsOrdered(route as any, this.catalog);
     if (stops.length < 2) return;
     const pts: LatLngTuple[] = stops.map((s) => [s.latitude, s.longitude]);
-    const color = (route as any).color || "#2563EB";
-    this.corridor = createCorridor(g, this.mapInstance, pts, color);
+    const color = (route as any).color || BRAND.violet;
+    this.corridor = addLine(map, pts, { ...LINE_STYLES.route, color });
     for (const s of stops) {
       if (s.id === this.pickupStop?.id) continue;
-      this.routeDots.push(new g.maps.Marker({ map: this.mapInstance, position: ll(s), icon: routeDotIcon(g, color), title: s.name, zIndex: 600 }));
+      this.routeDots.push(createPin(lib, map, { position: s, element: routeDotElement(color), title: s.name, zIndex: 600 }));
     }
     this.routeAbort?.abort();
     const ac = new AbortController();
@@ -160,11 +159,11 @@ export class OnboardingPinController extends BaseMapController {
   }
 
   public fitWalkingBounds(): void {
-    const g = this.g;
-    if (!g || !this.mapInstance || this.isDestroyed) return;
+    const map = this.mapInstance;
+    if (!map || this.isDestroyed) return;
     const pts: LatLngTuple[] = [[this.home.latitude, this.home.longitude]];
     if (this.pickupStop && validCoords(this.pickupStop)) pts.push([this.pickupStop.latitude, this.pickupStop.longitude]);
-    fitPoints(g, this.mapInstance, pts, 16, 45);
+    fitToPoints(map, pts, { maxZoom: 16, padding: 45 });
   }
 
   public async locateCurrentDevice(): Promise<MapCoordinates> {
@@ -187,9 +186,8 @@ export class OnboardingPinController extends BaseMapController {
   }
 
   private updateWalk(distMeters?: number, walkMins?: number): void {
-    const g = this.g;
     const stop = this.pickupStop;
-    if (!g || !this.mapInstance || !stop || !validCoords(stop)) {
+    if (!this.lib || !this.mapInstance || !stop || !validCoords(stop)) {
       this.clearWalk();
       return;
     }
@@ -211,35 +209,34 @@ export class OnboardingPinController extends BaseMapController {
   }
 
   private drawWalk(path: LatLngTuple[], meters: number, mins: number) {
-    const g = this.g!;
-    if (!this.walkLine) this.walkLine = createWalkLine(g, this.mapInstance, path);
-    else this.walkLine.setPath(path.map(([lat, lng]) => ({ lat, lng })));
-    const [lat, lng] = midpoint(path);
-    const icon = pillIcon(g, `🚶 ${meters} m · ~${mins} min walk`, "#047857");
-    if (!this.walkLabel) this.walkLabel = new g.maps.Marker({ map: this.mapInstance, position: { lat, lng }, icon, clickable: false, zIndex: 900 });
-    else {
-      this.walkLabel.setPosition({ lat, lng });
-      this.walkLabel.setIcon(icon);
-    }
+    const lib = this.lib!;
+    const map = this.mapInstance!;
+    if (!this.walkLine) this.walkLine = addLine(map, path, LINE_STYLES.walk);
+    else this.walkLine.setPath(path);
+    const at = midpoint(path);
+    const text = `🚶 ${meters} m · ~${mins} min walk`;
+    if (!this.walkLabel || text !== this.walkLabelText) {
+      this.walkLabel?.remove();
+      this.walkLabel = createPin(lib, map, { position: at, element: pillElement(text, "#047857"), passive: true, zIndex: 900 });
+      this.walkLabelText = text;
+    } else this.walkLabel.setPosition(at);
   }
 
   private clearWalk() {
-    this.walkLine?.setMap(null);
-    this.walkLabel?.setMap(null);
+    this.walkLine?.remove();
+    this.walkLabel?.remove();
     this.walkLine = null;
     this.walkLabel = null;
+    this.walkLabelText = "";
   }
 
   public override destroy(): void {
     this.walkAbort?.abort();
     this.routeAbort?.abort();
-    this.clearWalk();
-    this.corridor?.remove();
-    this.routeDots.forEach((m) => m.setMap(null));
-    this.homeMarker?.setMap(null);
-    this.stopMarker?.setMap(null);
     this.routeDots = [];
     this.corridor = null;
+    this.walkLine = null;
+    this.walkLabel = null;
     this.homeMarker = null;
     this.stopMarker = null;
     super.destroy();

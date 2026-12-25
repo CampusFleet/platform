@@ -33,6 +33,7 @@ here: the apps call the same `/api/*` routes with a Bearer token (`/api/mobile/a
 | Phone apps | One codebase (`campusfleet-mobile`, Expo SDK 58), two store apps: **CampusFleet** (`app.campusfleet.mobile`: student, teacher) and **CampusFleet Staff** (`app.campusfleet.staff`: every other role; adds background location). `APP_VARIANT` in `app.config.ts`. Reasons: least permissions (Play allows background location only when core to the app), smaller student app, no admin code on student phones; same split as Uber/Swiggy/Amazon Flex. |
 | Data | TanStack Query (cache, retry, offline refetch), one typed API client, zod at the boundary. |
 | Offline | Query cache persisted in `expo-sqlite/kv-store` per user (7 days); queued boarding scans replay on reconnect. |
+| Maps / offline map | MapLibre on iOS and Android (OpenFreeMap light, Carto dark); no Google Maps SDK or Maps API key. Directions still from `/api/geo/directions`. Account → "Offline map" (every role; one-tap prompt on driver and conductor Duty) saves one MapLibre offline pack of the campus and its stops (zoom 10–15, within OpenFreeMap's 3,000 tiles / 50 MB per download, https://openfreemap.org/tos/), refreshed monthly on Wi-Fi; maps draw from it when offline. Code: `campusfleet-mobile/src/lib/offline-map.ts`. |
 | UI | design.md v2 tokens ported to RN; 44 px targets; bottom tabs per role; sheets for forms. |
 | Desktop app | Tauri 2 shell (or keep Electron) loading the production web app: 100 % parity on day one. Native extras: tray, OS notifications, deep links (`campusfleet://`), auto-update, offline snapshot. |
 | Shared code | `src/core/` in the app, copied from this repo by `scripts/sync-core.mjs` (no monorepo needed): roles, DB types; API response schemas and formatting added per phase. |
@@ -76,12 +77,12 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /portal/plan | plan | Done (Jan 2027: "Fare each way: ₹40 (Zone B)" from the zone fare; "Pay per trip · Not available" when the campus allows it but the zone has no fare, `campusPerTripEnabled`) |
 | /portal/payments | payments | Partial: no route-name row (no API returns it) |
 | /portal/wallet | wallet | Done |
-| /portal/qr, /qr/show, /qr/scan | (tabs)/pass, pass-scan | Done |
+| /portal/qr, /qr/show, /qr/scan | (tabs)/pass, pass-scan | Done (Jan 2027, `docs/BOARDING_LAYERS.md`: "How to board" with GPS check-in first ("Mark me on the bus"), Face ID / RFID / ESP32 cards only when on, then conductor's QR and bus pass; scanner takes conductor, campus and ESP32 codes and refuses retired door posters and seat stickers) |
 | /portal/radar | (tabs)/radar | Done |
 | /portal/tracker | tracker | Done |
 | /portal/leave-early | leave-early | Done |
 | /portal/settings | (tabs)/profile | Done |
-| /portal/help | help | Done |
+| /portal/help | help | Done ("How the portal works" video card: role video + overview, `GuideVideoCard`) |
 
 ### Teacher
 | Web page | App screen | Status |
@@ -91,7 +92,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /teacher/schedule | teacher-schedule | Done |
 | /teacher/gate-passes | teacher-gate-passes | Done |
 | /teacher/attendance | teacher-attendance | Partial: no stop, seat or photo (API does not return them) |
-| /teacher/settings, /teacher/help | profile, help | Partial: settings cannot show the saved phone (`/api/auth/session` omits it); help done |
+| /teacher/settings, /teacher/help | profile, help | Partial: settings cannot show the saved phone (`/api/auth/session` omits it); help done, with the video card |
 
 ### Conductor
 | Web page | App screen | Status |
@@ -102,14 +103,15 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /conductor/late-requests | crew-halts | Done |
 | /conductor/manifest | crew-manifest | Done |
 | /conductor/audit | crew-audit | Done |
-| /conductor/bus-qr | crew-bus-qr | Done |
-| /conductor/settings, /conductor/help | profile, help | Done |
+| /conductor/bus-qr | crew-bus-qr | Done (Jan 2027: "Live check-in QR" only, always on; no door poster, seat QRs or share/print; 403 "not crew of this bus today" explained. Hub card "No phone? Check bus cards") |
+| /conductor/settings, /conductor/help | profile, help | Done(help has the video card) |
 
 ### Driver
 | Web page | App screen | Status |
 |---|---|---|
 | /driver | driver home + background GPS | Partial: no cabin face camera (web detects faces in the browser); background GPS done |
-| /driver/settings, /driver/help | profile, help | Done |
+| (Duty → "Add fuel bill") | `/driver/fuel-bill` (`features/fuel`) | Done: today's bus only, live camera photo (no gallery), GPS + `mocked` at capture, litres / amount / odometer, ₹/L, flags after save (spec `docs/FUEL_BILLS.md`) |
+| /driver/settings, /driver/help | profile, help | Done(help has the video card) |
 
 ### Transport manager
 | Web page | App screen | Status |
@@ -120,9 +122,10 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-manager/trips | trips | Done |
 | /transport-manager/combine-buses | combine buses | Done |
 | /transport-manager/scan | scan | Done |
+| /transport-manager/campus-qr | campus-qr | Done (Jan 2027, new: rolling campus code from `GET /api/boarding/campus-token`, full screen, today's list from `GET /api/transport-manager/campus-check-ins` every 5 s, empty state; hub tile "Campus check-in QR") |
 | /transport-manager/security | security | Done |
 | /transport-manager/face-metrics | face metrics | Done |
-| /transport-manager/settings, /help | profile, help | Done |
+| /transport-manager/settings, /help | profile, help | Done(help has the video card) |
 | (payments approvals) | manager-payments | Done |
 
 ### Transport admin
@@ -132,7 +135,8 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-admin/live | live | Done |
 | /transport-admin/shifts | shifts | Done |
 | /transport-admin/trips | trips | Done |
-| /transport-admin/buses, /buses/[busId]/seat-qrs | buses, seat QRs | Partial: camera video, Test camera and seat marking on the website; seat QRs on screen, no printing |
+| /transport-admin/buses | buses | Partial: camera video, Test camera and seat marking on the website. Jan 2027: no "QR" button on bus cards |
+| /transport-admin/buses/[busId]/seat-qrs | (redirect) | Removed (Jan 2027): seat QR stickers are retired; the route redirects to /transport-admin/buses |
 | /transport-admin/bus-routes | bus routes | Done |
 | /transport-admin/routes, /routes/corridors/[id], /routes/corridors/create, /routes/locations | route studio (phone-adapted) | Partial: no demand layer, fare-zone overlay or auto stop order on the routes map; editors done |
 | /transport-admin/crew | crew | Done |
@@ -143,10 +147,10 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-admin/salary | salary | Done |
 | /transport-admin/demand | demand | Done |
 | /transport-admin/maintenance | maintenance | Done |
-| /transport-admin/fuel | fuel (Overview, Events, Prices) | Partial: bus fuel settings (fuel type, tank, expected km/L) are edited on the website; per-bus km/L trend bars are web only. Bill amount, receipt photo (camera), review and prices done; fuel-drop push opens the event |
+| /transport-admin/fuel | fuel (Overview, Refuels, Events, Prices) + `/transport-admin/fuel-bill` | Partial: bus fuel settings (fuel type, tank, expected km/L) are edited on the website; per-bus km/L trend bars are web only. Bill amount, receipt photo (camera), review and prices done; fuel-drop push opens the event. Fuel bills: "Add fuel bill" (any campus bus, live photo + GPS, spec `docs/FUEL_BILLS.md`) done; Refuels list with flag chips is read only in the app (bill photo, Reviewed, Pumps and Expenses tabs are web only for now) |
 | /transport-admin/esp32, /rfid | hardware | Done |
 | /transport-admin/audit, /system/reports, /system/users | audit, reports, users | Done |
-| /transport-admin/settings, /help | settings, help | Done |
+| /transport-admin/settings, /help | settings, help | Done(help has the video card) |
 
 ### Admin
 | Web page | App screen | Status |
@@ -154,7 +158,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /admin | admin home | Done |
 | /admin/users | admin-users | Done |
 | /admin/zones | admin-zones | Done (Jan 2027: "Per-trip fare (₹)" field, "Not set" badge) |
-| /admin/salary, /maintenance, /audit, /settings, /help | salary, maintenance, audit, settings, help | Partial: repairs use camera-only photos and suggest only registered buses; export is Share as CSV |
+| /admin/salary, /maintenance, /audit, /settings, /help | salary, maintenance, audit, settings, help | Partial: repairs use camera-only photos and suggest only registered buses; export is Share as CSV; help has the video card |
 
 ### Super admin
 | Web page | App screen | Status |
@@ -162,7 +166,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /super-admin | home | Done |
 | /super-admin/campuses | super-admin-campuses | Done |
 | /super-admin/trips | super-admin-trips | Done |
-| /super-admin/accounts, /approvals, /routes, /audit, /settings, /help | accounts, approvals, routes, audit, settings, help | Partial: routes cannot move an existing stop or set per-stop wait |
+| /super-admin/accounts, /approvals, /routes, /audit, /settings, /help | accounts, approvals, routes, audit, settings, help | Partial: routes cannot move an existing stop or set per-stop wait; help has the video card |
 | /super-admin/terms | terms | Done: version in force, schedule an update (effective date ≥ 7 days, emails every user), cancel, all versions. Every app shows the accept prompt (`components/TermsGate.tsx`). |
 | /super-admin/fuel | (none) | Web only for now: read-only fuel report of every campus (transport admins manage fuel in the app) |
 
@@ -170,15 +174,19 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | Web page | App screen | Status |
 |---|---|---|
 | /engineer | engineer-hardware | Done |
-| /engineer/cameras, /data-sources, /esp32, /rfid, /transit | cameras, data sources, ESP32, RFID, transit | Partial: live view in the browser, no Test camera; RFID card assignment needs a student-list API |
-| /engineer/settings, /help | settings, help | Done |
+| /engineer/cameras, /data-sources, /esp32, /rfid, /transit | cameras, data sources, ESP32, RFID, transit | Partial: live view in the browser, no Test camera; RFID card assignment needs a student-list API. Transit "Boarding checks" done (Jan 2027): GPS check-in (default, check-in distance), Face ID all buses or pilot buses, RFID, ESP32 door display, always-on backups line |
+| /engineer/settings, /help | settings, help | Done(help has the video card) |
 
 ### Developer
 | Web page | App screen | Status |
 |---|---|---|
 | /developer | developer-errors | Done |
-| /developer/settings, /help | settings, help | Done |
+| /developer/settings, /help | settings, help | Done(help has the video card) |
 
+## "How the portal works" videos (web and app)
+- Help pages on both: the role's video + the overview "Ek bus ka din". Web `GuideVideo` (16:9 / 9:16 by width); app `GuideVideoCard` (9:16, expo-video `VideoView` with native controls and fullscreen; builds without the expo-video native module open the file in the in-app browser).
+- One-time intro on first open: web `IntroVideoGate` (Sheet, holds tours), app `IntroVideoModal` on each of the 10 portal homes. Seen state is shared: `users.guides_seen[role]` = `GUIDE_VIDEO_VERSION` via `/api/guides`; local caches `campusfleet_intro_video_<role>_v<n>` (web localStorage) and `cf_intro_video_<role>_v<n>` (app SecureStore).
+- Data `video-data.ts` / `guideVideoData.ts` is generated by `campusfleet-videos` (identical files in both repos). The app needs a new native build for expo-video (the fingerprint changes, so CI builds APKs instead of an OTA).
 ## Server follow-ups found during the rebuild
 
 Security (found while reading the APIs; fix first):

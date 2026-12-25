@@ -5,14 +5,17 @@ import { Camera, ScanFace } from "lucide-react";
 import { CONSENT_POINTS, CONSENT_SUMMARY } from "@/lib/biometrics-consent";
 import { Badge, Button, Card, CardHeader } from "@/components/ui";
 import type { CaptureMode } from "./LiveFaceCapture";
+/** Hint under the Face ID step while Face ID runs on some buses only (docs/BOARDING_LAYERS.md). */
+export const FACE_ID_PILOT_HINT = "Face ID is optional at onboarding while it runs on some buses.";
 
 /**
- * Onboarding section 3: live pass photo (step 1) and Face ID (step 2, required while camera
- * boarding is on in validation_locks). Presentation only; the page owns the state and camera.
+ * Onboarding section 3: live pass photo (step 1) and Face ID (step 2, required only when Face ID runs on every
+ * bus; optional with a hint during a pilot on some buses). Presentation only; the page owns the state and camera.
  */
 export function PhotoFaceIdSection({
   photo,
   faceIdRequired,
+  faceIdPilot = false,
   faceIdDone,
   consent,
   onConsent,
@@ -23,6 +26,8 @@ export function PhotoFaceIdSection({
 }: {
   photo: { url: string; preview: string } | null;
   faceIdRequired: boolean;
+  /** Face ID is on for some buses only (pilot): optional here, with a hint. */
+  faceIdPilot?: boolean;
   faceIdDone: boolean;
   consent: boolean;
   onConsent: (v: boolean) => void;
@@ -108,7 +113,9 @@ export function PhotoFaceIdSection({
         <p className="text-xs text-muted-foreground">
           {faceIdRequired
             ? "Required: the bus door cameras check you in by face. Tick the consent box, then follow the head-turn prompt."
-            : "You can skip this. Boarding with your pass or the conductor still works."}
+            : faceIdPilot
+              ? FACE_ID_PILOT_HINT
+              : "You can skip this. Boarding with your pass or the conductor still works."}
         </p>
       </section>
     </Card>

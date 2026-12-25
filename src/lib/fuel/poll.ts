@@ -88,6 +88,17 @@ async function saveFuelEvent(bus: { busId: number; busNumber: number | null }, e
     .order("at", { ascending: true })
     .limit(1)
     .maybeSingle();
+  if (near && near.source === "BILL") {
+    // A refuel first known from a bill (no sensor event then): the sensor now confirms it. Keep the row (the bill
+    // points at it), take the sensor's litres and source, and re-check the bill against them.
+    await db
+      .from("fuel_events")
+      .update({ source: e.source, ...(e.litres != null ? { litres: e.litres, fuel_after: e.fuelAfter, fuel_before: e.fuelBefore } : {}) })
+      .eq("id", near.id);
+    const { recheckBillSensor } = await import("./bills-server");
+    await recheckBillSensor(near.id, e.litres).catch((err) => console.warn("[fuel] bill re-check failed:", (err as Error)?.message));
+    return false;
+  }
   if (near) {
     const patch: Record<string, unknown> = {};
     if (e.litres != null && (near.litres == null || Number(near.litres) < e.litres)) Object.assign(patch, { litres: e.litres, fuel_after: e.fuelAfter, ...(e.fuelBefore != null ? { fuel_before: e.fuelBefore } : {}) });

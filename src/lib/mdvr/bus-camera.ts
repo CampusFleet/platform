@@ -12,6 +12,7 @@ import { normalizeCameraFunctions, DEFAULT_HEADCOUNT_TOLERANCE, type CameraFunct
 import { COOLDOWN_S, EMPTY_STREAK, MOVING_KMH, STREAK, inEmptyCheckWindow, isOver, nextStreak, roundCount } from "./headcount";
 import { minutesOf, pickScanBooking, shiftEndMin } from "@/lib/trips/auto-run";
 import { autoRunTrip } from "@/lib/trips/auto-run-server";
+import { isFaceIdOnForBus } from "@/lib/attendance/server-policy";
 
 /**
  * Recorder cameras doing work (server-only):
@@ -229,6 +230,7 @@ export type BusScanResult =
 
 export type BusScanCode =
   | "NO_TRIP"
+  | "NOT_PILOT"
   | "NO_CAMERA"
   | "RECORDER_OFFLINE"
   | "NOT_ENROLLED"
@@ -287,6 +289,10 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
   if (!pick) return releaseAndFail("NO_TRIP", "No ride booked right now.", false);
   const booking: any = (bookings || []).find((b: any) => String(b.id) === pick.id);
   const busId = Number(booking.bus_id);
+  // Face ID pilot: only buses in `faceIdBusIds` (empty = every bus) scan faces (docs/BOARDING_LAYERS.md).
+  if (!(await isFaceIdOnForBus(busId))) {
+    return releaseAndFail("NOT_PILOT", "Face ID is not on for your bus yet. Use “Mark me on the bus”.", false);
+  }
 
   // Load trip fallback, bus number, recorder config, and consented templates in parallel.
   const [tripLookup, busRes, rec, tplRes] = await Promise.all([
@@ -591,6 +597,7 @@ export async function runPassiveFaceScan(
 ): Promise<PassiveFaceScanRun> {
   if (!status.online) return { ran: false, reason: "offline" };
   if (status.speedKmh >= PASSIVE_LOW_SPEED_KMH) return { ran: false, reason: "moving fast" };
+  if (!(await isFaceIdOnForBus(bus.busId))) return { ran: false, reason: "not a Face ID bus" };
   const rec = await recorderFor(bus.busId);
   if (!rec) return { ran: false, reason: "no recorder" };
   const faceChannels = Object.entries(rec.fns).filter(([, f]) => f.face).map(([ch]) => ch);

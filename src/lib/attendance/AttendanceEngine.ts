@@ -6,9 +6,8 @@ import {
   UnifiedAttendanceExecutionResult,
 } from "./types";
 import { FaceIdStrategy } from "./strategies/FaceIdStrategy";
-import { DynamicQrStrategy } from "./strategies/DynamicQrStrategy";
+import { BusPassStrategy } from "./strategies/BusPassStrategy";
 import { RfidStrategy } from "./strategies/RfidStrategy";
-import { StaticQrStrategy } from "./strategies/StaticQrStrategy";
 import {
   recordBusGateEvent,
   reportSecurityIncident,
@@ -23,11 +22,10 @@ export class AttendanceEngine {
   private strategies = new Map<AttendanceModality, AttendanceValidationStrategy<any>>();
 
   constructor() {
-    // Register the 4 default production strategies
+    // Register the 3 default production strategies (Face ID, bus pass, RFID)
     this.registerStrategy(new FaceIdStrategy());
-    this.registerStrategy(new DynamicQrStrategy());
+    this.registerStrategy(new BusPassStrategy());
     this.registerStrategy(new RfidStrategy());
-    this.registerStrategy(new StaticQrStrategy());
   }
 
   /**

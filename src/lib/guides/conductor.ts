@@ -13,9 +13,10 @@ import {
 /** How students mark themselves on board without the conductor, one phrase per method that is switched on. */
 export function selfBoardingWays(locks: ValidationLocksConfig): string {
   const ways: string[] = [];
-  if (locks.faceId) ways.push("the cabin camera");
-  if (locks.staticQr) ways.push("the bus QR");
-  if (locks.rfid) ways.push("their RFID card");
+  if (locks.gps) ways.push("GPS check-in");
+  if (locks.faceId) ways.push("the camera");
+  if (locks.dynamicQr) ways.push("the door screen");
+  if (locks.rfid) ways.push("RFID cards");
   return ways.length <= 1 ? ways[0] || "" : `${ways.slice(0, -1).join(", ")} or ${ways[ways.length - 1]}`;
 }
 
@@ -29,7 +30,7 @@ export const scanButtonLabel = (_locks?: ValidationLocksConfig) => "Scan a pass 
 export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
   const self = selfBoardingWays(locks);
   return [
-    ...(self ? [`Students board by themselves with ${self}. Use the scanner only as a backup.`] : []),
+    ...(self ? [`Students check in with ${self}. The scanner is a backup.`] : []),
     `Tap “${scanButtonLabel(locks)}” at the bottom of the hub, or “Scanner” at the top.`,
     "Tap “Start camera” and point it at the student's bus pass (“Show my bus pass” on their phone).",
     "Quick check: the pass colour changes every second and must match your Scan button.",
@@ -45,7 +46,7 @@ export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
  */
 export const conductorGuide: Guide = {
   role: "conductor",
-  version: 5,
+  version: 6,
   title: "How the conductor app works",
   intro: "Check passes at the door, keep the passenger list right, and call riders back before the bus leaves.",
   helpHref: HELP_HREF.conductor,
@@ -185,17 +186,32 @@ export const conductorGuide: Guide = {
     },
     {
       id: "conductor-bus-qr",
-      title: "Show the bus door QR",
-      summary: "Students scan this code with their phone to check in.",
-      when: (ctx) => ctx.locks.staticQr,
+      title: "Show the live check-in QR",
+      summary: "Students of your bus scan it if GPS or Face ID does not work.",
       steps: [
-        "Open Bus QR.",
-        "Choose “Live screen” to show a changing code on a screen at the door. Tap “Full screen”.",
-        "Or choose “Door poster” or “Seat QRs” and tap “Print”.",
+        "Open Live QR from the menu or “Live check-in QR” on the hub.",
+        "Tap “Full screen” and hold the phone up at the door. A new code shows every 2 s.",
+        "Students tap “Open scanner” under “Scan the conductor's QR” and scan it.",
+        "Only students booked on your bus today can use it. Others are told which bus they are on.",
+        "Only the conductor or driver of this bus today can open it.",
       ],
       tryHref: "/conductor/bus-qr",
-      tryLabel: "Open Bus QR",
+      tryLabel: "Open Live QR",
       tourId: CONDUCTOR_BUS_QR_TOUR_ID,
+    },
+    {
+      id: "conductor-card-check",
+      title: "Check bus cards (no phone needed)",
+      summary: "When the network is down, compare students' bus passes side by side.",
+      steps: [
+        "Ask two or more students to show their bus pass together.",
+        "Same colour at the same second, and the clock is running.",
+        "The photo matches the face.",
+        "The card shows your bus number and the student's seat.",
+        "Anyone whose card does not match: scan their pass or check their ID.",
+      ],
+      tryHref: "/conductor",
+      tryLabel: "Open the hub",
     },
     {
       id: "conductor-audit",

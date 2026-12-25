@@ -159,7 +159,8 @@ export interface FuelEventRow {
   fuelAfter: number | null;
   latitude: number | null;
   longitude: number | null;
-  source: "ALARM" | "LEVEL";
+  /** BILL = known only from a fuel bill (docs/FUEL_BILLS.md). */
+  source: "ALARM" | "LEVEL" | "BILL";
   billPaise: number | null;
   /** Bill, else litres × price; null = "Price not set" (refuels only). */
   costPaise: number | null;

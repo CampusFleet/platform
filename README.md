@@ -40,7 +40,7 @@
 ### 7. Campus Community Group Chat with Live Interactive Polls (`/chat`)
 ![Live Interactive Polls](./docs/screenshots/chat_polls.png)
 
-### 8. RFID Smart Card Issuance & Hardware Pairing (`/transport-admin/rfid`)
+### 8. RFID Smart Card Issuance & Hardware Pairing (`/engineer/rfid`)
 ![RFID Smart Card Issuance](./docs/screenshots/rfid_issuance.png)
 
 ### 9. Creative Cartoonish Blue Loading Stage with Live Telematics Pipeline

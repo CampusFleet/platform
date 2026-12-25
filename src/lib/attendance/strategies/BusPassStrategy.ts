@@ -1,6 +1,6 @@
 import {
   AttendanceValidationStrategy,
-  DynamicQrPayload,
+  BusPassPayload,
   ValidationContext,
   ValidationOutcome,
 } from "../types";
@@ -8,11 +8,15 @@ import { supabaseAdmin } from "@/lib/supabaseClient";
 import { verifyStudentPass } from "@/lib/security/student-pass";
 import { orEqFilter } from "@/lib/security/safe-id";
 
-export class DynamicQrStrategy implements AttendanceValidationStrategy<DynamicQrPayload> {
-  public readonly modality = "DYNAMIC_QR" as const;
+/**
+ * Student bus pass (rotating QR on the student's phone, scanned by staff): checks the server-issued HMAC
+ * signature (`verifyStudentPass`). Not the ESP32 door display (`dynamicQr` lock); that is a separate method.
+ */
+export class BusPassStrategy implements AttendanceValidationStrategy<BusPassPayload> {
+  public readonly modality = "BUS_PASS" as const;
 
   async validate(
-    payload: DynamicQrPayload,
+    payload: BusPassPayload,
     context: ValidationContext
   ): Promise<ValidationOutcome> {
     try {
@@ -21,7 +25,7 @@ export class DynamicQrStrategy implements AttendanceValidationStrategy<DynamicQr
           isValid: false,
           status: "INVALID_CREDENTIAL",
           modality: this.modality,
-          reason: "Dynamic QR payload is missing token and student identification",
+          reason: "Bus pass payload is missing token and student identification",
         };
       }
 
@@ -66,7 +70,7 @@ export class DynamicQrStrategy implements AttendanceValidationStrategy<DynamicQr
           isValid: false,
           status: "INVALID_CREDENTIAL",
           modality: this.modality,
-          reason: "Could not extract student ID from dynamic QR pass",
+          reason: "Could not extract student ID from the bus pass",
         };
       }
 
@@ -107,14 +111,14 @@ export class DynamicQrStrategy implements AttendanceValidationStrategy<DynamicQr
           studentIdCode: student.student_id_code,
           primaryRouteId: student.primary_route_id,
         },
-        message: "Dynamic rotating QR pass verified successfully",
+        message: "Bus pass verified",
       };
     } catch (err: any) {
       return {
         isValid: false,
         status: "INVALID_CREDENTIAL",
         modality: this.modality,
-        reason: err.message || "Dynamic QR validation failed",
+        reason: err.message || "Bus pass validation failed",
       };
     }
   }

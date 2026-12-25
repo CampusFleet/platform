@@ -128,31 +128,27 @@ export const conductorSeatMapTourSteps: TourStep[] = [
   },
 ];
 
-export const CONDUCTOR_BUS_QR_TOUR_ID = "conductor-bus-qr-v1";
+export const CONDUCTOR_BUS_QR_TOUR_ID = "conductor-bus-qr-v2";
 export const conductorBusQrTourSteps: TourStep[] = [
   {
-    anchor: "conductor-busqr-views",
-    title: "Choose a QR view",
-    description: "“Live screen” for a screen at the door. “Door poster” and “Seat QRs” are for printing.",
-    when: (ctx) => ctx.locks.staticQr,
-    side: "bottom",
+    anchor: "conductor-busqr-code",
+    title: "Live check-in QR",
+    description: "Students of your bus scan this if GPS or Face ID does not work. A new code shows every 2 s.",
+    side: "top",
   },
   {
-    anchor: "conductor-busqr-code",
-    title: "Live door code",
-    description: "Students scan this with their phone to check in. It changes every few seconds.",
-    when: (ctx) => ctx.locks.staticQr,
+    anchor: "conductor-busqr-note",
+    title: "Your bus only",
+    description: "Only students booked on your bus today can use it. Others are told which bus they are on.",
     side: "top",
   },
   {
     anchor: "conductor-busqr-fullscreen",
     title: "Full screen",
     description: "Fills the whole screen with the live code, for a phone or tablet at the door.",
-    when: (ctx) => ctx.locks.staticQr,
     side: "bottom",
   },
 ];
-
 export const CONDUCTOR_WAIT_REQUESTS_TOUR_ID = "conductor-wait-requests-v1";
 export const conductorWaitRequestsTourSteps: TourStep[] = [
   {

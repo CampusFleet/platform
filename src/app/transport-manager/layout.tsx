@@ -42,6 +42,15 @@ export default function TransportManagerLayout({ children }: { children: React.R
         { href: "/transport-manager/trips", label: "Today's trips", shortLabel: "Trips", icon: Navigation },
       ],
     },
+    campusQr: {
+      title: "Campus check-in QR",
+      subtitle: "Students mark their own bus",
+      items: [
+        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-manager/campus-qr", label: "Campus check-in QR", shortLabel: "Campus QR", icon: QrCode },
+        { href: "/transport-manager/scan", label: "Scan a pass", shortLabel: "Scan", icon: QrCode },
+      ],
+    },
     live: {
       title: "Live fleet",
       subtitle: "Where every bus is right now",
@@ -99,6 +108,10 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.scan.items;
     currentTitle = subPortals.scan.title;
     currentSubtitle = subPortals.scan.subtitle;
+  } else if (pathname.startsWith("/transport-manager/campus-qr")) {
+    currentNavLinks = subPortals.campusQr.items;
+    currentTitle = subPortals.campusQr.title;
+    currentSubtitle = subPortals.campusQr.subtitle;
   } else if (pathname.startsWith("/transport-manager/live")) {
     currentNavLinks = subPortals.live.items;
     currentTitle = subPortals.live.title;

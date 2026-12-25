@@ -4,6 +4,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { AlertTriangle, CalendarDays, Plus, RefreshCw, X } from "lucide-react";
 import type { FleetRun } from "@/lib/manager/fleet-live";
 import type { getDispatchBoard } from "@/lib/manager/dispatch";
+import { StandbyBusesCard } from "./StandbyBusesCard";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select, Sheet } from "@/components/ui";
 const statusLabel = (s: string) => (s === "IN_PROGRESS" ? "Running" : s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " "));
 
@@ -112,6 +113,7 @@ export default function DispatchBoard({ initial }: { initial: Board }) {
         <IconButton variant="secondary" label="Refresh" onClick={() => void load(board.date)} loading={loading} icon={<RefreshCw className="w-4 h-4" />} />
       </div>
 
+      <StandbyBusesCard date={board.date} />
       {(needBus > 0 || noCrew > 0) && (
         <Alert tone="warning" title="Some runs are not ready">
           {needBus > 0 && `${needBus} run${needBus > 1 ? "s" : ""} need a bus. `}

@@ -1,30 +1,47 @@
 "use client";
 
+/**
+ * Fleet / route map used by CampusFleetMap (manager live fleet, bus monitor, campus locations, corridor views,
+ * route builder). MapLibre GL JS with OpenFreeMap tiles (src/lib/maps/maplibre.ts); the file and component
+ * keep their old Google name so callers do not change.
+ *
+ * One map per component: markers and lines are updated in place (a live bus update never re-creates the map).
+ */
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import { setOptions, importLibrary } from "@googlemaps/js-api-loader";
-import { Stop } from "@/lib/types";
 import { getCampusStopFromDatabase } from "./CampusFleetMap";
-import { GoogleTransitMapProps, AuthoritativeGoogleDirectionsEnvelope, RouteMetrics } from "./google/types";
-import { DARK_MAP_STYLES } from "./google/mapStyles";
+import { GoogleTransitMapProps, RouteMetrics } from "./google/types";
 import {
   createStopMarkerSvgUri,
   createBusMarkerSvgUri,
-  busMarkerIcon,
+  busMarkerSize,
   createHomePinMarkerSvgUri,
   createSourceUserMarkerSvgUri,
-  createPickupStopMarkerSvgUri,
-  createCampusDestinationMarkerSvgUri,
 } from "./google/markerIcons";
 import { MapOverlays } from "./google/MapOverlays";
 import { freshnessLabel, gpsFreshness, type GpsFreshness } from "@/lib/telematics/freshness";
+import {
+  BRAND,
+  LINE_STYLES,
+  addArea,
+  addLine,
+  createPin,
+  fitToPoints,
+  isMapLoadCancelled,
+  loadMap,
+  nearestPathIndex,
+  onMapClick as listenMapClick,
+  setMapTheme,
+  type AreaHandle,
+  type LatLngTuple,
+  type LineHandle,
+  type MapLib,
+  type MLMap,
+  type PinMarker,
+} from "@/lib/maps/maplibre";
 
 export type { RouteMetrics, GoogleTransitMapProps };
 
-// In-Memory cache for Google Directions results (preserves native LatLng and Bounds prototypes)
-const inMemoryGoogleDirectionsCache = new Map<string, google.maps.DirectionsResult>();
-
 export default function GoogleTransitMap({
-  apiKey,
   busLocation,
   busName,
   tripStatus,
@@ -44,7 +61,6 @@ export default function GoogleTransitMap({
   campusDestinationId,
   userCoords,
   userAddress,
-  isExpressDirect,
   height = "400px",
   zoom = 14,
   onMapClick,
@@ -59,25 +75,28 @@ export default function GoogleTransitMap({
   onError,
 }: GoogleTransitMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<google.maps.Map | null>(null);
+  const mapRef = useRef<MLMap | null>(null);
+  const libRef = useRef<MapLib | null>(null);
   const onRouteMetricsCalculatedRef = useRef(onRouteMetricsCalculated);
   onRouteMetricsCalculatedRef.current = onRouteMetricsCalculated;
+  const onMapClickRef = useRef(onMapClick);
+  onMapClickRef.current = onMapClick;
+  const onStopClickRef = useRef(onStopClick);
+  onStopClickRef.current = onStopClick;
 
-  // Persistent Google Native Polylines
-  const fullOverviewPathRef = useRef<google.maps.LatLng[]>([]);
-  const traveledPolylineRef = useRef<google.maps.Polyline | null>(null);
-  const upcomingPolylineRef = useRef<google.maps.Polyline | null>(null);
-  const upcomingGlowPolylineRef = useRef<google.maps.Polyline | null>(null);
-  const walkingPolylineRef = useRef<google.maps.Polyline | null>(null);
+  // Route lines (updated in place)
+  const fullOverviewPathRef = useRef<LatLngTuple[]>([]);
+  const traveledLineRef = useRef<LineHandle | null>(null);
+  const upcomingLineRef = useRef<LineHandle | null>(null);
+  const walkingLineRef = useRef<LineHandle | null>(null);
 
-  // Native Hardware-Accelerated Markers
-  const stopMarkersRef = useRef<google.maps.Marker[]>([]);
-  const busMarkerRef = useRef<google.maps.Marker | null>(null);
-  const campusCircleRef = useRef<google.maps.Circle | null>(null);
-  const draftMarkerRef = useRef<google.maps.Marker | null>(null);
-  const draftCircleRef = useRef<google.maps.Circle | null>(null);
-  const userMarkerRef = useRef<any>(null);
-  const userCircleRef = useRef<google.maps.Circle | null>(null);
+  // Markers
+  const stopMarkersRef = useRef<PinMarker[]>([]);
+  const busMarkerRef = useRef<PinMarker | null>(null);
+  const draftMarkerRef = useRef<PinMarker | null>(null);
+  const draftCircleRef = useRef<AreaHandle | null>(null);
+  const userMarkerRef = useRef<PinMarker | null>(null);
+  const userCircleRef = useRef<AreaHandle | null>(null);
 
   const initialFitDoneRef = useRef(false);
   const roadPathRef = useRef<{ coords: [number, number][]; metrics?: { distanceKm: number; durationMins: number } } | null>(null);
@@ -107,7 +126,6 @@ export default function GoogleTransitMap({
   const pinHintTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const isPinDrop = interactiveMode === "PIN_DROP";
-  const resolvedApiKey = apiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
   const campusTerminalStop = getCampusStopFromDatabase(stops, campuses, primaryCampus);
 
   // ── 1. Pin Helper Timer ──
@@ -139,13 +157,9 @@ export default function GoogleTransitMap({
       (pos) => {
         setIsLocating(false);
         const { latitude, longitude, accuracy } = pos.coords;
-        const loc = { lat: latitude, lng: longitude, accuracy };
-        setUserLocation(loc);
-
-        if (mapRef.current) {
-          mapRef.current.panTo({ lat: latitude, lng: longitude });
-          mapRef.current.setZoom(Math.max(mapRef.current.getZoom() || 14, 15));
-        }
+        setUserLocation({ lat: latitude, lng: longitude, accuracy });
+        const map = mapRef.current;
+        if (map) map.easeTo({ center: [longitude, latitude], zoom: Math.max(map.getZoom() || 14, 15) });
         setLocationNotice(`GPS Acquired (±${Math.round(accuracy)}m)`);
         setTimeout(() => setLocationNotice(null), 3500);
       },
@@ -160,208 +174,127 @@ export default function GoogleTransitMap({
 
   const handlePanToCampus = () => {
     if (mapRef.current && campusTerminalStop) {
-      mapRef.current.panTo({ lat: campusTerminalStop.latitude, lng: campusTerminalStop.longitude });
-      mapRef.current.setZoom(15);
+      mapRef.current.easeTo({ center: [campusTerminalStop.longitude, campusTerminalStop.latitude], zoom: 15 });
     }
   };
 
-  // ── 3. Initialize Google Maps JS API Engine ──
+  // ── 3. Create the map once ──
   // onError is often an inline function: keep it in a ref so a parent re-render never rebuilds the map.
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const tileThemeRef = useRef(tileTheme);
+  tileThemeRef.current = tileTheme;
   useEffect(() => {
-    const onError = (e: unknown) => onErrorRef.current?.(e as any);
-    if (!resolvedApiKey) {
-      onError("No Google Maps API key provided");
-      return;
-    }
     if (!containerRef.current) return;
     let isMounted = true;
-    (window as any).gm_authFailure = () => {
-      console.warn("Google Maps authentication failure. Falling back to Leaflet.");
-      if (isMounted) onError("Google Maps authentication error");
-    };
-    try {
-      setOptions({
-        key: resolvedApiKey,
-        v: "weekly",
-      });
-      Promise.all([
-        importLibrary("maps"),
-        importLibrary("geometry"),
-      ])
-        .then(([mapsLib]) => {
-          if (!isMounted || !containerRef.current) return;
-          // One map per component. Markers and lines are attached to it; making a second map left them on
-          // the old (hidden) one, so the bus vanished a few seconds after load (first parent re-render).
-          if (mapRef.current) {
-            const dark = tileTheme === "CARTO_DARK" || (tileTheme === "AUTO" && document.documentElement.classList.contains("dark"));
-            mapRef.current.setOptions({
-              mapTypeId: tileTheme === "GOOGLE_HYBRID" ? google.maps.MapTypeId.HYBRID : google.maps.MapTypeId.ROADMAP,
-              styles: dark ? DARK_MAP_STYLES : [],
-            });
-            return;
-          }
-          const defaultCenter = draftPinLocation
-            ? { lat: draftPinLocation[0], lng: draftPinLocation[1] }
-            : stops.length > 0
-            ? { lat: stops[0].latitude, lng: stops[0].longitude }
-            : { lat: 29.375015, lng: 79.529479 };
-          const isDarkTheme =
-            tileTheme === "CARTO_DARK" ||
-            (tileTheme === "AUTO" && typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
-          const map = new mapsLib.Map(containerRef.current, {
-            center: defaultCenter,
-            zoom: zoom || 14,
-            mapTypeId: tileTheme === "GOOGLE_HYBRID" ? google.maps.MapTypeId.HYBRID : google.maps.MapTypeId.ROADMAP,
-            styles: isDarkTheme ? DARK_MAP_STYLES : [],
-            disableDefaultUI: true,
-            zoomControl: true,
-            gestureHandling: "greedy",
-            clickableIcons: false,
-          });
-          map.addListener("click", (e: google.maps.MapMouseEvent) => {
-            if (pinHintTimerRef.current) clearTimeout(pinHintTimerRef.current);
-            setShowPinHint(false);
-            if (e.latLng && onMapClick) {
-              onMapClick(Number(e.latLng.lat().toFixed(6)), Number(e.latLng.lng().toFixed(6)));
-            }
-          });
-          mapRef.current = map;
-          setMapLoaded(true);
-        })
-        .catch((err) => {
-          if (isMounted) {
-            console.warn("Failed to load Google Maps libraries:", err);
-            onError(err);
-          }
+    const defaultCenter = draftPinLocation
+      ? { latitude: draftPinLocation[0], longitude: draftPinLocation[1] }
+      : stops.length > 0
+      ? { latitude: stops[0].latitude, longitude: stops[0].longitude }
+      : { latitude: 29.375015, longitude: 79.529479 };
+    loadMap(containerRef.current, { center: defaultCenter, zoom: zoom || 14, theme: tileThemeRef.current, navigation: true, isCancelled: () => !isMounted })
+      .then(({ lib, map }) => {
+        if (!isMounted) {
+          map.remove();
+          return;
+        }
+        listenMapClick(map, (lat, lng) => {
+          if (pinHintTimerRef.current) clearTimeout(pinHintTimerRef.current);
+          setShowPinHint(false);
+          onMapClickRef.current?.(lat, lng);
         });
-    } catch (e) {
-      onError(e);
-    }
+        libRef.current = lib;
+        mapRef.current = map;
+        setMapLoaded(true);
+      })
+      .catch((err) => {
+        if (isMounted && !isMapLoadCancelled(err)) {
+          console.warn("Map could not load:", err);
+          onErrorRef.current?.((err as Error)?.message || "The map could not load.");
+        }
+      });
     return () => {
       isMounted = false;
+      mapRef.current?.remove();
+      mapRef.current = null;
+      libRef.current = null;
+      traveledLineRef.current = upcomingLineRef.current = walkingLineRef.current = null;
+      stopMarkersRef.current = [];
+      busMarkerRef.current = draftMarkerRef.current = userMarkerRef.current = null;
+      draftCircleRef.current = userCircleRef.current = null;
     };
     // zoom is the starting zoom only; later changes must not rebuild the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvedApiKey, tileTheme]);
+  }, []);
 
-  // ── 4. Dynamic Traveled vs Upcoming Polyline Projection ──
+  // Theme change: swap the base style only (lines and markers stay).
+  useEffect(() => {
+    if (mapRef.current && mapLoaded) setMapTheme(mapRef.current, tileTheme);
+  }, [tileTheme, mapLoaded]);
+
+  // ── 4. Traveled vs upcoming route split at the bus position ──
   const updateTraveledAndUpcoming = useCallback(
     (currentBusPos: { lat: number; lng: number } | null) => {
       const map = mapRef.current;
       const fullPath = fullOverviewPathRef.current;
-      if (!map || fullPath.length < 2 || !window.google?.maps?.geometry) return;
+      if (!map || fullPath.length < 2) return;
 
-      let splitIdx = 0;
-      if (currentBusPos) {
-        let minDistance = Infinity;
-        const busLatLng = new google.maps.LatLng(currentBusPos.lat, currentBusPos.lng);
-        for (let i = 0; i < fullPath.length; i++) {
-          const dist = google.maps.geometry.spherical.computeDistanceBetween(busLatLng, fullPath[i]);
-          if (dist < minDistance) {
-            minDistance = dist;
-            splitIdx = i;
-          }
-        }
-      }
-
+      const splitIdx = currentBusPos ? nearestPathIndex(fullPath, [currentBusPos.lat, currentBusPos.lng]) : 0;
       const isCompletedTrip = tripStatus === "COMPLETED";
       const actualSplit = isCompletedTrip ? fullPath.length - 1 : splitIdx;
       const traveledCoords = fullPath.slice(0, actualSplit + 1);
       const upcomingCoords = fullPath.slice(actualSplit);
 
-      // Traveled Polyline (Subtle Slate)
-      if (!traveledPolylineRef.current) {
-        traveledPolylineRef.current = new google.maps.Polyline({
-          path: traveledCoords,
-          strokeColor: "#94A3B8",
-          strokeOpacity: 0.85,
-          strokeWeight: 4,
-          zIndex: 10,
-          map,
-        });
-      } else {
-        traveledPolylineRef.current.setPath(traveledCoords);
-      }
+      // Traveled (subtle slate)
+      if (!traveledLineRef.current) traveledLineRef.current = addLine(map, traveledCoords, LINE_STYLES.traveled);
+      else traveledLineRef.current.setPath(traveledCoords);
 
-      // Upcoming Polyline (Vibrant Google Blue)
-      if (!upcomingPolylineRef.current) {
-        upcomingGlowPolylineRef.current = new google.maps.Polyline({
-          path: upcomingCoords,
-          strokeColor: "#60A5FA",
-          strokeOpacity: 0.35,
-          strokeWeight: 9,
-          zIndex: 14,
-          map,
-        });
-        upcomingPolylineRef.current = new google.maps.Polyline({
-          path: upcomingCoords,
-          strokeColor: "#1A73E8",
-          strokeOpacity: 0.95,
-          strokeWeight: 5,
-          zIndex: 15,
-          map,
-        });
-      } else {
-        upcomingGlowPolylineRef.current?.setPath(upcomingCoords);
-        upcomingPolylineRef.current.setPath(upcomingCoords);
-      }
+      // Upcoming (brand violet with a soft glow)
+      if (!upcomingLineRef.current) {
+        upcomingLineRef.current = addLine(map, upcomingCoords, { ...LINE_STYLES.route, casing: { color: BRAND.violetLight, width: 9, opacity: 0.35 } });
+      } else upcomingLineRef.current.setPath(upcomingCoords);
     },
     [tripStatus]
   );
 
-  // ── 5. Authoritative Route Geometry Query (Server-side Google Routes API v2) ──
+  const clearRouteLines = () => {
+    traveledLineRef.current?.remove();
+    upcomingLineRef.current?.remove();
+    traveledLineRef.current = null;
+    upcomingLineRef.current = null;
+  };
+
+  // ── 5. Road geometry for the route (server /api/geo/directions) ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapLoaded || typeof window === "undefined" || !window.google) return;
+    if (!map || !mapLoaded) return;
 
     // In PIN_DROP mode, NEVER fetch or draw multi-stop transit route curves
-    if (isPinDrop) {
-      if (traveledPolylineRef.current) traveledPolylineRef.current.setMap(null);
-      if (upcomingPolylineRef.current) upcomingPolylineRef.current.setMap(null);
-      if (upcomingGlowPolylineRef.current) upcomingGlowPolylineRef.current.setMap(null);
-      return;
-    }
-
-    if (stops.length < 2 && routeCoordinates.length < 2) {
-      if (traveledPolylineRef.current) traveledPolylineRef.current.setMap(null);
-      if (upcomingPolylineRef.current) upcomingPolylineRef.current.setMap(null);
-      if (upcomingGlowPolylineRef.current) upcomingGlowPolylineRef.current.setMap(null);
+    if (isPinDrop || (stops.length < 2 && routeCoordinates.length < 2)) {
+      clearRouteLines();
+      fullOverviewPathRef.current = [];
+      lastWaypointsKeyRef.current = "";
       return;
     }
 
     let isMounted = true;
-    const waypoints: [number, number][] =
-      routeCoordinates.length >= 2
-        ? routeCoordinates
-        : stops.map((s) => [s.latitude, s.longitude]);
-
+    const waypoints: [number, number][] = routeCoordinates.length >= 2 ? routeCoordinates : stops.map((s) => [s.latitude, s.longitude]);
     if (waypoints.length < 2) return;
 
     const cacheKey = `cf_groutes_v5_${waypoints.map(([lat, lng]) => `${lat.toFixed(5)},${lng.toFixed(5)}`).join(";")}`;
 
-    const applyRouteCoordinates = (
-      coords: [number, number][],
-      metrics?: { distanceKm: number; durationMins: number }
-    ) => {
+    const applyRouteCoordinates = (coords: [number, number][], metrics?: { distanceKm: number; durationMins: number }) => {
       if (!isMounted || !mapRef.current || coords.length < 2) return;
-      const path = coords.map(([lat, lng]) => new google.maps.LatLng(lat, lng));
-      fullOverviewPathRef.current = path;
+      fullOverviewPathRef.current = coords;
 
-      const currentBusPos =
-        busLocation && typeof busLocation.latitude === "number"
-          ? { lat: busLocation.latitude, lng: busLocation.longitude }
-          : null;
+      const currentBusPos = busLocation && typeof busLocation.latitude === "number" ? { lat: busLocation.latitude, lng: busLocation.longitude } : null;
       updateTraveledAndUpcoming(currentBusPos);
 
       if (metrics) {
         onRouteMetricsCalculatedRef.current?.({
           totalDistanceKm: metrics.distanceKm,
           totalDurationMins: metrics.durationMins,
-          sourceProvenance: "google_directions_api",
-          isGoogleAuthoritative: true,
-          isDegradedFallback: false,
+          sourceProvenance: "road_directions",
           legs: [
             {
               distanceKm: metrics.distanceKm,
@@ -374,18 +307,14 @@ export default function GoogleTransitMap({
       }
 
       if (!initialFitDoneRef.current && mapRef.current) {
-        const bounds = new google.maps.LatLngBounds();
-        path.forEach((p) => bounds.extend(p));
-        if (effectiveUserLoc) {
-          bounds.extend(new google.maps.LatLng(effectiveUserLoc.lat, effectiveUserLoc.lng));
-        }
-        mapRef.current.fitBounds(bounds, { top: 70, right: 40, bottom: 80, left: 40 });
+        const pts: LatLngTuple[] = [...coords];
+        if (effectiveUserLoc) pts.push([effectiveUserLoc.lat, effectiveUserLoc.lng]);
+        fitToPoints(mapRef.current, pts, { maxZoom: 18, padding: { top: 70, right: 40, bottom: 80, left: 40 }, animate: false });
         initialFitDoneRef.current = true;
       }
     };
 
-    // Same route as before (the parent re-rendered with a new stops array): keep the road path already
-    // drawn. Before, this redrew straight lines between stops and returned without the road.
+    // Same route as before (the parent re-rendered with a new stops array): keep the road path already drawn.
     if (lastWaypointsKeyRef.current === cacheKey) {
       if (roadPathRef.current) applyRouteCoordinates(roadPathRef.current.coords, roadPathRef.current.metrics);
       return;
@@ -399,22 +328,17 @@ export default function GoogleTransitMap({
       applyRouteCoordinates(coords, metrics);
     };
 
-    // Check memory or sessionStorage cache
     try {
       const cached = sessionStorage.getItem(cacheKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed.coordinates) && parsed.coordinates.length >= 2) {
-          applyRoad(parsed.coordinates, {
-            distanceKm: parsed.distanceKm,
-            durationMins: parsed.durationMins,
-          });
+          applyRoad(parsed.coordinates, { distanceKm: parsed.distanceKm, durationMins: parsed.durationMins });
           return;
         }
       }
     } catch {}
 
-    // Fetch authoritative Google Routes API v2 via server endpoint
     const fetchRoute = async () => {
       try {
         const coordParam = waypoints.map(([lat, lng]) => `${lat},${lng}`).join(";");
@@ -424,26 +348,15 @@ export default function GoogleTransitMap({
         if (isMounted && data.success && Array.isArray(data.coordinates) && data.coordinates.length >= 2) {
           const distKm = data.distanceMeters ? Number((data.distanceMeters / 1000).toFixed(2)) : 0;
           const durMins = data.durationSeconds ? Number((data.durationSeconds / 60).toFixed(1)) : 0;
-
           try {
-            sessionStorage.setItem(
-              cacheKey,
-              JSON.stringify({
-                coordinates: data.coordinates,
-                distanceKm: distKm,
-                durationMins: durMins,
-              })
-            );
+            sessionStorage.setItem(cacheKey, JSON.stringify({ coordinates: data.coordinates, distanceKm: distKm, durationMins: durMins }));
           } catch {}
-
           applyRoad(data.coordinates, { distanceKm: distKm, durationMins: durMins });
         } else {
           applyRouteCoordinates(waypoints);
         }
-      } catch (err) {
-        if (isMounted) {
-          applyRouteCoordinates(waypoints);
-        }
+      } catch {
+        if (isMounted) applyRouteCoordinates(waypoints);
       }
     };
 
@@ -453,44 +366,30 @@ export default function GoogleTransitMap({
       // Cancelled before the road arrived: fetch again next time instead of keeping straight lines.
       if (!roadPathRef.current) lastWaypointsKeyRef.current = "";
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapLoaded, stops, routeCoordinates, isPinDrop]);
 
-  // ── 6. First-Mile Walking Polyline (Road-snapped pedestrian walk) ──
+  // ── 6. First-mile walking path (dotted, road-snapped on foot when only two points are given) ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapLoaded || !window.google) return;
+    if (!map || !mapLoaded) return;
 
     if (!walkingCoordinates || walkingCoordinates.length < 2) {
-      if (walkingPolylineRef.current) {
-        walkingPolylineRef.current.setMap(null);
-        walkingPolylineRef.current = null;
-      }
+      walkingLineRef.current?.remove();
+      walkingLineRef.current = null;
       lastWalkKeyRef.current = "";
       return;
     }
 
     const walkCoordParam = walkingCoordinates.map(([lat, lng]) => `${lat.toFixed(5)},${lng.toFixed(5)}`).join(";");
-    if (walkCoordParam === lastWalkKeyRef.current) {
-      return;
-    }
+    if (walkCoordParam === lastWalkKeyRef.current) return;
     lastWalkKeyRef.current = walkCoordParam;
 
     let isMounted = true;
     const drawWalkingPath = (coords: [number, number][]) => {
       if (!isMounted || !mapRef.current) return;
-      const walkingPath = coords.map(([lat, lng]) => new google.maps.LatLng(lat, lng));
-      if (!walkingPolylineRef.current) {
-        walkingPolylineRef.current = new google.maps.Polyline({
-          path: walkingPath,
-          strokeColor: "#10B981",
-          strokeOpacity: 0.95,
-          strokeWeight: 4.5,
-          zIndex: 16,
-          map: mapRef.current,
-        });
-      } else {
-        walkingPolylineRef.current.setPath(walkingPath);
-      }
+      if (!walkingLineRef.current) walkingLineRef.current = addLine(mapRef.current, coords, LINE_STYLES.walk);
+      else walkingLineRef.current.setPath(coords);
     };
 
     if (walkingCoordinates.length > 2) {
@@ -498,15 +397,11 @@ export default function GoogleTransitMap({
       return;
     }
 
-    // Try snapping pedestrian road walk via server
     fetch(`/api/geo/directions?coords=${walkCoordParam}&mode=walk`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (isMounted && data?.success && Array.isArray(data.coordinates) && data.coordinates.length >= 2) {
-          drawWalkingPath(data.coordinates);
-        } else {
-          drawWalkingPath(walkingCoordinates);
-        }
+        if (isMounted && data?.success && Array.isArray(data.coordinates) && data.coordinates.length >= 2) drawWalkingPath(data.coordinates);
+        else drawWalkingPath(walkingCoordinates);
       })
       .catch(() => {
         if (isMounted) drawWalkingPath(walkingCoordinates);
@@ -517,14 +412,13 @@ export default function GoogleTransitMap({
     };
   }, [mapLoaded, walkingCoordinates]);
 
-  // ── 7. Render Station Stop Markers with Pick-Up & Destination Highlights ──
+  // ── 7. Stop markers with pick-up and destination highlights ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapLoaded || typeof window === "undefined" || !window.google) return;
+    const lib = libRef.current;
+    if (!map || !lib || !mapLoaded) return;
 
-    const stopsToRender = isPinDrop
-      ? (selectedStopId ? stops.filter((s) => s.id === selectedStopId) : [])
-      : stops;
+    const stopsToRender = isPinDrop ? (selectedStopId ? stops.filter((s) => s.id === selectedStopId) : []) : stops;
 
     const effectiveStopIndex =
       activeStopIndex !== undefined && activeStopIndex !== null
@@ -534,44 +428,23 @@ export default function GoogleTransitMap({
         : 0;
 
     const stopsKey = `${stopsToRender.map((s) => s.id).join(",")}:${selectedStopId}:${userPickupStopId}:${campusDestinationId}:${effectiveStopIndex}`;
-    if (stopsKey === lastStopsKeyRef.current && stopMarkersRef.current.length > 0) {
-      return;
-    }
+    if (stopsKey === lastStopsKeyRef.current && stopMarkersRef.current.length > 0) return;
     lastStopsKeyRef.current = stopsKey;
 
-    stopMarkersRef.current.forEach((m) => m.setMap(null));
+    stopMarkersRef.current.forEach((m) => m.remove());
     stopMarkersRef.current = [];
 
     stopsToRender.forEach((stop, idx) => {
       const isSelected = Boolean(selectedStopId && stop.id === selectedStopId);
-      const isUserPickup = Boolean(
-        (userPickupStopId && stop.id === userPickupStopId) ||
-        (selectedStopId && stop.id === selectedStopId)
-      );
+      const isUserPickup = Boolean((userPickupStopId && stop.id === userPickupStopId) || (selectedStopId && stop.id === selectedStopId));
       const isNext = idx === effectiveStopIndex;
       const isPassed = idx < effectiveStopIndex;
-      const isTerminal =
-        (campusDestinationId && stop.id === campusDestinationId) ||
-        (idx === stopsToRender.length - 1 && !isPinDrop);
+      const isTerminal = (campusDestinationId && stop.id === campusDestinationId) || (idx === stopsToRender.length - 1 && !isPinDrop);
 
-      const state: "passed" | "next" | "upcoming" | "selected" = isSelected
-        ? "selected"
-        : isNext
-        ? "next"
-        : isPassed
-        ? "passed"
-        : "upcoming";
+      const state: "passed" | "next" | "upcoming" | "selected" = isSelected ? "selected" : isNext ? "next" : isPassed ? "passed" : "upcoming";
 
-      const iconUrl = createStopMarkerSvgUri({
-        index: isPinDrop ? 1 : idx + 1,
-        state,
-        isTerminal,
-        isPickupStop: isUserPickup,
-      });
-
-      const isLargePin = isUserPickup || isTerminal;
-      const sizePx = isLargePin ? 48 : 34;
-      const anchorPx = isLargePin ? 24 : 17;
+      const iconUrl = createStopMarkerSvgUri({ index: isPinDrop ? 1 : idx + 1, state, isTerminal: Boolean(isTerminal), isPickupStop: isUserPickup });
+      const sizePx = isUserPickup || isTerminal ? 48 : 34;
 
       const titleLabel = isUserPickup
         ? `📍 YOUR PICK-UP POINT: ${stop.name} (${stop.code})`
@@ -579,34 +452,26 @@ export default function GoogleTransitMap({
         ? `🏛️ DESTINATION: ${stop.name}`
         : `${stop.name} (${stop.code})`;
 
-      const marker = new google.maps.Marker({
-        position: { lat: stop.latitude, lng: stop.longitude },
-        map,
-        icon: {
-          url: iconUrl,
-          scaledSize: new google.maps.Size(sizePx, sizePx),
-          anchor: new google.maps.Point(anchorPx, anchorPx),
-        },
-        title: titleLabel,
-        zIndex: isUserPickup ? 850 : isTerminal ? 800 : isSelected ? 400 : 200 + idx,
-      });
-
-      marker.addListener("click", () => {
-        onStopClick?.(stop);
-      });
-
-      stopMarkersRef.current.push(marker);
+      stopMarkersRef.current.push(
+        createPin(lib, map, {
+          position: stop,
+          iconUrl,
+          width: sizePx,
+          title: titleLabel,
+          zIndex: isUserPickup ? 850 : isTerminal ? 800 : isSelected ? 400 : 200 + idx,
+          onClick: () => onStopClickRef.current?.(stop),
+        })
+      );
     });
-  }, [mapLoaded, stops, activeStopIndex, selectedStopId, userPickupStopId, campusDestinationId, isPinDrop, onStopClick, busLocation?.currentStopId]);
+  }, [mapLoaded, stops, activeStopIndex, selectedStopId, userPickupStopId, campusDestinationId, isPinDrop, busLocation?.currentStopId]);
 
-  // ── 8. Live Bus Vehicle Marker ──
+  // ── 8. Live bus marker (moved in place) ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapLoaded || !window.google || isPinDrop) {
-      if (busMarkerRef.current) {
-        busMarkerRef.current.setMap(null);
-        busMarkerRef.current = null;
-      }
+    const lib = libRef.current;
+    if (!map || !lib || !mapLoaded || isPinDrop) {
+      busMarkerRef.current?.remove();
+      busMarkerRef.current = null;
       return;
     }
 
@@ -627,28 +492,27 @@ export default function GoogleTransitMap({
     }
 
     if (activeBusPos) {
-      const posObj = { lat: activeBusPos[0], lng: activeBusPos[1] };
-      const latLng = new google.maps.LatLng(posObj.lat, posObj.lng);
       const busSvgUri = createBusMarkerSvgUri(busName || "Bus", heading, status);
+      const size = busMarkerSize(48);
       const title = `${busName || "Bus"} · ${busLocation?.ageSeconds != null ? freshnessLabel(busLocation.ageSeconds) : "GPS live"}`;
       if (!busMarkerRef.current) {
-        busMarkerRef.current = new google.maps.Marker({ position: latLng, map, icon: busMarkerIcon(busSvgUri, 48), title, zIndex: 1000 }); // above stops (≤ 850) and campus
+        // Above stops (≤ 850) and campus.
+        busMarkerRef.current = createPin(lib, map, { position: activeBusPos, iconUrl: busSvgUri, width: size.width, height: size.height, anchor: size.anchor, title, zIndex: 1000 });
         lastBusHeadingRef.current = heading;
         lastBusStatusRef.current = status;
       } else {
-        busMarkerRef.current.setPosition(latLng);
+        busMarkerRef.current.setPosition(activeBusPos);
         busMarkerRef.current.setTitle(title);
         if (Math.abs((lastBusHeadingRef.current || 0) - heading) >= 5 || lastBusStatusRef.current !== status) {
           lastBusHeadingRef.current = heading;
           lastBusStatusRef.current = status;
-          busMarkerRef.current.setIcon(busMarkerIcon(busSvgUri, 48));
+          busMarkerRef.current.setIcon(busSvgUri, size.width, size.height, size.anchor);
         }
       }
-      updateTraveledAndUpcoming(posObj);
+      updateTraveledAndUpcoming({ lat: activeBusPos[0], lng: activeBusPos[1] });
       // Single-bus map: the bus is the focus (route still drawn). Blocks the route's own first fit.
       if (focusBusOnLoad && !busFocusDoneRef.current) {
-        map.setCenter(latLng);
-        map.setZoom(Math.max(zoom || 14, 15));
+        map.jumpTo({ center: [activeBusPos[1], activeBusPos[0]], zoom: Math.max(zoom || 14, 15) });
         busFocusDoneRef.current = true;
         initialFitDoneRef.current = true;
       }
@@ -656,41 +520,55 @@ export default function GoogleTransitMap({
   }, [mapLoaded, busLocation, busName, tripStatus, focusedBusId, fleetBuses, isPinDrop, updateTraveledAndUpcoming, focusBusOnLoad, zoom]);
 
   // ── 8b. Whole fleet (manager live map): one marker per bus, colour by state, click → onBusClick ──
-  const fleetMarkersRef = useRef<Map<number, google.maps.Marker>>(new Map());
+  const fleetMarkersRef = useRef<Map<number, PinMarker>>(new Map());
+  const fleetBusesRef = useRef(fleetBuses);
+  fleetBusesRef.current = fleetBuses;
   const onBusClickRef = useRef(onBusClick);
   onBusClickRef.current = onBusClick;
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapLoaded || !window.google) return;
+    const lib = libRef.current;
+    if (!map || !lib || !mapLoaded) return;
     const seen = new Set<number>();
     for (const b of fleetBuses || []) {
       if (!Number.isFinite(b.latitude) || !Number.isFinite(b.longitude)) continue;
       seen.add(b.busId);
       const focused = focusedBusId === b.busId;
-      const size = focused ? 54 : 44;
+      const size = busMarkerSize(focused ? 54 : 44);
       const fresh: GpsFreshness = b.gpsAgeSeconds != null ? gpsFreshness(b.gpsAgeSeconds) : "live";
-      const icon = busMarkerIcon(createBusMarkerSvgUri(String(b.busNumber ?? b.shortLabel ?? ""), b.headingDeg || 0, fresh), size);
+      const iconUrl = createBusMarkerSvgUri(String(b.busNumber ?? b.shortLabel ?? ""), b.headingDeg || 0, fresh);
       const gpsText = b.gpsAgeSeconds != null && fresh !== "live" ? ` · ${freshnessLabel(b.gpsAgeSeconds)}` : "";
       const title = `Bus ${b.busNumber}${b.routeName ? ` · ${b.routeName}` : ""} · ${b.statusText || b.state}${fresh === "live" && b.speedKmh > 2 ? ` · ${Math.round(b.speedKmh)} km/h` : ""}${gpsText}`;
       const z = focused ? 1000 : fresh === "live" ? 960 : 955; // buses above stops (≤ 850) and campus (950)
-      let m = fleetMarkersRef.current.get(b.busId);
+      const m = fleetMarkersRef.current.get(b.busId);
       if (!m) {
-        m = new google.maps.Marker({ map, position: { lat: b.latitude, lng: b.longitude }, icon, title, zIndex: z });
-        m.addListener("click", () => {
-          const cur = (fleetBuses || []).find((x) => x.busId === b.busId) || b;
-          onBusClickRef.current?.(cur);
-        });
-        fleetMarkersRef.current.set(b.busId, m);
+        const busId = b.busId;
+        fleetMarkersRef.current.set(
+          busId,
+          createPin(lib, map, {
+            position: [b.latitude, b.longitude],
+            iconUrl,
+            width: size.width,
+            height: size.height,
+            anchor: size.anchor,
+            title,
+            zIndex: z,
+            onClick: () => {
+              const cur = (fleetBusesRef.current || []).find((x) => x.busId === busId) || b;
+              onBusClickRef.current?.(cur);
+            },
+          })
+        );
       } else {
-        m.setPosition({ lat: b.latitude, lng: b.longitude });
-        m.setIcon(icon);
+        m.setPosition([b.latitude, b.longitude]);
+        m.setIcon(iconUrl, size.width, size.height, size.anchor);
         m.setTitle(title);
         m.setZIndex(z);
       }
     }
     fleetMarkersRef.current.forEach((m, id) => {
       if (!seen.has(id)) {
-        m.setMap(null);
+        m.remove();
         fleetMarkersRef.current.delete(id);
       }
     });
@@ -700,138 +578,83 @@ export default function GoogleTransitMap({
       if (key !== fleetFitKeyRef.current) {
         fleetFitKeyRef.current = key;
         const pts = (fleetBuses || []).filter((b) => seen.has(b.busId));
-        if (pts.length === 1) {
-          map.setCenter({ lat: pts[0].latitude, lng: pts[0].longitude });
-          map.setZoom(15);
-        } else {
-          const bounds = new google.maps.LatLngBounds();
-          pts.forEach((b) => bounds.extend({ lat: b.latitude, lng: b.longitude }));
-          map.fitBounds(bounds, { top: 60, right: 40, bottom: 60, left: 40 });
-          google.maps.event.addListenerOnce(map, "idle", () => {
-            if ((map.getZoom() || 0) > 16) map.setZoom(16);
-          });
-        }
+        if (pts.length === 1) map.jumpTo({ center: [pts[0].longitude, pts[0].latitude], zoom: 15 });
+        else fitToPoints(map, pts.map((b) => [b.latitude, b.longitude] as LatLngTuple), { maxZoom: 16, padding: { top: 60, right: 40, bottom: 60, left: 40 } });
         initialFitDoneRef.current = true;
       }
     }
   }, [mapLoaded, fleetBuses, focusedBusId, fitFleet]);
-  useEffect(() => () => fleetMarkersRef.current.forEach((m) => m.setMap(null)), []);
+  useEffect(() => () => fleetMarkersRef.current.forEach((m) => m.remove()), []);
 
-  // ── 9. Draft Home Location Pin (Student & Admin Pin-Drop Mode) ──
+  // ── 9. Draft home / stop pin (pin-drop and admin modes) ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapLoaded || !window.google) return;
+    const lib = libRef.current;
+    if (!map || !lib || !mapLoaded) return;
 
     if (draftPinLocation) {
-      const homePinSvgUri = createHomePinMarkerSvgUri();
-
+      const pos: LatLngTuple = [draftPinLocation[0], draftPinLocation[1]];
       if (!draftMarkerRef.current) {
-        draftMarkerRef.current = new google.maps.Marker({
-          position: { lat: draftPinLocation[0], lng: draftPinLocation[1] },
-          map,
-          icon: {
-            url: homePinSvgUri,
-            scaledSize: new google.maps.Size(44, 44),
-            anchor: new google.maps.Point(22, 22),
-          },
-          title: "Your Selected Home Location",
-          zIndex: 700,
-        });
-      } else {
-        draftMarkerRef.current.setPosition({ lat: draftPinLocation[0], lng: draftPinLocation[1] });
-      }
+        draftMarkerRef.current = createPin(lib, map, { position: pos, iconUrl: createHomePinMarkerSvgUri(), width: 44, title: "Your Selected Home Location", zIndex: 700 });
+      } else draftMarkerRef.current.setPosition(pos);
 
       // Geofence circle: only drawn in admin mode, never for student home pin
+      const center = { latitude: pos[0], longitude: pos[1] };
       if (draftGeofenceRadius && draftGeofenceRadius > 0 && !isPinDrop) {
         if (!draftCircleRef.current) {
-          draftCircleRef.current = new google.maps.Circle({
-            center: { lat: draftPinLocation[0], lng: draftPinLocation[1] },
-            radius: draftGeofenceRadius,
-            strokeColor: "#E11D48",
-            strokeOpacity: 0.9,
-            strokeWeight: 2,
-            fillColor: "#FECDD3",
-            fillOpacity: 0.35,
-            map,
-          });
+          draftCircleRef.current = addArea(map, center, draftGeofenceRadius, { color: "#FECDD3", fillOpacity: 0.35, strokeColor: "#E11D48", strokeOpacity: 0.9, strokeWidth: 2 });
         } else {
-          draftCircleRef.current.setCenter({ lat: draftPinLocation[0], lng: draftPinLocation[1] });
+          draftCircleRef.current.setCenter(center);
+          draftCircleRef.current.setRadius(draftGeofenceRadius);
         }
       } else if (draftCircleRef.current) {
-        draftCircleRef.current.setMap(null);
+        draftCircleRef.current.remove();
         draftCircleRef.current = null;
       }
 
-      map.panTo({ lat: draftPinLocation[0], lng: draftPinLocation[1] });
+      map.easeTo({ center: [pos[1], pos[0]], duration: 300 });
     } else {
-      if (draftCircleRef.current) {
-        draftCircleRef.current.setMap(null);
-        draftCircleRef.current = null;
-      }
-      if (draftMarkerRef.current) {
-        draftMarkerRef.current.setMap(null);
-        draftMarkerRef.current = null;
-      }
+      draftCircleRef.current?.remove();
+      draftCircleRef.current = null;
+      draftMarkerRef.current?.remove();
+      draftMarkerRef.current = null;
     }
   }, [mapLoaded, draftPinLocation, draftGeofenceRadius, isPinDrop]);
 
-  // ── 10. User GPS Source Location Marker (Origin) ──
+  // ── 10. User GPS source location marker (origin) with accuracy circle ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapLoaded || !window.google || !effectiveUserLoc) {
-      if (userCircleRef.current) {
-        userCircleRef.current.setMap(null);
-        userCircleRef.current = null;
-      }
-      if (userMarkerRef.current) {
-        userMarkerRef.current.setMap(null);
-        userMarkerRef.current = null;
-      }
+    const lib = libRef.current;
+    if (!map || !lib || !mapLoaded || !effectiveUserLoc) {
+      userCircleRef.current?.remove();
+      userCircleRef.current = null;
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
       return;
     }
 
-    const pos = { lat: effectiveUserLoc.lat, lng: effectiveUserLoc.lng };
+    const center = { latitude: effectiveUserLoc.lat, longitude: effectiveUserLoc.lng };
     const radius = Math.min(effectiveUserLoc.accuracy || 30, 200);
 
     if (userCircleRef.current) {
-      userCircleRef.current.setCenter(pos);
+      userCircleRef.current.setCenter(center);
       userCircleRef.current.setRadius(radius);
     } else {
-      userCircleRef.current = new google.maps.Circle({
-        center: pos,
-        radius,
-        strokeColor: "#3B82F6",
-        strokeOpacity: 0.5,
-        strokeWeight: 1.5,
-        fillColor: "#60A5FA",
-        fillOpacity: 0.18,
-        map,
-      });
+      userCircleRef.current = addArea(map, center, radius, { color: "#38BDF8", fillOpacity: 0.18, strokeColor: "#0284C7", strokeOpacity: 0.5, strokeWidth: 1.5 });
     }
 
+    const title = userAddress ? `📍 Your Location (Source): ${userAddress}` : "📍 Your Live Location (Source)";
     if (userMarkerRef.current) {
-      userMarkerRef.current.setPosition(pos);
+      userMarkerRef.current.setPosition(center);
+      userMarkerRef.current.setTitle(title);
     } else {
-      const userSvgUri = createSourceUserMarkerSvgUri();
-      userMarkerRef.current = new google.maps.Marker({
-        position: pos,
-        map,
-        icon: {
-          url: userSvgUri,
-          scaledSize: new google.maps.Size(46, 46),
-          anchor: new google.maps.Point(23, 23),
-        },
-        title: userAddress ? `📍 Your Location (Source): ${userAddress}` : "📍 Your Live Location (Source)",
-        zIndex: 950,
-      });
+      userMarkerRef.current = createPin(lib, map, { position: center, iconUrl: createSourceUserMarkerSvgUri(), width: 46, title, zIndex: 950 });
     }
   }, [mapLoaded, effectiveUserLoc, userAddress]);
 
   return (
     <div
-      className={`relative w-full rounded-2xl overflow-hidden border border-border bg-subtle z-0 flex flex-col ${
-        height === "100%" ? "h-full min-h-[350px] flex-1" : ""
-      }`}
+      className={`relative w-full rounded-2xl overflow-hidden border border-border bg-subtle z-0 flex flex-col ${height === "100%" ? "h-full min-h-[350px] flex-1" : ""}`}
       style={{
         height: height || "400px",
         minHeight: height === "100%" ? "350px" : height || "400px",

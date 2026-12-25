@@ -138,8 +138,9 @@ export default function TransportAdminShiftsView({
             ? `Today's runs of "${editingShift.name}" have already started, so the new time applies from tomorrow (${formatDate(d.scheduledFrom)}).`
             : `Shift "${editingShift.name}" updated`
         );
+        if (typeof d?.warning === "string") toast(d.warning, { tone: "info", durationMs: 8000 });
       } else {
-        await store.createShift({
+        const created = await store.createShift({
           name: editingShift.name.trim(),
           shiftType: editingShift.shiftType || "MORNING",
           direction: safeDirection,
@@ -148,6 +149,7 @@ export default function TransportAdminShiftsView({
           bookingCutoffMins: Number(editingShift.bookingCutoffMins) || 30,
         });
         showToast(`Shift "${editingShift.name}" created`);
+        if (created.warning) toast(created.warning, { tone: "info", durationMs: 8000 });
       }
       // The store subscription will update shifts when load(true) finishes
       setIsEditingFormOpen(false);

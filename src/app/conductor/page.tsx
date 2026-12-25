@@ -2,9 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
-import { QrCode, FileText, LayoutGrid, ShieldCheck, AlertTriangle, Lock, ChevronRight, BellRing } from "lucide-react";
+import { QrCode, FileText, LayoutGrid, ShieldCheck, AlertTriangle, Lock, ChevronRight, BellRing, IdCard } from "lucide-react";
 import { useConductorContext } from "@/components/conductor/ConductorContext";
-import { Alert, Badge, PageHeader, Stat } from "@/components/ui";
+import { Alert, Badge, Card, PageHeader, Stat } from "@/components/ui";
 import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "@/components/conductor/crewStyles";
 import { useAttendancePolicy } from "@/lib/attendance";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -35,6 +35,7 @@ export default function ConductorHubPage() {
         </Badge>
       ) : undefined,
     },
+    { title: "Live check-in QR", description: "Students of your bus scan it if GPS or Face ID does not work.", icon: QrCode, href: "/conductor/bus-qr" },
     { title: "Live seat map", description: "Seats taken, free, and students still waiting for a seat.", icon: LayoutGrid, href: "/conductor/seat-map" },
     {
       title: "Wait requests",
@@ -124,6 +125,17 @@ export default function ConductorHubPage() {
         </ul>
       </nav>
 
+      <Card data-tour="conductor-hub-card-check" className="flex items-start gap-3">
+        <span aria-hidden className="w-11 h-11 shrink-0 rounded-xl bg-subtle text-muted-foreground flex items-center justify-center">
+          <IdCard className="w-5 h-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-foreground">No phone? Check bus cards</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Ask two or more students to show their bus pass together. Same colour at the same second, clock running, photo matches the face, and your bus number.
+          </p>
+        </div>
+      </Card>
       <div className={THUMB_BAR_SPACER} />
       <div className={THUMB_BAR}>
         <div className={THUMB_BAR_INNER}>

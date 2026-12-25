@@ -1,0 +1,49 @@
+# CampusFleet routing server (OSRM car + foot behind Caddy). See README.md in this folder.
+# Run from this folder on the Oracle Always Free ARM VM:
+#   cp env.example .env   # set OSRM_DOMAIN, OSRM_SHARED_SECRET, ACME_EMAIL
+#   ./scripts/build.sh     # first time: download the extract and build both graphs
+#   docker compose up -d
+services:
+  osrm-car:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0 # multi-arch (amd64 + arm64)
+    restart: unless-stopped
+    # --max-table-size 200: the platform sends table tiles of up to 100 x 100 (200 coordinates).
+    command: osrm-routed --algorithm mld --max-table-size 200 --max-viaroute-size 100 /data/current/car/region.osrm
+    volumes:
+      - ./data:/data:ro
+    expose:
+      - "5000"
+    mem_limit: 6g
+
+  osrm-foot:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 200 --max-viaroute-size 100 /data/current/foot/region.osrm
+    volumes:
+      - ./data:/data:ro
+    expose:
+      - "5000"
+    mem_limit: 6g
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      OSRM_DOMAIN: ${OSRM_DOMAIN:?set OSRM_DOMAIN in .env}
+      OSRM_SHARED_SECRET: ${OSRM_SHARED_SECRET:?set OSRM_SHARED_SECRET in .env (openssl rand -hex 32)}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - osrm-car
+      - osrm-foot
+
+volumes:
+  caddy_data:
+  caddy_config:

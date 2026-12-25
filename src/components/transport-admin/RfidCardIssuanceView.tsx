@@ -468,7 +468,7 @@ function formatTimeAgo(isoString?: string | null): string {
           {unmappedCards.length > 0 && <span className="px-1.5 rounded-full bg-white/20 text-xs tabular-nums">{unmappedCards.length} new</span>}
         </span>
         <Link
-          href="/transport-admin/esp32"
+          href="/engineer/esp32"
           className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-card border border-border text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Cpu aria-hidden className="w-4 h-4" />

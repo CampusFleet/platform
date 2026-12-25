@@ -19,7 +19,7 @@ function joinAnd(items: string[]): string {
 
 /** Boarding checks in staff wording (boardingWays is written to the student). */
 function checkNames(locks: ValidationLocksConfig): string[] {
-  return [locks.faceId && "Face ID", locks.staticQr && "bus QR", locks.rfid && "RFID card"].filter(Boolean) as string[];
+  return [locks.gps && "GPS check-in", locks.faceId && "Face ID", locks.rfid && "RFID card", locks.dynamicQr && "ESP32 door display"].filter(Boolean) as string[];
 }
 
 export const TA_BUSES_TOUR_ID = "transport-admin-buses-v3";
@@ -45,13 +45,6 @@ export const taBusesTourSteps: TourStep[] = [
     anchor: "transport-admin-bus-cameras",
     title: "Bus cameras",
     description: "The camera button sets what each recorder camera does: face attendance or head count.",
-    side: "top",
-  },
-  {
-    anchor: "transport-admin-bus-qr",
-    title: "Bus door QR",
-    description: "“QR” shows the poster for the bus door and a link to print the seat QR codes.",
-    when: (ctx) => ctx.locks.staticQr,
     side: "top",
   },
 ];
@@ -210,7 +203,7 @@ export function taUsersTourSteps(): TourStep[] {
   ];
 }
 
-export const TA_TRANSIT_TOUR_ID = "transport-admin-transit-v3";
+export const TA_TRANSIT_TOUR_ID = "transport-admin-transit-v4";
 export const taTransitTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-boarding-checks",
@@ -225,7 +218,7 @@ export const taTransitTourSteps: TourStep[] = [
   {
     anchor: "transport-admin-checks-summary",
     title: "How many are on",
-    description: "At least one check must stay on. The QR pass is always a backup that staff can scan.",
+    description: "At least one check must stay on. The conductor's QR, campus QR, pass scan and card check are always on.",
   },
   {
     anchor: "transport-admin-walk-distance",

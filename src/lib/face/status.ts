@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseClient";
-import { isBoardingMethodOn } from "@/lib/attendance/server-policy";
+import { isFaceIdRequiredAtOnboarding } from "@/lib/attendance/server-policy";
 
 /** Student has active face templates under a consent that is not withdrawn. Server-only. */
 export async function hasActiveFaceId(studentId: string): Promise<boolean> {
@@ -17,10 +17,10 @@ export async function hasActiveFaceId(studentId: string): Promise<boolean> {
 }
 
 /**
- * Face ID is required to activate a pass while camera (Face ID) boarding is switched on in
- * transport_settings.validation_locks, because the door cameras can only check in enrolled riders.
+ * Face ID is required to activate a pass only when Face ID runs on every bus of the student's campus
+ * (`faceIdRequiredAtOnboarding`). During a pilot (`faceIdBusIds` set) it is optional.
  */
 export async function faceIdRequiredButMissing(studentId: string): Promise<boolean> {
-  if (!(await isBoardingMethodOn("faceId", { studentId }))) return false;
+  if (!(await isFaceIdRequiredAtOnboarding({ studentId }))) return false;
   return !(await hasActiveFaceId(studentId));
 }

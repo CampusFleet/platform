@@ -1,10 +1,8 @@
 import { Metadata } from "next";
-
 export const metadata: Metadata = {
-  title: "Scan QR - CampusFleet",
-  description: "Scan a Bus or Seat QR code to board your campus bus instantly.",
+  title: "How to board - CampusFleet",
+  description: "Mark yourself on your own bus: GPS check-in, the conductor's live QR or your bus pass.",
 };
-
-export default function ScanLayout({ children }: { children: React.ReactNode }) {
+export default function BoardingLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }

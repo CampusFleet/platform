@@ -5,7 +5,9 @@ import { ChevronDown, Search, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useAttendancePolicy } from "@/lib/attendance";
 import type { Guide } from "@/lib/guides/types";
 import { resolveText, stepsFor, visible } from "@/lib/guides/types";
+import { attendanceVideo, guideVideoFor, overviewVideo } from "@/lib/guides/videos";
 import { Card, EmptyState, Input, LinkButton, PageHeader, cn, useToast } from "@/components/ui";
+import { GuideVideo } from "./GuideVideo";
 
 /**
  * "How it works" page of one portal: tasks as numbered steps with "Try it" on the real screen, then common
@@ -36,6 +38,22 @@ export function GuidePage({ guide }: { guide: Guide }) {
   return (
     <div className="max-w-screen-sm mx-auto px-4 py-6 space-y-5">
       <PageHeader title={guide.title} description={guide.intro} />
+      <section aria-labelledby="guide-video" className="space-y-3">
+        <h2 id="guide-video" className="text-base font-semibold text-foreground">
+          How the portal works
+        </h2>
+        <GuideVideo video={guideVideoFor(guide.role)} />
+        <Card className="space-y-2">
+          <h3 className="text-sm font-semibold text-foreground">Ek bus ka din: how all roles work together</h3>
+          <GuideVideo video={overviewVideo} compact />
+        </Card>
+        {attendanceVideo && (
+          <Card className="space-y-2">
+            <h3 className="text-sm font-semibold text-foreground">How attendance works</h3>
+            <GuideVideo video={attendanceVideo} compact />
+          </Card>
+        )}
+      </section>
       <div className="relative">
         <Search aria-hidden className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <label htmlFor="guide-search" className="sr-only">

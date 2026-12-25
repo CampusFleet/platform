@@ -1,87 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/jwt";
+import { allowPerUser } from "@/lib/geo/rate-limit";
+import { forwardGeocode, type GeocodeItem } from "@/lib/geo/geocode";
 
 export const dynamic = "force-dynamic";
 
-interface GeocodeItem {
-  formattedAddress: string;
-  mainText: string;
-  secondaryText: string;
-  latitude: number;
-  longitude: number;
-  provider?: string;
-}
-
-/**
- * Normalizes OpenStreetMap Nominatim item to clean Google Maps-style place item
- */
-function normalizeOsmItem(item: any): GeocodeItem {
-  const displayName = item.display_name || "";
-  const parts = displayName.split(",").map((p: string) => p.trim());
-  const mainText = parts[0] || item.name || "Selected Location";
-  const secondaryText = parts.slice(1, 4).join(", ") || parts.slice(1).join(", ");
-
-  return {
-    formattedAddress: displayName,
-    mainText,
-    secondaryText,
-    latitude: parseFloat(item.lat),
-    longitude: parseFloat(item.lon),
-    provider: "osm_nominatim",
-  };
-}
-
-/**
- * Normalizes Google Maps Geocoding item to clean place item
- */
-function normalizeGoogleItem(item: any): GeocodeItem {
-  const formattedAddress = item.formatted_address || "";
-  const parts = formattedAddress.split(",").map((p: string) => p.trim());
-  const mainText = parts[0] || "Selected Location";
-  const secondaryText = parts.slice(1, 4).join(", ") || parts.slice(1).join(", ");
-
-  return {
-    formattedAddress,
-    mainText,
-    secondaryText,
-    latitude: item.geometry.location.lat,
-    longitude: item.geometry.location.lng,
-    provider: "google",
-  };
-}
-
-/**
- * Searches Nominatim with timeout and user-agent
- */
-async function queryOsm(query: string, limit = 5): Promise<GeocodeItem[]> {
-  try {
-    const osmRes = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=${limit}&addressdetails=1`,
-      {
-        headers: {
-          "User-Agent": "CampusFleet-Transit-Geocode/2.0 (transit@campusfleet.local)",
-          "Accept-Language": "en",
-        },
-        signal: AbortSignal.timeout(4500),
-      }
-    );
-    if (!osmRes.ok) return [];
-    const osmData = await osmRes.json();
-    if (!Array.isArray(osmData)) return [];
-    return osmData.map(normalizeOsmItem);
-  } catch {
-    return [];
-  }
-}
+const RATE_LIMIT_MAX = 20;
 
 /**
  * GET /api/geo/geocode?address=... or ?q=...
- * Forward Geocoding & Multi-Result Google Maps Style Autocomplete
- * With progressive fuzzy token relaxation if exact address is not found.
+ * Session required, 20/min/user. Photon → Nominatim (Google only with GEOCODE_PROVIDER=google),
+ * India/region bias, Redis-cached 30 days (src/lib/geo/geocode.ts).
+ * With progressive fuzzy token relaxation (Photon only) if the exact address is not found.
  */
 export async function GET(req: NextRequest) {
+  const session = await getSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+  }
+  if (!(await allowPerUser("geo:gc:rl", session.userId, RATE_LIMIT_MAX))) {
+    return NextResponse.json({ success: false, error: "Too many address searches. Wait a moment." }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
-    const rawQuery = (searchParams.get("address") || searchParams.get("q") || "").trim();
+    const rawQuery = (searchParams.get("address") || searchParams.get("q") || "").trim().slice(0, 200);
 
     if (!rawQuery) {
       return NextResponse.json(
@@ -90,31 +33,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const googleKey = process.env.GOOGLE_MAPS_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    let directResults: GeocodeItem[] = [];
-
-    // 1. Try Google Geocoding API if configured
-    if (googleKey) {
-      try {
-        const googleRes = await fetch(
-          `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(rawQuery)}&key=${googleKey}`,
-          { signal: AbortSignal.timeout(4500) }
-        );
-        if (googleRes.ok) {
-          const data = await googleRes.json();
-          if (data.status === "OK" && Array.isArray(data.results) && data.results.length > 0) {
-            directResults = data.results.slice(0, 5).map(normalizeGoogleItem);
-          }
-        }
-      } catch (gErr) {
-        console.warn("[geocode] Google API failed or timed out, using OSM:", gErr);
-      }
-    }
-
-    // 2. Try OpenStreetMap Nominatim if no Google results
-    if (directResults.length === 0) {
-      directResults = await queryOsm(rawQuery, 5);
-    }
+    const directResults: GeocodeItem[] = await forwardGeocode(rawQuery, 5);
 
     // Direct matches found: return results
     if (directResults.length > 0) {
@@ -159,7 +78,7 @@ export async function GET(req: NextRequest) {
 
     for (const fbQuery of fallbackQueries) {
       if (suggestionsMap.size >= 4) break;
-      const candidates = await queryOsm(fbQuery, 3);
+      const candidates = await forwardGeocode(fbQuery, 3, { photonOnly: true });
       for (const cand of candidates) {
         const key = `${cand.latitude.toFixed(3)}_${cand.longitude.toFixed(3)}`;
         if (!suggestionsMap.has(key)) {
@@ -190,8 +109,9 @@ export async function GET(req: NextRequest) {
       { status: 404 }
     );
   } catch (error: any) {
+    console.error("[/api/geo/geocode] Error:", error?.message || error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to geocode address." },
+      { success: false, message: "Failed to geocode address." },
       { status: 500 }
     );
   }

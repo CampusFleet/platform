@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateDevice, touchDevice } from "@/lib/gate/device-auth";
 import { publishOpsEvent } from "@/lib/gate/ops-events";
 import { waitUntil } from "@vercel/functions";
-import { isBoardingMethodOn } from "@/lib/attendance/server-policy";
+import { isFaceIdOnForBus } from "@/lib/attendance/server-policy";
 import { processPending } from "@/lib/gate/processor";
 
 export const dynamic = "force-dynamic";
@@ -38,8 +38,8 @@ export async function POST(req: NextRequest) {
   });
   await publishOpsEvent({ type: "DEVICE", busId: auth.device.bus_id, deviceId: auth.device.id, status: "HEARTBEAT" });
 
-  // Same switch the capture endpoint enforces (transport_settings.validation_locks.faceId).
-  const faceEnabled = await isBoardingMethodOn("faceId", { busId: auth.device.bus_id });
+  // Same rule the capture endpoint enforces: campus Face ID on and this bus in the pilot (validation_locks).
+  const faceEnabled = Boolean(auth.device.bus_id) && (await isFaceIdOnForBus(auth.device.bus_id));
   // Retry sweep: captures that failed (face service down, cold start) are retried within a minute
   // instead of waiting for the next capture on this bus or the daily cron.
   if (faceEnabled && auth.device.bus_id) {

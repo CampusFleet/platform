@@ -1,82 +1,62 @@
 import { describe, it, expect } from "vitest";
-import {
-  resolveValidationLocks,
-  getModalityPageRules,
-} from "@/lib/attendance/policy";
+import { resolveValidationLocks, getModalityPageRules } from "@/lib/attendance/policy";
 import { DEFAULT_VALIDATION_LOCKS, type ValidationLocksConfig } from "@/lib/types";
 
+const locks = (on: Partial<ValidationLocksConfig>): ValidationLocksConfig => ({
+  gps: false,
+  gpsRadiusM: 100,
+  faceId: false,
+  faceIdBusIds: [],
+  rfid: false,
+  dynamicQr: false,
+  ...on,
+});
+
 describe("Institutional Multi-Lock Gate Validation Policy", () => {
-  it("resolves the default ALL mode to Face ID, RFID and bus QR (the QR pass is a backup, not a lock)", () => {
-    const locks = resolveValidationLocks("ALL");
-    expect(locks.faceId).toBe(true);
-    expect(locks.dynamicQr).toBe(false);
-    expect(locks.rfid).toBe(true);
-    expect(locks.staticQr).toBe(true);
+  it("resolves the default ALL mode to GPS, Face ID, RFID and the ESP32 door display", () => {
+    expect(resolveValidationLocks("ALL")).toEqual(DEFAULT_VALIDATION_LOCKS);
+    expect(DEFAULT_VALIDATION_LOCKS).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: true, dynamicQr: true });
   });
 
-  it("resolves specific single lock from legacy transit mode", () => {
-    const rfidOnly = resolveValidationLocks("RFID");
-    expect(rfidOnly.rfid).toBe(true);
-    expect(rfidOnly.faceId).toBe(false);
-
-    const faceOnly = resolveValidationLocks("FACE_ID");
-    expect(faceOnly.faceId).toBe(true);
-    expect(faceOnly.dynamicQr).toBe(false);
+  it("resolves a single lock from a legacy transit mode (GPS stays on)", () => {
+    expect(resolveValidationLocks("RFID")).toMatchObject({ gps: true, rfid: true, faceId: false, dynamicQr: false });
+    expect(resolveValidationLocks("FACE_ID")).toMatchObject({ gps: true, faceId: true, rfid: false, dynamicQr: false });
   });
 
-  it("handles custom partial lock combinations (e.g. RFID + bus QR without Face ID)", () => {
-    const custom: ValidationLocksConfig = {
-      faceId: false,
-      dynamicQr: false,
-      rfid: true,
-      staticQr: true,
-    };
-
-    const rules = getModalityPageRules("ALL", custom);
-
-    // Backup pass always available; RFID + door scanner on
+  it("handles RFID + ESP32 door display without Face ID", () => {
+    const rules = getModalityPageRules("ALL", locks({ rfid: true, dynamicQr: true }));
     expect(rules.isStudentShowQrActive).toBe(true);
     expect(rules.isRfidIssuancePrimary).toBe(true);
     expect(rules.isStudentDoorScannerActive).toBe(true);
-    expect(rules.locks.rfid).toBe(true);
-    expect(rules.locks.staticQr).toBe(true);
-
-    // Face ID off
     expect(rules.isDriverGateCameraActive).toBe(false);
-    expect(rules.locks.faceId).toBe(false);
-
     expect(rules.studentPassBadge).toBe("HYBRID");
-    expect(rules.driverCameraStandbyReason).toContain("Face ID Biometric lock is currently disabled");
+    expect(rules.modeLabel).toBe("ESP32 door display + RFID smart card");
+    expect(rules.driverCameraStandbyReason).toBe("Face ID is off on your campus. Students board with the ESP32 door display or RFID cards.");
   });
 
-  it("handles Face ID only configuration without other locks", () => {
-    const custom: ValidationLocksConfig = {
-      faceId: true,
-      dynamicQr: false,
-      rfid: false,
-      staticQr: false,
-    };
-
-    const rules = getModalityPageRules("FACE_ID", custom);
-
+  it("handles Face ID only", () => {
+    const rules = getModalityPageRules("FACE_ID", locks({ faceId: true }));
     expect(rules.isDriverGateCameraActive).toBe(true);
-    expect(rules.isStudentShowQrActive).toBe(true);
-    expect(rules.isStudentDoorScannerActive).toBe(false);
     expect(rules.isRfidIssuancePrimary).toBe(false);
     expect(rules.studentPassBadge).toBe("FACE_ID");
     expect(rules.driverCameraStandbyReason).toBeUndefined();
   });
 
-  it("handles every switchable lock active at once (Universal Gate Mode)", () => {
-    const rules = getModalityPageRules("ALL", DEFAULT_VALIDATION_LOCKS);
-
+  it("handles GPS + Face ID pilot", () => {
+    const rules = getModalityPageRules("ALL", locks({ gps: true, faceId: true, faceIdBusIds: [12] }));
+    expect(rules.modeLabel).toBe("GPS check-in + Face ID pilot");
+    expect(rules.modeDescription).toContain("Face ID on 1 pilot bus");
     expect(rules.isDriverGateCameraActive).toBe(true);
-    expect(rules.isStudentShowQrActive).toBe(true);
-    expect(rules.isStudentDoorScannerActive).toBe(true);
+  });
+
+  it("handles every switchable lock at once", () => {
+    const rules = getModalityPageRules("ALL", DEFAULT_VALIDATION_LOCKS);
+    expect(rules.isDriverGateCameraActive).toBe(true);
     expect(rules.isRfidIssuancePrimary).toBe(true);
     expect(rules.isConductorBusQrActive).toBe(true);
     expect(rules.conductorScannerRole).toBe("BACKUP_EXCEPTION");
     expect(rules.studentPassBadge).toBe("HYBRID");
-    expect(rules.modeLabel).toContain("Universal Parallel Gate");
+    expect(rules.modeLabel).toBe("All boarding checks");
+    expect(rules.modeDescription).toContain("Always on as backup");
   });
 });

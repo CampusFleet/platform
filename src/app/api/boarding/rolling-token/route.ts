@@ -1,75 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isBoardingMethodOn, methodDisabledBody } from "@/lib/attendance/server-policy";
+import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
-import { generateRollingBusPayload, DEFAULT_TIME_STEP_SECONDS } from "@/lib/rolling-bus-crypto";
-import { supabaseAdmin } from "@/lib/supabaseClient";
-import { isSafeId } from "@/lib/security/safe-id";
-
+import { mintCode } from "@/lib/boarding/rolling-codes";
+import { crewCodeAccess } from "@/lib/boarding/code-access";
 export const dynamic = "force-dynamic";
-
+const NO_STORE = { "Cache-Control": "no-store, max-age=0, must-revalidate" };
+const Query = z.object({ busId: z.string().regex(/^\d{1,12}$/) });
 /**
- * GET /api/boarding/rolling-token
- *
- * Fetches the current time-synchronized rolling cryptographic QR payload
- * for an active bus display screen or conductor tablet.
+ * GET /api/boarding/rolling-token?busId= — the conductor's live check-in QR (conductor kind, 2 s step).
+ * Allowed: the conductor or driver crewing that bus today, or a transport manager for a bus of their campus.
+ * Not gated by any boarding-method setting (docs/BOARDING_LAYERS.md layer 3). The ESP32 door display mints its
+ * own codes on the device.
  */
-export async function GET(request: NextRequest) {
-  const session = await getSessionFromRequest(request);
-  if (!session) {
-    return NextResponse.json(
-      { success: false, error: "Authentication required." },
-      { status: 401 }
-    );
-  }
-
-  // Only on-bus crew / transport operations may display the rolling door QR.
-  // A student who could mint tokens could "board" remotely.
-  if (!["conductor", "driver", "transport_admin", "transport_manager"].includes(session.role)) {
-    return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
-  }
-
-  const { searchParams } = new URL(request.url);
-  const busId = searchParams.get("busId");
-
-  if (!busId || !isSafeId(busId)) {
-    return NextResponse.json(
-      { success: false, error: "Missing or invalid busId parameter." },
-      { status: 400 }
-    );
-  }
-  if (!(await isBoardingMethodOn("staticQr", { busId: Number(busId) || null, userId: session.userId }))) {
-    return NextResponse.json(methodDisabledBody("staticQr"), { status: 403 });
-  }
-
-  const { data: bus } = await supabaseAdmin
-    .from("buses")
-    .select("id, bus_number")
-    .eq("id", busId)
-    .maybeSingle();
-  if (!bus) {
-    return NextResponse.json({ success: false, error: "Bus not found." }, { status: 404 });
-  }
-
-  let payload;
+export async function GET(req: NextRequest) {
+  const session = await getSessionFromRequest(req);
+  if (!session) return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+  const q = Query.safeParse({ busId: new URL(req.url).searchParams.get("busId") ?? "" });
+  if (!q.success) return NextResponse.json({ success: false, error: "Missing or invalid busId parameter." }, { status: 400 });
+  const access = await crewCodeAccess(session, Number(q.data.busId));
+  if (!access.ok) return NextResponse.json({ success: false, error: access.message, message: access.message }, { status: access.status });
+  let code;
   try {
-    payload = generateRollingBusPayload(String(bus.id), `Bus ${bus.bus_number}`, undefined, DEFAULT_TIME_STEP_SECONDS);
-  } catch (err: any) {
-    console.error("[rolling-token]", err?.message);
-    return NextResponse.json({ success: false, error: "Rolling QR is not configured on the server." }, { status: 503 });
+    code = mintCode("crew", access.value.busId);
+  } catch (err) {
+    console.error("[rolling-token]", (err as Error).message);
+    return NextResponse.json({ success: false, error: "Check-in QR is not configured on the server." }, { status: 503 });
   }
-
+  const nowSec = Math.floor(Date.now() / 1000);
   return NextResponse.json(
     {
       success: true,
-      payload,
-      serverTimeSec: Math.floor(Date.now() / 1000),
-      stepSeconds: DEFAULT_TIME_STEP_SECONDS,
-      remainingInStepSec: DEFAULT_TIME_STEP_SECONDS - (Math.floor(Date.now() / 1000) % DEFAULT_TIME_STEP_SECONDS),
-    },
-    {
-      headers: {
-        "Cache-Control": "no-store, max-age=0, must-revalidate",
+      payload: {
+        busId: String(access.value.busId),
+        busNumber: access.value.busNumber,
+        qrPayloadString: code.qrPayloadString,
+        token: code.token,
+        timeBlock: code.timeBlock,
+        timestampSec: nowSec,
+        stepSeconds: code.stepSeconds,
+        remainingInStepSec: code.remainingInStepSec,
       },
-    }
+      serverTimeSec: nowSec,
+      stepSeconds: code.stepSeconds,
+      remainingInStepSec: code.remainingInStepSec,
+    },
+    { headers: NO_STORE }
   );
 }

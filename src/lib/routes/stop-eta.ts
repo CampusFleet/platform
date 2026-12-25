@@ -4,12 +4,13 @@ import { getProviderInfo, getRoute } from "@/lib/road-distance";
 
 /**
  * Minutes from the first stop to each stop of a route, for routes whose stop offsets are not set.
- * One routing call per route and stop list (Google Routes API when ROUTING_PROVIDER=google, else OSRM, else
- * straight-line × 1.35 at 30 km/h), cached in Redis for 7 days. The key includes the stop ids and positions,
+ * One routing call per route and stop list (OSRM by default, Google Routes API only when ROUTING_PROVIDER=google,
+ * straight-line × 1.35 at 30 km/h without road data), cached in Redis for 7 days (estimates 1 h). The key includes the stop ids and positions,
  * so editing the route recomputes automatically. Every student on every shift of that route reuses it.
  */
 export const DWELL_MIN = 1; // time spent at each stop
 const TTL_S = 7 * 24 * 3600;
+const ESTIMATE_TTL_S = 3600;
 
 export interface StopEta {
   offsets: number[]; // per stop, same order as input; first = 0
@@ -37,7 +38,8 @@ export async function estimatedStopOffsets(routeId: string, stops: { id: string;
     const r = await getRoute(stops.map((s) => ({ latitude: s.latitude, longitude: s.longitude })));
     if (!r.legDurationsMins?.length || r.legDurationsMins.length !== stops.length - 1) return null;
     const value: StopEta = { offsets: offsetsFromLegs(r.legDurationsMins), source: r.sourceProvenance || getProviderInfo().provider };
-    await cacheSet(key, value, TTL_S, false);
+    // Estimates (no road data, or a provider outage) are kept 1 h so real road data replaces them soon.
+    await cacheSet(key, value, r.isRoadData && !r.isDegradedFallback ? TTL_S : ESTIMATE_TTL_S, false);
     return value;
   } catch {
     return null;

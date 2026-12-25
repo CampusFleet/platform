@@ -1,21 +1,29 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, Camera, Check, Droplet, Fuel, Pencil, ReceiptText } from "lucide-react";
+import { AlertTriangle, Camera, Check, Droplet, Fuel, Pencil, Plus, ReceiptText } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, Field, Input, PageHeader, Segmented, Select, Sheet, Skeleton, Stat, Textarea, useToast } from "@/components/ui";
 import { FUEL_TYPES, FUEL_TYPE_LABELS, rupees, type FuelType } from "@/lib/fuel/cost";
 import { kmplText, NO_SENSOR_TEXT, PRICE_NOT_SET_TEXT } from "@/lib/fuel/labels";
 import type { FuelBusSummary, FuelEventRow, FuelPriceRow, FuelSummary } from "@/lib/fuel/server";
+import { AddFuelBillSheet } from "./AddFuelBillSheet";
+import { FuelRefuelsSection } from "./FuelRefuelsSection";
+import { FuelPumpsSection } from "./FuelPumpsSection";
+import { FuelExpensesSection } from "./FuelExpensesSection";
 
 /**
  * Fuel desk (/transport-admin/fuel; read-only copy at /super-admin/fuel). Loads on open and on demand, no polling.
- * Sections: Overview, Buses, Events, Prices, Breakdown. Data: /api/transport-admin/fuel/*.
+ * Sections: Overview, Refuels (bills, docs/FUEL_BILLS.md), Buses, Events, Pumps, Expenses, Prices, Breakdown.
+ * Data: /api/transport-admin/fuel/*; "Add fuel bill" posts to /api/fuel/bills (transport admin only).
  */
-type Tab = "overview" | "buses" | "events" | "prices" | "breakdown";
+type Tab = "overview" | "refuels" | "buses" | "events" | "pumps" | "expenses" | "prices" | "breakdown";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
+  { value: "refuels", label: "Refuels" },
   { value: "buses", label: "Buses" },
   { value: "events", label: "Events" },
+  { value: "pumps", label: "Pumps" },
+  { value: "expenses", label: "Expenses" },
   { value: "prices", label: "Prices" },
   { value: "breakdown", label: "Breakdown" },
 ];
@@ -48,11 +56,15 @@ export function FuelView({ readOnly = false }: { readOnly?: boolean }) {
   const [summary, setSummary] = useState<FuelSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const setTab = (t: Tab) => {
+  const [adding, setAdding] = useState(false);
+  const [billsKey, setBillsKey] = useState(0);
+  const setTab = (t: Tab, extra?: { event?: string }) => {
     setTabState(t);
     const q = new URLSearchParams(params.toString());
     q.set("tab", t);
     if (t !== "events") q.delete("event");
+    if (t !== "refuels") q.delete("bill");
+    if (extra?.event) q.set("event", extra.event);
     router.replace(`?${q.toString()}`, { scroll: false });
   };
   const load = useCallback(async () => {
@@ -79,6 +91,11 @@ export function FuelView({ readOnly = false }: { readOnly?: boolean }) {
         description={readOnly ? "Fuel use and cost of every campus (read only)." : "Fuel level, refuels, drops, km/L and cost of your buses, from the bus recorders."}
         actions={
           <div className="flex flex-wrap items-end gap-2">
+            {canEdit && summary && summary.buses.length > 0 && (
+              <Button onClick={() => setAdding(true)}>
+                <Plus aria-hidden className="w-4 h-4" /> Add fuel bill
+              </Button>
+            )}
             <Field label="Month" className="w-40">
               <Input type="month" value={month} max={istMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} />
             </Field>
@@ -113,12 +130,35 @@ export function FuelView({ readOnly = false }: { readOnly?: boolean }) {
       ) : summary ? (
         <>
           {tab === "overview" && <OverviewSection s={summary} onOpenEvents={() => setTab("events")} />}
+          {tab === "refuels" && (
+            <FuelRefuelsSection
+              month={month}
+              campusId={campusId}
+              buses={summary.buses}
+              canEdit={canEdit}
+              focusId={params.get("bill")}
+              reloadKey={billsKey}
+              onOpenEvent={(id) => setTab("events", { event: id })}
+            />
+          )}
           {tab === "buses" && <BusesSection s={summary} canEdit={canEdit} onSaved={load} />}
           {tab === "events" && <EventsSection buses={summary.buses} canEdit={canEdit} focusId={params.get("event")} onChanged={load} />}
+          {tab === "pumps" && <FuelPumpsSection campusId={campusId} readOnly={!canEdit} />}
+          {tab === "expenses" && <FuelExpensesSection month={month} campusId={campusId} readOnly={!canEdit} reloadKey={billsKey} />}
           {tab === "prices" && <PricesSection canEdit={canEdit} onSaved={load} />}
           {tab === "breakdown" && <BreakdownSection s={summary} />}
         </>
       ) : null}
+      {adding && summary && (
+        <AddFuelBillSheet
+          buses={summary.buses.map((b) => ({ id: b.id, busNumber: b.busNumber }))}
+          onClose={() => setAdding(false)}
+          onSaved={() => {
+            setBillsKey((k) => k + 1);
+            void load();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -451,7 +491,7 @@ function EventSheet({ event, canEdit, onClose, onSaved }: { event: FuelEventRow;
           <Row label="When">{when(event.at)}</Row>
           <Row label="Amount">{event.litres != null ? `${event.litres.toFixed(1)} L` : "Not known"}</Row>
           <Row label="Level">{event.fuelBefore != null && event.fuelAfter != null ? `${event.fuelBefore.toFixed(1)} → ${event.fuelAfter.toFixed(1)} L` : "Not known"}</Row>
-          <Row label="Seen from">{event.source === "ALARM" ? "Recorder fuel alarm" : "Fuel level"}</Row>
+          <Row label="Seen from">{event.source === "ALARM" ? "Recorder fuel alarm" : event.source === "BILL" ? "Fuel bill" : "Fuel level"}</Row>
           {event.kind === "REFUEL" && <Row label="Cost">{rupees(event.costPaise) ?? PRICE_NOT_SET_TEXT}{event.costSource === "PRICE" ? " (litres × price)" : ""}</Row>}
           {event.latitude != null && event.longitude != null && (
             <Row label="Place">

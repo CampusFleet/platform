@@ -853,22 +853,38 @@ export interface DynamicRoutePlan {
   createdAt: string;
 }
 
-export type TransitAttendanceMode = "FACE_ID" | "DYNAMIC_QR" | "RFID" | "STATIC_QR" | "ALL";
+/** Legacy single-mode column (transport_settings.attendance_mode). DYNAMIC_QR = ESP32 door display only. */
+export type TransitAttendanceMode = "FACE_ID" | "DYNAMIC_QR" | "RFID" | "ALL";
 
-/** Independent Attendance & Gate Validation Modality Locks */
+/**
+ * Boarding methods a campus has switched on (transport_settings.validation_locks, docs/BOARDING_LAYERS.md).
+ * Normalise stored values with `normalizeLocks` (src/lib/attendance/locks.ts); never read the JSON directly.
+ * Always-on fallbacks are not locks: conductor's rolling QR, transport manager's campus QR, bus pass scan, bus card check.
+ */
 export interface ValidationLocksConfig {
+  /** GPS check-in: the student's phone near their own allocated bus (the default way to board). Missing in stored settings = on. */
+  gps: boolean;
+  /** Max phone-to-bus distance for GPS check-in, in metres (GPS_RADIUS_MIN_M–GPS_RADIUS_MAX_M). */
+  gpsRadiusM: number;
   faceId: boolean;
-  /** Retired: the rotating QR pass is always a staff-scanned backup. Always false (kept for compatibility). */
-  dynamicQr: boolean;
+  /** Face ID pilot: the buses Face ID runs on. Empty = every bus of the campus (Face ID then required at onboarding). */
+  faceIdBusIds: number[];
   rfid: boolean;
-  staticQr: boolean;
+  /** ESP32 door display: rolling QR on a screen at the bus door. (There is no static QR any more.) */
+  dynamicQr: boolean;
 }
 
+export const GPS_RADIUS_DEFAULT_M = 100;
+export const GPS_RADIUS_MIN_M = 30;
+export const GPS_RADIUS_MAX_M = 300;
+
 export const DEFAULT_VALIDATION_LOCKS: ValidationLocksConfig = {
+  gps: true,
+  gpsRadiusM: GPS_RADIUS_DEFAULT_M,
   faceId: true,
-  dynamicQr: false,
+  faceIdBusIds: [],
   rfid: true,
-  staticQr: true,
+  dynamicQr: true,
 };
 
 /** Transport admin configurable settings */

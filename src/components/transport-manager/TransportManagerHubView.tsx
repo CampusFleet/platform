@@ -31,8 +31,6 @@ export default function TransportManagerHubView() {
         return <QrCode aria-hidden className={cls} />;
       case "RFID":
         return <Radio aria-hidden className={cls} />;
-      case "STATIC_QR":
-        return <ScanLine aria-hidden className={cls} />;
       case "ALL":
         return <Layers aria-hidden className={cls} />;
       case "FACE_ID":
@@ -47,6 +45,12 @@ export default function TransportManagerHubView() {
         description: "Scan a student's bus pass and board them on their own bus today.",
         icon: QrCode,
         href: "/transport-manager/scan",
+      },
+      {
+        title: "Campus check-in QR",
+        description: "Any student of your campus scans it to mark their own bus. Use it when a bus's GPS or camera is down.",
+        icon: ScanLine,
+        href: "/transport-manager/campus-qr",
       },
       {
         title: "Live fleet",

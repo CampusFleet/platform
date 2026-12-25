@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   ScanFace,
   ScanLine,
+  MapPin,
   CircleHelp,
 } from "lucide-react";
 import { useAttendancePolicy } from "@/lib/attendance";
@@ -234,16 +235,12 @@ export function MobileBottomNav({
             label: "Audit",
             icon: ShieldCheck,
           },
-          ...(policyRules.isConductorBusQrActive
-            ? [
-                {
-                  id: "busQr",
-                  href: "/conductor/bus-qr",
-                  label: "Bus QR",
-                  icon: QrCode,
-                },
-              ]
-            : []),
+          {
+            id: "busQr",
+            href: "/conductor/bus-qr",
+            label: "Live QR",
+            icon: QrCode,
+          },
           {
             id: "chat",
             href: "/chat",
@@ -298,12 +295,6 @@ export function MobileBottomNav({
             href: "/transport-admin/trips",
             label: "Dispatches",
             icon: Navigation,
-          },
-          {
-            id: "rfid",
-            href: "/transport-admin/rfid",
-            label: "RFID & IoT",
-            icon: Radio,
           },
           {
             id: "chat",
@@ -486,7 +477,8 @@ export function MobileBottomNav({
             id: "qr",
             href: "/portal/qr",
             label: "Boarding",
-            icon: policyLocks.staticQr ? ScanLine : policyLocks.faceId ? ScanFace : policyLocks.rfid ? Radio : QrCode,
+            // GPS check-in first (docs/BOARDING_LAYERS.md), then Face ID, RFID, the ESP32 door screen.
+            icon: policyLocks.gps ? MapPin : policyLocks.faceId ? ScanFace : policyLocks.rfid ? Radio : policyLocks.dynamicQr ? ScanLine : QrCode,
           },
           {
             id: "radar",

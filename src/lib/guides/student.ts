@@ -22,7 +22,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 7,
+  version: 8,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -147,11 +147,13 @@ export const studentGuide: Guide = {
       steps: [],
       dynamicSteps: (ctx) => {
         const s = ["Be at your pickup stop before the time under “At your stop”."];
-        if (ctx.locks.faceId) s.push("Face ID: look at the camera above the door as you get on.");
-        if (ctx.locks.staticQr) s.push("Bus QR: open Boarding, tap “Open scanner” and scan the QR on the door or your seat.");
+        if (ctx.locks.gps) s.push("At your bus, open Boarding and tap “Mark me on the bus”. Allow location.");
+        if (ctx.locks.faceId) s.push("Face ID: look at the camera above the door as you get on (only on Face ID buses).");
         if (ctx.locks.rfid) s.push("RFID: tap your campus card on the reader at the bus door.");
-        s.push("If that does not work, tap “Show my bus pass” and show it to the conductor or a transport manager.");
-        s.push("My Commute then shows “On board” and your seat.");
+        if (ctx.locks.dynamicQr) s.push("Bus door screen: tap “Open scanner” and scan the QR on the screen at your bus door.");
+        s.push("If that does not work, tap “Open scanner” and scan the conductor's live QR. It works only for your own bus.");
+        s.push("Or tap “Show my bus pass”. The conductor scans it or checks it against other students' cards.");
+        s.push("You see “You're on Bus …” with your seat, and My Commute shows “On board”.");
         return s;
       },
     },
@@ -166,6 +168,7 @@ export const studentGuide: Guide = {
         "On My Commute, tap “How to board”, then “Show my bus pass”.",
         "Hold the screen up for the conductor or a transport manager to scan.",
         "The colour changes every second and matches the conductor's Scan button, so a screenshot does not work.",
+        "Under the card: “Bus 37 · Seat 14”. Staff check the same colour and clock as other students' cards.",
         "If it says “Reconnecting…” or “Not loaded”, wait a few seconds. It tries again by itself.",
       ],
     },
@@ -278,7 +281,16 @@ export const studentGuide: Guide = {
     {
       q: "Boarding did not work at the door.",
       a: (ctx) =>
-        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, open “Show my bus pass” for the conductor or a transport manager, or the conductor can check you in from the passenger list.`,
+        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, scan the conductor's live QR, or open “Show my bus pass” for the conductor or a transport manager.`,
+    },
+    {
+      q: "“Mark me on the bus” says I'm too far",
+      a: "Go to your own bus and try again. If the bus's GPS is not live, scan the conductor's QR instead.",
+      when: (c) => c.locks.gps,
+    },
+    {
+      q: "The scanner says door posters and seat stickers are retired",
+      a: "Printed bus and seat QRs no longer work. Scan the conductor's live QR, or the screen at the bus door if your bus has one.",
     },
     {
       q: "What is the bus pass?",

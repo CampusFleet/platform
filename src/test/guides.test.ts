@@ -19,10 +19,13 @@ function routeExists(href: string): boolean {
   return walk(APP, 0);
 }
 
-// dynamicQr is retired (always false): the QR pass is a permanent backup scanned by staff.
-const lockCombos: GuideContext[] = Array.from({ length: 8 }, (_, n) => ({
-  locks: { faceId: !!(n & 1), dynamicQr: false, staticQr: !!(n & 2), rfid: !!(n & 4) },
-}));
+// Every on/off combination of the switchable methods (dynamicQr = ESP32 door display), with Face ID on every
+// bus and as a pilot on some buses (docs/BOARDING_LAYERS.md).
+const lockCombos: GuideContext[] = Array.from({ length: 16 }, (_, n) => n).flatMap((n) =>
+  [[], [4, 9]].map((faceIdBusIds) => ({
+    locks: { gps: !!(n & 1), gpsRadiusM: 100, faceId: !!(n & 2), faceIdBusIds, rfid: !!(n & 4), dynamicQr: !!(n & 8) },
+  }))
+);
 
 describe.each(Object.values(GUIDES))("guide $role", (guide) => {
   it("has its help page and correct helpHref", () => {

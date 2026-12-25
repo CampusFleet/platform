@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
-import Link from "next/link";
 import { store } from "@/lib/client-store";
 import { Student } from "@/lib/types";
 import { AlertTriangle, BookOpen, Camera, Lock, Pencil, Radio, Search, Upload, User, Users } from "lucide-react";
@@ -573,7 +572,6 @@ function RowActions({
 }) {
   const hasValidPhoto = Boolean(student.photoUrl && student.photoUrl.trim() !== "");
   const size = dense ? "sm" : "md";
-  const { locks } = useAttendancePolicy();
   return (
     <div className={dense ? "flex items-center justify-end gap-2" : "flex flex-wrap gap-2"}>
       {!dense && (
@@ -581,15 +579,6 @@ function RowActions({
           <BookOpen aria-hidden className="w-4 h-4" />
           Class
         </Button>
-      )}
-      {locks.rfid && (
-      <Link
-        href="/transport-admin/rfid"
-        className={`inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card font-semibold text-foreground hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${dense ? "h-9 px-3 text-xs" : "h-11 px-4 text-sm"}`}
-      >
-        <Radio aria-hidden className="w-4 h-4" />
-        RFID
-      </Link>
       )}
       <Button size={size} variant={hasValidPhoto ? "secondary" : "primary"} onClick={onPhoto}>
         <Camera aria-hidden className="w-4 h-4" />

@@ -1,4 +1,4 @@
-// High-DPI Inline SVG Data URIs for Hardware-Accelerated Native Google Maps Markers
+// High-DPI inline SVG data URIs for the map pins (MapLibre HTML markers). Brand violet, status colours for GPS age.
 
 export function createStopMarkerSvgUri(params: {
   index: number;
@@ -27,8 +27,8 @@ export function createStopMarkerSvgUri(params: {
   }
 
   if (state === "next" || state === "selected") {
-    const color = state === "selected" ? "#059669" : "#2563EB";
-    const ringColor = state === "selected" ? "#34D399" : "#93C5FD";
+    const color = state === "selected" ? "#059669" : "#7C3AED";
+    const ringColor = state === "selected" ? "#34D399" : "#C4B5FD";
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
       <defs>
         <filter id="ns" x="-20%" y="-20%" width="140%" height="140%">
@@ -49,8 +49,8 @@ export function createStopMarkerSvgUri(params: {
         <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.2"/>
       </filter>
     </defs>
-    <circle cx="16" cy="16" r="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2.5" filter="url(#us)"/>
-    <text x="16" y="20.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="12" fill="#1E40AF">${index}</text>
+    <circle cx="16" cy="16" r="12" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2.5" filter="url(#us)"/>
+    <text x="16" y="20.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="12" fill="#5B21B6">${index}</text>
   </svg>`;
   return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg.trim());
 }
@@ -102,19 +102,19 @@ export function createPickupStopMarkerSvgUri(): string {
 
 /**
  * Institutional Campus Terminal / Destination Marker
- * Royal Indigo badge with University Graduation Cap
+ * Brand violet badge with University Graduation Cap
  */
 export function createCampusDestinationMarkerSvgUri(): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
     <defs>
       <filter id="campShadow" x="-25%" y="-25%" width="150%" height="150%">
-        <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#312E81" flood-opacity="0.5"/>
+        <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#2E1065" flood-opacity="0.5"/>
       </filter>
     </defs>
     <!-- Outer halo -->
-    <circle cx="24" cy="24" r="22" fill="#6366F1" fill-opacity="0.2" stroke="#818CF8" stroke-width="2"/>
-    <!-- Indigo Core -->
-    <circle cx="24" cy="24" r="16" fill="#4338CA" stroke="#FFFFFF" stroke-width="3" filter="url(#campShadow)"/>
+    <circle cx="24" cy="24" r="22" fill="#8B5CF6" fill-opacity="0.2" stroke="#A78BFA" stroke-width="2"/>
+    <!-- Violet Core -->
+    <circle cx="24" cy="24" r="16" fill="#5B21B6" stroke="#FFFFFF" stroke-width="3" filter="url(#campShadow)"/>
     <!-- University / Graduation Cap Icon -->
     <path d="M24 13l-9 4.5 9 4.5 9-4.5-9-4.5zm-6 7.5v4c0 2.5 3 4.5 6 4.5s6-2 6-4.5v-4l-6 3-6-3z" fill="#FFFFFF"/>
   </svg>`;
@@ -124,7 +124,7 @@ export function createCampusDestinationMarkerSvgUri(): string {
 /** Bus marker colours by GPS freshness (src/lib/telematics/freshness.ts). Colour is never alone: the number pill
  *  and a status mark (green dot, amber clock, red slash) say the same thing. */
 const BUS_TONES = {
-  live: { fill: "#1A73E8", dot: "#10B981" },
+  live: { fill: "#7C3AED", dot: "#10B981" },
   weak: { fill: "#D97706", dot: "#FFFFFF" },
   offline: { fill: "#DC2626", dot: "#FFFFFF" },
 } as const;
@@ -176,16 +176,11 @@ export function createBusMarkerSvgUri(busLabel: string, headingDeg: number = 0, 
   return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg.trim());
 }
 
-/** Google Maps icon object for the bus marker at a given width (keeps the 56 × 64 shape and circle anchor). */
-export function busMarkerIcon(url: string, width: number) {
-  const h = Math.round(width * BUS_MARKER_RATIO);
-  return {
-    url,
-    scaledSize: new google.maps.Size(width, h),
-    anchor: new google.maps.Point(width / 2, Math.round(h * BUS_MARKER_ANCHOR_Y)),
-  };
+/** Size and anchor of the bus marker at a given width (keeps the 56 × 64 shape; the anchor is the circle centre). */
+export function busMarkerSize(width: number): { width: number; height: number; anchor: [number, number] } {
+  const height = Math.round(width * BUS_MARKER_RATIO);
+  return { width, height, anchor: [width / 2, Math.round(height * BUS_MARKER_ANCHOR_Y)] };
 }
-
 export function createHomePinMarkerSvgUri(): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">
     <defs>

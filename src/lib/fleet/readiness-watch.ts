@@ -4,6 +4,7 @@ import { readBusFix } from "@/lib/telematics/last-location";
 import { notifyUsers } from "@/lib/notifications/notify";
 import { getTodayIST, getCurrentMinutesIST } from "@/lib/time-manager";
 import { placeAt, type DayStep } from "./bus-day";
+import { standbyUntilByTrip } from "./standby-server";
 /**
  * Live positioning check (Task 6 of the fleet plan), server-only. Every 5 minutes (pg_cron → /api/cron/fleet-readiness):
  * for runs starting in the next 60 minutes, a bus counts as ready when it is inside the run's start area
@@ -16,8 +17,12 @@ export const WATCH_AHEAD_MIN = 60;
 
 export type Problem = "NEEDS_BUS" | "NOT_THERE" | "NO_GPS";
 
-/** Pure: is this bus ready for a run starting at `start` from `from`? */
-export function readinessOf(input: { insidePlaces: string[]; planSteps: DayStep[] | null; from: string; now: number; start: number; gpsFresh: boolean }): Problem | null {
+/**
+ * Pure: is this bus ready for a run starting at `start` from `from`? `standbyUntil`: the bus waits at its depot
+ * as a standby bus (fleet_standby STANDBY) until that minute, the run's chart lock: no NOT_THERE before it.
+ * After the decision (CALLED) the normal rules apply.
+ */
+export function readinessOf(input: { insidePlaces: string[]; planSteps: DayStep[] | null; from: string; now: number; start: number; gpsFresh: boolean; standbyUntil?: number | null }): Problem | null {
   if (input.insidePlaces.includes(input.from)) return null;
   if (input.planSteps) {
     const at = placeAt(input.planSteps, input.now, "");
@@ -25,6 +30,7 @@ export function readinessOf(input: { insidePlaces: string[]; planSteps: DayStep[
     if (at === "road") return null;
   }
   if (!input.gpsFresh) return "NO_GPS";
+  if (input.standbyUntil != null && input.now < input.standbyUntil) return null;
   return "NOT_THERE";
 }
 
@@ -53,6 +59,7 @@ export async function watchReadiness(now = getCurrentMinutesIST(), date = getTod
       ? db.from("trips").select("bus_id").eq("trip_kind", "INTER_CAMPUS").lt("trip_date", date).gte("hold_fleet_until_date", date).neq("status", "CANCELLED").in("bus_id", busIds)
       : { data: [] },
   ]);
+  const standbyUntil = await standbyUntilByTrip(soon.map((t: any) => t.id), date).catch(() => new Map<string, number>());
   const awayBusIds = new Set<number>((multiDayHolds || []).map((h: any) => Number(h.bus_id)));
   const names = new Map<string, string>([...(depots || []).map((d: any) => [`depot:${d.id}`, `${d.name} depot`] as [string, string]), ...(campuses || []).map((c: any) => [`campus:${c.id}`, c.name] as [string, string])]);
   const insideBy = new Map<number, string[]>();
@@ -75,7 +82,7 @@ export async function watchReadiness(now = getCurrentMinutesIST(), date = getTod
     else if (t.trip_kind !== "INTER_CAMPUS" && awayBusIds.has(Number(t.bus_id))) continue;
     else {
       const fix = await readBusFix(t.bus_id).catch(() => null);
-      problem = readinessOf({ insidePlaces: insideBy.get(Number(t.bus_id)) || [], planSteps: stepsBy.get(Number(t.bus_id)) || null, from, now, start, gpsFresh: Boolean(fix && fix.ageSeconds <= 1800) });
+      problem = readinessOf({ insidePlaces: insideBy.get(Number(t.bus_id)) || [], planSteps: stepsBy.get(Number(t.bus_id)) || null, from, now, start, gpsFresh: Boolean(fix && fix.ageSeconds <= 1800), standbyUntil: standbyUntil.get(t.id) ?? null });
     }
     if (!problem) continue;
     const key = `fleet:alert:${t.id}:${problem}`;

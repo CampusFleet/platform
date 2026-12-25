@@ -298,7 +298,7 @@ function FleetFixes({ day, onChanged }: { day: FleetDay; onChanged: () => void }
 /** Automatic incoming merges at merge stops today, with Undo during their 2 minutes (fleet plan Task 9). */
 function LiveMerges({ date }: { date: string }) {
   const toast = useToast();
-  const [merges, setMerges] = useState<{ id: string; merge_stop_name: string | null; from_bus: string; to_bus: string; moving: number; status: string; execute_at: string }[]>([]);
+  const [merges, setMerges] = useState<{ id: string; merge_stop_name: string | null; from_bus: string; to_bus: string; moving: number; status: string; execute_at: string; freed_note?: string | null }[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const load = useCallback(() => {
     fetch(`/api/transport-admin/live-merges?date=${date}`, { cache: "no-store" })
@@ -335,6 +335,7 @@ function LiveMerges({ date }: { date: string }) {
             action={m.status === "PENDING" && left > 0 ? <Button size="sm" variant="secondary" onClick={() => undo(m.id)}>Undo</Button> : undefined}
           >
             {`${m.moving} ${m.moving === 1 ? "rider changes" : "riders change"} bus at ${m.merge_stop_name || "the merge stop"}.`}
+            {m.status === "DONE" && m.freed_note && <span className="block">{`${m.freed_note}.`}</span>}
           </Alert>
         );
       })}

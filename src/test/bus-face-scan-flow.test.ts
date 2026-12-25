@@ -14,6 +14,11 @@ const st = vi.hoisted(() => ({
   captureFails: [] as string[],
   faces: 1,
   faceEntries: null as any[] | null,
+  pilotBuses: null as number[] | null, // null = Face ID on every bus
+  policyCalls: [] as unknown[],
+}));
+vi.mock("@/lib/attendance/server-policy", () => ({
+  isFaceIdOnForBus: async (busId: unknown) => (st.policyCalls.push(busId), st.pilotBuses === null || st.pilotBuses.includes(Number(busId))),
 }));
 
 vi.mock("@/lib/supabaseClient", () => {
@@ -92,6 +97,8 @@ beforeEach(() => {
   st.captureFails = [];
   st.faces = 1;
   st.faceEntries = null;
+  st.pilotBuses = null;
+  st.policyCalls = [];
   st.tables = {
     // Shift started 10 minutes ago and runs another hour: "happening now".
     bus_reservations: [{ id: "r1", bus_id: 4, trip_id: "t1", shift_id: "sh1", chosen_seat: "B3", status: "ASSIGNED", shifts: { start_time: hhmm(Math.max(0, nowMin - 10)), end_time: hhmm(Math.min(1439, nowMin + 60)) } }],
@@ -177,5 +184,23 @@ describe("passive low-speed face scan", () => {
     const att = st.writes.find((w) => w.table === "attendance_records");
     expect(att?.values).toMatchObject({ verified_by: "Bus camera CH1 (auto)", latitude: 29.37, longitude: 79.53 });
     expect(st.writes.some((w) => w.table === "bus_security_incidents" && w.values?.metadata?.source === "PASSIVE_BUS_SCAN" && w.values?.metadata?.reason === "UNVERIFIED_RIDER")).toBe(true);
+  });
+});
+describe("Face ID pilot", () => {
+  it("refuses a student whose bus is not in the pilot, without retry, and frees the rate key", async () => {
+    st.pilotBuses = [7];
+    const r = await scanStudentOnBus("s1", {});
+    expect(r).toEqual({ ok: false, code: "NOT_PILOT", message: "Face ID is not on for your bus yet. Use “Mark me on the bus”.", retry: false });
+    expect(st.policyCalls).toEqual([4]);
+    expect(st.deletedKeys).toContain("busscan:rate:s1");
+    expect(st.writes.some((w) => w.table === "attendance_records")).toBe(false);
+  });
+  it("scans as usual when the student's bus is in the pilot", async () => {
+    st.pilotBuses = [4];
+    expect(await scanStudentOnBus("s1", {})).toMatchObject({ ok: true, busNumber: 4 });
+  });
+  it("passive scan skips a bus outside the pilot", async () => {
+    st.pilotBuses = [7];
+    expect(await runPassiveFaceScan({ busId: 4, busNumber: 4 }, { online: true, speedKmh: 4 })).toEqual({ ran: false, reason: "not a Face ID bus" });
   });
 });

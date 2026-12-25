@@ -1,0 +1,30 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# HTTPS (automatic Let's Encrypt certificate) for the routing server.
+#   https://{$OSRM_DOMAIN}/car/route/v1/driving/...   → osrm-car
+#   https://{$OSRM_DOMAIN}/foot/route/v1/foot/...     → osrm-foot
+# Every request must carry X-OSRM-Secret (the platform sends OSRM_SHARED_SECRET).
+{$OSRM_DOMAIN} {
+	encode gzip
+
+	# `route` keeps the order below (Caddy would otherwise sort `respond` after `handle_path`).
+	route {
+		@denied not header X-OSRM-Secret {$OSRM_SHARED_SECRET}
+		respond @denied "Forbidden" 403
+
+		handle_path /car/* {
+			reverse_proxy osrm-car:5000
+		}
+		handle_path /foot/* {
+			reverse_proxy osrm-foot:5000
+		}
+		respond "Not found" 404
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

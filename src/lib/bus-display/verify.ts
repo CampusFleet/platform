@@ -6,9 +6,9 @@ import { busKeyHex, displayToken } from "./keys";
 import { STEP_MS, inStudentWindow, learnOffset, offsetFromBlock, stepsOff } from "./clock";
 
 /**
- * Student scans of a door display (called by verifyRollingBusToken in src/lib/rolling-bus-crypto.ts).
+ * Student scans of a door display (verifyCode in src/lib/boarding/rolling-codes.ts, kind "door").
  * A code matches when it is signed with the bus's ACTIVE display key and its block is within ±3 steps of the
- * display's clock. Anything else is "none", and the caller tries the older rolling key (conductor screen).
+ * display's clock. Anything else is "none".
  */
 
 interface ActiveDisplay {
@@ -47,9 +47,25 @@ async function activeDisplay(busId: number): Promise<ActiveDisplay | null> {
   return active;
 }
 
+/** Does this bus have an active door display (and is the server set up for displays)? Cached 60 s. */
+export async function hasActiveDisplay(busId: number | string): Promise<boolean> {
+  if (!displaysConfigured() || !/^\d{1,12}$/.test(String(busId))) return false;
+  try {
+    return (await activeDisplay(Number(busId))) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export async function matchDisplayCode(busId: string, block: number, token: string, nowMs = Date.now()): Promise<DisplayMatch> {
   if (!displaysConfigured() || !/^\d{1,12}$/.test(busId)) return { kind: "none" };
-  const display = await activeDisplay(Number(busId));
+  let display: ActiveDisplay | null;
+  try {
+    display = await activeDisplay(Number(busId));
+  } catch (e) {
+    console.error("[bus-display] active display lookup failed:", (e as Error)?.message);
+    return { kind: "none" };
+  }
   if (!display) return { kind: "none" };
   const expected = Buffer.from(displayToken(busKeyHex(busId, display.keyVersion), busId, block), "utf8");
   const got = Buffer.from(token.toUpperCase(), "utf8");

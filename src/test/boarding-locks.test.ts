@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { activeMethodCount, cleanBusIds, clampGpsRadius, faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks } from "@/lib/attendance/locks";
+import { activeMethodCount, cleanBusIds, clampGpsRadius, faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks, doorDisplayOnForBus } from "@/lib/attendance/locks";
 import { boardingWays } from "@/lib/attendance/policy";
 import { attendanceModeFor, validationLocksInput } from "@/lib/settings/validation-locks";
 import { DEFAULT_VALIDATION_LOCKS, type ValidationLocksConfig } from "@/lib/types";
@@ -14,6 +14,7 @@ const locks = (on: Partial<ValidationLocksConfig>): ValidationLocksConfig => ({
   faceIdBusIds: [],
   rfid: false,
   dynamicQr: false,
+  dynamicQrBusIds: [],
   ...on,
 });
 
@@ -26,6 +27,7 @@ describe("normalizeLocks", () => {
       faceIdBusIds: [],
       rfid: false,
       dynamicQr: false,
+      dynamicQrBusIds: [],
     });
     expect(normalizeLocks({ gps: null }).gps).toBe(true);
   });
@@ -96,6 +98,26 @@ describe("faceIdOnForBus", () => {
   });
 });
 
+describe("doorDisplayOnForBus", () => {
+  it("is off when the door display is off", () => {
+    expect(doorDisplayOnForBus(locks({ dynamicQr: false }), 3)).toBe(false);
+  });
+  it("covers every bus when the list is empty", () => {
+    expect(doorDisplayOnForBus(locks({ dynamicQr: true }), 3)).toBe(true);
+    expect(doorDisplayOnForBus(locks({ dynamicQr: true }), null)).toBe(true);
+  });
+  it("covers only the listed buses otherwise", () => {
+    const some = locks({ dynamicQr: true, dynamicQrBusIds: [3, 7] });
+    expect(doorDisplayOnForBus(some, 7)).toBe(true);
+    expect(doorDisplayOnForBus(some, "3")).toBe(true);
+    expect(doorDisplayOnForBus(some, 4)).toBe(false);
+    expect(doorDisplayOnForBus(some, null)).toBe(false);
+  });
+  it("normalizeLocks cleans the list like the Face ID pilot list", () => {
+    expect(normalizeLocks({ dynamicQr: true, dynamicQrBusIds: [9, "3", 3, -1, "x"] }).dynamicQrBusIds).toEqual([3, 9]);
+    expect(normalizeLocks(null, "ALL").dynamicQrBusIds).toEqual([]);
+  });
+});
 describe("faceIdRequiredAtOnboarding", () => {
   it("only when Face ID covers every bus", () => {
     expect(faceIdRequiredAtOnboarding(locks({ faceId: true }))).toBe(true);

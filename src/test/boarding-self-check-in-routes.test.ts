@@ -1,3 +1,4 @@
+import { createHmac } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * Student self check-in routes and the live check-in QR routes (docs/BOARDING_LAYERS.md "API contract"):
@@ -81,6 +82,8 @@ const policy = {
   on: { gps: true, faceId: true, rfid: false, dynamicQr: true } as Record<string, boolean>,
   radius: 100,
   faceIdBuses: new Set<number>([7]),
+  /** Door display bus list (empty = every bus). */
+  doorBuses: new Set<number>(),
   faceIdRequired: false,
 };
 const isFaceIdOnForBus = vi.fn(async (busId: unknown) => policy.faceIdBuses.has(Number(busId)));
@@ -88,6 +91,7 @@ vi.mock("@/lib/attendance/server-policy", () => ({
   isBoardingMethodOn: vi.fn(async (m: string) => policy.on[m]),
   gpsCheckInRadiusM: vi.fn(async () => policy.radius),
   isFaceIdOnForBus: (b: unknown) => isFaceIdOnForBus(b),
+  isDoorDisplayOnForBus: vi.fn(async (b: unknown) => policy.on.dynamicQr && (policy.doorBuses.size === 0 || policy.doorBuses.has(Number(b)))),
   isFaceIdRequiredAtOnboarding: vi.fn(async () => policy.faceIdRequired),
 }));
 const campus = { ofStudent: "c1" as string | null };
@@ -100,6 +104,24 @@ vi.mock("@/lib/security/campus-scope", () => ({
   getActorCampus: vi.fn(async () => scope.actorCampus),
 }));
 
+// Bus 7 has an active door display with this key (the real matcher is tested in bus-display-verify.test.ts).
+const DOOR_KEY_HEX = "0123456789abcdef0123456789abcdef";
+const doorTok = (busId: string, block: number) =>
+  createHmac("sha256", DOOR_KEY_HEX).update(`CFLEET:${busId}:${block}`).digest().subarray(0, 8).toString("hex").toUpperCase();
+const door = { fitted: new Set<number>([7]) };
+vi.mock("@/lib/bus-display/verify", () => ({
+  matchDisplayCode: async (busId: string, block: number, token: string) =>
+    door.fitted.has(Number(busId)) && doorTok(busId, block) === token
+      ? { kind: "valid", busId, block, display: { id: "d7", keyVersion: 1, offsetMs: 0, anchorOffsetMs: 0, anchorAtMs: null } }
+      : { kind: "none" },
+  recordDisplayScan: vi.fn(),
+  hasActiveDisplay: async (busId: number | string) => door.fitted.has(Number(busId)),
+}));
+/** What bus `busId`'s door display shows now. */
+const doorCode = (busId: number) => {
+  const block = Math.floor(Date.now() / 2000);
+  return { qrPayloadString: `cf://b/${busId}?t=${block}&k=${doorTok(String(busId), block)}` };
+};
 import { mintCode, verifyCode } from "@/lib/boarding/rolling-codes";
 
 const post = (path: string, body: unknown) =>
@@ -125,6 +147,8 @@ beforeEach(() => {
   checkIn.markBoardedOnce.mockClear();
   busPosition.now.mockImplementation(async () => ({ latitude: 26.85, longitude: 80.95, ageSec: 5, at: null, source: "redis" }));
   policy.on = { gps: true, faceId: true, rfid: false, dynamicQr: true };
+  policy.doorBuses = new Set();
+  door.fitted = new Set([7]);
   policy.radius = 100;
   policy.faceIdBuses = new Set([7]);
   isFaceIdOnForBus.mockClear();
@@ -230,7 +254,7 @@ describe("POST /api/students/board-self-service", () => {
   });
 
   it("ESP32 door display (dynamicQr on) → door check-in", async () => {
-    const r = await call({ code: mintCode("door", 7).qrPayloadString });
+    const r = await call({ code: doorCode(7).qrPayloadString });
     expect(r.body).toMatchObject({ success: true, method: "door" });
     expect(checkIn.markBoardedOnce.mock.calls[0][0].kind).toBe("door");
   });
@@ -258,9 +282,15 @@ describe("POST /api/students/board-self-service", () => {
     expect(r.body).toMatchObject({ success: false, code: "WRONG_CAMPUS", message: "This QR is for another campus." });
   });
 
+  it("ESP32_OFF for a bus outside the door display list (other listed buses still work)", async () => {
+    policy.doorBuses = new Set([44]);
+    const r = await call({ code: doorCode(7).qrPayloadString });
+    expect(r.body).toMatchObject({ code: "ESP32_OFF" });
+    expect((await call({ code: mintCode("crew", 7).qrPayloadString })).body.success).toBe(true);
+  });
   it("ESP32_OFF when the door display is switched off (conductor QR still works)", async () => {
     policy.on.dynamicQr = false;
-    const r = await call({ code: mintCode("door", 7).qrPayloadString });
+    const r = await call({ code: doorCode(7).qrPayloadString });
     expect(r.body).toMatchObject({ code: "ESP32_OFF", message: "The bus door screen is switched off on your campus. Scan the conductor's QR." });
     expect((await call({ code: mintCode("crew", 7).qrPayloadString })).body.success).toBe(true);
   });

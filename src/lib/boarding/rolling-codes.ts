@@ -1,16 +1,19 @@
 import crypto from "crypto";
 import { redis } from "@/lib/redis";
-import { computeRollingToken, getRollingMasterSecret } from "@/lib/rolling-bus-crypto";
+import { matchDisplayCode, recordDisplayScan } from "@/lib/bus-display/verify";
 
 /**
  * Rolling check-in codes (server-only; spec docs/BOARDING_LAYERS.md "Rolling codes").
  *
  * | kind   | payload                              | key                                   | message                          |
- * | door   | cf://b/<busId>?t=<block>&k=<token>    | BUS_ROLLING_SECRET_KEY (ESP32 shares) | CFLEET:<busId>:<block>           |
+ * | door   | cf://b/<busId>?t=<block>&k=<token>    | the bus's door display key (sealed)   | CFLEET:<busId>:<block>           |
  * | crew   | cf://b/<busId>?t=<block>&k=<token>&s=c | boarding key, salt CREW_SALT:<busId>  | CFLEET-CREW:<busId>:<block>      |
  * | campus | cf://c/<campusId>?t=<block>&k=<token> | boarding key, salt CAMPUS_SALT:<id>   | CFLEET-CAMPUS:<campusId>:<block> |
  *
  * Boarding key = BOARDING_QR_SECRET (32+ chars), else HMAC-SHA256(JWT_SECRET, "campusfleet-boarding-qr-v1").
+ * Door codes are made only by an ESP32 door display set up in /engineer/bus-displays: each display has its own key
+ * (src/lib/bus-display), and its window follows that display's measured clock. The old shared door key
+ * (BUS_ROLLING_SECRET_KEY) is no longer accepted.
  * The kind is decided by which key verifies (the `s` parameter is ignored). 2 s step, ±3 steps.
  * Single use per student: Redis `replay:qr:<kind>:<id>:<block>:<studentId>` (NX, 120 s; fail closed in production).
  */
@@ -38,7 +41,7 @@ const TOKEN_RE = /^[0-9A-F]{16}$/;
 
 const hmacHex = (key: string, msg: string) => crypto.createHmac("sha256", key).update(msg).digest("hex");
 
-/** Key for conductor and campus codes. Never the ESP32 key (a BOARDING_QR_SECRET equal to it is ignored). */
+/** Key for conductor and campus codes. Never the old ESP32 key (a BOARDING_QR_SECRET equal to it is ignored). */
 export function boardingQrKey(): string {
   const own = process.env.BOARDING_QR_SECRET;
   const door = process.env.BUS_ROLLING_SECRET_KEY;
@@ -48,13 +51,6 @@ export function boardingQrKey(): string {
   return hmacHex(jwt, "campusfleet-boarding-qr-v1");
 }
 
-function doorKeyOrNull(): string | null {
-  try {
-    return getRollingMasterSecret();
-  } catch {
-    return null;
-  }
-}
 
 function boardingKeyOrNull(): string | null {
   try {
@@ -64,9 +60,8 @@ function boardingKeyOrNull(): string | null {
   }
 }
 
-/** Token of one kind for one id and time block (16 upper-case hex). */
-export function codeToken(kind: RollingCodeKind, id: string, timeBlock: number, key: string): string {
-  if (kind === "door") return computeRollingToken(id, timeBlock, key);
+/** Token of a conductor or campus code for one id and time block (16 upper-case hex). Door codes: src/lib/bus-display. */
+export function codeToken(kind: Exclude<RollingCodeKind, "door">, id: string, timeBlock: number, key: string): string {
   const salt = kind === "crew" ? `CREW_SALT:${id}` : `CAMPUS_SALT:${id}`;
   const message = kind === "crew" ? `CFLEET-CREW:${id}:${timeBlock}` : `CFLEET-CAMPUS:${id}:${timeBlock}`;
   const idKey = hmacHex(key, salt).slice(0, 32);
@@ -78,11 +73,12 @@ function payloadFor(kind: RollingCodeKind, id: string, block: number, token: str
   return `cf://b/${id}?t=${block}&k=${token}${kind === "crew" ? "&s=c" : ""}`;
 }
 
-/** Mints the current code. Throws when the kind's key is not configured. */
-export function mintCode(kind: RollingCodeKind, id: string | number, nowMs: number = Date.now()): MintedCode {
+/** Mints the current conductor or campus code. Throws when the key is not configured. Door codes come from the display. */
+export function mintCode(kind: Exclude<RollingCodeKind, "door">, id: string | number, nowMs: number = Date.now()): MintedCode {
+  if ((kind as RollingCodeKind) === "door") throw new Error("Door codes are made by the bus's door display, not the server.");
   const cleanId = String(id).trim();
   if (!ID_RE.test(cleanId)) throw new Error("Invalid id for a check-in code.");
-  const key = kind === "door" ? getRollingMasterSecret() : boardingQrKey();
+  const key = boardingQrKey();
   const nowSec = Math.floor(nowMs / 1000);
   const timeBlock = Math.floor(nowSec / CODE_STEP_SECONDS);
   const token = codeToken(kind, cleanId, timeBlock, key);
@@ -159,24 +155,24 @@ export async function verifyCode(payload: string, studentId: string, nowMs: numb
   if (p.shape === "retired") return { ok: false, code: "RETIRED_CODE" };
   if (p.shape === "invalid" || !studentId) return { ok: false, code: "INVALID_CODE" };
 
-  const candidates: RollingCodeKind[] = p.shape === "campus" ? ["campus"] : ["door", "crew"];
-  let kind: RollingCodeKind | null = null;
-  for (const k of candidates) {
-    const key = k === "door" ? doorKeyOrNull() : boardingKeyOrNull();
-    if (!key) continue;
-    if (sameToken(codeToken(k, p.id, p.block, key), p.token)) {
-      kind = k;
-      break;
-    }
+  // Conductor (bus path) or campus code: the boarding key, ±3 steps around the server clock.
+  const kind: Exclude<RollingCodeKind, "door"> = p.shape === "campus" ? "campus" : "crew";
+  const key = boardingKeyOrNull();
+  if (key && sameToken(codeToken(kind, p.id, p.block, key), p.token)) {
+    const current = Math.floor(Math.floor(nowMs / 1000) / CODE_STEP_SECONDS);
+    if (Math.abs(current - p.block) > CODE_TOLERANCE_STEPS) return { ok: false, code: "EXPIRED" };
+    if (!(await claimOnce(kind, p.id, p.block, studentId))) return { ok: false, code: "REPLAY" };
+    return kind === "campus"
+      ? { ok: true, kind, campusId: p.id, timeBlock: p.block }
+      : { ok: true, kind, busId: p.id, timeBlock: p.block };
   }
-  if (!kind) return { ok: false, code: "INVALID_CODE" };
+  if (p.shape !== "bus") return { ok: false, code: "INVALID_CODE" };
 
-  const current = Math.floor(Math.floor(nowMs / 1000) / CODE_STEP_SECONDS);
-  if (Math.abs(current - p.block) > CODE_TOLERANCE_STEPS) return { ok: false, code: "EXPIRED" };
-
-  if (!(await claimOnce(kind, p.id, p.block, studentId))) return { ok: false, code: "REPLAY" };
-
-  return kind === "campus"
-    ? { ok: true, kind, campusId: p.id, timeBlock: p.block }
-    : { ok: true, kind, busId: p.id, timeBlock: p.block };
+  // ESP32 door display: the bus's active display key, ±3 steps around that display's measured clock.
+  const door = await matchDisplayCode(p.id, p.block, p.token, nowMs);
+  if (door.kind === "expired") return { ok: false, code: "EXPIRED" };
+  if (door.kind !== "valid") return { ok: false, code: "INVALID_CODE" };
+  if (!(await claimOnce("door", p.id, p.block, studentId))) return { ok: false, code: "REPLAY" };
+  recordDisplayScan(door, nowMs);
+  return { ok: true, kind: "door", busId: p.id, timeBlock: p.block };
 }

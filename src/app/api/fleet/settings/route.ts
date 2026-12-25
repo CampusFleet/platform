@@ -12,7 +12,7 @@ import { isSafeId } from "@/lib/security/safe-id";
 import { getCampusScope, scopeAllows } from "@/lib/security/campus-scope";
 import { activeMethodCount, normalizeLocks } from "@/lib/attendance/locks";
 import { attendanceModeFor, locksInputError, validationLocksInput } from "@/lib/settings/validation-locks";
-import { DEFAULT_VALIDATION_LOCKS, type TransitAttendanceMode } from "@/lib/types";
+import { DEFAULT_VALIDATION_LOCKS, type TransitAttendanceMode, type ValidationLocksConfig } from "@/lib/types";
 
 const LEGACY_MODES: readonly TransitAttendanceMode[] = ["FACE_ID", "DYNAMIC_QR", "RFID", "ALL"];
 
@@ -140,13 +140,25 @@ export async function POST(req: NextRequest) {
     if (validationLocks !== undefined && validationLocks !== null) {
       const parsed = validationLocksInput.safeParse(validationLocks);
       if (!parsed.success) return bad(locksInputError(parsed.error));
-      const locks = parsed.data;
+      // App builds from before door display bus lists do not send dynamicQrBusIds: keep the saved list.
+      const savedDoorBuses = async () => {
+        const row = target ? await campusRow(target) : await readTransportSettings<{ validation_locks: unknown }>("validation_locks");
+        return normalizeLocks((row as { validation_locks?: unknown } | null)?.validation_locks ?? null).dynamicQrBusIds;
+      };
+      const locks: ValidationLocksConfig = { ...parsed.data, dynamicQrBusIds: parsed.data.dynamicQrBusIds ?? (await savedDoorBuses()) };
       if (activeMethodCount(locks) === 0) {
         return bad("Keep at least one boarding check on: GPS check-in, Face ID, RFID smart card or ESP32 door display.");
       }
       if (locks.faceIdBusIds.length) {
         if (!target) return bad("The shared settings cannot have a Face ID pilot. Pick a campus to choose its buses.");
         const foreign = await busesNotOnCampus(target, locks.faceIdBusIds);
+        if (foreign === null) return NextResponse.json({ success: false, error: "Could not check the buses. Try again.", message: "Could not check the buses. Try again." }, { status: 500 });
+        if (foreign.length) return bad(`These buses are not on this campus: ${foreign.join(", ")}.`);
+      }
+      // A list kept from the saved settings was checked when it was saved.
+      if (parsed.data.dynamicQrBusIds?.length) {
+        if (!target) return bad("The shared settings cannot have a door display bus list. Pick a campus to choose its buses.");
+        const foreign = await busesNotOnCampus(target, locks.dynamicQrBusIds);
         if (foreign === null) return NextResponse.json({ success: false, error: "Could not check the buses. Try again.", message: "Could not check the buses. Try again." }, { status: 500 });
         if (foreign.length) return bad(`These buses are not on this campus: ${foreign.join(", ")}.`);
       }

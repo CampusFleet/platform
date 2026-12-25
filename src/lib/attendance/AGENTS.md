@@ -2,7 +2,7 @@
 
 The transport engineer chooses which boarding methods are on, per campus (spec and screen copy:
 `docs/BOARDING_LAYERS.md`). The setting is `transport_settings.validation_locks`
-`{ gps, gpsRadiusM, faceId, faceIdBusIds, rfid, dynamicQr }`, edited in `/engineer/transit` and served by
+`{ gps, gpsRadiusM, faceId, faceIdBusIds, rfid, dynamicQr, dynamicQrBusIds }`, edited in `/engineer/transit` and served by
 `GET /api/fleet/settings` (always the `normalizeLocks` output). Read it only through `normalizeLocks` /
 `resolveValidationLocks` (`locks.ts`): `gps` missing → on, `gpsRadiusM` clamped to 30–300 (default 100), pilot bus
 ids cleaned (empty = Face ID on every bus). `dynamicQr` is the ESP32 door display (rolling QR); there is no static QR
@@ -33,13 +33,13 @@ not settings (`ALWAYS_ON_BACKUPS`).
 | Transport manager's campus QR (always on) | `/portal/qr/scan` | `/transport-manager/campus-qr` (`CampusQrView`) | `/api/boarding/campus-token`, `/api/transport-manager/campus-check-ins`, `/api/students/board-self-service` |
 | Bus pass scan (always on, staff scan) | `/portal/qr/show` (signed pass, "Bus 37 · Seat 14") | `QRPassScanner` (conductor), `/transport-manager/scan` | `/api/students/pass-token`, `/api/boarding/scan` |
 | Bus card check (always on, no phone network) | `/portal/qr/show` (colour + clock) | conductor hub card "No phone? Check bus cards" | — |
-| ESP32 door display = `dynamicQr` | `/portal/qr/scan` ("Scan the bus door screen" card when on) | ESP32 screen (own key `BUS_ROLLING_SECRET_KEY`) | `/api/students/board-self-service` (door kind, ESP32_OFF when off) |
+| ESP32 door display = `dynamicQr` (+ `dynamicQrBusIds`) | `/portal/qr/scan` ("Scan the bus door screen" card when on for the student's bus and it has a display) | ESP32 screen (own sealed key per display, set up in `/engineer/bus-displays`, `src/lib/bus-display`) | `/api/students/board-self-service` (door kind, ESP32_OFF when off for that bus) |
 | Face ID | onboarding `LiveFaceCapture` | `DriverGateCameraConsole` | `/api/biometrics/enroll-v2`, `/api/gate/captures` |
 | RFID | — | ESP32 reader | `/api/telematics/rfid` |
 
 ## Rules
 - Every boarding API refuses a method whose lock is off with 403 `METHOD_DISABLED` via `isBoardingMethodOn`:
-  `gps-check-in` → gps; `board-self-service` → dynamicQr for door codes only (ESP32_OFF); conductor and campus codes
+  `gps-check-in` → gps; `board-self-service` → `isDoorDisplayOnForBus` for door codes only (ESP32_OFF); conductor and campus codes
   (`rolling-token`, `campus-token`) are never gated;
   `telematics/rfid` → rfid (card registration for issuance still works); `gate/captures` → faceId, and the gate processor skips attendance for captures queued before Face ID was switched off.
   `pass-token` and `boarding/scan` are never gated (the backup pass and plain student IDs always work for staff).

@@ -7,10 +7,8 @@ import {
   GitMerge,
   Radio,
   ShieldAlert,
-  ScanFace,
   QrCode,
   ScanLine,
-  Layers,
   Video,
 } from "lucide-react";
 import type { HubModule } from "@/components/common/HubDashboardView";
@@ -23,21 +21,7 @@ type Tone = "neutral" | "blue" | "green" | "amber" | "red";
 type Module = Omit<HubModule, "badgeColor"> & { badgeTone?: Tone };
 
 export default function TransportManagerHubView() {
-  const { mode, rules } = useAttendancePolicy();
-  const attendanceIcon = useMemo(() => {
-    const cls = "w-4 h-4 text-primary";
-    switch (mode) {
-      case "DYNAMIC_QR":
-        return <QrCode aria-hidden className={cls} />;
-      case "RFID":
-        return <Radio aria-hidden className={cls} />;
-      case "ALL":
-        return <Layers aria-hidden className={cls} />;
-      case "FACE_ID":
-      default:
-        return <ScanFace aria-hidden className={cls} />;
-    }
-  }, [mode]);
+  const { mode } = useAttendancePolicy();
   const modules = useMemo<Module[]>(() => {
     const list: Module[] = [
       {
@@ -93,7 +77,7 @@ export default function TransportManagerHubView() {
       }
     );
     return list;
-  }, [mode, rules]);
+  }, [mode]);
   useAutoTour(TM_HUB_TOUR_ID, tmHubTourSteps);
 
   return (
@@ -101,17 +85,6 @@ export default function TransportManagerHubView() {
       <PageHeader
         title="Transport manager"
         description="Fleet, routes, seat demand and bus merging."
-        actions={
-          <div
-            data-tour="tm-hub-boarding-mode"
-            title="Boarding checks are set by the transport engineer (or the transport admin)"
-            className="inline-flex items-center gap-2 h-11 px-3 rounded-xl border border-border bg-card text-sm font-medium text-foreground min-w-0"
-          >
-            {attendanceIcon}
-            <span className="text-muted-foreground">Boarding mode:</span>
-            <span className="font-semibold truncate">{rules.modeLabel}</span>
-          </div>
-        }
       />
       <ul data-tour="tm-hub-modules" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {modules.map((mod) => {

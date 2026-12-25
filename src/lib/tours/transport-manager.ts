@@ -20,12 +20,6 @@ export const tmHubTourSteps: TourStep[] = [
     description: "Each card opens one task: live fleet, bus cameras, crew, trips and combining buses.",
     side: "top",
   },
-  {
-    anchor: "tm-hub-boarding-mode",
-    title: "Boarding mode",
-    description: "Shows how riders board today. Security alerts appear only with Face ID or All methods.",
-    side: "bottom",
-  },
 ];
 
 export const TM_BUSES_TOUR_ID = "transport-manager-buses-v2";

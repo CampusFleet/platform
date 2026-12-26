@@ -21,6 +21,12 @@ export const validationLocksInput = z
       .max(50, "Pick at most 50 buses for the Face ID pilot.")
       .transform((ids) => Array.from(new Set(ids)).sort((a, b) => a - b)),
     rfid: z.boolean(),
+    // Optional so app builds from before the RFID bus list can still save: missing = keep the saved list.
+    rfidBusIds: z
+      .array(z.number().int().positive())
+      .max(50, "Pick at most 50 RFID buses.")
+      .transform((ids) => Array.from(new Set(ids)).sort((a, b) => a - b))
+      .optional(),
     dynamicQr: z.boolean(),
   })
   .strict();

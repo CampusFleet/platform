@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/attendance", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/attendance")>()),
-  useAttendancePolicy: () => ({ locks: { gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, dynamicQr: true } }),
+  useAttendancePolicy: () => ({ locks: { gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: true } }),
 }));
 
 import { GuidePage } from "@/components/guide/GuidePage";

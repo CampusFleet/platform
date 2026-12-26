@@ -42,7 +42,7 @@ import { GET, POST } from "@/app/api/fleet/settings/route";
 const RETIRED_KEY = ["static", "Qr"].join("");
 const RETIRED_MODE = ["STATIC", "QR"].join("_");
 
-const locks = (on: Record<string, unknown> = {}) => ({ gps: false, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, dynamicQr: false, ...on });
+const locks = (on: Record<string, unknown> = {}) => ({ gps: false, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: false, ...on });
 const post = (body: unknown) =>
   POST(new NextRequest("http://localhost/api/fleet/settings", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }));
 /** The payload passed to transport_settings.update(...). */
@@ -106,6 +106,28 @@ describe("POST /api/fleet/settings validationLocks", () => {
     expect((await post({ campusId: CAMPUS, validationLocks: locks({ gps: true, gpsRadiusM: 400 }) })).status).toBe(400);
   });
 
+  it("RFID buses: saved sorted, buses of the campus only, never on the shared default", async () => {
+    state.buses = [{ id: 3 }, { id: 8 }];
+    const res = await post({ campusId: CAMPUS, validationLocks: locks({ rfid: true, rfidBusIds: [8, 3, 8] }) });
+    expect(res.status).toBe(200);
+    expect(updated().validation_locks.rfidBusIds).toEqual([3, 8]);
+    state.calls = [];
+    state.buses = [{ id: 3 }];
+    const foreign = await post({ campusId: CAMPUS, validationLocks: locks({ rfid: true, rfidBusIds: [3, 9] }) });
+    expect(foreign.status).toBe(400);
+    expect((await foreign.json()).error).toMatch(/not on this campus: 9/);
+    const shared = await post({ campusId: "default", validationLocks: locks({ rfid: true, rfidBusIds: [3] }) });
+    expect(shared.status).toBe(400);
+    expect((await shared.json()).error).toMatch(/shared settings cannot have RFID buses/i);
+  });
+  it("an app build without the RFID bus list keeps the saved list", async () => {
+    state.row = { id: "row-1", campus_id: CAMPUS, attendance_mode: "ALL", validation_locks: { gps: true, rfid: true, rfidBusIds: [5] }, max_walk_distance_km: 3 };
+    state.buses = [{ id: 5 }];
+    const { rfidBusIds: _drop, ...old } = locks({ gps: true, rfid: true });
+    const res = await post({ campusId: CAMPUS, validationLocks: old });
+    expect(res.status).toBe(200);
+    expect(updated().validation_locks.rfidBusIds).toEqual([5]);
+  });
   it("legacy attendanceMode-only body still works", async () => {
     const res = await post({ campusId: CAMPUS, attendanceMode: "RFID" });
     expect(res.status).toBe(200);
@@ -120,7 +142,7 @@ describe("GET /api/fleet/settings", () => {
     state.buses = [{ id: 3, bus_number: 37 }];
     const res = await GET(new NextRequest(`http://localhost/api/fleet/settings?campusId=${CAMPUS}`));
     const json = await res.json();
-    expect(json.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, dynamicQr: true });
+    expect(json.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: true });
     expect(json.buses).toEqual([{ id: 3, busNumber: "37" }]);
   });
 });

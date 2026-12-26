@@ -88,6 +88,8 @@ vi.mock("@/lib/attendance/server-policy", () => ({
   isBoardingMethodOn: vi.fn(async (m: string) => policy.on[m]),
   gpsCheckInRadiusM: vi.fn(async () => policy.radius),
   isFaceIdOnForBus: (b: unknown) => isFaceIdOnForBus(b),
+  // RFID on the student's bus: these tests switch RFID on or off for the whole campus.
+  isRfidOnForBus: vi.fn(async () => policy.on.rfid),
   isFaceIdRequiredAtOnboarding: vi.fn(async () => policy.faceIdRequired),
 }));
 const campus = { ofStudent: "c1" as string | null };

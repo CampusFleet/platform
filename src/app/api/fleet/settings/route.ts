@@ -12,7 +12,7 @@ import { isSafeId } from "@/lib/security/safe-id";
 import { getCampusScope, scopeAllows } from "@/lib/security/campus-scope";
 import { activeMethodCount, normalizeLocks } from "@/lib/attendance/locks";
 import { attendanceModeFor, locksInputError, validationLocksInput } from "@/lib/settings/validation-locks";
-import { DEFAULT_VALIDATION_LOCKS, type TransitAttendanceMode } from "@/lib/types";
+import { DEFAULT_VALIDATION_LOCKS, type TransitAttendanceMode, type ValidationLocksConfig } from "@/lib/types";
 
 const LEGACY_MODES: readonly TransitAttendanceMode[] = ["FACE_ID", "DYNAMIC_QR", "RFID", "ALL"];
 
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
       const parsed = validationLocksInput.safeParse(validationLocks);
       if (!parsed.success) return bad(locksInputError(parsed.error));
       const locks = parsed.data;
-      if (activeMethodCount(locks) === 0) {
+      if (activeMethodCount({ ...locks, rfidBusIds: locks.rfidBusIds ?? [] }) === 0) {
         return bad("Keep at least one boarding check on: GPS check-in, Face ID, RFID smart card or ESP32 door display.");
       }
       if (locks.faceIdBusIds.length) {
@@ -150,8 +150,17 @@ export async function POST(req: NextRequest) {
         if (foreign === null) return NextResponse.json({ success: false, error: "Could not check the buses. Try again.", message: "Could not check the buses. Try again." }, { status: 500 });
         if (foreign.length) return bad(`These buses are not on this campus: ${foreign.join(", ")}.`);
       }
-      updates.validation_locks = locks;
-      updates.attendance_mode = attendanceModeFor(locks);
+      // RFID buses: missing (app builds from before the list) = keep the saved list. Same rules as the Face ID pilot.
+      const rfidBusIds = locks.rfidBusIds ?? (target ? normalizeLocks((await campusRow(target))?.validation_locks ?? null).rfidBusIds : []);
+      if (rfidBusIds.length) {
+        if (!target) return bad("The shared settings cannot have RFID buses. Pick a campus to choose its buses.");
+        const foreign = await busesNotOnCampus(target, rfidBusIds);
+        if (foreign === null) return NextResponse.json({ success: false, error: "Could not check the buses. Try again.", message: "Could not check the buses. Try again." }, { status: 500 });
+        if (foreign.length) return bad(`These buses are not on this campus: ${foreign.join(", ")}.`);
+      }
+      const fullLocks: ValidationLocksConfig = { ...locks, rfidBusIds };
+      updates.validation_locks = fullLocks;
+      updates.attendance_mode = attendanceModeFor(fullLocks);
     } else if (attendanceMode !== undefined) {
       // Legacy single-mode callers: the mode decides Face ID / RFID / ESP32; GPS stays on at the default distance.
       if (!LEGACY_MODES.includes(attendanceMode)) return bad("Unknown attendance mode.");

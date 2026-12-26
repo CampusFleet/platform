@@ -19,12 +19,13 @@ method (no walk-on bookings). The static door poster and seat QR stickers are **
 At least one switchable method (`gps`, `faceId`, `rfid`, `dynamicQr`) must stay on. Layers 3–6 are not settings.
 
 ## Settings (`transport_settings.validation_locks`, JSON, per campus)
-`{ gps, gpsRadiusM, faceId, faceIdBusIds, rfid, dynamicQr }`. Always read through
+`{ gps, gpsRadiusM, faceId, faceIdBusIds, rfid, rfidBusIds, dynamicQr }`. Always read through
 `normalizeLocks` / `resolveValidationLocks` (`src/lib/attendance/locks.ts`): `gps` missing → true, radius clamped,
-bus ids cleaned. There is **no static QR**: `dynamicQr` is the ESP32 door display (rolling QR). The old meaning of `dynamicQr` (a student rotating pass as a method) and the old `staticQr` key are gone (migration `20270128_dynamic_qr_door_display.sql` renames stored rows; `attendance_mode` `STATIC_QR` → `DYNAMIC_QR`). Pure helpers: `faceIdOnForBus(locks, busId)`,
+bus ids cleaned. There is **no static QR**: `dynamicQr` is the ESP32 door display (rolling QR). The old meaning of `dynamicQr` (a student rotating pass as a method) and the old `staticQr` key are gone (migration `20270128_dynamic_qr_door_display.sql` renames stored rows; `attendance_mode` `STATIC_QR` → `DYNAMIC_QR`). Pure helpers: `faceIdOnForBus(locks, busId)`, `rfidOnForBus(locks, busId)`,
 `faceIdRequiredAtOnboarding(locks)`, `activeMethodCount(locks)`. Server: `isBoardingMethodOn("gps" | "faceId" | "rfid" | "dynamicQr", where)`,
-`isFaceIdOnForBus(busId)`, `isFaceIdRequiredAtOnboarding(where)`, `gpsCheckInRadiusM(where)` (`server-policy.ts`).
-Pilot bus ids must belong to the campus; the shared default row cannot have pilot buses. A GPS-only campus stores
+`isFaceIdOnForBus(busId)`, `isRfidOnForBus(busId)`, `isFaceIdRequiredAtOnboarding(where)`, `gpsCheckInRadiusM(where)` (`server-policy.ts`).
+Pilot and RFID bus ids must belong to the campus; the shared default row cannot have either list. `rfidBusIds` is optional
+in a save: when it is missing (app builds from before the list) the saved list is kept. A GPS-only campus stores
 `attendance_mode = "ALL"` (no DB constraint change).
 
 ## Rolling codes (server-minted, 2 s step, ±3 steps tolerance, single use per student per code kind)
@@ -42,7 +43,7 @@ redeem them; campus codes need the new app or the website.
 ## API contract
 | Endpoint | Who | Request → response |
 |---|---|---|
-| `GET /api/students/boarding-options` | student | → `{ success, bus: { busNumber, shiftName, seatNumber, departs } \| null, methods: { gps, gpsRadiusM, faceIdOnMyBus, rfid, esp32 }, faceIdRequiredAtOnboarding }` (bus = shift now, else next today; never trip ids) |
+| `GET /api/students/boarding-options` | student | → `{ success, bus: { busNumber, shiftName, seatNumber, departs } \| null, methods: { gps, gpsRadiusM, faceIdOnMyBus, rfid, esp32 }, faceIdRequiredAtOnboarding }` (bus = shift now, else next today; never trip ids; `rfid` = RFID on for that bus, and with no bus only when RFID covers every bus) |
 | `POST /api/students/gps-check-in` | student | `{ latitude, longitude, accuracyM, mocked?, source: "app" \| "web" }` → `{ success, busNumber, seatNumber, shiftName, alreadyBoarded, distanceM }` or `{ success: false, code, message, distanceM? }` with code `NO_RIDE`, `BUS_GPS_OFFLINE`, `TOO_FAR`, `LOW_ACCURACY`, `MOCK_LOCATION`, `LOCATION_NEEDED`, `WAIT`, `SUSPENDED`, `METHOD_DISABLED` |
 | `POST /api/students/board-self-service` | student | `{ code, latitude?, longitude? }` (legacy `{ busId, rollingPayload \| rollingToken }` still accepted) → same success shape (+ `method`) or code `WRONG_BUS`, `WRONG_CAMPUS`, `EXPIRED`, `INVALID_CODE`, `RETIRED_CODE`, `NO_RIDE`, `ESP32_OFF`, `REPLAY`, `SUSPENDED` |
 | `GET /api/boarding/rolling-token?busId=` | conductor / driver crewing that bus today; transport manager for a bus of their campus | → `{ success, payload: { qrPayloadString, token, timeBlock, stepSeconds, busNumber }, remainingInStepSec }` (conductor kind) |
@@ -80,7 +81,7 @@ Row id `att-<kind>-<tripId>-<studentId>` (`kind` = gps / crew / campus / door; t
 **Engineer · Transit settings** section "Boarding checks":
 - "GPS check-in" (badge "Default"): "Students tap “Mark me on the bus” near their own bus." + field "Check-in distance (metres)".
 - "Face ID": "The bus camera checks the student's face." + choice "All buses" / "Only these buses" + bus chips. Hint when pilot: "Face ID is optional at onboarding while it runs on some buses."
-- "RFID smart card" (unchanged).
+- "RFID smart card": "Students tap a card on the door reader (ESP32/RC522). Works offline and syncs later." + choice "All buses" / "Only these buses" + bus chips ("Buses that use RFID"). Hint: "Readers on other buses still read cards, but nobody is marked there." Error when none is picked: "Pick at least one bus, or choose “All buses”."
 - "ESP32 door display": "Rolling QR on a screen at the bus door."
 - Info: "Always on as backup: conductor's QR, transport manager's QR, bus pass scan, bus card check."
 

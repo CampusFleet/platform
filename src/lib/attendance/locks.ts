@@ -44,11 +44,12 @@ export function normalizeLocks(raw: unknown, mode?: TransitAttendanceMode | stri
       faceId: Boolean(l.faceId),
       faceIdBusIds: cleanBusIds(l.faceIdBusIds),
       rfid: Boolean(l.rfid),
+      rfidBusIds: cleanBusIds(l.rfidBusIds),
       dynamicQr: Boolean(l.dynamicQr),
     };
   }
   const base = LEGACY[(mode as TransitAttendanceMode) || "ALL"] ?? LEGACY.ALL;
-  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], ...base };
+  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], rfidBusIds: [], ...base };
 }
 
 /** Does Face ID run on this bus? On for the campus, and the bus is in the pilot list (empty list = every bus). */
@@ -57,6 +58,17 @@ export function faceIdOnForBus(locks: ValidationLocksConfig, busId: number | str
   if (locks.faceIdBusIds.length === 0) return true;
   const id = Number(busId);
   return Number.isInteger(id) && locks.faceIdBusIds.includes(id);
+}
+
+/**
+ * Does the RFID door reader mark attendance on this bus? On for the campus, and the bus is in the RFID bus list
+ * (empty list = every bus). A bus that is not picked keeps its reader, but taps there mark nobody.
+ */
+export function rfidOnForBus(locks: ValidationLocksConfig, busId: number | string | null | undefined): boolean {
+  if (!locks.rfid) return false;
+  if (locks.rfidBusIds.length === 0) return true;
+  const id = Number(busId);
+  return Number.isInteger(id) && locks.rfidBusIds.includes(id);
 }
 
 /** Must every student set up Face ID at onboarding? Only when Face ID covers every bus (not during a pilot). */

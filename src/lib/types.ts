@@ -870,6 +870,8 @@ export interface ValidationLocksConfig {
   /** Face ID pilot: the buses Face ID runs on. Empty = every bus of the campus (Face ID then required at onboarding). */
   faceIdBusIds: number[];
   rfid: boolean;
+  /** RFID buses: the buses whose door reader marks attendance. Empty = every bus of the campus. */
+  rfidBusIds: number[];
   /** ESP32 door display: rolling QR on a screen at the bus door. (There is no static QR any more.) */
   dynamicQr: boolean;
 }
@@ -884,6 +886,7 @@ export const DEFAULT_VALIDATION_LOCKS: ValidationLocksConfig = {
   faceId: true,
   faceIdBusIds: [],
   rfid: true,
+  rfidBusIds: [],
   dynamicQr: true,
 };
 

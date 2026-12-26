@@ -1,7 +1,7 @@
 import { db as supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheDel, getOrFetchWithCache } from "@/lib/redis";
 import { GPS_RADIUS_DEFAULT_M, type TransitAttendanceMode, type ValidationLocksConfig } from "@/lib/types";
-import { faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks } from "./locks";
+import { faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks, rfidOnForBus } from "./locks";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { resolveCampus, type CampusHint } from "@/lib/settings/campus-of";
 
@@ -20,7 +20,7 @@ const KEY = (campusId: string | null) => `policy:attendance:${campusId || "defau
 export async function getAttendancePolicy(where?: CampusHint): Promise<AttendancePolicy | null> {
   try {
     const campusId = await resolveCampus(where);
-    return await getOrFetchWithCache<AttendancePolicy | null>({
+    const policy = await getOrFetchWithCache<AttendancePolicy | null>({
       key: KEY(campusId),
       ttl: 30,
       fetchFn: async () => {
@@ -31,6 +31,8 @@ export async function getAttendancePolicy(where?: CampusHint): Promise<Attendanc
         return { mode, locks: normalizeLocks(data.validation_locks, mode) };
       },
     });
+    // Normalise again: a value cached by an older deployment may lack keys added since (e.g. rfidBusIds).
+    return policy ? { mode: policy.mode, locks: normalizeLocks(policy.locks, policy.mode) } : null;
   } catch {
     return null;
   }
@@ -72,6 +74,16 @@ export async function isBoardingMethodOn(method: BoardingMethod, where?: CampusH
   const policy = await getAttendancePolicy(where);
   if (!policy) return true;
   return Boolean(policy.locks[method]);
+}
+
+/**
+ * RFID on this bus: on for the bus's campus and the bus is in the RFID bus list (empty list = every bus).
+ * Treated as on when the setting cannot be read, like isBoardingMethodOn.
+ */
+export async function isRfidOnForBus(busId: number | string | null | undefined, where?: CampusHint): Promise<boolean> {
+  const policy = await getAttendancePolicy(where ?? { busId: busId ?? null });
+  if (!policy) return true;
+  return rfidOnForBus(policy.locks, busId);
 }
 
 /**

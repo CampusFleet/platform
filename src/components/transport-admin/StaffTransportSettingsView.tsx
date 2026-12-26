@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { AlertTriangle, ArrowRightLeft, BellRing, Check, CheckCircle2, CreditCard, LifeBuoy, MapPin, Navigation, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select, Skeleton, cn, useConfirm, useToast } from "@/components/ui";
+import { AlertTriangle, ArrowRightLeft, BellRing, CheckCircle2, CreditCard, LifeBuoy, MapPin, Navigation, Route, Save, ScanFace, ScanLine, Shield } from "lucide-react";
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Skeleton, cn, useConfirm, useToast } from "@/components/ui";
+import { BusScopePicker, toggleBusId, type CampusBus } from "./BusScopePicker";
 import { useAutoTour } from "@/components/tour/TourProvider";
 import { TA_TRANSIT_TOUR_ID, taTransitTourSteps } from "@/lib/tours/transport-admin";
 import type { TransportSettings, ValidationLocksConfig } from "@/lib/types";
@@ -31,7 +32,6 @@ const DEFAULT_SETTINGS: TransportSettings = {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 type Targets = { campuses: { id: string; name: string; hasOwn: boolean }[]; canEditDefault: boolean };
-type CampusBus = { id: number; busNumber: string };
 type SwitchKey = "gps" | "faceId" | "rfid" | "dynamicQr";
 
 /** `readOnlyReason`: shown when the viewer may not change technical setup (src/lib/security/engineering.ts). */
@@ -47,9 +47,10 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   const [target, setTarget] = useState<string | null>(null);
   const [targets, setTargets] = useState<Targets | null>(null);
   const [source, setSource] = useState<"campus" | "default">("default");
-  // Buses of the selected campus (Face ID pilot chips) and whether Face ID runs on some buses only.
+  // Buses of the selected campus (bus chips) and whether Face ID / RFID run on some buses only.
   const [buses, setBuses] = useState<CampusBus[]>([]);
   const [pilot, setPilot] = useState(false);
+  const [rfidSome, setRfidSome] = useState(false);
 
   const fetchSettings = useCallback(async (which: string | null) => {
     setLoading(true);
@@ -60,6 +61,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         setSettings(data.settings);
         setOriginalSettings(data.settings);
         setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
+        setRfidSome(Boolean(data.settings.validationLocks?.rfidBusIds?.length));
         setBuses(Array.isArray(data.buses) ? data.buses : []);
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.targets) setTargets(data.targets);
@@ -126,6 +128,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         setOriginalSettings(data.settings);
         setSettings(data.settings);
         setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
+        setRfidSome(Boolean(data.settings.validationLocks?.rfidBusIds?.length));
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.settings?.attendanceMode) {
           broadcastAttendanceModeChange(data.settings.attendanceMode, data.settings.validationLocks);
@@ -148,6 +151,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   const resetToDefaults = () => {
     setSettings(DEFAULT_SETTINGS);
     setPilot(false);
+    setRfidSome(false);
   };
 
   // Update individual setting
@@ -177,12 +181,14 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
     if (mode === "all") setLocks({ ...currentLocks, faceIdBusIds: [] });
   };
 
-  const togglePilotBus = (busId: number) => {
-    const ids = currentLocks.faceIdBusIds.includes(busId)
-      ? currentLocks.faceIdBusIds.filter((id) => id !== busId)
-      : [...currentLocks.faceIdBusIds, busId].sort((x, y) => x - y);
-    setLocks({ ...currentLocks, faceIdBusIds: ids });
+  const togglePilotBus = (busId: number) => setLocks({ ...currentLocks, faceIdBusIds: toggleBusId(currentLocks.faceIdBusIds, busId) });
+
+  const setRfidMode = (mode: "all" | "some") => {
+    setRfidSome(mode === "some");
+    if (mode === "all") setLocks({ ...currentLocks, rfidBusIds: [] });
   };
+
+  const toggleRfidBus = (busId: number) => setLocks({ ...currentLocks, rfidBusIds: toggleBusId(currentLocks.rfidBusIds, busId) });
 
   const radius = currentLocks.gpsRadiusM;
   const rawRadius = Number(settings.validationLocks?.gpsRadiusM);
@@ -191,7 +197,8 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       ? `Enter a whole number from ${GPS_RADIUS_MIN_M} to ${GPS_RADIUS_MAX_M}.`
       : null;
   const pilotError = currentLocks.faceId && pilot && currentLocks.faceIdBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
-  const blockSave = Boolean(radiusError || pilotError);
+  const rfidError = currentLocks.rfid && rfidSome && currentLocks.rfidBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
+  const blockSave = Boolean(radiusError || pilotError || rfidError);
 
   if (loading) {
     return (
@@ -383,59 +390,48 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                     )}
 
                     {lock.key === "faceId" && on && (
-                      <div className="px-4 pb-4 space-y-3" data-tour="transit-face-id-buses">
-                        <Segmented<"all" | "some">
+                      <div className="px-4 pb-4" data-tour="transit-face-id-buses">
+                        <BusScopePicker
                           label="Buses that use Face ID"
-                          value={pilot ? "some" : "all"}
-                          onChange={(v) => {
-                            if (readOnly) return;
+                          groupLabel="Face ID buses"
+                          some={pilot}
+                          onModeChange={(v) => {
                             if (v === "some" && !editingCampus) {
                               showToast("Pick a campus first. The shared settings cannot have a Face ID pilot.", "error");
                               return;
                             }
                             setPilotMode(v);
                           }}
-                          options={[
-                            { value: "all", label: "All buses" },
-                            { value: "some", label: "Only these buses" },
-                          ]}
+                          buses={buses}
+                          selected={currentLocks.faceIdBusIds}
+                          onToggle={togglePilotBus}
+                          readOnly={readOnly}
+                          error={pilotError}
+                          hint="Face ID is optional at onboarding while it runs on some buses."
                         />
-                        {pilot && (
-                          <>
-                            {buses.length ? (
-                              <div className="flex flex-wrap gap-2" role="group" aria-label="Face ID buses">
-                                {buses.map((bus) => {
-                                  const picked = currentLocks.faceIdBusIds.includes(bus.id);
-                                  return (
-                                    <button
-                                      key={bus.id}
-                                      type="button"
-                                      aria-pressed={picked}
-                                      disabled={readOnly}
-                                      onClick={() => togglePilotBus(bus.id)}
-                                      className={cn(
-                                        "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                                        picked ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-subtle"
-                                      )}
-                                    >
-                                      {picked && <Check aria-hidden className="w-4 h-4" />}
-                                      Bus {bus.busNumber}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">This campus has no buses yet.</p>
-                            )}
-                            {pilotError ? (
-                              <p role="alert" className="text-xs font-medium text-danger">
-                                {pilotError}
-                              </p>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">Face ID is optional at onboarding while it runs on some buses.</p>
-                            )}
-                          </>
-                        )}
+                      </div>
+                    )}
+
+                    {lock.key === "rfid" && on && (
+                      <div className="px-4 pb-4" data-tour="transit-rfid-buses">
+                        <BusScopePicker
+                          label="Buses that use RFID"
+                          groupLabel="RFID buses"
+                          some={rfidSome}
+                          onModeChange={(v) => {
+                            if (v === "some" && !editingCampus) {
+                              showToast("Pick a campus first. The shared settings cannot have RFID buses.", "error");
+                              return;
+                            }
+                            setRfidMode(v);
+                          }}
+                          buses={buses}
+                          selected={currentLocks.rfidBusIds}
+                          onToggle={toggleRfidBus}
+                          readOnly={readOnly}
+                          error={rfidError}
+                          hint="Readers on other buses still read cards, but nobody is marked there."
+                        />
                       </div>
                     )}
                   </li>

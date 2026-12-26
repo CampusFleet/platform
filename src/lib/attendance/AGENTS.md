@@ -2,13 +2,13 @@
 
 The transport engineer chooses which boarding methods are on, per campus (spec and screen copy:
 `docs/BOARDING_LAYERS.md`). The setting is `transport_settings.validation_locks`
-`{ gps, gpsRadiusM, faceId, faceIdBusIds, rfid, dynamicQr }`, edited in `/engineer/transit` and served by
+`{ gps, gpsRadiusM, faceId, faceIdBusIds, rfid, rfidBusIds, dynamicQr }`, edited in `/engineer/transit` and served by
 `GET /api/fleet/settings` (always the `normalizeLocks` output). Read it only through `normalizeLocks` /
-`resolveValidationLocks` (`locks.ts`): `gps` missing → on, `gpsRadiusM` clamped to 30–300 (default 100), pilot bus
-ids cleaned (empty = Face ID on every bus). `dynamicQr` is the ESP32 door display (rolling QR); there is no static QR
+`resolveValidationLocks` (`locks.ts`): `gps` missing → on, `gpsRadiusM` clamped to 30–300 (default 100), pilot and
+RFID bus ids cleaned (empty = Face ID / RFID on every bus; `faceIdOnForBus`, `rfidOnForBus`). `dynamicQr` is the ESP32 door display (rolling QR); there is no static QR
 and no `staticQr` key. POST validates with `validationLocksInput` (`src/lib/settings/validation-locks.ts`, strict:
-unknown keys → 400), needs at least one of `gps` / `faceId` / `rfid` / `dynamicQr`, pilot buses of that campus only
-(none on the shared default), and stores `attendance_mode` from `attendanceModeFor` (GPS only → `ALL`). The
+unknown keys → 400), needs at least one of `gps` / `faceId` / `rfid` / `dynamicQr`, pilot and RFID buses of that campus only
+(none on the shared default; a save without `rfidBusIds` keeps the saved list), and stores `attendance_mode` from `attendanceModeFor` (GPS only → `ALL`). The
 conductor's QR, the transport manager's campus QR, the bus pass scan and the bus card check are always on and are
 not settings (`ALWAYS_ON_BACKUPS`).
 - `policy.tsx`
@@ -17,7 +17,7 @@ not settings (`ALWAYS_ON_BACKUPS`).
   - `useAttendancePolicy()`: React hook; starts from the server-rendered value (`AttendancePolicyProvider`).
   - `boardingWays(locks)` / `joinWays`: the student-facing phrases for the methods that are on. Use these for all instructions.
   - `PolicyStandbyScreen`: shown when a page's method is switched off; lists only the methods that are on (no settings link on /portal pages).
-- `server-policy.ts`: `getAttendancePolicy(where?)` (per campus: the campus's own transit settings, else the shared default; Redis `policy:attendance:<campus|default>`, 30 s), `isBoardingMethodOn(method, where?)` (pass the bus / student / user so the campus's setting applies; treated as on if the setting can't be read), `methodDisabledBody(method)` (403 `METHOD_DISABLED`), `faceIdNotOnBusBody()` (403 `METHOD_DISABLED` for a bus outside the Face ID pilot; gate captures / cabin).
+- `server-policy.ts`: `getAttendancePolicy(where?)` (per campus: the campus's own transit settings, else the shared default; Redis `policy:attendance:<campus|default>`, 30 s), `isBoardingMethodOn(method, where?)` (pass the bus / student / user so the campus's setting applies; treated as on if the setting can't be read), `isRfidOnForBus(busId)` (RFID on and the bus picked, or all buses; reader taps and `boarding-options`), `methodDisabledBody(method)` (403 `METHOD_DISABLED`), `faceIdNotOnBusBody()` (403 `METHOD_DISABLED` for a bus outside the Face ID pilot; gate captures / cabin).
 - `strategies/*`: server-side validation per method (`BusPassStrategy`, modality `BUS_PASS`, checks the student bus
   pass HMAC from `src/lib/security/student-pass.ts`; `RfidStrategy`; `FaceIdStrategy` is legacy v1). No static QR strategy.
 - `AttendanceEngine.ts`: runs a strategy and writes the attendance record; `persist.ts`: `persistGateAttendance`.

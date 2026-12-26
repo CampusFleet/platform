@@ -26,8 +26,17 @@ export const RFID_READER_FIRMWARE: PinnedFirmware | null = {
   ],
 };
 
-/** Setup video (campusfleet-videos "rfid_reader", 16:9) on Vercel Blob. null until it is published. */
-export const RFID_READER_SETUP_VIDEO: SetupVideo | null = null;
+/**
+ * Setup video (campusfleet-videos "rfid_reader", 16:9, Hindi narration with Hinglish captions) on Vercel Blob,
+ * published by campusfleet-videos tools/upload-rfid-reader.ts. Re-render and re-upload when the wiring or the setup
+ * steps change (new path, e.g. v2/, so no stale CDN copy is served).
+ */
+export const RFID_READER_SETUP_VIDEO: SetupVideo | null = {
+  url: "https://hycfzwsdzghug7tt.public.blob.vercel-storage.com/device-guides/rfid-reader/v1/rfid-reader-16x9.mp4",
+  posterUrl: "https://hycfzwsdzghug7tt.public.blob.vercel-storage.com/device-guides/rfid-reader/v1/rfid-reader-16x9.jpg",
+  durationSec: 161,
+  title: "RFID reader: wiring and setup",
+};
 
 export const releaseAssetUrl = (version: string, name: string) => `https://github.com/${FIRMWARE_REPO}/releases/download/v${version}/${encodeURIComponent(name)}`;
 

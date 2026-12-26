@@ -50,6 +50,8 @@ export interface WiringVideo {
 /** GET /api/engineer/bus-displays */
 export interface BusDisplaysResponse {
   success: true;
+  /** false until the server has BUS_DISPLAY_SECRET and the bus_displays table: setup is not possible yet. */
+  configured: boolean;
   buses: BusDisplayRow[];
   firmware: FirmwareRelease | null;
   video: WiringVideo | null;
@@ -106,6 +108,8 @@ export type CheckFailureCode = "INVALID_CODE" | "NO_DISPLAY" | "WRONG_KEY" | "CL
 export type CheckResponse =
   | { success: true; busNumber: number; clockOffsetMs: number; display: BusDisplayInfo }
   | { success: false; code: CheckFailureCode; message: string; busNumber?: number; clockOffsetMs?: number };
+
+export const NOT_CONFIGURED_TEXT = "Door displays are not ready on the server yet. Ask the developer to finish the server setup.";
 
 /** Error body of every route (HTTP 4xx/5xx). */
 export interface ApiErrorBody {

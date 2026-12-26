@@ -10,6 +10,7 @@ import * as clock from "@/lib/bus-display/clock";
 process.env.BUS_DISPLAY_SECRET = "vitest-service-bus-display-secret-000000000";
 
 const tables: Record<string, any> = {};
+const tableErrors: Record<string, any> = {};
 const updates: { table: string; values: any }[] = [];
 const rpcs: { name: string; args: any }[] = [];
 let rpcResult: Record<string, any> = {};
@@ -19,7 +20,7 @@ const cacheDeleted: string[] = [];
 vi.mock("@/lib/supabaseClient", () => ({
   db: {
     from: (table: string) => {
-      const c = chain({ data: tables[table] ?? null });
+      const c = chain({ data: tables[table] ?? null, error: tableErrors[table] ?? null });
       return new Proxy(c, {
         get(target, prop) {
           if (prop === "update") return (values: any) => (updates.push({ table, values }), target);
@@ -64,6 +65,7 @@ const pendingRow = (over: Record<string, any> = {}) => ({
 
 beforeEach(() => {
   for (const k of Object.keys(tables)) delete tables[k];
+  for (const k of Object.keys(tableErrors)) delete tableErrors[k];
   updates.length = rpcs.length = audits.length = cacheDeleted.length = 0;
   rpcResult = {};
   tables.buses = { id: 41, bus_number: 44, registration_no: "UK07 PA 4521" };
@@ -150,9 +152,20 @@ describe("remove and list", () => {
       { id: 7, bus_number: 7, registration_no: "B" },
     ];
     tables.bus_displays = [pendingRow({ status: "ACTIVE", activated_at: new Date().toISOString() })];
-    const rows = await listBusDisplays(engineer);
+    const { rows, tableReady } = await listBusDisplays(engineer);
+    expect(tableReady).toBe(true);
     expect(rows.map((r) => r.busId)).toEqual([41]);
     expect(rows[0].display).toMatchObject({ status: "ACTIVE", keyVersion: 3, setUpBy: "Riya Engineer" });
+  });
+});
+
+describe("before the migration is applied", () => {
+  it("lists the buses without displays and says the table is not ready", async () => {
+    tables.buses = [{ id: 41, bus_number: 44, registration_no: "A" }];
+    tableErrors.bus_displays = { message: 'relation "public.bus_displays" does not exist' };
+    const { rows, tableReady } = await listBusDisplays(engineer);
+    expect(tableReady).toBe(false);
+    expect(rows).toEqual([{ busId: 41, busNumber: 44, registrationNo: "A", display: null }]);
   });
 });
 

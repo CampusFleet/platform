@@ -78,13 +78,16 @@ async function busInScope(session: Session, busId: number) {
   return data;
 }
 
-/** Buses of the engineer's campuses with their display (active, else a setup started in the last 15 minutes). */
-export async function listBusDisplays(session: Session, nowMs = Date.now()): Promise<BusDisplayRow[]> {
+/**
+ * Buses of the engineer's campuses with their display (active, else a setup started in the last 15 minutes).
+ * `tableReady` is false when bus_displays cannot be read (migration not applied yet): buses are listed without displays.
+ */
+export async function listBusDisplays(session: Session, nowMs = Date.now()): Promise<{ rows: BusDisplayRow[]; tableReady: boolean }> {
   const fleet = await getCampusFleet(session);
   const { data: buses, error } = await db.from("buses").select("id, bus_number, registration_no").order("bus_number", { ascending: true });
   if (error) throw new Error(error.message);
   const mine = (buses || []).filter((b) => fleet.busOk(b.id));
-  if (mine.length === 0) return [];
+  if (mine.length === 0) return { rows: [], tableReady: true };
   const { data: rows, error: e2 } = await db
     .from("bus_displays")
     .select(DISPLAY_COLUMNS)
@@ -94,7 +97,7 @@ export async function listBusDisplays(session: Session, nowMs = Date.now()): Pro
     )
     .in("status", ["ACTIVE", "PENDING"])
     .order("created_at", { ascending: false });
-  if (e2) throw new Error(e2.message);
+  if (e2) console.error("[bus-display] bus_displays not readable:", e2.message);
   const names = await namesOf((rows || []).map((r) => r.created_by));
   const byBus = new Map<number, ListedRow>();
   for (const r of rows || []) {
@@ -102,10 +105,11 @@ export async function listBusDisplays(session: Session, nowMs = Date.now()): Pro
     if (r.status === "ACTIVE") byBus.set(r.bus_id, r);
     else if (!current && isLivePending(r, nowMs)) byBus.set(r.bus_id, r);
   }
-  return mine.map((b) => {
+  const list = mine.map((b) => {
     const row = byBus.get(b.id);
     return { busId: b.id, busNumber: b.bus_number, registrationNo: b.registration_no || null, display: row ? toDisplayInfo(row, names) : null };
   });
+  return { rows: list, tableReady: !e2 };
 }
 
 async function underRateLimit(userId: string): Promise<boolean> {

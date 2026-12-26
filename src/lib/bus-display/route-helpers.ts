@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/jwt";
 import type { ServiceFailure } from "./service";
+import { NOT_CONFIGURED_TEXT } from "./shared/api-types";
 
 /** Door displays are the transport engineer portal only (one role, one portal). Middleware checks the same. */
 export async function engineerSession(req: NextRequest) {
@@ -20,7 +21,7 @@ export const failure = (f: ServiceFailure) => NextResponse.json({ success: false
 export function notConfigured(err: unknown) {
   const msg = err instanceof Error ? err.message : String(err);
   if (/BUS_DISPLAY_SECRET/.test(msg)) {
-    return NextResponse.json({ success: false, code: "NOT_CONFIGURED", error: "Door displays are not configured on the server yet." }, { status: 503, headers: NO_STORE });
+    return NextResponse.json({ success: false, code: "NOT_CONFIGURED", error: NOT_CONFIGURED_TEXT }, { status: 503, headers: NO_STORE });
   }
   return null;
 }

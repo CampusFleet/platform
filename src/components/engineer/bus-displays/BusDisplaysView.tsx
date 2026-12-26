@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BusFront, Cable, PlayCircle, ScanLine, Trash2 } from "lucide-react";
 import { Alert, Badge, Button, Card, EmptyState, PageHeader, Sheet, Skeleton, useConfirm, useToast } from "@/components/ui";
-import type { BusDisplayRow, BusDisplaysResponse, WiringVideo } from "@/lib/bus-display/shared/api-types";
+import { NOT_CONFIGURED_TEXT, type BusDisplayRow, type BusDisplaysResponse, type WiringVideo } from "@/lib/bus-display/shared/api-types";
 import { LOAD_FAILED_TEXT, loadBusDisplays, removeBusDisplay } from "./api";
 import { busLabel, checkedLine, displayBadge, setUpLine } from "./display-status";
 import { DisplayCheckSheet } from "./DisplayCheckSheet";
@@ -209,7 +209,12 @@ export function BusDisplaysView() {
     <div className="space-y-4 sm:space-y-6 min-w-0">
       <PageHeader title="Bus door displays" description="Set up the ESP32 door screen for a bus: wiring, firmware and its key." />
 
-      {data && data.firmware === null && <Alert tone="info">The display firmware is not published yet. Boards that already run it can still be set up.</Alert>}
+      {data && data.configured === false && (
+        <Alert tone="warning" title="Not ready yet">
+          {NOT_CONFIGURED_TEXT}
+        </Alert>
+      )}
+      {data && data.configured !== false && data.firmware === null && <Alert tone="info">The display firmware is not published yet. Boards that already run it can still be set up.</Alert>}
 
       <Card className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -276,7 +281,13 @@ export function BusDisplaysView() {
             buses={buses}
             now={now}
             removingId={removingId}
-            onSetUp={(row) => setSetupFor({ busId: row.busId, busNumber: row.busNumber })}
+            onSetUp={(row) => {
+              if (data?.configured === false) {
+                toast(NOT_CONFIGURED_TEXT, { tone: "error" });
+                return;
+              }
+              setSetupFor({ busId: row.busId, busNumber: row.busNumber });
+            }}
             onCheck={(row) => setCheckFor({ busId: row.busId, busNumber: row.busNumber })}
             onRemove={(row) => void remove(row)}
           />

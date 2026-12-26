@@ -1,7 +1,7 @@
 import { db as supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheDel, getOrFetchWithCache } from "@/lib/redis";
 import { GPS_RADIUS_DEFAULT_M, type TransitAttendanceMode, type ValidationLocksConfig } from "@/lib/types";
-import { faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks } from "./locks";
+import { doorDisplayOnForBus, faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks } from "./locks";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { resolveCampus, type CampusHint } from "@/lib/settings/campus-of";
 
@@ -82,6 +82,16 @@ export async function isFaceIdOnForBus(busId: number | string | null | undefined
   const policy = await getAttendancePolicy(where ?? { busId: busId ?? null });
   if (!policy) return true;
   return faceIdOnForBus(policy.locks, busId);
+}
+
+/**
+ * ESP32 door display check on this bus: on for the bus's campus and the bus is in the door display list
+ * (empty list = every bus). Treated as on when the setting cannot be read, like isBoardingMethodOn.
+ */
+export async function isDoorDisplayOnForBus(busId: number | string | null | undefined, where?: CampusHint): Promise<boolean> {
+  const policy = await getAttendancePolicy(where ?? { busId: busId ?? null });
+  if (!policy) return true;
+  return doorDisplayOnForBus(policy.locks, busId);
 }
 
 /** Must this student / campus set up Face ID at onboarding? Only when Face ID covers every bus. */

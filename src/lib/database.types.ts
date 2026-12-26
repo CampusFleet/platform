@@ -406,6 +406,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"bus_displays": {
+                  Row: {
+                    "activated_at": string | null,"bus_id": number,"chip": string,"clock_anchor_at": string | null,"clock_anchor_offset_ms": number,"clock_offset_ms": number,"created_at": string,"created_by": string | null,"device_mac": string,"device_public_key": string,"firmware_version": string,"id": string,"key_version": number,"last_checked_at": string | null,"last_scan_at": string | null,"revoke_reason": string | null,"revoked_at": string | null,"revoked_by": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activated_at"?: string | null,"bus_id": number,"chip": string,"clock_anchor_at"?: string | null,"clock_anchor_offset_ms"?: number,"clock_offset_ms"?: number,"created_at"?: string,"created_by"?: string | null,"device_mac": string,"device_public_key": string,"firmware_version": string,"id"?: string,"key_version": number,"last_checked_at"?: string | null,"last_scan_at"?: string | null,"revoke_reason"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "activated_at"?: string | null,"bus_id"?: number,"chip"?: string,"clock_anchor_at"?: string | null,"clock_anchor_offset_ms"?: number,"clock_offset_ms"?: number,"created_at"?: string,"created_by"?: string | null,"device_mac"?: string,"device_public_key"?: string,"firmware_version"?: string,"id"?: string,"key_version"?: number,"last_checked_at"?: string | null,"last_scan_at"?: string | null,"revoke_reason"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bus_displays_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_displays_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_displays_revoked_by_fkey"
+      columns: ["revoked_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"bus_fuel_days": {
                   Row: {
                     "anomaly": boolean,"anomaly_reason": string | null,"bus_id": number,"cost_paise": number | null,"day": string,"drop_litres": number,"km": number | null,"km_source": string | null,"kmpl": number | null,"litres_used": number | null,"refuel_litres": number,"updated_at": string
@@ -3564,6 +3596,9 @@ isOneToOne: false
 "_wallet_move":
 { Args: { "p_amount": number,"p_kind": string,"p_note": string,"p_payment": string,"p_refund": string,"p_reservation": string,"p_student_id": string }; Returns: undefined
                            },
+"activate_bus_display":
+{ Args: { "p_actor": string,"p_display_id": string }; Returns: { "bus_id": number,"display_id": string,"key_version": number,"replaced_display_id": string }[]
+                           },
 "add_gate_face_template":
 { Args: { "p_embedding": string,"p_model_version": string,"p_pad": number,"p_quality": number,"p_student_id": string }; Returns: boolean
                            },
@@ -3578,6 +3613,9 @@ isOneToOne: false
                            },
 "auto_run_trip":
 { Args: { "p_action": string,"p_reason": string,"p_source": string,"p_trip_id": string }; Returns: Json
+                           },
+"begin_bus_display_setup":
+{ Args: { "p_actor": string,"p_bus_id": number,"p_chip": string,"p_device_mac": string,"p_device_public_key": string,"p_firmware_version": string }; Returns: { "display_id": string,"key_version": number }[]
                            },
 "boarding_chart_tick":
 { Args: { "p_now"?: string }; Returns: Json

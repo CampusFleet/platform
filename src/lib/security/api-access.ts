@@ -67,6 +67,8 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/transport-admin/users", roles: [...SUPER_ADMIN, ...ADMIN, "transport_admin"] },
   { prefix: "/api/audit-logs", roles: [...SUPER_ADMIN, ...ADMIN, "transport_admin"] },
   { prefix: "/api/developer", roles: ["developer"] },
+  // Engineer portal (/engineer): bus door displays (src/lib/bus-display).
+  { prefix: "/api/engineer", roles: ["transport_engineer"] },
   // Payroll is on the admin and transport admin portals.
   { prefix: "/api/staff/salary/admin", roles: [...ADMIN, "transport_admin"] },
   { prefix: "/api/staff/salary/profile", roles: [...STAFF, ...ADMIN] }, // own payout details

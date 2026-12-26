@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import crypto from "crypto";
 
 const claimed = new Set<string>();
 const redisSet = vi.fn(async (key: string) => {
@@ -8,13 +9,35 @@ const redisSet = vi.fn(async (key: string) => {
 });
 vi.mock("@/lib/redis", () => ({ redis: { set: (k: string) => redisSet(k) } }));
 
+/** Door displays in this test: bus id → its display key (hex) and clock offset. The real matcher is tested in bus-display-verify.test.ts. */
+const displays = new Map<string, { keyHex: string; offsetMs: number }>();
+const doorToken = (keyHex: string, busId: string, block: number) =>
+  crypto.createHmac("sha256", keyHex).update(`CFLEET:${busId}:${block}`).digest().subarray(0, 8).toString("hex").toUpperCase();
+vi.mock("@/lib/bus-display/verify", () => ({
+  matchDisplayCode: async (busId: string, block: number, token: string, nowMs: number) => {
+    const d = displays.get(busId);
+    if (!d || doorToken(d.keyHex, busId, block) !== token) return { kind: "none" };
+    if (Math.abs(block - Math.floor((nowMs + d.offsetMs) / 2000)) > 3) return { kind: "expired", deltaSec: 8 };
+    return { kind: "valid", busId, block, display: { id: "d1", keyVersion: 1, offsetMs: d.offsetMs, anchorOffsetMs: 0, anchorAtMs: null } };
+  },
+  recordDisplayScan: vi.fn(),
+}));
+
 import { mintCode, verifyCode, codeToken, parseScannedCode, boardingQrKey } from "@/lib/boarding/rolling-codes";
 import { computeRollingToken, getRollingMasterSecret } from "@/lib/rolling-bus-crypto";
 
 const NOW = 1_800_000_000_000;
 const DOOR_KEY = process.env.BUS_ROLLING_SECRET_KEY;
 
+/** A code as the door display of `busId` shows it at `nowMs`. */
+const doorCode = (busId: string, nowMs: number, keyHex = displays.get(busId)!.keyHex) => {
+  const block = Math.floor(nowMs / 2000);
+  return { qrPayloadString: `cf://b/${busId}?t=${block}&k=${doorToken(keyHex, busId, block)}`, timeBlock: block, token: doorToken(keyHex, busId, block) };
+};
+
 beforeEach(() => {
+  displays.clear();
+  displays.set("37", { keyHex: "0123456789abcdef0123456789abcdef", offsetMs: 0 });
   claimed.clear();
   redisSet.mockClear();
   delete process.env.BOARDING_QR_SECRET;
@@ -25,13 +48,24 @@ afterEach(() => {
 });
 
 describe("mint + verify round trip", () => {
-  it("door code keeps the firmware format and verifies as door", async () => {
-    const c = mintCode("door", 37, NOW);
+  it("a door display code keeps the firmware format and verifies as door against that display's key", async () => {
+    const c = doorCode("37", NOW);
     expect(c.qrPayloadString).toBe(`cf://b/37?t=${c.timeBlock}&k=${c.token}`);
-    expect(c.token).toBe(computeRollingToken("37", c.timeBlock, getRollingMasterSecret()));
-    expect(c.stepSeconds).toBe(2);
-    expect(c.remainingInStepSec).toBeGreaterThanOrEqual(1);
     expect(await verifyCode(c.qrPayloadString, "stu-1", NOW)).toEqual({ ok: true, kind: "door", busId: "37", timeBlock: c.timeBlock });
+    expect(() => mintCode("door" as any, 37, NOW)).toThrow();
+  });
+
+  it("the old shared door key (BUS_ROLLING_SECRET_KEY) is no longer accepted", async () => {
+    const block = Math.floor(NOW / 2000);
+    const old = computeRollingToken("37", block, getRollingMasterSecret());
+    expect(await verifyCode(`cf://b/37?t=${block}&k=${old}`, "stu-1", NOW)).toEqual({ ok: false, code: "INVALID_CODE" });
+  });
+
+  it("a door code follows the display's clock offset", async () => {
+    displays.set("37", { keyHex: "0123456789abcdef0123456789abcdef", offsetMs: 20_000 });
+    const ahead = doorCode("37", NOW + 20_000);
+    expect(await verifyCode(ahead.qrPayloadString, "stu-1", NOW)).toMatchObject({ ok: true, kind: "door" });
+    expect(await verifyCode(doorCode("37", NOW - 20_000).qrPayloadString, "stu-2", NOW)).toEqual({ ok: false, code: "EXPIRED" });
   });
 
   it("crew code carries s=c and verifies as crew", async () => {
@@ -57,7 +91,7 @@ describe("mint + verify round trip", () => {
 
 describe("kinds never cross-verify", () => {
   it("the kind comes from the key, not from s=c", async () => {
-    const door = mintCode("door", "37", NOW);
+    const door = doorCode("37", NOW);
     const asCrew = `${door.qrPayloadString}&s=c`;
     expect(await verifyCode(asCrew, "stu-1", NOW)).toMatchObject({ ok: true, kind: "door" });
     const crew = mintCode("crew", "37", NOW);
@@ -66,7 +100,7 @@ describe("kinds never cross-verify", () => {
   });
 
   it("a door or crew token on a campus path is invalid, and a campus token on a bus path is invalid", async () => {
-    const door = mintCode("door", "37", NOW);
+    const door = doorCode("37", NOW);
     const crew = mintCode("crew", "37", NOW);
     const campus = mintCode("campus", "37", NOW);
     expect(await verifyCode(`cf://c/37?t=${door.timeBlock}&k=${door.token}`, "s", NOW)).toEqual({ ok: false, code: "INVALID_CODE" });
@@ -75,14 +109,14 @@ describe("kinds never cross-verify", () => {
   });
 
   it("tokens differ per kind and per bus", () => {
-    const door = mintCode("door", "37", NOW).token;
+    const door = doorCode("37", NOW).token;
     const crew = mintCode("crew", "37", NOW).token;
     const campus = mintCode("campus", "37", NOW).token;
     expect(new Set([door, crew, campus]).size).toBe(3);
     expect(mintCode("crew", "38", NOW).token).not.toBe(crew);
   });
 
-  it("the ESP32 key cannot mint crew or campus codes", async () => {
+  it("the old ESP32 key cannot mint crew or campus codes", async () => {
     const block = Math.floor(NOW / 2000);
     const forgedCrew = codeToken("crew", "37", block, getRollingMasterSecret());
     const forgedCampus = codeToken("campus", "c1", block, getRollingMasterSecret());
@@ -93,7 +127,7 @@ describe("kinds never cross-verify", () => {
     expect(r).toEqual({ ok: false, code: "INVALID_CODE" });
   });
 
-  it("a BOARDING_QR_SECRET equal to the ESP32 key is ignored", () => {
+  it("a BOARDING_QR_SECRET equal to the old ESP32 key is ignored", () => {
     process.env.BOARDING_QR_SECRET = DOOR_KEY;
     expect(boardingQrKey()).not.toBe(DOOR_KEY);
   });
@@ -149,15 +183,26 @@ describe("expiry, replay, retired codes", () => {
   });
 });
 
-describe("missing ESP32 key", () => {
-  it("door codes are INVALID_CODE; crew and campus still work; door mint throws", async () => {
-    const door = mintCode("door", "37", NOW);
-    delete process.env.BUS_ROLLING_SECRET_KEY;
-    expect(await verifyCode(door.qrPayloadString, "stu-1", NOW)).toEqual({ ok: false, code: "INVALID_CODE" });
-    const crew = mintCode("crew", "37", NOW);
-    expect(await verifyCode(crew.qrPayloadString, "stu-1", NOW)).toMatchObject({ ok: true, kind: "crew" });
-    const campus = mintCode("campus", "c1", NOW);
-    expect(await verifyCode(campus.qrPayloadString, "stu-1", NOW)).toMatchObject({ ok: true, kind: "campus" });
-    expect(() => mintCode("door", "37", NOW)).toThrow();
+describe("door displays", () => {
+  it("a bus without an active display has no valid door codes; crew and campus still work", async () => {
+    const c = doorCode("37", NOW);
+    displays.clear();
+    expect(await verifyCode(c.qrPayloadString, "stu-1", NOW)).toEqual({ ok: false, code: "INVALID_CODE" });
+    expect(await verifyCode(mintCode("crew", "37", NOW).qrPayloadString, "stu-1", NOW)).toMatchObject({ ok: true, kind: "crew" });
+    expect(await verifyCode(mintCode("campus", "c1", NOW).qrPayloadString, "stu-1", NOW)).toMatchObject({ ok: true, kind: "campus" });
+  });
+
+  it("a replaced display's old key stops working", async () => {
+    const old = doorCode("37", NOW);
+    displays.set("37", { keyHex: "fedcba9876543210fedcba9876543210", offsetMs: 0 });
+    expect(await verifyCode(old.qrPayloadString, "stu-1", NOW)).toEqual({ ok: false, code: "INVALID_CODE" });
+    expect(await verifyCode(doorCode("37", NOW).qrPayloadString, "stu-1", NOW)).toMatchObject({ ok: true, kind: "door" });
+  });
+
+  it("door codes are single use per student", async () => {
+    const c = doorCode("37", NOW);
+    expect((await verifyCode(c.qrPayloadString, "stu-1", NOW)).ok).toBe(true);
+    expect(await verifyCode(c.qrPayloadString, "stu-1", NOW)).toEqual({ ok: false, code: "REPLAY" });
+    expect(redisSet).toHaveBeenCalledWith(`replay:qr:door:37:${c.timeBlock}:stu-1`);
   });
 });

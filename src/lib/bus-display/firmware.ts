@@ -31,9 +31,9 @@ export const BUS_DISPLAY_FIRMWARE: PinnedFirmware | null = {
 
 /** Wiring video (campusfleet-videos "bus_display", 16:9, Hinglish narration), on Vercel Blob (tools/upload-bus-display.ts). */
 export const BUS_DISPLAY_WIRING_VIDEO: WiringVideo | null = {
-  url: "https://hycfzwsdzghug7tt.public.blob.vercel-storage.com/device-guides/bus-display/v1/bus-display-16x9.mp4",
-  posterUrl: "https://hycfzwsdzghug7tt.public.blob.vercel-storage.com/device-guides/bus-display/v1/bus-display-16x9.jpg",
-  durationSec: 174,
+  url: "https://hycfzwsdzghug7tt.public.blob.vercel-storage.com/device-guides/bus-display/v2/bus-display-16x9.mp4",
+  posterUrl: "https://hycfzwsdzghug7tt.public.blob.vercel-storage.com/device-guides/bus-display/v2/bus-display-16x9.jpg",
+  durationSec: 169,
 };
 
 export const releaseAssetUrl = (version: string, name: string) => `https://github.com/${FIRMWARE_REPO}/releases/download/v${version}/${encodeURIComponent(name)}`;

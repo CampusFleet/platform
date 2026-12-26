@@ -175,8 +175,8 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | Web page | App screen | Status |
 |---|---|---|
 | /engineer | engineer-hardware | Done |
-| /engineer/cameras, /data-sources, /esp32, /rfid, /transit | cameras, data sources, ESP32, RFID, transit | Partial: live view in the browser, no Test camera; RFID card assignment needs a student-list API. Transit "Boarding checks" done (Jan 2027): GPS check-in (default, check-in distance), Face ID all buses or pilot buses, RFID, ESP32 door display, always-on backups line |
-| /engineer/bus-displays | bus door displays | Done: setup over USB OTG on Android, camera check on both |
+| /engineer/cameras, /data-sources, /esp32, /rfid, /transit | cameras, data sources, ESP32, RFID, transit | Partial: live view in the browser, no Test camera; RFID card assignment needs a student-list API. Transit "Boarding checks" done (Jan 2027): GPS check-in (default, check-in distance), Face ID all buses or pilot buses, RFID, ESP32 door display (all buses or chosen buses), always-on backups line |
+| /engineer/bus-displays | bus-displays, bus-display-setup | Done (Jan 2027): list (badge, set-up and last-check lines, Check display with the camera, Remove); setup over USB OTG on Android (wiring guide and video, connect, firmware + sealed key, check the screen) and "Check over USB" (`modules/cf-usb-serial`); iPhones: list, camera check and remove only (no USB serial on iOS) |
 | /engineer/settings, /help | settings, help | Done(help has the video card) |
 
 ### Developer

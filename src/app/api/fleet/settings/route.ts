@@ -140,12 +140,17 @@ export async function POST(req: NextRequest) {
     if (validationLocks !== undefined && validationLocks !== null) {
       const parsed = validationLocksInput.safeParse(validationLocks);
       if (!parsed.success) return bad(locksInputError(parsed.error));
-      // App builds from before door display bus lists do not send dynamicQrBusIds: keep the saved list.
-      const savedDoorBuses = async () => {
+      // App builds from before the RFID / door display bus lists do not send them: keep the saved lists.
+      let saved: ValidationLocksConfig | null = null;
+      if (parsed.data.rfidBusIds === undefined || parsed.data.dynamicQrBusIds === undefined) {
         const row = target ? await campusRow(target) : await readTransportSettings<{ validation_locks: unknown }>("validation_locks");
-        return normalizeLocks((row as { validation_locks?: unknown } | null)?.validation_locks ?? null).dynamicQrBusIds;
+        saved = normalizeLocks((row as { validation_locks?: unknown } | null)?.validation_locks ?? null);
+      }
+      const locks: ValidationLocksConfig = {
+        ...parsed.data,
+        rfidBusIds: parsed.data.rfidBusIds ?? saved?.rfidBusIds ?? [],
+        dynamicQrBusIds: parsed.data.dynamicQrBusIds ?? saved?.dynamicQrBusIds ?? [],
       };
-      const locks: ValidationLocksConfig = { ...parsed.data, dynamicQrBusIds: parsed.data.dynamicQrBusIds ?? (await savedDoorBuses()) };
       if (activeMethodCount(locks) === 0) {
         return bad("Keep at least one boarding check on: GPS check-in, Face ID, RFID smart card or ESP32 door display.");
       }
@@ -155,7 +160,13 @@ export async function POST(req: NextRequest) {
         if (foreign === null) return NextResponse.json({ success: false, error: "Could not check the buses. Try again.", message: "Could not check the buses. Try again." }, { status: 500 });
         if (foreign.length) return bad(`These buses are not on this campus: ${foreign.join(", ")}.`);
       }
-      // A list kept from the saved settings was checked when it was saved.
+      // Lists that were sent must be buses of this campus. A list kept from the saved settings was checked when it was saved.
+      if (parsed.data.rfidBusIds?.length) {
+        if (!target) return bad("The shared settings cannot have RFID buses. Pick a campus to choose its buses.");
+        const foreign = await busesNotOnCampus(target, locks.rfidBusIds);
+        if (foreign === null) return NextResponse.json({ success: false, error: "Could not check the buses. Try again.", message: "Could not check the buses. Try again." }, { status: 500 });
+        if (foreign.length) return bad(`These buses are not on this campus: ${foreign.join(", ")}.`);
+      }
       if (parsed.data.dynamicQrBusIds?.length) {
         if (!target) return bad("The shared settings cannot have a door display bus list. Pick a campus to choose its buses.");
         const foreign = await busesNotOnCampus(target, locks.dynamicQrBusIds);

@@ -9,6 +9,7 @@ const only = (on: Partial<ValidationLocksConfig>): ValidationLocksConfig => ({
   faceId: false,
   faceIdBusIds: [],
   rfid: false,
+  rfidBusIds: [],
   dynamicQr: false,
   dynamicQrBusIds: [],
   ...on,

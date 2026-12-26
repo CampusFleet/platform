@@ -47,9 +47,10 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   const [target, setTarget] = useState<string | null>(null);
   const [targets, setTargets] = useState<Targets | null>(null);
   const [source, setSource] = useState<"campus" | "default">("default");
-  // Buses of the selected campus (bus chips) and whether Face ID / the door display run on some buses only.
+  // Buses of the selected campus (bus chips) and whether Face ID / RFID / the door display run on some buses only.
   const [buses, setBuses] = useState<CampusBus[]>([]);
   const [pilot, setPilot] = useState(false);
+  const [rfidSome, setRfidSome] = useState(false);
   const [doorSome, setDoorSome] = useState(false);
 
   const fetchSettings = useCallback(async (which: string | null) => {
@@ -61,6 +62,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         setSettings(data.settings);
         setOriginalSettings(data.settings);
         setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
+        setRfidSome(Boolean(data.settings.validationLocks?.rfidBusIds?.length));
         setDoorSome(Boolean(data.settings.validationLocks?.dynamicQrBusIds?.length));
         setBuses(Array.isArray(data.buses) ? data.buses : []);
         setSource(data.source === "campus" ? "campus" : "default");
@@ -128,6 +130,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         setOriginalSettings(data.settings);
         setSettings(data.settings);
         setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
+        setRfidSome(Boolean(data.settings.validationLocks?.rfidBusIds?.length));
         setDoorSome(Boolean(data.settings.validationLocks?.dynamicQrBusIds?.length));
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.settings?.attendanceMode) {
@@ -151,6 +154,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   const resetToDefaults = () => {
     setSettings(DEFAULT_SETTINGS);
     setPilot(false);
+    setRfidSome(false);
     setDoorSome(false);
   };
 
@@ -182,11 +186,18 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   };
 
   const togglePilotBus = (busId: number) => setLocks({ ...currentLocks, faceIdBusIds: toggleBusId(currentLocks.faceIdBusIds, busId) });
+
+  const setRfidMode = (mode: "all" | "some") => {
+    setRfidSome(mode === "some");
+    if (mode === "all") setLocks({ ...currentLocks, rfidBusIds: [] });
+  };
   const setDoorMode = (mode: "all" | "some") => {
     setDoorSome(mode === "some");
     if (mode === "all") setLocks({ ...currentLocks, dynamicQrBusIds: [] });
   };
   const toggleDoorBus = (busId: number) => setLocks({ ...currentLocks, dynamicQrBusIds: toggleBusId(currentLocks.dynamicQrBusIds, busId) });
+
+  const toggleRfidBus = (busId: number) => setLocks({ ...currentLocks, rfidBusIds: toggleBusId(currentLocks.rfidBusIds, busId) });
 
   const radius = currentLocks.gpsRadiusM;
   const rawRadius = Number(settings.validationLocks?.gpsRadiusM);
@@ -195,8 +206,9 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       ? `Enter a whole number from ${GPS_RADIUS_MIN_M} to ${GPS_RADIUS_MAX_M}.`
       : null;
   const pilotError = currentLocks.faceId && pilot && currentLocks.faceIdBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
+  const rfidError = currentLocks.rfid && rfidSome && currentLocks.rfidBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
   const doorError = currentLocks.dynamicQr && doorSome && currentLocks.dynamicQrBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
-  const blockSave = Boolean(radiusError || pilotError || doorError);
+  const blockSave = Boolean(radiusError || pilotError || rfidError || doorError);
 
   if (loading) {
     return (
@@ -406,6 +418,29 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                           readOnly={readOnly}
                           error={pilotError}
                           hint="Face ID is optional at onboarding while it runs on some buses."
+                        />
+                      </div>
+                    )}
+
+                    {lock.key === "rfid" && on && (
+                      <div className="px-4 pb-4" data-tour="transit-rfid-buses">
+                        <BusScopePicker
+                          label="Buses that use RFID"
+                          groupLabel="RFID buses"
+                          some={rfidSome}
+                          onModeChange={(v) => {
+                            if (v === "some" && !editingCampus) {
+                              showToast("Pick a campus first. The shared settings cannot have RFID buses.", "error");
+                              return;
+                            }
+                            setRfidMode(v);
+                          }}
+                          buses={buses}
+                          selected={currentLocks.rfidBusIds}
+                          onToggle={toggleRfidBus}
+                          readOnly={readOnly}
+                          error={rfidError}
+                          hint="Readers on other buses still read cards, but nobody is marked there."
                         />
                       </div>
                     )}

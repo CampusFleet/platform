@@ -12,7 +12,7 @@ describe("dynamicQr = ESP32 door display", () => {
   it("keeps a stored dynamicQr: true", () => {
     const locks = resolveValidationLocks("ALL", { gps: false, faceId: false, rfid: false, dynamicQr: true });
     expect(locks.dynamicQr).toBe(true);
-    expect(locks).toEqual({ gps: false, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, dynamicQr: true, dynamicQrBusIds: [] });
+    expect(locks).toEqual({ gps: false, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: true, dynamicQrBusIds: [] });
   });
 
   it("legacy DYNAMIC_QR mode turns on only the door display (plus GPS, which defaults on)", () => {
@@ -27,7 +27,7 @@ describe("dynamicQr = ESP32 door display", () => {
 
   it("drops the retired static-QR key", () => {
     const locks = resolveValidationLocks("ALL", { faceId: true, rfid: true, dynamicQr: false, [RETIRED_KEY]: true } as any);
-    expect(Object.keys(locks).sort()).toEqual(["dynamicQr", "dynamicQrBusIds", "faceId", "faceIdBusIds", "gps", "gpsRadiusM", "rfid"]);
+    expect(Object.keys(locks).sort()).toEqual(["dynamicQr", "dynamicQrBusIds", "faceId", "faceIdBusIds", "gps", "gpsRadiusM", "rfid", "rfidBusIds"]);
     expect(locks.dynamicQr).toBe(false);
   });
 

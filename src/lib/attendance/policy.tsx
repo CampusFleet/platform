@@ -48,7 +48,7 @@ export interface ModalityPageRules {
 
   // Transport Admin Desk
   isRfidIssuancePrimary: boolean;      // /engineer/rfid
-  isEsp32ProvisioningPrimary: boolean; // /transport-admin/esp32
+  isEsp32ProvisioningPrimary: boolean; // ESP32 hardware: RFID readers, door cameras, door display
 }
 
 /**
@@ -84,6 +84,7 @@ export function getModalityPageRules(
   const locks = resolveValidationLocks(effectiveMode, customLocks);
   const activeCount = activeMethodCount(locks);
   const pilotBuses = locks.faceId ? locks.faceIdBusIds.length : 0;
+  const rfidBuses = locks.rfid ? locks.rfidBusIds.length : 0;
 
   let badge: ModalityPageRules["studentPassBadge"] = "HYBRID";
   if (activeCount === 1) {
@@ -118,7 +119,7 @@ export function getModalityPageRules(
     locks.gps && "GPS check-in",
     locks.faceId && (pilotBuses ? `Face ID on ${pilotBuses} pilot ${pilotBuses === 1 ? "bus" : "buses"}` : "Face ID on every bus"),
     locks.dynamicQr && "ESP32 door display",
-    locks.rfid && "RFID smart card",
+    locks.rfid && (rfidBuses ? `RFID smart card on ${rfidBuses} ${rfidBuses === 1 ? "bus" : "buses"}` : "RFID smart card"),
   ].filter(Boolean) as string[];
   const description = `${onNow.length ? `On: ${joinAnd(onNow)}. ` : ""}${ALWAYS_ON_BACKUPS}`;
 
@@ -156,9 +157,9 @@ export function boardingWays(locks: ValidationLocksConfig): string[] {
   const ways: string[] = [];
   if (locks.gps) ways.push("tap “Mark me on the bus” at your bus");
   if (locks.faceId) ways.push(locks.faceIdBusIds.length ? "look at the bus camera (Face ID buses only)" : "look at the bus camera");
-  // Cached or broadcast locks from older code may not have the list yet.
+  // Cached or broadcast locks from older code may not have the lists yet.
   if (locks.dynamicQr) ways.push(locks.dynamicQrBusIds?.length ? "scan the bus door screen (door display buses only)" : "scan the bus door screen");
-  if (locks.rfid) ways.push("tap your RFID card");
+  if (locks.rfid) ways.push(locks.rfidBusIds?.length ? "tap your RFID card (RFID buses only)" : "tap your RFID card");
   return ways;
 }
 

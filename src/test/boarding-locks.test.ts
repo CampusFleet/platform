@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { activeMethodCount, cleanBusIds, clampGpsRadius, faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks, doorDisplayOnForBus } from "@/lib/attendance/locks";
+import { activeMethodCount, cleanBusIds, clampGpsRadius, doorDisplayOnForBus, faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks, rfidOnForBus } from "@/lib/attendance/locks";
 import { boardingWays } from "@/lib/attendance/policy";
 import { attendanceModeFor, validationLocksInput } from "@/lib/settings/validation-locks";
 import { DEFAULT_VALIDATION_LOCKS, type ValidationLocksConfig } from "@/lib/types";
@@ -13,6 +13,7 @@ const locks = (on: Partial<ValidationLocksConfig>): ValidationLocksConfig => ({
   faceId: false,
   faceIdBusIds: [],
   rfid: false,
+  rfidBusIds: [],
   dynamicQr: false,
   dynamicQrBusIds: [],
   ...on,
@@ -26,6 +27,7 @@ describe("normalizeLocks", () => {
       faceId: true,
       faceIdBusIds: [],
       rfid: false,
+      rfidBusIds: [],
       dynamicQr: false,
       dynamicQrBusIds: [],
     });
@@ -98,6 +100,36 @@ describe("faceIdOnForBus", () => {
   });
 });
 
+describe("rfidOnForBus (RFID buses, like the Face ID pilot)", () => {
+  it("is off when RFID is off, on every bus with an empty list", () => {
+    expect(rfidOnForBus(locks({ rfid: false }), 3)).toBe(false);
+    expect(rfidOnForBus(locks({ rfid: true }), 3)).toBe(true);
+    expect(rfidOnForBus(locks({ rfid: true }), null)).toBe(true);
+  });
+  it("runs only on the picked buses", () => {
+    const some = locks({ rfid: true, rfidBusIds: [4, 9] });
+    expect(rfidOnForBus(some, 4)).toBe(true);
+    expect(rfidOnForBus(some, "9")).toBe(true);
+    expect(rfidOnForBus(some, 5)).toBe(false);
+    expect(rfidOnForBus(some, null)).toBe(false);
+  });
+  it("normalizeLocks cleans the list and defaults it to every bus", () => {
+    expect(normalizeLocks({ rfid: true, rfidBusIds: [9, "3", 3, -1, "x"] }).rfidBusIds).toEqual([3, 9]);
+    expect(normalizeLocks({ rfid: true }).rfidBusIds).toEqual([]);
+    expect(normalizeLocks(null, "RFID").rfidBusIds).toEqual([]);
+  });
+  it("boardingWays says RFID buses only when the list is set", () => {
+    expect(boardingWays(locks({ rfid: true, rfidBusIds: [2] }))).toEqual(["tap your RFID card (RFID buses only)"]);
+  });
+  it("validationLocksInput: the list is optional (older apps), sorted, at most 50", () => {
+    const base = { gps: true, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: true, dynamicQr: false };
+    const missing = validationLocksInput.safeParse(base);
+    expect(missing.success && missing.data.rfidBusIds).toBeUndefined();
+    const sorted = validationLocksInput.safeParse({ ...base, rfidBusIds: [7, 2, 7] });
+    expect(sorted.success && sorted.data.rfidBusIds).toEqual([2, 7]);
+    expect(validationLocksInput.safeParse({ ...base, rfidBusIds: Array.from({ length: 51 }, (_, i) => i + 1) }).success).toBe(false);
+  });
+});
 describe("doorDisplayOnForBus", () => {
   it("is off when the door display is off", () => {
     expect(doorDisplayOnForBus(locks({ dynamicQr: false }), 3)).toBe(false);
@@ -156,7 +188,7 @@ describe("boardingWays", () => {
 });
 
 describe("validationLocksInput + attendanceModeFor (POST /api/fleet/settings)", () => {
-  const full = { gps: true, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, dynamicQr: false };
+  const full = { gps: true, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: false };
   it("accepts a full lock set and sorts / de-duplicates pilot ids", () => {
     const r = validationLocksInput.safeParse({ ...full, faceId: true, faceIdBusIds: [7, 3, 7] });
     expect(r.success && r.data.faceIdBusIds).toEqual([3, 7]);

@@ -33,8 +33,8 @@ const LEGACY: Record<TransitAttendanceMode, Pick<ValidationLocksConfig, "faceId"
 
 /**
  * Stored settings → the full lock set. `gps` defaults to on when missing (settings saved before GPS check-in
- * existed). `dynamicQr` is the ESP32 door display; `faceIdBusIds` / `dynamicQrBusIds` limit Face ID / the door
- * display to some buses (empty = every bus). Without a stored object the legacy single mode is used.
+ * existed). `dynamicQr` is the ESP32 door display; `faceIdBusIds` / `rfidBusIds` / `dynamicQrBusIds` limit Face ID /
+ * RFID / the door display to some buses (empty = every bus). Without a stored object the legacy single mode is used.
  */
 export function normalizeLocks(raw: unknown, mode?: TransitAttendanceMode | string | null): ValidationLocksConfig {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
@@ -45,12 +45,13 @@ export function normalizeLocks(raw: unknown, mode?: TransitAttendanceMode | stri
       faceId: Boolean(l.faceId),
       faceIdBusIds: cleanBusIds(l.faceIdBusIds),
       rfid: Boolean(l.rfid),
+      rfidBusIds: cleanBusIds(l.rfidBusIds),
       dynamicQr: Boolean(l.dynamicQr),
       dynamicQrBusIds: cleanBusIds(l.dynamicQrBusIds),
     };
   }
   const base = LEGACY[(mode as TransitAttendanceMode) || "ALL"] ?? LEGACY.ALL;
-  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], dynamicQrBusIds: [], ...base };
+  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], rfidBusIds: [], dynamicQrBusIds: [], ...base };
 }
 
 /** Does Face ID run on this bus? On for the campus, and the bus is in the pilot list (empty list = every bus). */
@@ -59,6 +60,17 @@ export function faceIdOnForBus(locks: ValidationLocksConfig, busId: number | str
   if (locks.faceIdBusIds.length === 0) return true;
   const id = Number(busId);
   return Number.isInteger(id) && locks.faceIdBusIds.includes(id);
+}
+
+/**
+ * Does the RFID door reader mark attendance on this bus? On for the campus, and the bus is in the RFID bus list
+ * (empty list = every bus). A bus that is not picked keeps its reader, but taps there mark nobody.
+ */
+export function rfidOnForBus(locks: ValidationLocksConfig, busId: number | string | null | undefined): boolean {
+  if (!locks.rfid) return false;
+  if (locks.rfidBusIds.length === 0) return true;
+  const id = Number(busId);
+  return Number.isInteger(id) && locks.rfidBusIds.includes(id);
 }
 
 /**

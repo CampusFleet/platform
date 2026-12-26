@@ -1,14 +1,27 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getHardwareDeskServerData } from "@/lib/transport-admin-data";
-import ESP32CardHolderIssuanceView from "@/components/transport-admin/ESP32CardHolderIssuanceView";
 import { GateDevicesPanel } from "@/components/transport-admin/GateDevicesPanel";
+import { PageHeader } from "@/components/ui";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "ESP32 readers and door cameras | Transport engineer" };
-export default async function EngineerEsp32Page() {
+export const metadata: Metadata = { title: "Door cameras | Transport engineer" };
+/** Door and cabin cameras (Pi gate, recorder stream). RFID readers are set up over USB on /engineer/rfid. */
+export default async function EngineerDoorCamerasPage() {
   const data = await getHardwareDeskServerData("/engineer/esp32");
   return (
-    <div className="space-y-6">
-      <ESP32CardHolderIssuanceView initialBuses={data.buses} initialRoutes={data.routes} initialStops={data.stops} />
+    <div className="space-y-6 max-w-6xl mx-auto">
+      <PageHeader
+        title="Door cameras"
+        description={
+          <>
+            Pair door and cabin cameras to buses. Bus card readers are set up over USB in{" "}
+            <Link href="/engineer/rfid" className="font-semibold text-primary underline-offset-2 hover:underline">
+              RFID readers and cards
+            </Link>
+            .
+          </>
+        }
+      />
       <GateDevicesPanel buses={(data.buses || []).map((b: any) => ({ id: Number(b.id), busNumber: b.busNumber }))} />
     </div>
   );

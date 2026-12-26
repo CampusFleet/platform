@@ -23,7 +23,7 @@ function routeExists(href: string): boolean {
 // bus and as a pilot on some buses (docs/BOARDING_LAYERS.md).
 const lockCombos: GuideContext[] = Array.from({ length: 16 }, (_, n) => n).flatMap((n) =>
   [[], [4, 9]].map((faceIdBusIds) => ({
-    locks: { gps: !!(n & 1), gpsRadiusM: 100, faceId: !!(n & 2), faceIdBusIds, rfid: !!(n & 4), dynamicQr: !!(n & 8), dynamicQrBusIds: [] },
+    locks: { gps: !!(n & 1), gpsRadiusM: 100, faceId: !!(n & 2), faceIdBusIds, rfid: !!(n & 4), rfidBusIds: [], dynamicQr: !!(n & 8), dynamicQrBusIds: [] },
   }))
 );
 

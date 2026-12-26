@@ -19,9 +19,9 @@ export default async function EngineerLayout({ children }: { children: React.Rea
         { href: "/engineer", label: "Hub" },
         { href: "/engineer/cameras", label: "Bus cameras" },
         { href: "/engineer/data-sources", label: "Data sources" },
-        { href: "/engineer/esp32", label: "ESP32 and doors" },
+        { href: "/engineer/rfid", label: "RFID readers and cards" },
         { href: "/engineer/bus-displays", label: "Door displays" },
-        { href: "/engineer/rfid", label: "RFID cards" },
+        { href: "/engineer/esp32", label: "Door cameras" },
         { href: "/engineer/transit", label: "Transit settings" },
         { href: "/engineer/help", label: "How it works" },
       ]}

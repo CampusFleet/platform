@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: "Transport engineer | CampusFleet" };
 const modules: HubModule[] = [
   { title: "Bus cameras", description: "Camera functions, live preview and seat marking for each recorder.", icon: Camera, href: "/engineer/cameras" },
   { title: "Bus data sources", description: "Which device gives each bus its live position; link recorders.", icon: Cable, href: "/engineer/data-sources" },
-  { title: "ESP32 readers and door cameras", description: "Pair RFID readers, GPS units and door cameras to buses.", icon: Cpu, href: "/engineer/esp32" },
+  { title: "RFID readers and cards", description: "Set up each bus's card reader over USB and give students their cards.", icon: Radio, href: "/engineer/rfid" },
   { title: "Bus door displays", description: "Wire, install and check the ESP32 door screens for your buses.", icon: MonitorSmartphone, href: "/engineer/bus-displays" },
-  { title: "RFID cards", description: "Give students their RFID cards and check the last tap.", icon: Radio, href: "/engineer/rfid" },
+  { title: "Door cameras", description: "Pair door and cabin cameras to buses, check their health.", icon: Cpu, href: "/engineer/esp32" },
   { title: "Transit settings", description: "Boarding checks, walking distance, ride time and roll call timing.", icon: Settings2, href: "/engineer/transit" },
 ];
 

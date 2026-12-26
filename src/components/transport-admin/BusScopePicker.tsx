@@ -8,7 +8,7 @@ export type CampusBus = { id: number; busNumber: string };
 
 /**
  * "All buses" / "Only these buses" + bus chips, used by Transit settings for checks that can run on some buses only
- * (Face ID pilot `faceIdBusIds`, ESP32 door display `dynamicQrBusIds`). Empty list = every bus.
+ * (Face ID pilot `faceIdBusIds`, RFID card `rfidBusIds`, ESP32 door display `dynamicQrBusIds`). Empty list = every bus.
  */
 export function BusScopePicker({
   label,

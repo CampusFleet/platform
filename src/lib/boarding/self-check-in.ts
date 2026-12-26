@@ -5,7 +5,7 @@ import { findNextRideToday, findRideNow, gpsCheckInDecision, markBoardedOnce, ty
 import { parseScannedCode, verifyCode } from "@/lib/boarding/rolling-codes";
 import { hasActiveDisplay } from "@/lib/bus-display/verify";
 import { busPositionNow } from "@/lib/telematics/bus-position";
-import { gpsCheckInRadiusM, isBoardingMethodOn, isDoorDisplayOnForBus, isFaceIdOnForBus, isFaceIdRequiredAtOnboarding } from "@/lib/attendance/server-policy";
+import { gpsCheckInRadiusM, isBoardingMethodOn, isDoorDisplayOnForBus, isFaceIdOnForBus, isFaceIdRequiredAtOnboarding, isRfidOnForBus } from "@/lib/attendance/server-policy";
 import { campusOfStudent } from "@/lib/settings/campus-of";
 import { checkInMessage, type CheckInErrorCode, type CheckInMessageContext } from "@/lib/boarding/check-in-copy";
 /**
@@ -200,7 +200,8 @@ export async function boardingOptions(studentId: string): Promise<BoardingOption
     isBoardingMethodOn("gps", where),
     gpsCheckInRadiusM(where),
     ride ? isFaceIdOnForBus(ride.busId) : Promise.resolve(false),
-    isBoardingMethodOn("rfid", busWhere),
+    // RFID on the student's bus (no ride now: only when RFID covers every bus of the campus).
+    isRfidOnForBus(ride?.busId ?? null, busWhere),
     ride ? doorScreenOnBus(ride.busId) : Promise.resolve(false),
     isFaceIdRequiredAtOnboarding(where),
   ]);

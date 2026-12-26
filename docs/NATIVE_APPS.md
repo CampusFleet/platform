@@ -149,7 +149,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-admin/demand | demand | Done |
 | /transport-admin/maintenance | maintenance | Done |
 | /transport-admin/fuel | fuel (Overview, Refuels, Events, Prices) + `/transport-admin/fuel-bill` | Partial: bus fuel settings (fuel type, tank, expected km/L) are edited on the website; per-bus km/L trend bars are web only. Bill amount, receipt photo (camera), review and prices done; fuel-drop push opens the event. Fuel bills: "Add fuel bill" (any campus bus, live photo + GPS, spec `docs/FUEL_BILLS.md`) done; Refuels list with flag chips is read only in the app (bill photo, Reviewed, Pumps and Expenses tabs are web only for now) |
-| /transport-admin/esp32, /rfid | hardware | Done |
+| /transport-admin/esp32 | hardware | Partial (Feb 2027): the web page is door cameras only. The app's reader pairing by MAC (`POST /api/telematics/devices`) now gets 410 `SET_UP_OVER_USB` (readers are set up by the transport engineer over USB); remove it from the app |
 | /transport-admin/audit, /system/reports, /system/users | audit, reports, users | Done |
 | /transport-admin/settings, /help | settings, help | Done(help has the video card) |
 
@@ -175,7 +175,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | Web page | App screen | Status |
 |---|---|---|
 | /engineer | engineer-hardware | Done |
-| /engineer/cameras, /data-sources, /esp32, /rfid, /transit | cameras, data sources, ESP32, RFID, transit | Partial: live view in the browser, no Test camera; RFID card assignment needs a student-list API. Transit "Boarding checks" done (Jan 2027): GPS check-in (default, check-in distance), Face ID all buses or pilot buses, RFID, ESP32 door display (all buses or chosen buses), always-on backups line |
+| /engineer/cameras, /data-sources, /esp32, /rfid, /rfid/setup/[busId], /transit | cameras, data sources, ESP32, RFID, transit | Partial: live view in the browser, no Test camera. RFID (Feb 2027): the web sets readers up over USB (Web Serial) and gives cards; the app still pairs readers by MAC (now 410 `SET_UP_OVER_USB`) and needs the USB setup (its native USB module + `src/lib/rfid-reader/shared` and `src/lib/device-setup`, without `hpke.ts`); card assignment can use `GET /api/telematics/rfid/students`. Transit "Boarding checks" done (Jan 2027): GPS check-in (default, check-in distance), Face ID all buses or pilot buses, RFID, ESP32 door display (all buses or chosen buses), always-on backups line; the RFID bus list (`rfidBusIds`, "All buses" / "Only these buses") is web only for now (an app save without it keeps the saved list) |
 | /engineer/bus-displays | bus-displays, bus-display-setup | Done (Jan 2027): list (badge, set-up and last-check lines, Check display with the camera, Remove); setup over USB OTG on Android (wiring guide and video, connect, firmware + sealed key, check the screen) and "Check over USB" (`modules/cf-usb-serial`); iPhones: list, camera check and remove only (no USB serial on iOS) |
 | /engineer/settings, /help | settings, help | Done(help has the video card) |
 
@@ -193,7 +193,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 
 Security (found while reading the APIs; fix first):
 - `GET /api/teacher/today-arrivals` trusts `teacherId`/`classId` from the URL and does not require a session: anyone with a class id can read student names, buses and boarding times. It also labels an unknown bus `Trip <id>` (a trip id shown to teachers).
-- `GET`/`DELETE /api/telematics/rfid/latest-tap` and `GET /api/telematics/devices`: no session check and no campus scope; latest-tap returns a student's name and ID.
+- Fixed (Feb 2027): `GET`/`DELETE /api/telematics/rfid/latest-tap` and `GET /api/telematics/devices` need an engineering role and show only the caller's campus; latest-tap no longer returns student names.
 - `GET /api/staff/salary/admin` returns every campus's staff to any administrator.
 - `/api/merges/points` (GET, DELETE) and `GET /api/dispatch` are only role-checked, not campus-scoped.
 
@@ -207,4 +207,4 @@ Data and API gaps (app shows a partial screen until fixed):
 - `GET /api/campus`, `GET /api/zones` are CDN-cached for an hour (`s-maxage=3600`), so edits show late.
 - Admin bus list API for repairs; campus `city` is never saved; bus insurance/maintenance dates are dropped by `busInput`.
 - `/api/client-state` should drop `NOT_A_STUDENT` students for manage roles and be paged (heavy on phones, cached offline for 7 days).
-- RFID: `GET /api/telematics/rfid/students` (campus-scoped) for card assignment.
+- RFID: `GET /api/telematics/rfid/students` (campus-scoped) for card assignment exists since Feb 2027.

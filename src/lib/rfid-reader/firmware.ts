@@ -14,7 +14,17 @@ export interface PinnedFirmware {
   files: { name: string; offset: number; size: number; sha256: string }[];
 }
 
-export const RFID_READER_FIRMWARE: PinnedFirmware | null = null;
+/** Release v1.0.0 (ESP-IDF v5.5.6, commit 623229c), from its manifest.json. */
+export const RFID_READER_FIRMWARE: PinnedFirmware | null = {
+  version: "1.0.0",
+  chip: "ESP32",
+  files: [
+    { name: "bootloader.bin", offset: 0x1000, size: 24160, sha256: "08b724a85516e8131e3dc021d458c7464492e4e02e0ebf33ac0a3e66fc7b7177" },
+    { name: "partition-table.bin", offset: 0x8000, size: 3072, sha256: "f5db437a7a1877c678047b36c8fae1746368a5c45f0157de21753abb5615c75d" },
+    { name: "ota_data_initial.bin", offset: 0x1d000, size: 8192, sha256: "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f" },
+    { name: "campusfleet-rfid-reader.bin", offset: 0x20000, size: 987968, sha256: "207ed1bfe8d9bfad91f4f170a7b3d4d58faa809ac7a52eaad6c0781224cedf7c" },
+  ],
+};
 
 /** Setup video (campusfleet-videos "rfid_reader", 16:9) on Vercel Blob. null until it is published. */
 export const RFID_READER_SETUP_VIDEO: SetupVideo | null = null;

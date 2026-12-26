@@ -206,8 +206,8 @@ export function BusDataSourcesView() {
                   <p className="text-sm text-foreground">
                     RFID: <span className="font-mono break-all">{row.rfidDeviceId || "Not set"}</span>
                   </p>
-                  <Link href="/engineer/esp32" className="text-xs font-medium text-primary underline-offset-2 hover:underline inline-flex min-h-11 sm:min-h-0 items-center">
-                    Change in ESP32 Terminals
+                  <Link href="/engineer/rfid" className="text-xs font-medium text-primary underline-offset-2 hover:underline inline-flex min-h-11 sm:min-h-0 items-center">
+                    Set up in RFID readers
                   </Link>
                 </Row>
                 <Row icon={<DoorOpen className="w-4 h-4" />} label="Door cameras">

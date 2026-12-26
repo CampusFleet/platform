@@ -85,4 +85,15 @@ describe("API rules follow the portals", () => {
     expect(apiAllowed("teacher", "/api/teacher/today-arrivals")).toBe(true);
     expect(apiAllowed("admin", "/api/teacher/today-arrivals")).toBe(false);
   });
+  it("RFID reader setup is the engineer portal only; card lists are engineering roles only", () => {
+    for (const path of ["/api/engineer/rfid-readers", "/api/engineer/rfid-readers/provision", "/api/engineer/rfid-readers/confirm", "/api/engineer/rfid-readers/firmware/app.bin"]) {
+      expect(apiAllowed("transport_engineer", path, path.endsWith("provision") || path.endsWith("confirm") ? "POST" : "GET")).toBe(true);
+      for (const r of ["transport_admin", "transport_manager", "admin", "super_admin", "student", "driver", "conductor"]) expect(apiAllowed(r, path, "POST")).toBe(false);
+    }
+    expect(apiAllowed("transport_engineer", "/api/telematics/rfid/students")).toBe(true);
+    expect(apiAllowed("student", "/api/telematics/rfid/students")).toBe(false);
+    expect(apiAllowed("conductor", "/api/telematics/rfid/latest-tap")).toBe(false);
+    // The readers themselves: device path, signature checked in the handler.
+    expect(resolveApiAccess("/api/telematics/rfid", "POST")).toEqual({ kind: "device" });
+  });
 });

@@ -19,7 +19,7 @@ import { BUS_FIX_MAX_AGE_SEC, type BusPosition } from "@/lib/telematics/bus-posi
 
 const db = supabaseAdmin as any;
 
-export type CheckInKind = "gps" | "crew" | "campus" | "door";
+export type CheckInKind = "gps" | "crew" | "campus" | "door" | "rfid";
 
 export interface RideNow {
   bookingId: string;
@@ -181,6 +181,7 @@ const METHOD: Record<CheckInKind, string> = {
   crew: "CREW_ROLLING_QR",
   campus: "CAMPUS_ROLLING_QR",
   door: "ROLLING_ENCRYPTED_QR",
+  rfid: "RFID_VERIFIED",
 };
 
 /** `method` and `verified_by` for the attendance row (spec table). Never starts with "Bus camera". */
@@ -195,7 +196,9 @@ export function checkInRecordText(kind: CheckInKind, p: { busNumber: string; cam
           ? p.campusName
             ? `Transport manager QR · ${p.campusName}`
             : "Transport manager QR"
-          : `ESP32 door display · ${bus}`;
+          : kind === "rfid"
+            ? `RFID reader · ${bus}`
+            : `ESP32 door display · ${bus}`;
   return { method: METHOD[kind], verifiedBy };
 }
 
@@ -212,6 +215,8 @@ export interface MarkBoardedInput {
   distanceM?: number | null;
   latitude?: number | null;
   longitude?: number | null;
+  /** When the student checked in (an RFID tap sent later by a reader that was offline). Default: now. */
+  at?: Date;
 }
 
 export interface MarkBoardedResult {
@@ -227,7 +232,8 @@ export async function markBoardedOnce(input: MarkBoardedInput): Promise<MarkBoar
   if (ride.status === "BOARDED") {
     return { alreadyBoarded: true, busNumber: ride.busNumber, seatNumber: ride.seatNumber, shiftName: ride.shiftName };
   }
-  const at = new Date().toISOString();
+  const atDate = input.at ?? new Date();
+  const at = atDate.toISOString();
   const { method, verifiedBy } = checkInRecordText(kind, { busNumber: ride.busNumber, campusName: input.campusName, distanceM: input.distanceM });
   const distance = input.distanceM != null && Number.isFinite(Number(input.distanceM)) ? Math.round(Number(input.distanceM)) : null;
 
@@ -280,7 +286,7 @@ export async function markBoardedOnce(input: MarkBoardedInput): Promise<MarkBoar
     }
   }
 
-  const today = getTodayIST();
+  const today = getTodayIST(atDate);
   const lock = { lockStatus: "UNLOCKED", unlockedBy: method, distanceMeters: distance ?? 0, busId: ride.busId, busNumber: ride.busNumber, tripId: ride.tripId, timestamp: at, method };
   await Promise.all([
     cacheSet(`attendance:lock:${studentId}:${today}`, lock, 86400).catch(() => false),

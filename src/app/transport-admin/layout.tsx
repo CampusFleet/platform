@@ -137,10 +137,10 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       ]
     },
     rfid: {
-      title: "RFID & IoT Hardware",
+      title: "Door cameras",
       items: [
         { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
-        { href: "/transport-admin/esp32", label: "ESP32 Terminals", shortLabel: "ESP32", icon: Cpu },
+        { href: "/transport-admin/esp32", label: "Door cameras", shortLabel: "Cameras", icon: Cpu },
         { href: "/transport-admin/academics/students", label: "Student List", shortLabel: "Students", icon: GraduationCap },
       ]
     },

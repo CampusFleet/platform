@@ -3564,6 +3564,9 @@ isOneToOne: false
 "_wallet_move":
 { Args: { "p_amount": number,"p_kind": string,"p_note": string,"p_payment": string,"p_refund": string,"p_reservation": string,"p_student_id": string }; Returns: undefined
                            },
+"activate_rfid_reader":
+{ Args: { "p_actor": string,"p_bus_id": number,"p_firmware": string,"p_key_version": number,"p_mac": string }; Returns: { "device_id": string,"moved_from_bus": number | null,"replaced_macs": string | null }[]
+                           },
 "add_gate_face_template":
 { Args: { "p_embedding": string,"p_model_version": string,"p_pad": number,"p_quality": number,"p_student_id": string }; Returns: boolean
                            },
@@ -3572,6 +3575,9 @@ isOneToOne: false
                            },
 "admin_save_route":
 { Args: { "p_actor": string,"p_actor_role": string,"p_new_stops"?: Json,"p_route": Json,"p_stop_updates"?: Json,"p_stops": Json }; Returns: Json
+                           },
+"assign_rfid_card":
+{ Args: { "p_card": string | null,"p_force": boolean,"p_student_id": string }; Returns: { "holder_campus_id": string | null,"holder_id": string | null,"holder_name": string | null,"outcome": string,"previous_card": string | null }[]
                            },
 "auto_book_paid_rides":
 { Args: { "p_now"?: string }; Returns: Json
@@ -3735,6 +3741,9 @@ isOneToOne: false
                            },
 "release_unpaid_rides":
 { Args: { "p_now"?: string }; Returns: number
+                           },
+"remove_rfid_reader":
+{ Args: { "p_device_id": string }; Returns: { "removed_bus_id": number | null,"removed_mac": string }[]
                            },
 "request_special_allocation":
 { Args: { "p_actor": string,"p_notes": string,"p_shift_id": string,"p_student_id": string,"p_trip_id": string }; Returns: Json

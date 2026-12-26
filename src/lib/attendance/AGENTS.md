@@ -35,13 +35,13 @@ not settings (`ALWAYS_ON_BACKUPS`).
 | Bus card check (always on, no phone network) | `/portal/qr/show` (colour + clock) | conductor hub card "No phone? Check bus cards" | — |
 | ESP32 door display = `dynamicQr` | `/portal/qr/scan` ("Scan the bus door screen" card when on) | ESP32 screen (own key `BUS_ROLLING_SECRET_KEY`) | `/api/students/board-self-service` (door kind, ESP32_OFF when off) |
 | Face ID | onboarding `LiveFaceCapture` | `DriverGateCameraConsole` | `/api/biometrics/enroll-v2`, `/api/gate/captures` |
-| RFID | — | ESP32 reader | `/api/telematics/rfid` |
+| RFID = `rfid` + `rfidBusIds` | "RFID" card on `/portal/qr` when on for their bus | bus reader (ESP32 + RC522, set up over USB: `src/lib/rfid-reader`) | `/api/telematics/rfid` (signed reports, `handleReaderReport`: own booking for the shift at the tap time, no walk-ons) |
 
 ## Rules
 - Every boarding API refuses a method whose lock is off with 403 `METHOD_DISABLED` via `isBoardingMethodOn`:
   `gps-check-in` → gps; `board-self-service` → dynamicQr for door codes only (ESP32_OFF); conductor and campus codes
   (`rolling-token`, `campus-token`) are never gated;
-  `telematics/rfid` → rfid (card registration for issuance still works); `gate/captures` → faceId, and the gate processor skips attendance for captures queued before Face ID was switched off.
+  `telematics/rfid` → `rfidOnForBus` per tap (outcome `OFF`; unknown cards are still listed for card issuance); `gate/captures` → faceId, and the gate processor skips attendance for captures queued before Face ID was switched off.
   `pass-token` and `boarding/scan` are never gated (the backup pass and plain student IDs always work for staff).
 - UI text and buttons must be built from the locks; never hard-code one method's instructions.
 - The conductor's manual scan stays available as the fallback.

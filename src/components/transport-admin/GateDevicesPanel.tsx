@@ -26,15 +26,16 @@ interface BusOption {
 }
 
 /**
- * Transport Admin: pair door cameras / RFID readers by MAC (same workflow as RFID),
- * see their health, rotate or revoke keys. The device key is shown once at pairing.
+ * Pair door and cabin cameras by MAC, see their health, rotate or revoke keys. The camera's key is shown once at
+ * pairing (it goes into the camera agent's config). RFID readers are listed for health and removal only: they are
+ * set up over USB with a sealed key (engineer portal → RFID readers and cards).
  */
 export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [mac, setMac] = useState("");
   const [busId, setBusId] = useState<string>("");
   const [door, setDoor] = useState<"IN" | "OUT" | "BOTH" | "CABIN">("CABIN");
-  const [kind, setKind] = useState<"PI_GATE" | "ESP32_RFID" | "MDVR_STREAM">("MDVR_STREAM");
+  const [kind, setKind] = useState<"PI_GATE" | "MDVR_STREAM">("MDVR_STREAM");
   const [issued, setIssued] = useState<{ mac: string; key: string; busNumber: number; keyVersion: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,7 +112,7 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
 
   const actions = (d: DeviceRow) => (
     <div className="flex items-center justify-end gap-2">
-      {d.kind !== "PHONE" && !d.revoked_at && d.bus_id && (
+      {d.kind !== "PHONE" && d.kind !== "ESP32_RFID" && !d.revoked_at && d.bus_id && (
         <IconButton
           label={`Rotate key for ${d.device_mac}`}
           icon={<KeyRound className="w-4 h-4" />}
@@ -133,7 +134,7 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
     <Card className="space-y-4">
       <CardHeader
         icon={<Camera className="w-5 h-5" />}
-        title="Door cameras and readers"
+        title="Door and cabin cameras"
         subtitle="Pair by MAC address, check health, rotate or revoke keys."
         action={<IconButton label="Refresh devices" icon={<RefreshCw className="w-4 h-4" />} variant="secondary" onClick={load} />}
       />
@@ -171,7 +172,6 @@ export function GateDevicesPanel({ buses }: { buses: BusOption[] }) {
           >
             <option value="MDVR_STREAM:CABIN">Cabin MDVR (1 camera)</option>
             <option value="PI_GATE:CABIN">Pi camera, cabin (1 camera)</option>
-            <option value="ESP32_RFID:BOTH">ESP32 RFID reader</option>
           </Select>
         </Field>
         <Button disabled={!mac || !busId} loading={busy} onClick={() => pair()}>

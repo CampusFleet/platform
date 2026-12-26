@@ -67,6 +67,8 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/transport-admin/users", roles: [...SUPER_ADMIN, ...ADMIN, "transport_admin"] },
   { prefix: "/api/audit-logs", roles: [...SUPER_ADMIN, ...ADMIN, "transport_admin"] },
   { prefix: "/api/developer", roles: ["developer"] },
+  // Engineer portal (/engineer): RFID reader setup over USB (src/lib/rfid-reader).
+  { prefix: "/api/engineer", roles: ["transport_engineer"] },
   // Payroll is on the admin and transport admin portals.
   { prefix: "/api/staff/salary/admin", roles: [...ADMIN, "transport_admin"] },
   { prefix: "/api/staff/salary/profile", roles: [...STAFF, ...ADMIN] }, // own payout details
@@ -110,7 +112,8 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/payments/approvals", write: MANAGE }, // GET is scoped to own rows in the handler
   { prefix: "/api/telematics/devices", roles: ENGINEERING },
   { prefix: "/api/telematics/rfid/map", roles: ENGINEERING },
-  { prefix: "/api/telematics/rfid/latest-tap", roles: [...STAFF, "transport_engineer"] },
+  { prefix: "/api/telematics/rfid/latest-tap", roles: ENGINEERING },
+  { prefix: "/api/telematics/rfid/students", roles: ENGINEERING },
   { prefix: "/api/dispatch/halt-requests", write: [...STAFF, "student", "teacher"] },
   { prefix: "/api/dispatch", roles: STAFF },
   { prefix: "/api/boarding/scan", roles: STAFF },

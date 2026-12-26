@@ -15,6 +15,7 @@ method (no walk-on bookings). The static door poster and seat QR stickers are **
 | 5 | **Bus pass scan** | always on (never gated) | conductor, manager | Unchanged: `/api/boarding/scan` (`crewScanDecision` / `managerScanDecision`). |
 | 6 | **Bus card check** (no phone) | always on | conductor | The pass card shows photo, name, ID, assigned bus + seat, shift, live clock and a colour that changes every second and is the same on every card. The conductor compares 2+ cards side by side. |
 | + | **ESP32 door display** | `dynamicQr` (UI label "ESP32 door display") | students of that bus | Separate hardware method with its own key (`BUS_ROLLING_SECRET_KEY`). Redeemed only while `dynamicQr` is on. |
+| + | **RFID card** | `rfid` + `rfidBusIds` (empty = all buses) | students of that bus | Card reader at the bus door (ESP32 + RC522, set up over USB by the transport engineer; each reader has its own key). Marks only on RFID buses (`rfidOnForBus`) and only the card holder's booking for the shift at the tap time on this bus. A tap on another bus writes a `WRONG_BUS_TAP` record and marks nobody. Works without network: the reader keeps taps with their time and sends them later. |
 
 At least one switchable method (`gps`, `faceId`, `rfid`, `dynamicQr`) must stay on. Layers 3–6 are not settings.
 
@@ -58,7 +59,9 @@ Attendance rows (`attendance_records`, `method` is free text):
 | Conductor QR | `CREW_ROLLING_QR` | `Conductor QR · Bus 37` |
 | Campus QR | `CAMPUS_ROLLING_QR` | `Transport manager QR · <campus name>` |
 | ESP32 | `ROLLING_ENCRYPTED_QR` (unchanged) | `ESP32 door display · Bus 37` |
-Row id `att-<kind>-<tripId>-<studentId>` (`kind` = gps / crew / campus / door; the booking id replaces `tripId` when today's run does not exist yet). Never start `verified_by` with "Bus camera" (roll call treats that as a face check). An already BOARDED booking returns
+| RFID | `RFID_VERIFIED` | `RFID reader · Bus 37` |
+| RFID, wrong bus (status `WRONG_BUS_TAP`, nobody marked) | `RFID_VERIFIED` | `RFID reader · Bus 44 (booked on Bus 37)` |
+Row id `att-<kind>-<tripId>-<studentId>` (`kind` = gps / crew / campus / door / rfid; the booking id replaces `tripId` when today's run does not exist yet; a wrong-bus RFID row is `att-rfid-wrongbus-<busId>-<studentId>-<date>`, one a day). An RFID row's time is the tap time (a reader that was offline sends taps later). Never start `verified_by` with "Bus camera" (roll call treats that as a face check). An already BOARDED booking returns
 `alreadyBoarded: true` and writes nothing. A booking without a seat gets one (`assignTripSeats`) and the seat is returned.
 
 ## Screen copy (use these exact strings on web, in both apps and in the videos)
@@ -84,5 +87,10 @@ Row id `att-<kind>-<tripId>-<studentId>` (`kind` = gps / crew / campus / door; t
 - "RFID smart card": "Students tap a card on the door reader (ESP32/RC522). Works offline and syncs later." + choice "All buses" / "Only these buses" + bus chips ("Buses that use RFID"). Hint: "Readers on other buses still read cards, but nobody is marked there." Error when none is picked: "Pick at least one bus, or choose “All buses”."
 - "ESP32 door display": "Rolling QR on a screen at the bus door."
 - Info: "Always on as backup: conductor's QR, transport manager's QR, bus pass scan, bus card check."
+
+**Engineer · RFID readers and cards** (`/engineer/rfid`, setup `/engineer/rfid/setup/<busId>`): the setup steps, errors and
+wiring text live in `src/lib/rfid-reader/shared/` (`setup-flow.ts` `SETUP_ERROR_TEXT` and `ONLINE_PROBLEM_TEXT`, `wiring.ts`),
+so the website and the Staff app show the same words. Steps: "Parts", "Wiring", "Connect", "Firmware", "Bus Wi-Fi",
+"Bus key", "Test", "Done". Done: "Bus 37's reader is ready" / "Unplug it and fit it in the bus."
 
 **Transport admin**: no "QR" button on bus cards, no "Print bus QR", no seat QR page (`/transport-admin/buses/<id>/seat-qrs` redirects to `/transport-admin/buses`).

@@ -54,9 +54,12 @@ export interface GateDevice {
   revoked_at: string | null;
 }
 
+/** Why a signed request was refused (readers back off differently for CLOCK than for REVOKED). */
+export type DeviceAuthCode = "MISSING_HEADERS" | "BAD_DEVICE" | "BAD_NONCE" | "CLOCK" | "REVOKED" | "BAD_SIGNATURE" | "REPLAY";
+
 export type DeviceAuthResult =
   | { ok: true; device: GateDevice }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; code: DeviceAuthCode };
 
 export function hasDeviceSignature(headers: Headers): boolean {
   return Boolean(headers.get("x-cf-device") && headers.get("x-cf-signature"));
@@ -73,14 +76,14 @@ export async function authenticateDevice(
   const ts = headers.get("x-cf-timestamp");
   const nonce = headers.get("x-cf-nonce");
   const sig = headers.get("x-cf-signature");
-  if (!mac || !ts || !nonce || !sig) return { ok: false, status: 401, error: "Missing device signature headers." };
-  if (!isValidMac(mac)) return { ok: false, status: 401, error: "Invalid device identifier." };
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return { ok: false, status: 401, error: "Invalid nonce." };
+  if (!mac || !ts || !nonce || !sig) return { ok: false, status: 401, error: "Missing device signature headers.", code: "MISSING_HEADERS" };
+  if (!isValidMac(mac)) return { ok: false, status: 401, error: "Invalid device identifier.", code: "BAD_DEVICE" };
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return { ok: false, status: 401, error: "Invalid nonce.", code: "BAD_NONCE" };
 
   const t = Number(ts);
   const now = opts.now ?? Date.now() / 1000;
   if (!Number.isFinite(t) || Math.abs(now - t) > MAX_SKEW_SECONDS) {
-    return { ok: false, status: 401, error: "Timestamp outside the allowed window (check the device clock)." };
+    return { ok: false, status: 401, error: "Timestamp outside the allowed window (check the device clock).", code: "CLOCK" };
   }
 
   const { data: device } = await supabaseAdmin
@@ -88,17 +91,17 @@ export async function authenticateDevice(
     .select("id, device_mac, kind, bus_id, door, key_version, revoked_at")
     .eq("device_mac", normalizeMac(mac))
     .maybeSingle();
-  if (!device || device.revoked_at) return { ok: false, status: 401, error: "Unknown or revoked device." };
+  if (!device || device.revoked_at) return { ok: false, status: 401, error: "Unknown or revoked device.", code: "REVOKED" };
 
   const expected = Buffer.from(signDeviceRequest(deriveDeviceKey(mac, device.key_version), ts, nonce, method, path, body), "utf8");
   const received = Buffer.from(sig, "utf8");
   if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
-    return { ok: false, status: 401, error: "Bad signature." };
+    return { ok: false, status: 401, error: "Bad signature.", code: "BAD_SIGNATURE" };
   }
 
   // Single-use nonce (checked after the signature so attackers can't burn nonces)
   const fresh = opts.checkNonce ? await opts.checkNonce(nonce) : await claimNonce(device.id, nonce);
-  if (!fresh) return { ok: false, status: 401, error: "Replayed request." };
+  if (!fresh) return { ok: false, status: 401, error: "Replayed request.", code: "REPLAY" };
 
   return { ok: true, device: device as GateDevice };
 }

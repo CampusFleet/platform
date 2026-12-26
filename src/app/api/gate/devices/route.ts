@@ -33,9 +33,9 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * POST /api/gate/devices — pair a device MAC to a bus (same flow as RFID readers).
+ * POST /api/gate/devices — pair a door / cabin camera MAC to a bus.
  * Returns the device key ONCE. Re-pairing an existing MAC rotates the key (old one stops working).
- * Body: { mac, busId, door: "CABIN"|"BOTH", kind?: "MDVR_STREAM"|"PI_GATE"|"ESP32_RFID", label? }
+ * Body: { mac, busId, kind?: "MDVR_STREAM"|"PI_GATE", label? }. RFID readers are set up over USB (src/lib/rfid-reader).
  */
 export async function POST(req: NextRequest) {
   const session = await guard(req);
@@ -45,8 +45,13 @@ export async function POST(req: NextRequest) {
   if (!isValidMac(mac) || mac.startsWith("PHONE:") || mac.startsWith("MDVR:")) {
     return NextResponse.json({ error: "Enter a valid MAC address (AA:BB:CC:DD:EE:FF)." }, { status: 400 });
   }
-  const kind = ["PI_GATE", "ESP32_RFID", "MDVR_STREAM"].includes(body.kind) ? body.kind : "MDVR_STREAM";
-  const door = kind === "ESP32_RFID" ? "BOTH" : "CABIN";
+  // RFID readers get their key sealed over USB (src/lib/rfid-reader); a key shown on screen would defeat that.
+  if (body.kind === "ESP32_RFID") {
+    const error = "RFID readers are set up over USB: open RFID readers and cards, then Set up reader.";
+    return NextResponse.json({ error, code: "SET_UP_OVER_USB" }, { status: 400 });
+  }
+  const kind = ["PI_GATE", "MDVR_STREAM"].includes(body.kind) ? body.kind : "MDVR_STREAM";
+  const door = "CABIN";
   const busId = Number(body.busId);
   const { data: bus } = await supabaseAdmin.from("buses").select("id, bus_number").eq("id", busId).maybeSingle();
   if (!bus) return NextResponse.json({ error: "Bus not found." }, { status: 404 });
@@ -68,12 +73,6 @@ export async function POST(req: NextRequest) {
     ? await supabaseAdmin.from("gate_devices").update(row).eq("id", existing.id).select("id").single()
     : await supabaseAdmin.from("gate_devices").insert(row).select("id").single();
   if (error || !dev) return NextResponse.json({ error: error?.message || "Pairing failed." }, { status: 500 });
-
-  // Keep the RFID reader mapping in sync so existing ESP32 code paths keep working.
-  if (kind === "ESP32_RFID") {
-    await supabaseAdmin.from("buses").update({ rfid_device_id: null }).eq("rfid_device_id", mac).neq("id", bus.id);
-    await supabaseAdmin.from("buses").update({ rfid_device_id: mac }).eq("id", bus.id);
-  }
 
   await writeAudit(actorFromSession(session), {
     action: existing ? "GATE_DEVICE_REPAIRED_KEY_ROTATED" : "GATE_DEVICE_PAIRED",

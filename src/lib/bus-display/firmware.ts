@@ -14,7 +14,20 @@ export interface PinnedFirmware {
   files: { name: string; offset: number; size: number; sha256: string }[];
 }
 
-export const BUS_DISPLAY_FIRMWARE: PinnedFirmware | null = null;
+/**
+ * v1.0.0 (Dec 2026): ESP-IDF v5.5.6 build, protocol v1, trusts the production seal key
+ * ZG-HnN_Xj3CNmsxjvOKQceVjcVUlTmRCTIuTVrUxZjs (public half of BUS_DISPLAY_SECRET).
+ * From https://github.com/CampusFleet/campusfleet-bus-display/releases/tag/v1.0.0 manifest.json.
+ */
+export const BUS_DISPLAY_FIRMWARE: PinnedFirmware | null = {
+  version: "1.0.0",
+  chip: "ESP32",
+  files: [
+    { name: "bootloader.bin", offset: 0x1000, size: 24160, sha256: "5c0a2ce225e6db6caba0affc6a1763359c1a9a33c8c699a74ca375dc7fbef462" },
+    { name: "partition-table.bin", offset: 0x8000, size: 3072, sha256: "d38e2d7e55a2cc629641cba557b597b2ecd292e01e8572cc9de1dd71d7d28c65" },
+    { name: "campusfleet-bus-display.bin", offset: 0x10000, size: 899056, sha256: "b71f3d93129ff59dd4c6cb5208cebb658c828490b6898be19b622b8ebf3fba5e" },
+  ],
+};
 
 /** Wiring video (campusfleet-videos "bus_display", 16:9, Hinglish narration), on Vercel Blob (tools/upload-bus-display.ts). */
 export const BUS_DISPLAY_WIRING_VIDEO: WiringVideo | null = {

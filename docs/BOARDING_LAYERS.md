@@ -85,10 +85,10 @@ Row id `att-<kind>-<tripId>-<studentId>` (`kind` = gps / crew / campus / door / 
 - "GPS check-in" (badge "Default"): "Students tap “Mark me on the bus” near their own bus." + field "Check-in distance (metres)".
 - "Face ID": "The bus camera checks the student's face." + choice "All buses" / "Only these buses" + bus chips. Hint when pilot: "Face ID is optional at onboarding while it runs on some buses."
 - "RFID smart card": "Students tap a card on the door reader (ESP32/RC522). Works offline and syncs later." + choice "All buses" / "Only these buses" + bus chips ("Buses that use RFID"). Hint: "Readers on other buses still read cards, but nobody is marked there." Error when none is picked: "Pick at least one bus, or choose “All buses”."
-- "ESP32 door display": "Rolling QR on a screen at the bus door." + choice "Buses that use the door display": "All buses" / "Only these buses" + bus chips. Hint when some: "Students on other buses use the other checks. A bus also needs a display set up in Bus door displays."
+- "ESP32 door display": "Rolling QR on a screen at the bus door." + choice "Buses that use the door display": "All buses" / "Only these buses" + bus chips. Hint when some: "Students on other buses use the other checks. A bus also needs a display installed by the developer."
 - Info: "Always on as backup: conductor's QR, transport manager's QR, bus pass scan, bus card check."
 
-**Engineer · RFID readers and cards** (`/engineer/rfid`, setup `/engineer/rfid/setup/<busId>`): the setup steps, errors and
+**RFID readers** (switch: `/engineer/rfid`; setup by the developer: `/developer/devices/rfid/<busId>`, docs/DEVICE_SETUP_SPLIT.md): the setup steps, errors and
 wiring text live in `src/lib/rfid-reader/shared/` (`setup-flow.ts` `SETUP_ERROR_TEXT` and `ONLINE_PROBLEM_TEXT`, `wiring.ts`),
 so the website and the Staff app show the same words. Steps: "Parts", "Wiring", "Connect", "Firmware", "Bus Wi-Fi",
 "Bus key", "Test", "Done". Done: "Bus 37's reader is ready" / "Unplug it and fit it in the bus."

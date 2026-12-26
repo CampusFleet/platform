@@ -22,7 +22,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 8,
+  version: 9,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -156,6 +156,20 @@ export const studentGuide: Guide = {
         s.push("You see “You're on Bus …” with your seat, and My Commute shows “On board”.");
         return s;
       },
+    },
+    {
+      id: "link-rfid",
+      title: "Link your RFID card",
+      summary: "Only shows when your bus has an RFID card reader and you have no card yet.",
+      when: (ctx) => ctx.locks.rfid,
+      tryHref: "/portal",
+      tryLabel: "Open My Commute",
+      steps: [
+        "On My Commute or your bus pass, tap “Link RFID card”.",
+        "Within 2 minutes, tap your new card on the reader at your bus door.",
+        "The card links to you. A card someone else holds does not link.",
+        "Lost your card? Ask the transport engineer to unlink it, then link a new one.",
+      ],
     },
     {
       id: "show-pass",

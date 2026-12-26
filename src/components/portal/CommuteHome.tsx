@@ -14,6 +14,7 @@ import { TEACHER_COMMUTE_TOUR_ID, teacherCommuteTourSteps } from "@/lib/tours/te
 import { EnablePushCard } from "@/components/common/EnablePushCard";
 import InterCampusInvitePrompt from "@/components/portal/InterCampusInvitePrompt";
 import PendingRideCard from "@/components/portal/PendingRideCard";
+import RfidLinkCard from "@/components/portal/RfidLinkCard";
 import { usePaymentSync, useRazorpayReturn } from "@/components/portal/payments/usePayments";
 
 /** Student only: confirms a ride payment on return from Razorpay and checks unfinished payments on open. */
@@ -387,6 +388,9 @@ export default function CommuteHome({
           </Link>
         )}
       </Card>
+
+      {/* Link a new RFID card; hides itself unless RFID is live on this student's bus and they have no card. */}
+      {!teacher && <RfidLinkCard />}
 
       {(!done || ride.conductor?.phone) && (
         <nav aria-label="More for today" className="grid grid-cols-1 sm:grid-cols-2 gap-2">

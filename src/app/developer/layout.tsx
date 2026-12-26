@@ -4,7 +4,7 @@ import { RolePortalShell } from "@/components/common/RolePortalShell";
 
 export const dynamic = "force-dynamic";
 
-/** Developer portal (error inbox). Developers only (one role, one portal). */
+/** Developer portal (error inbox, bus device setup). Developers only (one role, one portal). */
 export default async function DeveloperLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect("/login?redirect=/developer");
@@ -13,9 +13,10 @@ export default async function DeveloperLayout({ children }: { children: React.Re
     <RolePortalShell
       role="developer"
       title="Developer"
-      subtitle="Errors from every role"
+      subtitle="Errors and bus devices"
       navLinks={[
         { href: "/developer", label: "Errors" },
+        { href: "/developer/devices", label: "Devices" },
         { href: "/developer/help", label: "How it works" },
       ]}
     >

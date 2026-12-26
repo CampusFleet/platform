@@ -36,7 +36,7 @@ export function firmwareRelease(pinned: PinnedFirmware | null = RFID_READER_FIRM
   return {
     version: pinned.version,
     chip: pinned.chip,
-    files: pinned.files.map((f) => ({ ...f, url: `/api/engineer/rfid-readers/firmware/${encodeURIComponent(f.name)}` })),
+    files: pinned.files.map((f) => ({ ...f, url: `/api/developer/devices/rfid-readers/firmware/${encodeURIComponent(f.name)}` })),
     notesUrl: `https://github.com/${FIRMWARE_REPO}/releases/tag/v${pinned.version}`,
   };
 }

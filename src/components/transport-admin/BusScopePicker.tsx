@@ -4,11 +4,13 @@ import React from "react";
 import { Check } from "lucide-react";
 import { Segmented, cn } from "@/components/ui";
 
-export type CampusBus = { id: number; busNumber: string };
+export type CampusBus = { id: number; busNumber: string; readerInstalled?: boolean; displayInstalled?: boolean };
 
 /**
  * "All buses" / "Only these buses" + bus chips, used by Transit settings for checks that can run on some buses only
  * (Face ID pilot `faceIdBusIds`, RFID card `rfidBusIds`, ESP32 door display `dynamicQrBusIds`). Empty list = every bus.
+ * `canPick` (RFID, door display): buses without an installed device are greyed with "No device installed" and cannot be
+ * picked; one already picked can still be removed.
  */
 export function BusScopePicker({
   label,
@@ -21,6 +23,7 @@ export function BusScopePicker({
   readOnly,
   error,
   hint,
+  canPick,
 }: {
   label: string;
   groupLabel: string;
@@ -32,6 +35,7 @@ export function BusScopePicker({
   readOnly: boolean;
   error: string | null;
   hint: string;
+  canPick?: (bus: CampusBus) => boolean;
 }) {
   return (
     <div className="space-y-3">
@@ -52,12 +56,13 @@ export function BusScopePicker({
             <div className="flex flex-wrap gap-2" role="group" aria-label={groupLabel}>
               {buses.map((bus) => {
                 const picked = selected.includes(bus.id);
+                const missing = canPick ? !canPick(bus) : false;
                 return (
                   <button
                     key={bus.id}
                     type="button"
                     aria-pressed={picked}
-                    disabled={readOnly}
+                    disabled={readOnly || (missing && !picked)}
                     onClick={() => onToggle(bus.id)}
                     className={cn(
                       "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
@@ -66,6 +71,7 @@ export function BusScopePicker({
                   >
                     {picked && <Check aria-hidden className="w-4 h-4" />}
                     Bus {bus.busNumber}
+                    {missing && <span className="text-xs font-normal">· No device installed</span>}
                   </button>
                 );
               })}

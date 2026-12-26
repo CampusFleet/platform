@@ -440,7 +440,8 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                           onToggle={toggleRfidBus}
                           readOnly={readOnly}
                           error={rfidError}
-                          hint="Readers on other buses still read cards, but nobody is marked there."
+                          canPick={(bus) => bus.readerInstalled === true}
+                          hint="Only buses with a reader can be picked. Readers on other buses still read cards, but nobody is marked there."
                         />
                       </div>
                     )}
@@ -462,7 +463,8 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                           onToggle={toggleDoorBus}
                           readOnly={readOnly}
                           error={doorError}
-                          hint="Students on other buses use the other checks. A bus also needs a display set up in Bus door displays."
+                          canPick={(bus) => bus.displayInstalled === true}
+                          hint="Only buses with a door display can be picked. Students on other buses use the other checks."
                         />
                       </div>
                     )}

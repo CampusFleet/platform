@@ -33,9 +33,9 @@ not settings (`ALWAYS_ON_BACKUPS`).
 | Transport manager's campus QR (always on) | `/portal/qr/scan` | `/transport-manager/campus-qr` (`CampusQrView`) | `/api/boarding/campus-token`, `/api/transport-manager/campus-check-ins`, `/api/students/board-self-service` |
 | Bus pass scan (always on, staff scan) | `/portal/qr/show` (signed pass, "Bus 37 · Seat 14") | `QRPassScanner` (conductor), `/transport-manager/scan` | `/api/students/pass-token`, `/api/boarding/scan` |
 | Bus card check (always on, no phone network) | `/portal/qr/show` (colour + clock) | conductor hub card "No phone? Check bus cards" | — |
-| ESP32 door display = `dynamicQr` (+ `dynamicQrBusIds`) | `/portal/qr/scan` ("Scan the bus door screen" card when on for the student's bus and it has a display) | ESP32 screen (own sealed key per display, set up in `/engineer/bus-displays`, `src/lib/bus-display`) | `/api/students/board-self-service` (door kind, ESP32_OFF when off for that bus) |
+| ESP32 door display = `dynamicQr` (+ `dynamicQrBusIds`) | `/portal/qr/scan` ("Scan the bus door screen" card when on for the student's bus and it has a display) | ESP32 screen (own sealed key per display, installed by the developer in `/developer/devices`, switched on per bus in `/engineer/bus-displays`, `src/lib/bus-display`) | `/api/students/board-self-service` (door kind, ESP32_OFF when off for that bus) |
 | Face ID | onboarding `LiveFaceCapture` | `DriverGateCameraConsole` | `/api/biometrics/enroll-v2`, `/api/gate/captures` |
-| RFID = `rfid` + `rfidBusIds` | "RFID" card on `/portal/qr` when on for their bus | bus reader (ESP32 + RC522, set up over USB: `src/lib/rfid-reader`) | `/api/telematics/rfid` (signed reports, `handleReaderReport`: own booking for the shift at the tap time, no walk-ons) |
+| RFID = `rfid` + `rfidBusIds` | "RFID" card on `/portal/qr` when on for their bus | bus reader (ESP32 + RC522, installed over USB by the developer in `/developer/devices`, switched on per bus in `/engineer/rfid`: `src/lib/rfid-reader`) | `/api/telematics/rfid` (signed reports, `handleReaderReport`: own booking for the shift at the tap time, no walk-ons) |
 
 ## Rules
 - Every boarding API refuses a method whose lock is off with 403 `METHOD_DISABLED` via `isBoardingMethodOn`:

@@ -1,5 +1,5 @@
 /**
- * JSON contract of /api/engineer/bus-displays/* (transport engineers only). Shared by the website and the Staff app;
+ * JSON contract of /api/developer/devices/bus-displays/* (setup: developer only; the GET list /api/engineer/bus-displays: transport engineer). Shared by the website and the Staff app;
  * the Staff app validates responses with its own zod schemas built from these shapes.
  */
 
@@ -23,6 +23,10 @@ export interface BusDisplayRow {
   busNumber: number;
   registrationNo: string | null;
   display: BusDisplayInfo | null;
+  /** The bus has an ACTIVE door display. Optional only for older callers; GET /api/engineer/bus-displays always sends it. */
+  installed?: boolean;
+  /** The engineer's setting covers this bus (doorDisplayOnForBus; false when the setting cannot be read). Live = installed && on. */
+  on?: boolean;
 }
 
 export interface FirmwareFile {
@@ -57,9 +61,11 @@ export interface BusDisplaysResponse {
   video: WiringVideo | null;
   /** Days without a clock check after which a display shows "Check the clock". */
   checkAfterDays: number;
+  /** Campus door display setting: on, and on every bus (true) or only the picked buses (false). */
+  door?: { on: boolean; allBuses: boolean };
 }
 
-/** POST /api/engineer/bus-displays/provision */
+/** POST /api/developer/devices/bus-displays/provision */
 export interface ProvisionRequest {
   busId: number;
   device: {
@@ -81,7 +87,7 @@ export interface ProvisionResponse {
   serverTimeMs: number;
 }
 
-/** POST /api/engineer/bus-displays/:id/confirm */
+/** POST /api/developer/devices/bus-displays/:id/confirm */
 export interface ConfirmRequest {
   proof: string; // 32 hex characters
   deviceTimeMs: number;
@@ -94,7 +100,7 @@ export interface ConfirmResponse {
   replacedOldDisplay: boolean;
 }
 
-/** POST /api/engineer/bus-displays/check */
+/** POST /api/developer/devices/bus-displays/check */
 export interface CheckRequest {
   code: string;
   source: "usb" | "camera";

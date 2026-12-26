@@ -25,6 +25,39 @@ export interface CardStudent {
   email: string | null;
   rfidCardId: string | null;
   transportAccessSuspended: boolean;
+  /** When the student linked their current card themselves (audit RFID_CARD_SELF_LINKED), else null. */
+  selfLinkedAt: string | null;
+}
+
+export const SELF_LINK_ACTION = "RFID_CARD_SELF_LINKED";
+const SELF_LINK_SCAN = 5000;
+
+/**
+ * Latest self-link time per student whose current card is the one they linked (audit_logs action
+ * RFID_CARD_SELF_LINKED, new_value { studentId, rfidCardId, busId }). Fails soft: an empty map.
+ */
+export async function selfLinkTimes(students: { id: string; rfidCardId: string | null }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const want = new Map(students.filter((s) => s.rfidCardId).map((s) => [s.id, String(s.rfidCardId).toUpperCase()]));
+  if (want.size === 0) return out;
+  try {
+    const { data, error } = await (db as any)
+      .from("audit_logs")
+      .select("new_value, created_at")
+      .eq("action", SELF_LINK_ACTION)
+      .order("created_at", { ascending: false })
+      .limit(SELF_LINK_SCAN);
+    if (error) return out;
+    for (const row of (data || []) as { new_value: any; created_at: string }[]) {
+      const v = row.new_value && typeof row.new_value === "object" ? row.new_value : {};
+      const sid = typeof v.studentId === "string" ? v.studentId : null;
+      if (!sid || out.has(sid)) continue;
+      if (want.get(sid) && String(v.rfidCardId || "").toUpperCase() === want.get(sid)) out.set(sid, row.created_at);
+    }
+  } catch {
+    /* no badge */
+  }
+  return out;
 }
 
 const UNKNOWN_KEY = (campusId: string) => `rfid:unknown-cards:${campusId}`;
@@ -59,9 +92,11 @@ export async function listCardStudents(session: Session, opts: { q?: string; wit
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   const rows = data || [];
+  const shown = rows.slice(0, limit);
+  const linked = await selfLinkTimes(shown.map((s) => ({ id: s.id as string, rfidCardId: s.rfid_card_id ?? null })));
   return {
     truncated: rows.length > limit,
-    students: rows.slice(0, limit).map((s) => ({
+    students: shown.map((s) => ({
       id: s.id,
       fullName: s.full_name || "Name not set",
       studentIdCode: s.student_id_code ?? null,
@@ -70,6 +105,7 @@ export async function listCardStudents(session: Session, opts: { q?: string; wit
       email: s.email ?? null,
       rfidCardId: s.rfid_card_id ?? null,
       transportAccessSuspended: Boolean(s.transport_access_suspended),
+      selfLinkedAt: linked.get(s.id as string) ?? null,
     })),
   };
 }

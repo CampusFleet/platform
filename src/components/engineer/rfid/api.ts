@@ -1,5 +1,4 @@
-import type { SetupApi } from "@/lib/rfid-reader/shared/setup-flow";
-import type { ConfirmResponse, ProvisionResponse, ReadersResponse } from "@/lib/rfid-reader/shared/api-types";
+import type { DeviceSwitchRequest, DeviceSwitchResponse, ReadersResponse } from "@/lib/rfid-reader/shared/api-types";
 
 /** Client calls for the engineer portal's RFID screens (same routes the Staff app uses). */
 
@@ -17,17 +16,8 @@ export async function apiJson<T>(url: string, init: RequestInit = {}): Promise<T
 
 export const fetchReaders = () => apiJson<ReadersResponse>("/api/engineer/rfid-readers");
 
-export const removeReaderCall = (deviceId: string) => apiJson<{ success: true }>(`/api/engineer/rfid-readers/${encodeURIComponent(deviceId)}`, { method: "DELETE" });
-
-export const webSetupApi: SetupApi = {
-  provision: (body) => apiJson<ProvisionResponse>("/api/engineer/rfid-readers/provision", { method: "POST", body: JSON.stringify(body) }),
-  confirm: (body) => apiJson<ConfirmResponse>("/api/engineer/rfid-readers/confirm", { method: "POST", body: JSON.stringify(body) }),
-  async firmwareFile(url) {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) throw new Error("Could not download the firmware. Try again.");
-    return new Uint8Array(await res.arrayBuffer());
-  },
-};
+/** Switch the RFID reader or door display on or off for one bus or every bus (PATCH /api/engineer/devices/switch). */
+export const switchDevice = (body: DeviceSwitchRequest) => apiJson<DeviceSwitchResponse>("/api/engineer/devices/switch", { method: "PATCH", body: JSON.stringify(body) });
 
 export interface CardStudent {
   id: string;
@@ -38,6 +28,8 @@ export interface CardStudent {
   email: string | null;
   rfidCardId: string | null;
   transportAccessSuspended: boolean;
+  /** When the student linked this card themselves (audit RFID_CARD_SELF_LINKED), else null. */
+  selfLinkedAt?: string | null;
 }
 
 export const searchStudents = (q: string) => apiJson<{ students: CardStudent[] }>(`/api/telematics/rfid/students?q=${encodeURIComponent(q)}&limit=20`);

@@ -43,7 +43,11 @@ vi.mock("@/lib/boarding/check-in", () => ({
 }));
 vi.mock("@/lib/redis", () => ({ cacheSet: vi.fn(async () => true) }));
 const unknown: any[] = [];
-vi.mock("@/lib/rfid-reader/cards", () => ({ recordUnknownCard: vi.fn(async (campus: string, c: any) => unknown.push({ campus, ...c })) }));
+vi.mock("@/lib/rfid-reader/cards", () => ({ SELF_LINK_ACTION: "RFID_CARD_SELF_LINKED", recordUnknownCard: vi.fn(async (campus: string, c: any) => unknown.push({ campus, ...c })), assignCard: vi.fn() }));
+// Student self-link is covered in rfid-self-link.test.ts; here no student has an open claim.
+vi.mock("@/lib/rfid-reader/self-link", () => ({ consumeClaimForTap: vi.fn(async () => null), finishClaim: vi.fn() }));
+vi.mock("@/lib/audit/log", () => ({ writeAudit: vi.fn(async () => true) }));
+vi.mock("@/lib/notifications/notify", () => ({ notifyUsers: vi.fn(async () => ({ inserted: 0 })) }));
 
 import { handleReaderReport, readerReportSchema } from "@/lib/rfid-reader/ingest";
 

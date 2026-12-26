@@ -26,7 +26,7 @@ describe("pinned RFID reader firmware", () => {
 
   it("serves every file from this site, with the release notes link", () => {
     const rel = firmwareRelease()!;
-    expect(rel.files.every((f) => f.url.startsWith("/api/engineer/rfid-readers/firmware/"))).toBe(true);
+    expect(rel.files.every((f) => f.url.startsWith("/api/developer/devices/rfid-readers/firmware/"))).toBe(true);
     expect(rel.notesUrl).toBe(`https://github.com/CampusFleet/campusfleet-rfid-reader/releases/tag/v${rel.version}`);
   });
 });

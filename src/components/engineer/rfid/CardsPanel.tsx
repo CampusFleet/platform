@@ -7,7 +7,7 @@ import { SERIAL_HELP } from "@/lib/device-setup/web-serial";
 import { CARD_UID_RE, normalizeCardUid } from "@/lib/rfid-reader/shared/protocol";
 import type { UnknownCard } from "@/lib/rfid-reader/shared/api-types";
 import { dismissCard, mapCard, searchStudents, studentsWithCards, type CardStudent } from "./api";
-import { useReaderPort } from "./useReaderPort";
+import { useReaderPort } from "@/components/devices/useReaderPort";
 
 const timeOf = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -56,7 +56,7 @@ export function CardsPanel({ unknownCards, onChanged }: { unknownCards: UnknownC
     setConnectError(null);
     try {
       const r = await port.connect();
-      if (r && !r.info) setConnectError("This board does not run the reader firmware yet. Set it up first on the Readers tab.");
+      if (r && !r.info) setConnectError("This board does not run the reader firmware yet. Ask the developer to set it up.");
     } catch (e) {
       setConnectError((e as Error).message || "Could not open the USB port.");
     }
@@ -175,6 +175,11 @@ export function CardsPanel({ unknownCards, onChanged }: { unknownCards: UnknownC
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-foreground truncate">{s.fullName}</p>
                   <p className="text-xs text-muted-foreground truncate">{[s.studentIdCode || "Student ID not set", s.className].filter(Boolean).join(" · ")}</p>
+                  {s.selfLinkedAt && (
+                    <Badge tone="brand" className="mt-1">
+                      Linked by student · {timeOf(s.selfLinkedAt)}
+                    </Badge>
+                  )}
                 </div>
                 <span className="font-mono text-xs text-foreground">{s.rfidCardId}</span>
                 {s.transportAccessSuspended && <Badge tone="amber">Suspended</Badge>}

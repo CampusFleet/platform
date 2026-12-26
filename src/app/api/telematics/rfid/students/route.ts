@@ -15,7 +15,8 @@ const Query = z.object({
 /**
  * GET /api/telematics/rfid/students?q=&withCard=1&limit= — students of the caller's campus (and students without a
  * campus yet) with their card number, for giving out RFID cards. Engineering roles only (engineer portal, Staff app).
- * → { students: [{ id, fullName, studentIdCode, className, department, email, rfidCardId, transportAccessSuspended }], truncated }
+ * → { students: [{ id, fullName, studentIdCode, className, department, email, rfidCardId, transportAccessSuspended, selfLinkedAt }], truncated }
+ * `selfLinkedAt` (ISO or null): the student linked their current card themselves (audit RFID_CARD_SELF_LINKED).
  */
 export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);

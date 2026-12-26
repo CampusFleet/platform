@@ -11,8 +11,10 @@ import {
   setupFailureText,
   timeAgo,
 } from "@/components/engineer/bus-displays/display-status";
-import { BUS_DISPLAYS_API, LOAD_FAILED_TEXT, createSetupApi, loadBusDisplays, removeBusDisplay, type FetchLike } from "@/components/engineer/bus-displays/api";
-import { wireLabel, wiringLayout } from "@/components/engineer/bus-displays/wiring-layout";
+import { BUS_DISPLAYS_API, LOAD_FAILED_TEXT, loadBusDisplays, type FetchLike } from "@/components/engineer/bus-displays/api";
+import { createDisplaySetupApi as createSetupApi, removeDisplay as removeBusDisplay } from "@/components/devices/api";
+const SETUP_API = "/api/developer/devices/bus-displays";
+import { wireLabel, wiringLayout } from "@/components/devices/wiring-layout";
 import { CHECK_AFTER_DAYS } from "@/lib/bus-display/clock";
 import { SETUP_ERROR_TEXT, runDisplaySetup, setupError, type SetupApi } from "@/lib/bus-display/shared/setup-flow";
 import { WIRING } from "@/lib/bus-display/shared/wiring";
@@ -164,7 +166,7 @@ describe("setup API client (same origin, cookies, JSON)", () => {
     const body = { success: true, provisionId: "p1", envelope: "AA", busNumber: 44, keyVersion: 2, serverTimeMs: 1 };
     const { f, calls } = recordingFetch(() => json(body));
     await expect(createSetupApi(f).provision({ busId: 41, device })).resolves.toEqual(body);
-    expect(calls[0].url).toBe(`${BUS_DISPLAYS_API}/provision`);
+    expect(calls[0].url).toBe(`${SETUP_API}/provision`);
     expect(calls[0].init).toMatchObject({ method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ busId: 41, device });
   });
@@ -174,7 +176,7 @@ describe("setup API client (same origin, cookies, JSON)", () => {
     await expect(createSetupApi(notConfigured.f).provision({ busId: 41, device })).rejects.toThrow("Door displays are not configured on the server yet.");
     const expired = recordingFetch(() => json({ success: false, code: "EXPIRED", error: "This setup expired. Start it again." }, 410));
     await expect(createSetupApi(expired.f).confirm("a/b", { proof: "0".repeat(32), deviceTimeMs: 1 })).rejects.toThrow("This setup expired. Start it again.");
-    expect(expired.calls[0].url).toBe(`${BUS_DISPLAYS_API}/a%2Fb/confirm`);
+    expect(expired.calls[0].url).toBe(`${SETUP_API}/a%2Fb/confirm`);
     const html = recordingFetch(() => new Response("<html>", { status: 502 }));
     await expect(createSetupApi(html.f).provision({ busId: 41, device })).rejects.toThrow("Could not start the setup.");
   });
@@ -195,16 +197,16 @@ describe("setup API client (same origin, cookies, JSON)", () => {
   it("firmware files: bytes from the same-origin route only", async () => {
     const { f, calls } = recordingFetch(() => new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
     const api = createSetupApi(f);
-    const bytes = await api.firmwareFile(`${BUS_DISPLAYS_API}/firmware/bus-display.bin`);
+    const bytes = await api.firmwareFile(`${SETUP_API}/firmware/bus-display.bin`);
     expect(bytes).toBeInstanceOf(Uint8Array);
     expect(Array.from(bytes)).toEqual([1, 2, 3]);
     expect(calls[0].init.credentials).toBe("include");
-    for (const bad of ["https://evil.example/fw.bin", `${BUS_DISPLAYS_API}/firmware/..`, `${BUS_DISPLAYS_API}/firmware/a/b`, "/api/other/firmware/x.bin"]) {
+    for (const bad of ["https://evil.example/fw.bin", `${SETUP_API}/firmware/..`, `${SETUP_API}/firmware/a/b`, "/api/other/firmware/x.bin"]) {
       await expect(api.firmwareFile(bad)).rejects.toThrow("This firmware file is not from CampusFleet.");
     }
     expect(calls).toHaveLength(1);
     const failing = recordingFetch(() => json({ success: false, error: "Could not download the firmware. Try again." }, 502));
-    await expect(createSetupApi(failing.f).firmwareFile(`${BUS_DISPLAYS_API}/firmware/x.bin`)).rejects.toThrow("Could not download the firmware. Try again.");
+    await expect(createSetupApi(failing.f).firmwareFile(`${SETUP_API}/firmware/x.bin`)).rejects.toThrow("Could not download the firmware. Try again.");
   });
 
   it("list and remove", async () => {
@@ -217,7 +219,7 @@ describe("setup API client (same origin, cookies, JSON)", () => {
 
     const del = recordingFetch(() => json({ success: true }));
     await removeBusDisplay("6f1c2d1e-1b7a-4c55-9f43-2a1a6c1d2e3f", del.f);
-    expect(del.calls[0]).toMatchObject({ url: `${BUS_DISPLAYS_API}/6f1c2d1e-1b7a-4c55-9f43-2a1a6c1d2e3f`, init: { method: "DELETE", credentials: "include" } });
+    expect(del.calls[0]).toMatchObject({ url: `${SETUP_API}/6f1c2d1e-1b7a-4c55-9f43-2a1a6c1d2e3f`, init: { method: "DELETE", credentials: "include" } });
     await expect(removeBusDisplay("x", recordingFetch(() => json({ success: false, code: "NOT_FOUND", error: "Display not found." }, 404)).f)).rejects.toThrow("Display not found.");
   });
 });
@@ -258,10 +260,10 @@ describe("setup over a simulated board through the fetch client", () => {
     };
     return recordingFetch(async (url, init) => {
       const body = JSON.parse(String(init.body));
-      if (url === `${BUS_DISPLAYS_API}/provision`) return json(await server.provision(body));
-      const confirm = new RegExp(`^${BUS_DISPLAYS_API}/([^/]+)/confirm$`).exec(url);
+      if (url === `${SETUP_API}/provision`) return json(await server.provision(body));
+      const confirm = new RegExp(`^${SETUP_API}/([^/]+)/confirm$`).exec(url);
       if (confirm) return json(await server.confirm(decodeURIComponent(confirm[1]), body));
-      if (url === `${BUS_DISPLAYS_API}/check`) return json(await server.check(body));
+      if (url === `${SETUP_API}/check`) return json(await server.check(body));
       return json({ success: false, error: "Not found." }, 404);
     });
   }
@@ -274,7 +276,7 @@ describe("setup over a simulated board through the fetch client", () => {
     const onLog = vi.fn();
     const first = await runDisplaySetup({ port: board.port, busId: 41, firmware, api, onLog });
     expect(first).toMatchObject({ busNumber: 44, keyVersion: 1, clockOffsetMs: 300, replacedOldDisplay: false, installedFirmware: false });
-    expect(calls.map((c) => c.url.replace(/[0-9a-f-]{36}/, ":id"))).toEqual([`${BUS_DISPLAYS_API}/provision`, `${BUS_DISPLAYS_API}/:id/confirm`, `${BUS_DISPLAYS_API}/check`]);
+    expect(calls.map((c) => c.url.replace(/[0-9a-f-]{36}/, ":id"))).toEqual([`${SETUP_API}/provision`, `${SETUP_API}/:id/confirm`, `${SETUP_API}/check`]);
     for (const c of calls) expect(c.init).toMatchObject({ method: "POST", credentials: "include" });
     const second = await runDisplaySetup({ port: board.port, busId: 41, firmware, api });
     expect(second).toMatchObject({ keyVersion: 2, replacedOldDisplay: true });

@@ -1,17 +1,11 @@
 /**
- * Same-origin client of /api/engineer/bus-displays/* (contract: src/lib/bus-display/shared/api-types.ts).
- * `createSetupApi` is the SetupApi that runDisplaySetup / checkDisplayOverUsb call. Errors throw Error(body.error).
+ * Same-origin client of GET /api/engineer/bus-displays (status list; setup is the developer's, src/components/devices/api.ts).
+ * Errors throw Error(body.error).
  * Tests in src/test/bus-display-view.test.ts.
  */
-import { SETUP_ERROR_TEXT, type SetupApi } from "@/lib/bus-display/shared/setup-flow";
-import type { BusDisplaysResponse, CheckResponse, ConfirmResponse, ProvisionResponse } from "@/lib/bus-display/shared/api-types";
+import type { BusDisplaysResponse } from "@/lib/bus-display/shared/api-types";
 
 export const BUS_DISPLAYS_API = "/api/engineer/bus-displays";
-// Literal paths, so docs/ROUTES.md (tools/gen-route-index.mjs) finds the callers.
-const PROVISION_URL = "/api/engineer/bus-displays/provision";
-const CHECK_URL = "/api/engineer/bus-displays/check";
-const confirmUrl = (provisionId: string) => `/api/engineer/bus-displays/${encodeURIComponent(provisionId)}/confirm`;
-const displayUrl = (displayId: string) => `/api/engineer/bus-displays/${encodeURIComponent(displayId)}`;
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -44,43 +38,6 @@ async function readJson(res: Response): Promise<Record<string, unknown> | null> 
 const apiError = (body: Record<string, unknown> | null, fallback: string) =>
   new Error(typeof body?.error === "string" && body.error.trim() ? body.error : fallback);
 
-async function postJson(f: FetchLike, path: string, payload: unknown, fallback: string): Promise<Record<string, unknown>> {
-  const res = await send(
-    f,
-    path,
-    { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) },
-    SETUP_ERROR_TEXT.SERVER
-  );
-  const body = await readJson(res);
-  if (!res.ok || !body) throw apiError(body, fallback);
-  return body;
-}
-
-export function createSetupApi(f: FetchLike = browserFetch): SetupApi {
-  return {
-    async provision(payload) {
-      const body = await postJson(f, PROVISION_URL, payload, "Could not start the setup.");
-      if (body.success !== true) throw apiError(body, "Could not start the setup.");
-      return body as unknown as ProvisionResponse;
-    },
-    async confirm(provisionId, payload) {
-      const body = await postJson(f, confirmUrl(provisionId), payload, "Could not finish the setup.");
-      if (body.success !== true) throw apiError(body, "Could not finish the setup.");
-      return body as unknown as ConfirmResponse;
-    },
-    // A code that does not check out is a 200 with { success: false, message }; the caller shows the message.
-    async check(payload) {
-      const body = await postJson(f, CHECK_URL, payload, "Could not check the display.");
-      return body as unknown as CheckResponse;
-    },
-    async firmwareFile(url) {
-      if (!FIRMWARE_PATH.test(url)) throw new Error("This firmware file is not from CampusFleet.");
-      const res = await send(f, url, { method: "GET" }, SETUP_ERROR_TEXT.SERVER);
-      if (!res.ok) throw apiError(await readJson(res), "Could not download the firmware. Try again.");
-      return new Uint8Array(await res.arrayBuffer());
-    },
-  };
-}
 
 /** GET the buses of the engineer's campuses with their display, the pinned firmware and the wiring video. */
 export async function loadBusDisplays(f: FetchLike = browserFetch): Promise<BusDisplaysResponse> {
@@ -88,11 +45,4 @@ export async function loadBusDisplays(f: FetchLike = browserFetch): Promise<BusD
   const body = await readJson(res);
   if (!res.ok || !body || body.success !== true || !Array.isArray(body.buses)) throw apiError(body, LOAD_FAILED_TEXT);
   return body as unknown as BusDisplaysResponse;
-}
-
-/** DELETE a display: its codes stop working at once. */
-export async function removeBusDisplay(displayId: string, f: FetchLike = browserFetch): Promise<void> {
-  const res = await send(f, displayUrl(displayId), { method: "DELETE", headers: { Accept: "application/json" } }, OFFLINE_TEXT);
-  const body = await readJson(res);
-  if (!res.ok || body?.success !== true) throw apiError(body, "Could not remove the display.");
 }

@@ -9,6 +9,7 @@ import type { BusDisplayInfo, BusDisplayRow, CheckRequest, CheckResponse, Confir
 import { busKeyHex, displayToken, proofMatches, sealSetupEnvelope, setupProof } from "./keys";
 import { MAX_CHECK_OFFSET_MS, offsetFromBlock, offsetFromDevice } from "./clock";
 import { activeCacheKey } from "./verify";
+import { forgetInstalled } from "@/lib/devices/installed";
 import crypto from "crypto";
 
 /**
@@ -183,6 +184,7 @@ export async function confirmDisplaySetup(session: Session, displayId: string, i
     entityId: row.id,
     newValue: { busId: row.bus_id, busNumber: bus.bus_number, keyVersion: row.key_version, device: row.device_mac, firmware: row.firmware_version, replaced: activated.replaced_display_id ?? null },
   });
+  await forgetInstalled(row.bus_id);
   const nowIso = new Date().toISOString();
   const names = await namesOf([row.created_by]);
   return {
@@ -208,6 +210,7 @@ export async function removeDisplay(session: Session, displayId: string): Promis
   if (error) return fail(500, "FAILED", "Could not remove the display.");
   await cacheDel(activeCacheKey(row.bus_id));
   await writeAudit(actorFromSession(session), { action: "BUS_DISPLAY_REMOVED", entity: "BusDisplay", entityId: row.id, newValue: { busId: row.bus_id, busNumber: bus.bus_number, keyVersion: row.key_version, device: row.device_mac } });
+  await forgetInstalled(row.bus_id);
   return { ok: true };
 }
 
@@ -239,4 +242,24 @@ export async function checkDisplayCode(session: Session, input: CheckRequest, no
   await writeAudit(actorFromSession(session), { action: "BUS_DISPLAY_CHECKED", entity: "BusDisplay", entityId: row.id, newValue: { busId, busNumber: bus.bus_number, clockOffsetMs: offset, source: input.source } });
   const names = await namesOf([row.created_by]);
   return { success: true, busNumber: bus.bus_number, clockOffsetMs: offset, display: toDisplayInfo({ ...row, clock_offset_ms: offset, last_checked_at: nowIso }, names) };
+}
+
+/**
+ * Displays of the given buses (active, else a setup started in the last 15 minutes), keyed by bus id, same shape as
+ * listBusDisplays. No campus check: the caller picks the buses (developer device setup, src/app/api/developer/devices).
+ * `tableReady` is false when bus_displays cannot be read.
+ */
+export async function displaysByBus(busIds: number[], nowMs = Date.now()): Promise<{ byBus: Map<number, BusDisplayInfo>; tableReady: boolean }> {
+  if (busIds.length === 0) return { byBus: new Map(), tableReady: true };
+  const { data: rows, error } = await db.from("bus_displays").select(DISPLAY_COLUMNS).in("bus_id", busIds).in("status", ["ACTIVE", "PENDING"]).order("created_at", { ascending: false });
+  if (error) console.error("[bus-display] bus_displays not readable:", error.message);
+  const names = await namesOf((rows || []).map((r) => r.created_by));
+  const picked = new Map<number, ListedRow>();
+  for (const r of rows || []) {
+    if (r.status === "ACTIVE") picked.set(r.bus_id, r);
+    else if (!picked.has(r.bus_id) && isLivePending(r, nowMs)) picked.set(r.bus_id, r);
+  }
+  const byBus = new Map<number, BusDisplayInfo>();
+  picked.forEach((row, busId) => byBus.set(busId, toDisplayInfo(row, names)));
+  return { byBus, tableReady: !error };
 }

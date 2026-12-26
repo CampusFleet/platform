@@ -6,7 +6,10 @@ import { getAttendancePolicy } from "@/lib/attendance/server-policy";
 import { rfidOnForBus } from "@/lib/attendance/locks";
 import { findRideNow, markBoardedOnce, type RideNow } from "@/lib/boarding/check-in";
 import { getTodayIST } from "@/lib/time-manager";
-import { recordUnknownCard } from "./cards";
+import { assignCard, recordUnknownCard, SELF_LINK_ACTION } from "./cards";
+import { consumeClaimForTap, finishClaim } from "./self-link";
+import { writeAudit } from "@/lib/audit/log";
+import { notifyUsers } from "@/lib/notifications/notify";
 import type { ReaderReport, ReaderReportResponse, TapOutcome } from "./shared/api-types";
 
 /**
@@ -85,6 +88,51 @@ async function recordWrongBus(holder: CardHolder, ride: RideNow, bus: { id: numb
   );
 }
 
+/**
+ * Student self-link (docs/DEVICE_SETUP_SPLIT.md): a card nobody holds, tapped while a student's claim on this bus
+ * was open (the tap's own time), is given to that student with assign_rfid_card(force = false). Returns the new
+ * holder, or null (no claim, card taken, save failed) so the tap carries on as an unknown card.
+ */
+async function selfLink(uid: string, bus: { id: number; number: string; campusId: string | null }, at: Date): Promise<CardHolder | null> {
+  const claim = await consumeClaimForTap(bus.id, uid, at.getTime());
+  if (!claim) return null;
+  const { data: s } = await db.from("students").select("id, user_id, full_name, student_id_code, rfid_card_id, transport_access_suspended").eq("id", claim.studentId).maybeSingle();
+  if (!s) {
+    await finishClaim(claim.studentId, bus.id, { state: "failed", reason: "CARD_TAKEN" });
+    return null;
+  }
+  if (s.rfid_card_id) {
+    await finishClaim(s.id, bus.id, { state: "failed", reason: "ALREADY_HAS_CARD" });
+    return null;
+  }
+  const session = { userId: s.user_id ?? "", role: "student", fullName: s.full_name ?? undefined };
+  const r = await assignCard(session, { studentId: s.id, rfidCardId: uid });
+  if (!r.ok) {
+    // CONFLICT (another student holds it) and any other refusal end the claim; the tap stays an unknown card.
+    await finishClaim(s.id, bus.id, { state: "failed", reason: "CARD_TAKEN" });
+    return null;
+  }
+  await finishClaim(s.id, bus.id, { state: "linked" });
+  const name = s.full_name || "Student";
+  await writeAudit(
+    { userId: s.user_id ?? null, role: "student", name },
+    { action: SELF_LINK_ACTION, entity: "Student", entityId: s.id, newValue: { studentId: s.id, rfidCardId: uid, busId: bus.id, busNumber: bus.number, tappedAt: at.toISOString(), linkedBy: "student" } }
+  ).catch(() => false);
+  if (bus.campusId) {
+    const { data: engineers } = await db.from("users").select("id").eq("role", "transport_engineer").eq("campus_id", bus.campusId);
+    await notifyUsers(
+      (engineers || []).map((u) => u.id),
+      {
+        type: "RFID_SELF_LINK",
+        title: "Card linked by student",
+        message: `${name}${s.student_id_code ? ` (${s.student_id_code})` : ""} linked card ${uid} on Bus ${bus.number}.`,
+        url: "/engineer/rfid",
+      }
+    ).catch(() => ({ inserted: 0 }));
+  }
+  return { id: s.id, userId: s.user_id, fullName: name, studentIdCode: s.student_id_code ?? null, suspended: Boolean(s.transport_access_suspended) };
+}
+
 async function liveTap(busId: number, holder: CardHolder, uid: string, seatNumber: string | null, at: Date, alreadyBoarded: boolean, nowMs: number) {
   if (nowMs - at.getTime() > LIVE_TAP_MS) return;
   await cacheSet(
@@ -133,7 +181,12 @@ async function handleTap(
   if (tap.at > ctx.nowMs + TAP_MAX_FUTURE_MS || tap.at < ctx.nowMs - TAP_MAX_AGE_MS) return "STALE";
   const at = new Date(tap.at);
   if (!ctx.holders.has(tap.uid)) ctx.holders.set(tap.uid, await holderOf(tap.uid));
-  const holder = ctx.holders.get(tap.uid)!;
+  let holder: CardHolder | null = ctx.holders.get(tap.uid) ?? null;
+  if (!holder && ctx.rfidOn) {
+    // Only while RFID is live on this bus (the reader is installed: the tap came from it).
+    holder = await selfLink(tap.uid, ctx.bus, at);
+    if (holder) ctx.holders.set(tap.uid, holder);
+  }
   if (!holder) {
     // Listed for the engineer portal's Cards tab, also while RFID is off (cards are given out before switching on).
     await recordUnknownCard(ctx.bus.campusId, { rfidCardId: tap.uid, busNumber: ctx.bus.number, scannedAt: at.toISOString() });

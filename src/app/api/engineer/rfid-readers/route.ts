@@ -5,8 +5,9 @@ import { NO_STORE, engineerSession, forbidden } from "@/lib/rfid-reader/route-he
 export const dynamic = "force-dynamic";
 
 /**
- * GET: buses of the engineer's campus with their RFID reader, the campus RFID setting (on, all buses or some), the
- * pinned firmware, the setup video and cards nobody holds that were tapped recently. Never returns keys.
+ * GET: buses of the engineer's campus with their RFID reader status, `installed` and `on` per bus (live = both), the
+ * campus RFID setting (on, all buses or some), the pinned firmware, the setup video and cards nobody holds that were
+ * tapped recently. Never returns keys. Switching is PATCH /api/engineer/devices/switch.
  */
 export async function GET(req: NextRequest) {
   const session = await engineerSession(req);

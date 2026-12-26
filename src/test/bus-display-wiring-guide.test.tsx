@@ -1,8 +1,8 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { WiringDiagram, WiringGuide } from "@/components/engineer/bus-displays/WiringGuide";
-import { WIRE_HEX, wireLabel } from "@/components/engineer/bus-displays/wiring-layout";
+import { WiringDiagram, WiringGuide } from "@/components/devices/DisplayWiringGuide";
+import { WIRE_HEX, wireLabel } from "@/components/devices/wiring-layout";
 import { BEFORE_POWER_CHECKS, IN_THE_BUS, PARTS_LIST, WIRING } from "@/lib/bus-display/shared/wiring";
 
 /** Text as React writes it into HTML. */

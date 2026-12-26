@@ -84,6 +84,8 @@ const policy = {
   faceIdBuses: new Set<number>([7]),
   /** Door display bus list (empty = every bus). */
   doorBuses: new Set<number>(),
+  /** Buses with an installed RFID reader. */
+  readerBuses: new Set<number>([7]),
   faceIdRequired: false,
 };
 const isFaceIdOnForBus = vi.fn(async (busId: unknown) => policy.faceIdBuses.has(Number(busId)));
@@ -94,6 +96,11 @@ vi.mock("@/lib/attendance/server-policy", () => ({
   // RFID on the student's bus: these tests switch RFID on or off for the whole campus.
   isRfidOnForBus: vi.fn(async () => policy.on.rfid),
   isDoorDisplayOnForBus: vi.fn(async (b: unknown) => policy.on.dynamicQr && (policy.doorBuses.size === 0 || policy.doorBuses.has(Number(b)))),
+  // Live = installed AND on (docs/DEVICE_SETUP_SPLIT.md): readers installed on policy.readerBuses, displays on door.fitted.
+  isRfidLiveForBus: vi.fn(async (b: unknown) => policy.on.rfid && policy.readerBuses.has(Number(b))),
+  isDoorDisplayLiveForBus: vi.fn(
+    async (b: unknown) => policy.on.dynamicQr && (policy.doorBuses.size === 0 || policy.doorBuses.has(Number(b))) && door.fitted.has(Number(b))
+  ),
   isFaceIdRequiredAtOnboarding: vi.fn(async () => policy.faceIdRequired),
 }));
 const campus = { ofStudent: "c1" as string | null };
@@ -150,6 +157,7 @@ beforeEach(() => {
   busPosition.now.mockImplementation(async () => ({ latitude: 26.85, longitude: 80.95, ageSec: 5, at: null, source: "redis" }));
   policy.on = { gps: true, faceId: true, rfid: false, dynamicQr: true };
   policy.doorBuses = new Set();
+  policy.readerBuses = new Set([7]);
   door.fitted = new Set([7]);
   policy.radius = 100;
   policy.faceIdBuses = new Set([7]);
@@ -480,6 +488,26 @@ describe("GET /api/students/boarding-options", () => {
     expect(isFaceIdOnForBus).not.toHaveBeenCalled();
   });
 
+  it("RFID shown only when live on the ride bus (installed and on)", async () => {
+    policy.on.rfid = true;
+    expect((await call()).body.methods.rfid).toBe(true);
+    policy.readerBuses = new Set();
+    expect((await call()).body.methods.rfid).toBe(false);
+    policy.readerBuses = new Set([7]);
+    policy.on.rfid = false;
+    expect((await call()).body.methods.rfid).toBe(false);
+  });
+  it("no ride today → RFID and door screen hidden even when on", async () => {
+    policy.on.rfid = true;
+    checkIn.findNextRideToday.mockImplementation(async () => null);
+    const r = await call();
+    expect(r.body.methods.rfid).toBe(false);
+    expect(r.body.methods.esp32).toBe(false);
+  });
+  it("door screen hidden on a bus without an installed display", async () => {
+    door.fitted = new Set();
+    expect((await call()).body.methods.esp32).toBe(false);
+  });
   it("students only", async () => {
     session.current = { userId: "u-con", role: "conductor" };
     expect((await call()).status).toBe(403);

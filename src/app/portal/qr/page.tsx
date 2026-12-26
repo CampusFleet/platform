@@ -7,6 +7,7 @@ import { useAutoTour } from "@/components/tour/TourProvider";
 import { STUDENT_BOARD_TOUR_ID, studentBoardTourSteps } from "@/lib/tours/student";
 import { BusFaceScan } from "@/components/portal/BusFaceScan";
 import { GpsCheckInCard } from "@/components/portal/GpsCheckInCard";
+import RfidLinkCard from "@/components/portal/RfidLinkCard";
 import InterCampusInvitePrompt from "@/components/portal/InterCampusInvitePrompt";
 import { busName } from "@/lib/boarding/check-in-copy";
 /**
@@ -102,6 +103,10 @@ export default function HowToBoardPage() {
               text="Tap your campus card on the reader at the bus door."
             />
           )}
+          {/* Hides itself (empty li is display:none) unless the student has no card and RFID is live on their bus. */}
+          <li className="empty:hidden">
+            <RfidLinkCard />
+          </li>
           {methods.esp32 && (
             <MethodCard
               tour="student-board-door"

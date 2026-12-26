@@ -5,7 +5,7 @@ import { GateDevicesPanel } from "@/components/transport-admin/GateDevicesPanel"
 import { PageHeader } from "@/components/ui";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Door cameras | Transport engineer" };
-/** Door and cabin cameras (Pi gate, recorder stream). RFID readers are set up over USB on /engineer/rfid. */
+/** Door and cabin cameras (Pi gate, recorder stream). RFID readers are switched on in /engineer/rfid (the developer installs them). */
 export default async function EngineerDoorCamerasPage() {
   const data = await getHardwareDeskServerData("/engineer/esp32");
   return (
@@ -14,7 +14,7 @@ export default async function EngineerDoorCamerasPage() {
         title="Door cameras"
         description={
           <>
-            Pair door and cabin cameras to buses. Bus card readers are set up over USB in{" "}
+            Pair door and cabin cameras to buses. Bus card readers are switched on in{" "}
             <Link href="/engineer/rfid" className="font-semibold text-primary underline-offset-2 hover:underline">
               RFID readers and cards
             </Link>

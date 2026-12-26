@@ -20,6 +20,7 @@ vi.mock("@/lib/security/campus-scope", () => ({
   getCampusScope: async () => ({ all: false, campusIds: [CAMPUS] }),
   scopeAllows: (scope: any, id: string) => scope.all || scope.campusIds.includes(id),
 }));
+vi.mock("@/lib/devices/installed", () => ({ installedReaderBusIds: async () => new Set([3]), installedDisplayBusIds: async () => new Set<number>() }));
 vi.mock("@/lib/attendance/server-policy", () => ({ invalidateAttendancePolicy: vi.fn(async () => {}) }));
 vi.mock("@/lib/audit/log", () => ({ writeAudit: vi.fn(async () => true), actorFromSession: () => ({ userId: "u-1", role: "transport_engineer" }) }));
 vi.mock("@/lib/supabaseClient", () => ({
@@ -162,6 +163,6 @@ describe("GET /api/fleet/settings", () => {
     const res = await GET(new NextRequest(`http://localhost/api/fleet/settings?campusId=${CAMPUS}`));
     const json = await res.json();
     expect(json.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: true, dynamicQrBusIds: [] });
-    expect(json.buses).toEqual([{ id: 3, busNumber: "37" }]);
+    expect(json.buses).toEqual([{ id: 3, busNumber: "37", readerInstalled: true, displayInstalled: false }]);
   });
 });

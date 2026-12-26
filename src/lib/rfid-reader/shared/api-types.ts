@@ -33,7 +33,23 @@ export interface ReaderBusRow {
   registrationNo: string | null;
   /** RFID boarding on for this bus (Transit settings: on, and all buses or this bus picked). */
   rfidOn: boolean;
+  /** The bus has an RFID reader (gate_devices ESP32_RFID, not revoked). */
+  installed: boolean;
+  /** The engineer's setting covers this bus (same as rfidOn, but false when the setting cannot be read). Live = installed && on. */
+  on: boolean;
   reader: ReaderInfoRow | null;
+}
+
+/** PATCH /api/engineer/devices/switch (docs/DEVICE_SETUP_SPLIT.md). */
+export interface DeviceSwitchRequest {
+  kind: "rfid" | "door";
+  busId?: number;
+  all?: boolean;
+  on: boolean;
+}
+export interface DeviceSwitchResponse {
+  rfid: { on: boolean; busIds: number[] };
+  door: { on: boolean; busIds: number[] };
 }
 
 export interface FirmwareFile {
@@ -78,7 +94,7 @@ export interface ReadersResponse {
   ready: boolean;
 }
 
-/** POST /api/engineer/rfid-readers/provision */
+/** POST /api/developer/devices/rfid-readers/provision */
 export interface ProvisionRequest {
   busId: number;
   device: {
@@ -100,7 +116,7 @@ export interface ProvisionResponse {
   serverTimeMs: number;
 }
 
-/** POST /api/engineer/rfid-readers/confirm */
+/** POST /api/developer/devices/rfid-readers/confirm */
 export interface ConfirmRequest {
   setupId: string;
   proof: string; // 32 hex characters

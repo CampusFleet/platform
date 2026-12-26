@@ -43,7 +43,7 @@ export function firmwareRelease(pinned: PinnedFirmware | null = BUS_DISPLAY_FIRM
   return {
     version: pinned.version,
     chip: pinned.chip,
-    files: pinned.files.map((f) => ({ ...f, url: `/api/engineer/bus-displays/firmware/${encodeURIComponent(f.name)}` })),
+    files: pinned.files.map((f) => ({ ...f, url: `/api/developer/devices/bus-displays/firmware/${encodeURIComponent(f.name)}` })),
     notesUrl: `https://github.com/${FIRMWARE_REPO}/releases/tag/v${pinned.version}`,
   };
 }

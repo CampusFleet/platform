@@ -12,6 +12,7 @@ import { isSafeId } from "@/lib/security/safe-id";
 import { getCampusScope, scopeAllows } from "@/lib/security/campus-scope";
 import { activeMethodCount, normalizeLocks } from "@/lib/attendance/locks";
 import { attendanceModeFor, locksInputError, validationLocksInput } from "@/lib/settings/validation-locks";
+import { installedDisplayBusIds, installedReaderBusIds } from "@/lib/devices/installed";
 import { DEFAULT_VALIDATION_LOCKS, type TransitAttendanceMode, type ValidationLocksConfig } from "@/lib/types";
 
 const LEGACY_MODES: readonly TransitAttendanceMode[] = ["FACE_ID", "DYNAMIC_QR", "RFID", "ALL"];
@@ -20,8 +21,9 @@ const LEGACY_MODES: readonly TransitAttendanceMode[] = ["FACE_ID", "DYNAMIC_QR",
  * Transit settings, per campus (a campus row overrides the shared default row; migration 20261217).
  * GET ?campusId=<id>|default — that campus (or the default). Without campusId: the caller's own campus
  *   (students, teachers, crew), so boarding screens follow their campus. Staff also get `targets`:
- *   the campuses they may edit and whether they may edit the shared default, and `buses` (id, busNumber) of
- *   that campus when it is in their campus scope (Face ID pilot chips).
+ *   the campuses they may edit and whether they may edit the shared default, and `buses` (id, busNumber,
+ *   readerInstalled, displayInstalled) of that campus when it is in their campus scope (bus chips; RFID and door
+ *   display chips only for buses with an installed device, docs/DEVICE_SETUP_SPLIT.md).
  *   `validationLocks` is always the full normalized set (normalizeLocks, docs/BOARDING_LAYERS.md).
  * POST { campusId?: <id>|"default", ...settings } — engineers save only their campuses; the shared default
  *   only super_admin (or an admin who works on every campus while no engineer is appointed).
@@ -300,12 +302,22 @@ async function busesNotOnCampus(campusId: string, ids: number[]): Promise<number
   return ids.filter((id) => !mine.has(id));
 }
 
-/** Buses of a campus in the caller's scope, for the Face ID pilot picker (empty outside their scope). */
-async function campusBuses(session: { userId: string; role: string }, campusId: string): Promise<{ id: number; busNumber: string }[]> {
+/** Buses of a campus in the caller's scope, for the bus pickers (empty outside their scope), with installed devices. */
+async function campusBuses(
+  session: { userId: string; role: string },
+  campusId: string
+): Promise<{ id: number; busNumber: string; readerInstalled: boolean; displayInstalled: boolean }[]> {
   if (!scopeAllows(await getCampusScope(session), campusId)) return [];
   const { data, error } = await (supabaseAdmin as any).from("buses").select("id, bus_number").eq("campus_id", campusId).order("bus_number", { ascending: true });
   if (error) return [];
-  return ((data || []) as { id: number | string; bus_number: number | string | null }[]).map((b) => ({ id: Number(b.id), busNumber: String(b.bus_number ?? b.id) }));
+  // Fails closed: when the device tables cannot be read, no bus counts as installed.
+  const [readers, displays] = await Promise.all([installedReaderBusIds(campusId).catch(() => new Set<number>()), installedDisplayBusIds(campusId).catch(() => new Set<number>())]);
+  return ((data || []) as { id: number | string; bus_number: number | string | null }[]).map((b) => ({
+    id: Number(b.id),
+    busNumber: String(b.bus_number ?? b.id),
+    readerInstalled: readers.has(Number(b.id)),
+    displayInstalled: displays.has(Number(b.id)),
+  }));
 }
 
 /** The campus's own settings row, or null (no override, or campus_id column missing). */

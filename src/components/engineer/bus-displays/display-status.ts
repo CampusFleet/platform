@@ -20,6 +20,16 @@ export function displayBadge(display: BusDisplayInfo | null, nowMs: number): Dis
   return { label: "Ready", tone: "green" };
 }
 
+export type EngineerDisplayLabel = "No display" | "Being set up" | "Installed" | "Clock check due";
+
+/** Engineer list status: no ACTIVE display → "No display" (or "Being set up"); else "Installed" or "Clock check due". */
+export function engineerDisplayBadge(display: BusDisplayInfo | null, nowMs: number): { label: EngineerDisplayLabel; tone: DisplayBadge["tone"] } {
+  if (!display) return { label: "No display", tone: "neutral" };
+  if (display.status === "PENDING") return { label: "Being set up", tone: "neutral" };
+  if (needsClockCheck(display.lastCheckedAt, display.setUpAt, nowMs)) return { label: "Clock check due", tone: "amber" };
+  return { label: "Installed", tone: "green" };
+}
+
 export const busLabel = (busNumber: number | string) => `Bus ${busNumber}`;
 
 const DAY_MS = 86_400_000;

@@ -1,157 +1,97 @@
 "use client";
+
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { BusFront, Cable, PlayCircle, ScanLine, Trash2 } from "lucide-react";
-import { Alert, Badge, Button, Card, EmptyState, PageHeader, Sheet, Skeleton, useConfirm, useToast } from "@/components/ui";
-import { NOT_CONFIGURED_TEXT, type BusDisplayRow, type BusDisplaysResponse, type WiringVideo } from "@/lib/bus-display/shared/api-types";
-import { LOAD_FAILED_TEXT, loadBusDisplays, removeBusDisplay } from "./api";
-import { busLabel, checkedLine, displayBadge, setUpLine } from "./display-status";
-import { DisplayCheckSheet } from "./DisplayCheckSheet";
-import { DisplaySetupSheet } from "./DisplaySetupSheet";
-import { WiringGuide } from "./WiringGuide";
+import { BusFront, RefreshCw } from "lucide-react";
+import { Alert, Badge, Button, Card, EmptyState, IconButton, PageHeader, Skeleton, Switch, useToast } from "@/components/ui";
+import type { BusDisplayRow, BusDisplaysResponse } from "@/lib/bus-display/shared/api-types";
+import type { DeviceSwitchResponse } from "@/lib/rfid-reader/shared/api-types";
+import { switchDevice } from "@/components/engineer/rfid/api";
+import { LOAD_FAILED_TEXT, loadBusDisplays } from "./api";
+import { busLabel, clockOffText, engineerDisplayBadge, timeAgo } from "./display-status";
 
-type Target = { busId: number; busNumber: number };
-
-interface ListActions {
-  removingId: string | null;
-  onSetUp: (row: BusDisplayRow) => void;
-  onCheck: (row: BusDisplayRow) => void;
-  onRemove: (row: BusDisplayRow) => void;
+/** The list after a switch: each bus's `on` from the saved setting (empty list = every bus). */
+export function withDoorState(data: BusDisplaysResponse, state: DeviceSwitchResponse["door"]): BusDisplaysResponse {
+  const covers = (busId: number) => state.on && (state.busIds.length === 0 || state.busIds.includes(busId));
+  return { ...data, door: { on: state.on, allBuses: state.busIds.length === 0 }, buses: data.buses.map((b) => ({ ...b, on: covers(b.busId) })) };
 }
 
-function RowActions({ row, removingId, onSetUp, onCheck, onRemove }: { row: BusDisplayRow } & ListActions) {
-  const active = row.display?.status === "ACTIVE";
-  const bus = busLabel(row.busNumber);
+const isInstalled = (row: BusDisplayRow) => row.installed ?? row.display?.status === "ACTIVE";
+
+/** "All buses" switch for the door display. Off while nothing is installed and the setting is off. */
+export function AllDisplaysSwitch({ buses, door, busy, onSwitch }: { buses: BusDisplayRow[]; door: { on: boolean; allBuses: boolean }; busy: boolean; onSwitch: (on: boolean) => void }) {
+  const installed = buses.filter(isInstalled).length;
+  const live = buses.filter((b) => isInstalled(b) && b.on).length;
+  const description =
+    installed === 0 ? "No bus has a door display yet. The developer installs them." : `The door display check runs on ${live} of ${installed} ${installed === 1 ? "bus" : "buses"} with a display.`;
   return (
-    <div className="flex flex-wrap gap-2 sm:justify-end">
-      {active && (
-        <Button onClick={() => onCheck(row)} aria-label={`Check display, ${bus}`}>
-          <ScanLine aria-hidden className="w-4 h-4" /> Check display
-        </Button>
-      )}
-      <Button variant={active ? "secondary" : "primary"} onClick={() => onSetUp(row)} aria-label={`${active ? "Set up again" : "Set up display"}, ${bus}`}>
-        {active ? "Set up again" : "Set up display"}
-      </Button>
-      {active && (
-        <Button variant="ghost" className="text-danger" onClick={() => onRemove(row)} loading={removingId !== null && removingId === row.display?.id} aria-label={`Remove, ${bus}`}>
-          <Trash2 aria-hidden className="w-4 h-4" /> Remove
-        </Button>
-      )}
-    </div>
+    <Card>
+      <Switch label="Door display on all buses" description={description} checked={door.on && door.allBuses} disabled={busy || (installed === 0 && !door.on)} onChange={onSwitch} />
+    </Card>
   );
 }
 
-function DisplayMeta({ row, now }: { row: BusDisplayRow; now: number }) {
-  if (!row.display) return <span className="text-muted-foreground">—</span>;
+/** Buses with their door display status and switch. Render test: src/test/bus-display-view-render.test.tsx. */
+export function BusDisplayList({ buses, now, busyBus, onSwitch }: { buses: BusDisplayRow[]; now: number; busyBus: number | null; onSwitch: (row: BusDisplayRow, on: boolean) => void }) {
   return (
-    <div className="space-y-0.5 text-xs text-muted-foreground min-w-0">
-      <p>{setUpLine(row.display)}</p>
-      {row.display.status === "ACTIVE" && <p>{checkedLine(row.display, now)}</p>}
-    </div>
-  );
-}
-
-/** Buses with their door display: cards on phones, a table from `sm`. Render test: src/test/bus-display-view-render.test.tsx. */
-export function BusDisplayList({ buses, now, ...actions }: { buses: BusDisplayRow[]; now: number } & ListActions) {
-  return (
-    <>
-      <ul className="sm:hidden space-y-2">
-        {buses.map((row) => {
-          const badge = displayBadge(row.display, now);
-          return (
-            <li key={row.busId} className="rounded-2xl bg-card border border-border shadow-sm p-4 space-y-3 min-w-0">
-              <div className="flex items-start justify-between gap-2 min-w-0">
+    <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      {buses.map((row) => {
+        const badge = engineerDisplayBadge(row.display, now);
+        const installed = isInstalled(row);
+        const live = installed && Boolean(row.on);
+        const d = row.display;
+        return (
+          <li key={row.busId}>
+            <Card className="space-y-3 h-full">
+              <div className="flex items-start justify-between gap-3 min-w-0">
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-foreground">{busLabel(row.busNumber)}</p>
                   <p className="text-xs text-muted-foreground truncate">{row.registrationNo || "Registration not set"}</p>
                 </div>
-                <Badge tone={badge.tone}>{badge.label}</Badge>
+                <div className="flex flex-wrap justify-end gap-1">
+                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                  {installed && (live ? <Badge tone="brand">Checking students</Badge> : <Badge tone="neutral">Switched off</Badge>)}
+                </div>
               </div>
-              {row.display && <DisplayMeta row={row} now={now} />}
-              <RowActions row={row} {...actions} />
-            </li>
-          );
-        })}
-      </ul>
-      <div className="hidden sm:block rounded-2xl bg-card border border-border shadow-sm overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead className="text-xs text-muted-foreground bg-subtle">
-            <tr>
-              <th scope="col" className="py-2.5 px-4 font-medium">
-                Bus
-              </th>
-              <th scope="col" className="py-2.5 px-3 font-medium">
-                Status
-              </th>
-              <th scope="col" className="py-2.5 px-3 font-medium">
-                Door display
-              </th>
-              <th scope="col" className="py-2.5 px-4">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {buses.map((row) => {
-              const badge = displayBadge(row.display, now);
-              return (
-                <tr key={row.busId}>
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-foreground whitespace-nowrap">{busLabel(row.busNumber)}</div>
-                    <div className="text-xs text-muted-foreground">{row.registrationNo || "Registration not set"}</div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <Badge tone={badge.tone}>{badge.label}</Badge>
-                  </td>
-                  <td className="py-3 px-3">
-                    <DisplayMeta row={row} now={now} />
-                  </td>
-                  <td className="py-3 px-4">
-                    <RowActions row={row} {...actions} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
-}
-
-/** The wiring video (16:9): native controls, no autoplay, only metadata loads until play. */
-function WiringVideoPlayer({ video }: { video: WiringVideo }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <Alert tone="warning">The video could not load. The wiring guide shows the same steps.</Alert>;
-  return (
-    <video
-      src={video.url}
-      poster={video.posterUrl ?? undefined}
-      controls
-      playsInline
-      preload="metadata"
-      aria-label="Door display wiring video"
-      onError={() => setFailed(true)}
-      className="block w-full rounded-2xl bg-black aspect-video object-contain max-h-[60dvh]"
-    />
+              {installed && d ? (
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  <dt className="text-muted-foreground">Last student scan</dt>
+                  <dd className="text-foreground">{timeAgo(d.lastScanAt, now) ?? "None yet"}</dd>
+                  <dt className="text-muted-foreground">Firmware</dt>
+                  <dd className="text-foreground">{d.firmwareVersion || "Not reported"}</dd>
+                  <dt className="text-muted-foreground">Clock checked</dt>
+                  <dd className="text-foreground">{timeAgo(d.lastCheckedAt, now) ? `${timeAgo(d.lastCheckedAt, now)} · ${clockOffText(d.clockOffsetMs)}` : "Not checked yet"}</dd>
+                </dl>
+              ) : (
+                <p className="text-sm text-muted-foreground">No door display installed. The developer sets it up.</p>
+              )}
+              {badge.label === "Clock check due" && <p className="text-xs text-warning">Ask the developer to check this display&apos;s clock.</p>}
+              <Switch
+                label="Door display on"
+                description={installed ? undefined : "Needs an installed display."}
+                checked={live}
+                disabled={busyBus !== null || !installed}
+                onChange={(on) => onSwitch(row, on)}
+                className="border-t border-border pt-2"
+              />
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
 /**
- * Engineer: the ESP32 door display of each bus (GET /api/engineer/bus-displays): set up (wiring, firmware and the
- * sealed key over USB), check (USB or camera), remove. Which buses use it is chosen in Transit settings.
+ * Engineer: switch each bus's ESP32 door display on or off and see its status (GET /api/engineer/bus-displays,
+ * PATCH /api/engineer/devices/switch). Installing, checking and removing displays is the developer's (/developer/devices).
  */
 export function BusDisplaysView() {
   const [data, setData] = useState<BusDisplaysResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [setupFor, setSetupFor] = useState<Target | null>(null);
-  const [checkFor, setCheckFor] = useState<Target | null>(null);
-  const [sheet, setSheet] = useState<"guide" | "video" | null>(null);
-  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [busyBus, setBusyBus] = useState<number | null>(null);
   const toast = useToast();
-  const confirmDialog = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -170,88 +110,37 @@ export function BusDisplaysView() {
     void load();
   }, [load]);
 
-  // Keeps "Last checked 5 min ago" current while the page stays open.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
 
-  const remove = async (row: BusDisplayRow) => {
-    if (!row.display) return;
-    const bus = busLabel(row.busNumber);
-    const ok = await confirmDialog({
-      title: `Remove ${bus}'s door display?`,
-      message: "Its codes stop working at once. Students use the other boarding checks until you set up a display again.",
-      confirmLabel: "Remove display",
-      destructive: true,
-    });
-    if (!ok) return;
-    setRemovingId(row.display.id);
+  const run = async (busId: number, body: Parameters<typeof switchDevice>[0], done: string) => {
+    setBusyBus(busId);
     try {
-      await removeBusDisplay(row.display.id);
-      toast(`${bus}'s door display was removed.`);
-      await load();
+      const state = await switchDevice(body);
+      setData((d) => (d ? withDoorState(d, state.door) : d));
+      toast(done, { tone: "success" });
     } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : "Could not remove the display.", { tone: "error" });
+      toast(e instanceof Error && e.message ? e.message : "Could not save the setting. Try again.", { tone: "error" });
     } finally {
-      setRemovingId(null);
+      setBusyBus(null);
     }
   };
 
-  const closeSheet = (changed: boolean, clear: () => void) => {
-    clear();
-    if (changed) void load();
-  };
-
   const buses = data?.buses ?? [];
-
+  const door = data?.door ?? { on: false, allBuses: true };
   return (
-    <div className="space-y-4 sm:space-y-6 min-w-0">
-      <PageHeader title="Bus door displays" description="Set up the ESP32 door screen for a bus: wiring, firmware and its key." />
-
-      {data && data.configured === false && (
-        <Alert tone="warning" title="Not ready yet">
-          {NOT_CONFIGURED_TEXT}
-        </Alert>
-      )}
-      {data && data.configured !== false && data.firmware === null && <Alert tone="info">The display firmware is not published yet. Boards that already run it can still be set up.</Alert>}
-
-      <Card className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-start gap-3 min-w-0 flex-1">
-          <span aria-hidden className="w-10 h-10 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-primary flex items-center justify-center">
-            <Cable className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-foreground">Wiring guide</h2>
-            <p className="text-sm text-muted-foreground">The parts, each wire pin by pin, and the checks before you plug the board in.</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setSheet("guide")}>
-            Open the wiring guide
-          </Button>
-          {data?.video && (
-            <Button variant="secondary" onClick={() => setSheet("video")}>
-              <PlayCircle aria-hidden className="w-4 h-4" /> Watch the wiring video
-            </Button>
-          )}
-        </div>
-      </Card>
-
+    <div className="space-y-4 sm:space-y-6 min-w-0 max-w-6xl mx-auto">
+      <PageHeader
+        title="Bus door displays"
+        description="Switch each bus's door display on or off and see its status."
+        actions={<IconButton label="Refresh" icon={<RefreshCw className="w-4 h-4" />} variant="secondary" onClick={() => void load()} />}
+      />
       <section aria-labelledby="bus-displays-list" aria-busy={loading || undefined} className="space-y-3 min-w-0">
-        <div className="space-y-0.5">
-          <h2 id="bus-displays-list" className="text-base font-semibold text-foreground">
-            Buses
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Choose which buses use the door display in{" "}
-            <Link href="/engineer/transit" className="font-medium text-primary underline underline-offset-2 rounded-sm">
-              Transit settings
-            </Link>
-            .
-          </p>
-        </div>
-
+        <h2 id="bus-displays-list" className="text-base font-semibold text-foreground">
+          Buses
+        </h2>
         {loadError && (
           <Alert
             tone="danger"
@@ -263,12 +152,10 @@ export function BusDisplaysView() {
             }
           />
         )}
-
         {!data && loading ? (
           <div className="space-y-2">
-            <Skeleton className="h-28 sm:h-16" />
-            <Skeleton className="h-28 sm:h-16" />
-            <Skeleton className="h-28 sm:h-16" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
           </div>
         ) : data && buses.length === 0 ? (
           <Card>
@@ -277,32 +164,23 @@ export function BusDisplaysView() {
             </EmptyState>
           </Card>
         ) : data ? (
-          <BusDisplayList
-            buses={buses}
-            now={now}
-            removingId={removingId}
-            onSetUp={(row) => {
-              if (data?.configured === false) {
-                toast(NOT_CONFIGURED_TEXT, { tone: "error" });
-                return;
-              }
-              setSetupFor({ busId: row.busId, busNumber: row.busNumber });
-            }}
-            onCheck={(row) => setCheckFor({ busId: row.busId, busNumber: row.busNumber })}
-            onRemove={(row) => void remove(row)}
-          />
+          <>
+            {!door.on && <Alert tone="info">The door display check is off on every bus. Students use the other boarding checks.</Alert>}
+            <AllDisplaysSwitch
+              buses={buses}
+              door={door}
+              busy={busyBus !== null}
+              onSwitch={(on) => void run(-1, { kind: "door", all: true, on }, on ? "Door display on for every bus with a display." : "Door display off for every bus.")}
+            />
+            <BusDisplayList
+              buses={buses}
+              now={now}
+              busyBus={busyBus}
+              onSwitch={(row, on) => void run(row.busId, { kind: "door", busId: row.busId, on }, `Door display ${on ? "on" : "off"} for ${busLabel(row.busNumber)}.`)}
+            />
+          </>
         ) : null}
       </section>
-
-      {setupFor && <DisplaySetupSheet target={setupFor} firmware={data?.firmware ?? null} onClose={(changed) => closeSheet(changed, () => setSetupFor(null))} />}
-      {checkFor && <DisplayCheckSheet target={checkFor} onClose={(changed) => closeSheet(changed, () => setCheckFor(null))} />}
-
-      <Sheet open={sheet === "guide"} onClose={() => setSheet(null)} title="Wiring guide" className="sm:max-w-2xl">
-        <WiringGuide />
-      </Sheet>
-      <Sheet open={sheet === "video" && Boolean(data?.video)} onClose={() => setSheet(null)} title="Wiring video" className="sm:max-w-2xl">
-        {data?.video && <WiringVideoPlayer video={data.video} />}
-      </Sheet>
     </div>
   );
 }

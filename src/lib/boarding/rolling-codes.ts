@@ -11,7 +11,7 @@ import { matchDisplayCode, recordDisplayScan } from "@/lib/bus-display/verify";
  * | campus | cf://c/<campusId>?t=<block>&k=<token> | boarding key, salt CAMPUS_SALT:<id>   | CFLEET-CAMPUS:<campusId>:<block> |
  *
  * Boarding key = BOARDING_QR_SECRET (32+ chars), else HMAC-SHA256(JWT_SECRET, "campusfleet-boarding-qr-v1").
- * Door codes are made only by an ESP32 door display set up in /engineer/bus-displays: each display has its own key
+ * Door codes are made only by an ESP32 door display installed in /developer/devices: each display has its own key
  * (src/lib/bus-display), and its window follows that display's measured clock. The old shared door key
  * (BUS_ROLLING_SECRET_KEY) is no longer accepted.
  * The kind is decided by which key verifies (the `s` parameter is ignored). 2 s step, ±3 steps.

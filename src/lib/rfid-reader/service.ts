@@ -10,6 +10,7 @@ import { fromBase64Url } from "@/lib/device-setup/bytes";
 import { proofMatches, readerDeviceKey, sealReaderEnvelope, setupProof } from "./keys";
 import { firmwareRelease, RFID_READER_SETUP_VIDEO } from "./firmware";
 import { unknownCardsFor } from "./cards";
+import { forgetInstalled } from "@/lib/devices/installed";
 import { fail, isMissingFunction, NOT_READY, type ServiceFailure } from "./route-helpers";
 import type { ConfirmResponse, ProvisionRequest, ProvisionResponse, ReaderBusRow, ReaderHealth, ReadersResponse } from "./shared/api-types";
 
@@ -117,6 +118,8 @@ export async function listReaders(session: Session, nowMs = Date.now()): Promise
       busNumber: b.bus_number,
       registrationNo: b.registration_no || null,
       rfidOn: locks ? rfidOnForBus(locks, b.id) : true,
+      installed: Boolean(r),
+      on: locks ? rfidOnForBus(locks, b.id) : false,
       reader: r
         ? {
             id: r.id,
@@ -242,6 +245,7 @@ export async function confirmReaderSetup(session: Session, input: { setupId: str
     entityId: row?.device_id ?? pending.mac,
     newValue: { busId: pending.busId, busNumber: pending.busNumber, mac: pending.mac, keyVersion: pending.keyVersion, firmware: pending.firmware, replaced: row?.replaced_macs ?? null, movedFromBus },
   });
+  await forgetInstalled(pending.busId, row?.moved_from_bus ?? null);
   return { ok: true, success: true, busNumber: pending.busNumber, keyVersion: pending.keyVersion, replacedReader: row?.replaced_macs ?? null, movedFromBus };
 }
 
@@ -254,5 +258,38 @@ export async function removeReader(session: Session, deviceId: string): Promise<
   const { error } = await db.rpc("remove_rfid_reader", { p_device_id: row.id });
   if (error) return isMissingFunction(error) ? NOT_READY : fail(500, "FAILED", "Could not remove the reader.");
   await writeAudit(actorFromSession(session), { action: "RFID_READER_REMOVED", entity: "GateDevice", entityId: row.id, newValue: { busId: bus.id, busNumber: bus.bus_number, mac: row.device_mac, keyVersion: row.key_version } });
+  await forgetInstalled(bus.id);
   return { ok: true };
+}
+
+/**
+ * Installed readers of the given buses (gate_devices ESP32_RFID, not revoked), keyed by bus id, same shape as
+ * listReaders. No campus check: the caller picks the buses (developer device setup, src/app/api/developer/devices).
+ */
+export async function readersByBus(busIds: number[], nowMs = Date.now()): Promise<Map<number, ReaderBusRow["reader"]>> {
+  if (busIds.length === 0) return new Map();
+  const { data, error } = await db
+    .from("gate_devices")
+    .select("id, device_mac, bus_id, key_version, firmware_version, paired_at, paired_by, last_seen_at, health")
+    .eq("kind", "ESP32_RFID")
+    .is("revoked_at", null)
+    .in("bus_id", busIds);
+  if (error) throw new Error(error.message);
+  const rows = data || [];
+  const names = await namesOf(rows.map((r) => r.paired_by));
+  const out = new Map<number, ReaderBusRow["reader"]>();
+  for (const r of rows) {
+    out.set(Number(r.bus_id), {
+      id: r.id,
+      deviceId: r.device_mac,
+      keyVersion: r.key_version,
+      firmwareVersion: r.firmware_version,
+      setUpAt: r.paired_at,
+      setUpBy: r.paired_by ? names.get(r.paired_by) ?? null : null,
+      lastSeenAt: r.last_seen_at,
+      online: Boolean(r.last_seen_at && nowMs - Date.parse(r.last_seen_at) < ONLINE_WINDOW_MS),
+      health: healthOf(r.health),
+    });
+  }
+  return out;
 }

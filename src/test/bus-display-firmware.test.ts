@@ -24,9 +24,9 @@ describe("pinned door display firmware", () => {
   it("is offered through the same-origin download route", () => {
     const r = firmwareRelease()!;
     expect(r.files.map((f) => f.url)).toEqual([
-      "/api/engineer/bus-displays/firmware/bootloader.bin",
-      "/api/engineer/bus-displays/firmware/partition-table.bin",
-      "/api/engineer/bus-displays/firmware/campusfleet-bus-display.bin",
+      "/api/developer/devices/bus-displays/firmware/bootloader.bin",
+      "/api/developer/devices/bus-displays/firmware/partition-table.bin",
+      "/api/developer/devices/bus-displays/firmware/campusfleet-bus-display.bin",
     ]);
     expect(r.notesUrl).toBe(`https://github.com/CampusFleet/campusfleet-bus-display/releases/tag/v${r.version}`);
     expect(releaseAssetUrl("1.0.0", "bootloader.bin")).toBe("https://github.com/CampusFleet/campusfleet-bus-display/releases/download/v1.0.0/bootloader.bin");

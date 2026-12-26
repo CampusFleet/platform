@@ -66,8 +66,10 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/admin/update-role", roles: [...SUPER_ADMIN, ...ADMIN, "transport_admin"] },
   { prefix: "/api/transport-admin/users", roles: [...SUPER_ADMIN, ...ADMIN, "transport_admin"] },
   { prefix: "/api/audit-logs", roles: [...SUPER_ADMIN, ...ADMIN, "transport_admin"] },
+  // Developer portal: error inbox and bus device setup over USB (/api/developer/devices, docs/DEVICE_SETUP_SPLIT.md).
   { prefix: "/api/developer", roles: ["developer"] },
-  // Engineer portal (/engineer): devices set up over USB, RFID readers (src/lib/rfid-reader) and door displays (src/lib/bus-display).
+  // Engineer portal (/engineer): device status, switching RFID readers and door displays on or off, student cards.
+  // Installing devices is the developer's (/api/developer/devices).
   { prefix: "/api/engineer", roles: ["transport_engineer"] },
   // Payroll is on the admin and transport admin portals.
   { prefix: "/api/staff/salary/admin", roles: [...ADMIN, "transport_admin"] },
@@ -126,6 +128,8 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/students/boarding-options", roles: ["student"] },
   { prefix: "/api/students/gps-check-in", roles: ["student"] },
   { prefix: "/api/students/board-self-service", roles: ["student"] },
+  // Student links a new RFID card to themselves (session → students.id; docs/DEVICE_SETUP_SPLIT.md).
+  { prefix: "/api/students/rfid-link", roles: ["student"] },
   // Bus pass colour of each second (conductor Scan button matches the students' passes).
   { prefix: "/api/boarding/pass-colours", roles: STAFF },
   { prefix: "/api/conductor", roles: STAFF },

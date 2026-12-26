@@ -86,7 +86,7 @@ describe("API rules follow the portals", () => {
     expect(apiAllowed("admin", "/api/teacher/today-arrivals")).toBe(false);
   });
   it("RFID reader setup is the engineer portal only; card lists are engineering roles only", () => {
-    for (const path of ["/api/engineer/rfid-readers", "/api/engineer/rfid-readers/provision", "/api/engineer/rfid-readers/confirm", "/api/engineer/rfid-readers/firmware/app.bin"]) {
+    for (const path of ["/api/engineer/rfid-readers", "/api/engineer/bus-displays", "/api/engineer/devices/switch"]) {
       expect(apiAllowed("transport_engineer", path, path.endsWith("provision") || path.endsWith("confirm") ? "POST" : "GET")).toBe(true);
       for (const r of ["transport_admin", "transport_manager", "admin", "super_admin", "student", "driver", "conductor"]) expect(apiAllowed(r, path, "POST")).toBe(false);
     }
@@ -95,5 +95,33 @@ describe("API rules follow the portals", () => {
     expect(apiAllowed("conductor", "/api/telematics/rfid/latest-tap")).toBe(false);
     // The readers themselves: device path, signature checked in the handler.
     expect(resolveApiAccess("/api/telematics/rfid", "POST")).toEqual({ kind: "device" });
+  });
+  it("Bus device setup is the developer portal only", () => {
+    const paths: [string, string][] = [
+      ["/api/developer/devices", "GET"],
+      ["/api/developer/devices/rfid-readers/provision", "POST"],
+      ["/api/developer/devices/rfid-readers/confirm", "POST"],
+      ["/api/developer/devices/rfid-readers/firmware/app.bin", "GET"],
+      ["/api/developer/devices/rfid-readers/00000000-0000-0000-0000-000000000000", "DELETE"],
+      ["/api/developer/devices/bus-displays/provision", "POST"],
+      ["/api/developer/devices/bus-displays/check", "POST"],
+      ["/api/developer/devices/bus-displays/00000000-0000-0000-0000-000000000000/confirm", "POST"],
+      ["/api/developer/devices/bus-displays/00000000-0000-0000-0000-000000000000", "DELETE"],
+      ["/api/developer/devices/bus-displays/firmware/app.bin", "GET"],
+    ];
+    for (const [path, m] of paths) {
+      expect(apiAllowed("developer", path, m)).toBe(true);
+      for (const r of ["transport_engineer", "transport_admin", "transport_manager", "admin", "super_admin", "student", "driver", "conductor"]) {
+        expect(apiAllowed(r, path, m)).toBe(false);
+      }
+    }
+  });
+  it("RFID self-link is students only", () => {
+    for (const m of ["GET", "POST", "DELETE"]) {
+      expect(apiAllowed("student", "/api/students/rfid-link", m)).toBe(true);
+      for (const r of ["transport_engineer", "transport_admin", "transport_manager", "admin", "super_admin", "developer", "teacher", "driver", "conductor"]) {
+        expect(apiAllowed(r, "/api/students/rfid-link", m)).toBe(false);
+      }
+    }
   });
 });

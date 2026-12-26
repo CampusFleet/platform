@@ -4,6 +4,7 @@ import { GPS_RADIUS_DEFAULT_M, type TransitAttendanceMode, type ValidationLocksC
 import { doorDisplayOnForBus, faceIdOnForBus, faceIdRequiredAtOnboarding, normalizeLocks, rfidOnForBus } from "./locks";
 import { readTransportSettings } from "@/lib/settings/transport-settings";
 import { resolveCampus, type CampusHint } from "@/lib/settings/campus-of";
+import { hasActiveDisplay, hasActiveReader } from "@/lib/devices/installed";
 
 /** Server-only: the transport office's active boarding methods (transport_settings.validation_locks). */
 export interface AttendancePolicy {
@@ -104,6 +105,31 @@ export async function isDoorDisplayOnForBus(busId: number | string | null | unde
   const policy = await getAttendancePolicy(where ?? { busId: busId ?? null });
   if (!policy) return true;
   return doorDisplayOnForBus(policy.locks, busId);
+}
+
+/**
+ * RFID live on this bus (docs/DEVICE_SETUP_SPLIT.md): a reader is installed AND the engineer's setting covers
+ * the bus. Student screens use this. Fails closed: unreadable setting or device table → false.
+ */
+export async function isRfidLiveForBus(busId: number | string | null | undefined, where?: CampusHint): Promise<boolean> {
+  if (busId == null || !/^\d{1,12}$/.test(String(busId))) return false;
+  try {
+    const [policy, installed] = await Promise.all([getAttendancePolicy(where ?? { busId }), hasActiveReader(busId)]);
+    return Boolean(policy && installed && rfidOnForBus(policy.locks, busId));
+  } catch {
+    return false;
+  }
+}
+
+/** Door display live on this bus: an ACTIVE display AND the setting covers the bus. Fails closed like isRfidLiveForBus. */
+export async function isDoorDisplayLiveForBus(busId: number | string | null | undefined, where?: CampusHint): Promise<boolean> {
+  if (busId == null || !/^\d{1,12}$/.test(String(busId))) return false;
+  try {
+    const [policy, installed] = await Promise.all([getAttendancePolicy(where ?? { busId }), hasActiveDisplay(busId)]);
+    return Boolean(policy && installed && doorDisplayOnForBus(policy.locks, busId));
+  } catch {
+    return false;
+  }
 }
 
 /** Must this student / campus set up Face ID at onboarding? Only when Face ID covers every bus. */

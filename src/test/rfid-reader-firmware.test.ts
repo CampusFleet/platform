@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import crypto from "crypto";
-import { RFID_READER_FIRMWARE, fetchPinnedFirmwareFile, firmwareRelease, releaseAssetUrl, type PinnedFirmware } from "@/lib/rfid-reader/firmware";
+import { RFID_READER_FIRMWARE, RFID_READER_SETUP_VIDEO, fetchPinnedFirmwareFile, firmwareRelease, releaseAssetUrl, type PinnedFirmware } from "@/lib/rfid-reader/firmware";
 
 /** The pinned reader firmware (src/lib/rfid-reader/firmware.ts) and the checked download behind /firmware/[file]. */
 describe("pinned RFID reader firmware", () => {
@@ -22,6 +22,15 @@ describe("pinned RFID reader firmware", () => {
     });
     // The app slot is 1.875 MB (partitions.csv in the firmware repo).
     expect(fw.files[3].size).toBeLessThanOrEqual(0x1e0000);
+  });
+
+  it("links a published 16:9 setup video (public Blob, mp4 + poster, a few minutes long)", () => {
+    const v = RFID_READER_SETUP_VIDEO!;
+    expect(v).not.toBeNull();
+    expect(v.url).toMatch(/^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/device-guides\/rfid-reader\/v\d+\/rfid-reader-16x9\.mp4$/);
+    expect(v.posterUrl).toMatch(/\.jpg$/);
+    expect(v.durationSec).toBeGreaterThanOrEqual(60);
+    expect(v.durationSec).toBeLessThanOrEqual(300);
   });
 
   it("serves every file from this site, with the release notes link", () => {

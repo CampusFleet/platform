@@ -4,8 +4,9 @@ import { activeMethodCount } from "@/lib/attendance/locks";
 
 /**
  * Boarding-method settings sent to POST /api/fleet/settings (pure; rules in docs/BOARDING_LAYERS.md).
- * Strict: every key is required and unknown keys (e.g. the retired `staticQr`) are rejected with 400, so an
- * old client cannot save a lock set the server would silently reinterpret.
+ * Strict: every key is required (except `rfidBusIds` / `dynamicQrBusIds`, which keep the saved list when missing) and unknown
+ * keys (e.g. the retired `staticQr`) are rejected with 400, so an old client cannot save a lock set the server
+ * would silently reinterpret.
  */
 export const validationLocksInput = z
   .object({
@@ -28,6 +29,12 @@ export const validationLocksInput = z
       .transform((ids) => Array.from(new Set(ids)).sort((a, b) => a - b))
       .optional(),
     dynamicQr: z.boolean(),
+    // Missing = keep the saved list (app builds from before door display bus lists).
+    dynamicQrBusIds: z
+      .array(z.number().int().positive())
+      .max(50, "Pick at most 50 buses for the door display.")
+      .transform((ids) => Array.from(new Set(ids)).sort((a, b) => a - b))
+      .optional(),
   })
   .strict();
 

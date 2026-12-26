@@ -5,7 +5,7 @@ export const engineerHubTourSteps: TourStep[] = [
   {
     anchor: "engineer-hub-modules",
     title: "Your technical setup",
-    description: "Cameras, data sources, RFID readers and cards, door cameras and transit settings, for your campus only.",
+    description: "Cameras, data sources, RFID readers and cards, door displays, door cameras and transit settings, for your campus only.",
     side: "bottom",
   },
 

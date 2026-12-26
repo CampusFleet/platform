@@ -47,10 +47,11 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
   const [target, setTarget] = useState<string | null>(null);
   const [targets, setTargets] = useState<Targets | null>(null);
   const [source, setSource] = useState<"campus" | "default">("default");
-  // Buses of the selected campus (bus chips) and whether Face ID / RFID run on some buses only.
+  // Buses of the selected campus (bus chips) and whether Face ID / RFID / the door display run on some buses only.
   const [buses, setBuses] = useState<CampusBus[]>([]);
   const [pilot, setPilot] = useState(false);
   const [rfidSome, setRfidSome] = useState(false);
+  const [doorSome, setDoorSome] = useState(false);
 
   const fetchSettings = useCallback(async (which: string | null) => {
     setLoading(true);
@@ -62,6 +63,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         setOriginalSettings(data.settings);
         setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
         setRfidSome(Boolean(data.settings.validationLocks?.rfidBusIds?.length));
+        setDoorSome(Boolean(data.settings.validationLocks?.dynamicQrBusIds?.length));
         setBuses(Array.isArray(data.buses) ? data.buses : []);
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.targets) setTargets(data.targets);
@@ -129,6 +131,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
         setSettings(data.settings);
         setPilot(Boolean(data.settings.validationLocks?.faceIdBusIds?.length));
         setRfidSome(Boolean(data.settings.validationLocks?.rfidBusIds?.length));
+        setDoorSome(Boolean(data.settings.validationLocks?.dynamicQrBusIds?.length));
         setSource(data.source === "campus" ? "campus" : "default");
         if (data.settings?.attendanceMode) {
           broadcastAttendanceModeChange(data.settings.attendanceMode, data.settings.validationLocks);
@@ -152,6 +155,7 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
     setSettings(DEFAULT_SETTINGS);
     setPilot(false);
     setRfidSome(false);
+    setDoorSome(false);
   };
 
   // Update individual setting
@@ -187,6 +191,11 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
     setRfidSome(mode === "some");
     if (mode === "all") setLocks({ ...currentLocks, rfidBusIds: [] });
   };
+  const setDoorMode = (mode: "all" | "some") => {
+    setDoorSome(mode === "some");
+    if (mode === "all") setLocks({ ...currentLocks, dynamicQrBusIds: [] });
+  };
+  const toggleDoorBus = (busId: number) => setLocks({ ...currentLocks, dynamicQrBusIds: toggleBusId(currentLocks.dynamicQrBusIds, busId) });
 
   const toggleRfidBus = (busId: number) => setLocks({ ...currentLocks, rfidBusIds: toggleBusId(currentLocks.rfidBusIds, busId) });
 
@@ -198,7 +207,8 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
       : null;
   const pilotError = currentLocks.faceId && pilot && currentLocks.faceIdBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
   const rfidError = currentLocks.rfid && rfidSome && currentLocks.rfidBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
-  const blockSave = Boolean(radiusError || pilotError || rfidError);
+  const doorError = currentLocks.dynamicQr && doorSome && currentLocks.dynamicQrBusIds.length === 0 ? "Pick at least one bus, or choose “All buses”." : null;
+  const blockSave = Boolean(radiusError || pilotError || rfidError || doorError);
 
   if (loading) {
     return (
@@ -431,6 +441,28 @@ export default function StaffTransportSettingsView({ readOnlyReason = null }: { 
                           readOnly={readOnly}
                           error={rfidError}
                           hint="Readers on other buses still read cards, but nobody is marked there."
+                        />
+                      </div>
+                    )}
+                    {lock.key === "dynamicQr" && on && (
+                      <div className="px-4 pb-4" data-tour="transit-door-display-buses">
+                        <BusScopePicker
+                          label="Buses that use the door display"
+                          groupLabel="Door display buses"
+                          some={doorSome}
+                          onModeChange={(v) => {
+                            if (v === "some" && !editingCampus) {
+                              showToast("Pick a campus first. The shared settings cannot have a door display bus list.", "error");
+                              return;
+                            }
+                            setDoorMode(v);
+                          }}
+                          buses={buses}
+                          selected={currentLocks.dynamicQrBusIds}
+                          onToggle={toggleDoorBus}
+                          readOnly={readOnly}
+                          error={doorError}
+                          hint="Students on other buses use the other checks. A bus also needs a display set up in Bus door displays."
                         />
                       </div>
                     )}

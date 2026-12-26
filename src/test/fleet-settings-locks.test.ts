@@ -100,6 +100,25 @@ describe("POST /api/fleet/settings validationLocks", () => {
     expect((await res.json()).error).toMatch(/shared settings cannot have a Face ID pilot/i);
   });
 
+  it("door display bus list: only buses of the campus, never on the shared settings", async () => {
+    state.buses = [{ id: 3 }];
+    const foreign = await post({ campusId: CAMPUS, validationLocks: locks({ dynamicQr: true, dynamicQrBusIds: [3, 8] }) });
+    expect(foreign.status).toBe(400);
+    expect((await foreign.json()).error).toBe("These buses are not on this campus: 8.");
+    const shared = await post({ campusId: "default", validationLocks: locks({ dynamicQr: true, dynamicQrBusIds: [3] }) });
+    expect(shared.status).toBe(400);
+    expect((await shared.json()).error).toMatch(/shared settings cannot have a door display bus list/i);
+    state.buses = [{ id: 3 }, { id: 8 }];
+    const ok = await post({ campusId: CAMPUS, validationLocks: locks({ dynamicQr: true, dynamicQrBusIds: [8, 3, 8] }) });
+    expect(ok.status).toBe(200);
+    expect(updated().validation_locks.dynamicQrBusIds).toEqual([3, 8]);
+  });
+  it("an app that does not send the door display list keeps the saved one", async () => {
+    state.row = { id: "row-1", campus_id: CAMPUS, attendance_mode: "ALL", validation_locks: { gps: true, dynamicQr: true, dynamicQrBusIds: [5] } };
+    const res = await post({ campusId: CAMPUS, validationLocks: locks({ gps: true, dynamicQr: true }) });
+    expect(res.status).toBe(200);
+    expect(updated().validation_locks.dynamicQrBusIds).toEqual([5]);
+  });
   it("rejects the retired static-QR key and out-of-range distances", async () => {
     expect((await post({ campusId: CAMPUS, validationLocks: { ...locks({ gps: true }), [RETIRED_KEY]: true } })).status).toBe(400);
     expect((await post({ campusId: CAMPUS, validationLocks: locks({ gps: true, gpsRadiusM: 20 }) })).status).toBe(400);
@@ -131,7 +150,7 @@ describe("POST /api/fleet/settings validationLocks", () => {
   it("legacy attendanceMode-only body still works", async () => {
     const res = await post({ campusId: CAMPUS, attendanceMode: "RFID" });
     expect(res.status).toBe(200);
-    expect(updated()).toMatchObject({ attendance_mode: "RFID", validation_locks: locks({ gps: true, rfid: true }) });
+    expect(updated()).toMatchObject({ attendance_mode: "RFID", validation_locks: { ...locks({ gps: true, rfid: true }), dynamicQrBusIds: [] } });
     expect((await post({ campusId: CAMPUS, attendanceMode: RETIRED_MODE })).status).toBe(400);
   });
 });
@@ -142,7 +161,7 @@ describe("GET /api/fleet/settings", () => {
     state.buses = [{ id: 3, bus_number: 37 }];
     const res = await GET(new NextRequest(`http://localhost/api/fleet/settings?campusId=${CAMPUS}`));
     const json = await res.json();
-    expect(json.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: true });
+    expect(json.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, rfidBusIds: [], dynamicQr: true, dynamicQrBusIds: [] });
     expect(json.buses).toEqual([{ id: 3, busNumber: "37" }]);
   });
 });

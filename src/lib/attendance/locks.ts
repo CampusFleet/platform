@@ -33,7 +33,8 @@ const LEGACY: Record<TransitAttendanceMode, Pick<ValidationLocksConfig, "faceId"
 
 /**
  * Stored settings → the full lock set. `gps` defaults to on when missing (settings saved before GPS check-in
- * existed). `dynamicQr` is the ESP32 door display. Without a stored object the legacy single mode is used.
+ * existed). `dynamicQr` is the ESP32 door display; `faceIdBusIds` / `rfidBusIds` / `dynamicQrBusIds` limit Face ID /
+ * RFID / the door display to some buses (empty = every bus). Without a stored object the legacy single mode is used.
  */
 export function normalizeLocks(raw: unknown, mode?: TransitAttendanceMode | string | null): ValidationLocksConfig {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
@@ -46,10 +47,11 @@ export function normalizeLocks(raw: unknown, mode?: TransitAttendanceMode | stri
       rfid: Boolean(l.rfid),
       rfidBusIds: cleanBusIds(l.rfidBusIds),
       dynamicQr: Boolean(l.dynamicQr),
+      dynamicQrBusIds: cleanBusIds(l.dynamicQrBusIds),
     };
   }
   const base = LEGACY[(mode as TransitAttendanceMode) || "ALL"] ?? LEGACY.ALL;
-  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], rfidBusIds: [], ...base };
+  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], rfidBusIds: [], dynamicQrBusIds: [], ...base };
 }
 
 /** Does Face ID run on this bus? On for the campus, and the bus is in the pilot list (empty list = every bus). */
@@ -71,6 +73,17 @@ export function rfidOnForBus(locks: ValidationLocksConfig, busId: number | strin
   return Number.isInteger(id) && locks.rfidBusIds.includes(id);
 }
 
+/**
+ * Does the ESP32 door display check run on this bus? On for the campus, and the bus is in the door display list
+ * (empty list = every bus). Without a bus (no ride now) only a campus-wide setting counts.
+ */
+export function doorDisplayOnForBus(locks: ValidationLocksConfig, busId: number | string | null | undefined): boolean {
+  if (!locks.dynamicQr) return false;
+  if (locks.dynamicQrBusIds.length === 0) return true;
+  if (busId === null || busId === undefined) return false;
+  const id = Number(busId);
+  return Number.isInteger(id) && locks.dynamicQrBusIds.includes(id);
+}
 /** Must every student set up Face ID at onboarding? Only when Face ID covers every bus (not during a pilot). */
 export function faceIdRequiredAtOnboarding(locks: ValidationLocksConfig): boolean {
   return locks.faceId && locks.faceIdBusIds.length === 0;

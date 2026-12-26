@@ -5,7 +5,7 @@ import { TA_TRANSIT_TOUR_ID } from "@/lib/tours/transport-admin";
 /** "How it works" for the transport engineer portal (src/app/engineer). */
 export const engineerGuide: Guide = {
   role: "transport_engineer",
-  version: 2,
+  version: 3,
   title: "Welcome, transport engineer",
   intro: "Set up the bus hardware and technical settings of the campuses your administrator gave you.",
   helpHref: HELP_HREF.transport_engineer,
@@ -93,6 +93,22 @@ export const engineerGuide: Guide = {
       ],
       tryHref: "/engineer/rfid",
       tryLabel: "Open RFID readers",
+    },
+    {
+      id: "door-display",
+      title: "Set up a bus door display",
+      summary: "A screen at the bus door shows a QR code that changes every 2 seconds. Students scan it when they board.",
+      steps: [
+        "Open Bus door displays.",
+        "Wire the clock and the screen with the wiring guide, with the USB cable unplugged.",
+        "Connect the board by USB: Chrome or Edge on a computer, or the CampusFleet Staff app on an Android phone.",
+        "Tap “Set up display” and choose the board. The firmware installs and the bus key goes to the display sealed.",
+        "Check the screen: it shows the bus number and a QR code that changes every 2 seconds.",
+        "Fit it at the door. It works without internet.",
+        "In Transit settings, choose which buses use the door display.",
+      ],
+      tryHref: "/engineer/bus-displays",
+      tryLabel: "Open Bus door displays",
     },
     {
       id: "rfid-card",

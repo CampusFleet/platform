@@ -874,6 +874,8 @@ export interface ValidationLocksConfig {
   rfidBusIds: number[];
   /** ESP32 door display: rolling QR on a screen at the bus door. (There is no static QR any more.) */
   dynamicQr: boolean;
+  /** Buses that use the door display. Empty = every bus of the campus that has a display set up. */
+  dynamicQrBusIds: number[];
 }
 
 export const GPS_RADIUS_DEFAULT_M = 100;
@@ -888,6 +890,7 @@ export const DEFAULT_VALIDATION_LOCKS: ValidationLocksConfig = {
   rfid: true,
   rfidBusIds: [],
   dynamicQr: true,
+  dynamicQrBusIds: [],
 };
 
 /** Transport admin configurable settings */

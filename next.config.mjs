@@ -92,7 +92,7 @@ const nextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(self), microphone=(), geolocation=(self), payment=()",
+            value: "camera=(self), microphone=(), geolocation=(self), payment=(), serial=(self)",
           },
 
           // ── Cross-Origin Isolation (Cloudflare Security Audit) ──────

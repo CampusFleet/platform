@@ -157,8 +157,8 @@ export function boardingWays(locks: ValidationLocksConfig): string[] {
   const ways: string[] = [];
   if (locks.gps) ways.push("tap “Mark me on the bus” at your bus");
   if (locks.faceId) ways.push(locks.faceIdBusIds.length ? "look at the bus camera (Face ID buses only)" : "look at the bus camera");
-  if (locks.dynamicQr) ways.push("scan the bus door screen");
-  // Cached or broadcast locks from older code may not have the list yet.
+  // Cached or broadcast locks from older code may not have the lists yet.
+  if (locks.dynamicQr) ways.push(locks.dynamicQrBusIds?.length ? "scan the bus door screen (door display buses only)" : "scan the bus door screen");
   if (locks.rfid) ways.push(locks.rfidBusIds?.length ? "tap your RFID card (RFID buses only)" : "tap your RFID card");
   return ways;
 }

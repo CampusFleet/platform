@@ -10,13 +10,14 @@ const locks = (on: Partial<ValidationLocksConfig>): ValidationLocksConfig => ({
   rfid: false,
   rfidBusIds: [],
   dynamicQr: false,
+  dynamicQrBusIds: [],
   ...on,
 });
 
 describe("Institutional Multi-Lock Gate Validation Policy", () => {
   it("resolves the default ALL mode to GPS, Face ID, RFID and the ESP32 door display", () => {
     expect(resolveValidationLocks("ALL")).toEqual(DEFAULT_VALIDATION_LOCKS);
-    expect(DEFAULT_VALIDATION_LOCKS).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: true, rfidBusIds: [], dynamicQr: true });
+    expect(DEFAULT_VALIDATION_LOCKS).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: true, rfidBusIds: [], dynamicQr: true, dynamicQrBusIds: [] });
   });
 
   it("resolves a single lock from a legacy transit mode (GPS stays on)", () => {

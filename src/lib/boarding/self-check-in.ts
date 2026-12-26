@@ -3,8 +3,9 @@ import { redis } from "@/lib/redis";
 import { getTodayIST } from "@/lib/time-manager";
 import { findNextRideToday, findRideNow, gpsCheckInDecision, markBoardedOnce, type CheckInKind, type RideNow } from "@/lib/boarding/check-in";
 import { parseScannedCode, verifyCode } from "@/lib/boarding/rolling-codes";
+import { hasActiveDisplay } from "@/lib/bus-display/verify";
 import { busPositionNow } from "@/lib/telematics/bus-position";
-import { gpsCheckInRadiusM, isBoardingMethodOn, isFaceIdOnForBus, isFaceIdRequiredAtOnboarding, isRfidOnForBus } from "@/lib/attendance/server-policy";
+import { gpsCheckInRadiusM, isBoardingMethodOn, isDoorDisplayOnForBus, isFaceIdOnForBus, isFaceIdRequiredAtOnboarding, isRfidOnForBus } from "@/lib/attendance/server-policy";
 import { campusOfStudent } from "@/lib/settings/campus-of";
 import { checkInMessage, type CheckInErrorCode, type CheckInMessageContext } from "@/lib/boarding/check-in-copy";
 /**
@@ -171,7 +172,7 @@ export async function codeCheckIn(student: StudentActor, userId: string, input: 
   }
 
   const busId = v.busId!;
-  if (v.kind === "door" && !(await isBoardingMethodOn("dynamicQr", { busId }))) return fail("ESP32_OFF");
+  if (v.kind === "door" && !(await isDoorDisplayOnForBus(busId))) return fail("ESP32_OFF");
   const ride = await findRideNow(student.id);
   if (!ride) return fail("NO_RIDE");
   if (String(ride.busId) !== String(busId)) return fail("WRONG_BUS", { busNumber: ride.busNumber, qrBusNumber: await busNumberOf(busId) });
@@ -185,6 +186,12 @@ export interface BoardingOptions {
 }
 
 /** What the student's "How to board" screen shows: their bus (shift now, else next today) and the methods on. */
+/** The door screen card: the check is on for this bus and the bus has a door display set up. */
+async function doorScreenOnBus(busId: number | string): Promise<boolean> {
+  const [on, fitted] = await Promise.all([isDoorDisplayOnForBus(busId), hasActiveDisplay(busId)]);
+  return on && fitted;
+}
+
 export async function boardingOptions(studentId: string): Promise<BoardingOptions> {
   const ride = await findNextRideToday(studentId);
   const where = { studentId };
@@ -195,7 +202,7 @@ export async function boardingOptions(studentId: string): Promise<BoardingOption
     ride ? isFaceIdOnForBus(ride.busId) : Promise.resolve(false),
     // RFID on the student's bus (no ride now: only when RFID covers every bus of the campus).
     isRfidOnForBus(ride?.busId ?? null, busWhere),
-    isBoardingMethodOn("dynamicQr", busWhere),
+    ride ? doorScreenOnBus(ride.busId) : Promise.resolve(false),
     isFaceIdRequiredAtOnboarding(where),
   ]);
   return {

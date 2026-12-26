@@ -11,6 +11,7 @@ const only = (on: Partial<ValidationLocksConfig>): ValidationLocksConfig => ({
   rfid: false,
   rfidBusIds: [],
   dynamicQr: false,
+  dynamicQrBusIds: [],
   ...on,
 });
 

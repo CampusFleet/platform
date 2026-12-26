@@ -124,6 +124,11 @@ import { GET as getPhoto } from "@/app/api/transport-admin/fuel/bills/[id]/photo
 import { GET as getCsv } from "@/app/api/transport-admin/fuel/bills.csv/route";
 import { DELETE as deletePump, GET as getPumps, POST as postPump } from "@/app/api/transport-admin/fuel/pumps/route";
 import { GET as getExpenses } from "@/app/api/transport-admin/fuel/expenses/route";
+import { POST as postPrice } from "@/app/api/transport-admin/fuel/prices/route";
+import { PUT as putBudget } from "@/app/api/transport-admin/fuel/budget/route";
+import { GET as getManagerBills } from "@/app/api/transport-manager/fuel/bills/route";
+import { GET as getManagerPhoto } from "@/app/api/transport-manager/fuel/bills/[id]/photo/route";
+import { GET as getManagerDrops } from "@/app/api/transport-manager/fuel/drops/route";
 import { FUEL_BILLS_CSV_HEADER } from "@/lib/fuel/bills";
 
 process.env.EVIDENCE_READ_WRITE_TOKEN = "test-only-token";
@@ -142,6 +147,8 @@ const DRIVER = { userId: "u-drv", role: "driver" };
 const ADMIN = { userId: "u-ta1", role: "transport_admin" };
 const ADMIN2 = { userId: "u-ta2", role: "transport_admin" };
 const SUPER = { userId: "u-sa", role: "super_admin" };
+const MANAGER = { userId: "u-tm1", role: "transport_manager" };
+const MANAGER2 = { userId: "u-tm2", role: "transport_manager" };
 const billBody = (over: Record<string, unknown> = {}) => ({
   busId: 7,
   image: jpeg(),
@@ -173,6 +180,8 @@ beforeEach(() => {
     { id: "u-ta1", full_name: "Asha", role: "transport_admin", campus_id: "c1" },
     { id: "u-ta3", full_name: "Meena", role: "transport_admin", campus_id: "c1" },
     { id: "u-ta2", full_name: "Kiran", role: "transport_admin", campus_id: "c2" },
+    { id: "u-tm1", full_name: "Vikram", role: "transport_manager", campus_id: "c1" },
+    { id: "u-tm2", full_name: "Neha", role: "transport_manager", campus_id: "c2" },
   ];
   tables.fuel_pumps = [{ id: "pump-1", campus_id: "c1", name: "Indian Oil", latitude: 29.2, longitude: 79.5, radius_m: 150, active: true }];
   tables.fuel_prices = [{ id: "pr1", campus_id: "c1", fuel_type: "DIESEL", price_paise_per_l: 9500, effective_from: "2027-01-01" }];
@@ -181,7 +190,7 @@ beforeEach(() => {
   tables.bus_fuel_readings = [];
   tables.bus_fuel_days = [];
   tables.mdvr_device_config = [];
-  Object.assign(scopes, { "u-ta1": { all: false, campusIds: ["c1"] }, "u-ta2": { all: false, campusIds: ["c2"] }, "u-sa": { all: true }, "u-drv": { all: false, campusIds: ["c1"] } });
+  Object.assign(scopes, { "u-ta1": { all: false, campusIds: ["c1"] }, "u-ta2": { all: false, campusIds: ["c2"] }, "u-sa": { all: true }, "u-drv": { all: false, campusIds: ["c1"] }, "u-tm1": { all: false, campusIds: ["c1"] }, "u-tm2": { all: false, campusIds: ["c2"] } });
   crew.buses = new Set([7]);
   busFix.current = { latitude: 29.2, longitude: 79.5, ageSec: 10, at: null, source: "redis" };
   limiter.clear();
@@ -241,11 +250,15 @@ describe("POST /api/fuel/bills capture", () => {
     expect(tables.fuel_bills[0].event_id).toBe("ev-sensor");
     expect(tables.fuel_events.filter((e) => e.source === "BILL")).toHaveLength(0);
     expect(tables.fuel_events.find((e) => e.id === "ev-sensor").bill_paise).toBe(912_000);
-    expect(notifyUsers).toHaveBeenCalledTimes(1);
+    expect(notifyUsers).toHaveBeenCalledTimes(2);
     const [ids, msg] = notifyUsers.mock.calls[0] as any[];
     expect(ids.sort()).toEqual(["u-ta1", "u-ta3"]);
     expect(msg).toMatchObject({ type: "FUEL_BILL_FLAG", url: `/transport-admin/fuel?tab=refuels&bill=${d.bill.id}` });
     expect(msg.message).toContain("Bill and sensor differ");
+    const [mIds, mMsg] = notifyUsers.mock.calls[1] as any[];
+    expect(mIds).toEqual(["u-tm1"]); // managers of the bus's campus only
+    expect(mMsg).toMatchObject({ type: "FUEL_BILL_FLAG", url: `/transport-manager/fuel?bill=${d.bill.id}` });
+    expect(mMsg.message).not.toContain("mark it reviewed");
   });
   it("refuses a stale photo", async () => {
     session.current = DRIVER;
@@ -283,8 +296,9 @@ describe("POST /api/fuel/bills capture", () => {
     const d = await (await call(postBill, "/api/fuel/bills", "POST", billBody({ image, odometerKm: 11_000, source: "web" }))).json();
     expect(d.bill.flags).toContain("DUPLICATE_PHOTO");
     expect(tables.fuel_bills).toHaveLength(2);
-    expect(notifyUsers).toHaveBeenCalledTimes(1);
+    expect(notifyUsers).toHaveBeenCalledTimes(2);
     expect((notifyUsers.mock.calls[0] as any[])[0]).toEqual(["u-ta3"]); // the admin who saved it is not notified
+    expect((notifyUsers.mock.calls[1] as any[])[0]).toEqual(["u-tm1"]);
   });
   it("mileage from the previous bill; odometer going back is flagged", async () => {
     tables.fuel_bills.push({ id: "old", bus_id: 7, campus_id: "c1", captured_at: new Date(NOW - 3 * 86_400_000).toISOString(), odometer_km: 10_000, litres: 100, flags: [], photo_sha256: "x" });
@@ -434,5 +448,113 @@ describe("pumps", () => {
     session.current = ADMIN2;
     expect((await (await call(deletePump, "/api/transport-admin/fuel/pumps?id=44444444-4444-4444-8444-444444444444", "DELETE")).json()).success).toBe(true);
     expect(tables.fuel_pumps.find((p) => p.name === "North pump").active).toBe(false);
+  });
+});
+
+describe("transport manager fuel bills", () => {
+  const BILL_C1 = "55555555-5555-4555-8555-555555555555";
+  const BILL_C2 = "66666666-6666-4666-8666-666666666666";
+  const seedBills = () => {
+    const row = (id: string, bus: number, campus: string) => ({
+      id, bus_id: bus, campus_id: campus, event_id: null, captured_at: "2027-02-05T05:00:00.000Z", captured_by: "u-drv", captured_role: "driver", source: "app",
+      latitude: 29.2, longitude: 79.5, accuracy_m: 10, distance_to_bus_m: 5, near_bus: true, pump_id: null, place_name: "Haldwani Road", litres: 100,
+      amount_paise: 950_000, price_paise_per_l: 9500, odometer_km: 10_000, odometer_source: "TYPED", km_since_last: null, kmpl_since_last: null,
+      photo_path: `fuel-bills/${bus}/${id}.jpg`, photo_sha256: id, flags: ["OVER_TANK"], note: null, reviewed_at: null, reviewed_by: null,
+    });
+    tables.fuel_bills.push(row(BILL_C1, 7, "c1"), row(BILL_C2, 9, "c2"));
+    blobs.set(`fuel-bills/7/${BILL_C1}.jpg`, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    blobs.set(`fuel-bills/9/${BILL_C2}.jpg`, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  };
+  it("captures for a bus of the own campus (live photo next to the bus) and is refused for another campus", async () => {
+    session.current = MANAGER;
+    const ctx = await call(getContext, "/api/fuel/bill-context?busId=8");
+    expect((await ctx.json()).bus).toMatchObject({ id: 8, busNumber: 38 });
+    const ok = await call(postBill, "/api/fuel/bills", "POST", billBody({ busId: 8, source: "web" }));
+    expect(ok.status).toBe(200);
+    expect(tables.fuel_bills[0]).toMatchObject({ bus_id: 8, captured_by: "u-tm1", captured_role: "transport_manager" });
+    limiter.clear();
+    const other = await call(postBill, "/api/fuel/bills", "POST", billBody({ busId: 9 }));
+    expect(other.status).toBe(403);
+    expect((await other.json()).code).toBe("NOT_YOUR_BUS");
+    expect((await call(getContext, "/api/fuel/bill-context?busId=9")).status).toBe(403);
+    expect(tables.fuel_bills).toHaveLength(1);
+  });
+  it("same location rules as the transport admin: far from a live bus is refused", async () => {
+    session.current = MANAGER;
+    const far = await call(postBill, "/api/fuel/bills", "POST", billBody({ latitude: 29.2108, longitude: 79.5 }));
+    expect((await far.json()).code).toBe("FAR_FROM_BUS");
+  });
+  it("a manager's flagged bill alerts the campus admins and the other managers, never the manager who took it", async () => {
+    tables.users.push({ id: "u-tm3", full_name: "Om", role: "transport_manager", campus_id: "c1" });
+    session.current = MANAGER;
+    const d = await (await call(postBill, "/api/fuel/bills", "POST", billBody({ litres: 200, amountRupees: 19_000 }))).json();
+    expect(d.bill.flags).toContain("OVER_TANK");
+    const recipients = notifyUsers.mock.calls.flatMap((c: any[]) => c[0]);
+    expect(recipients.sort()).toEqual(["u-ta1", "u-ta3", "u-tm3"]);
+    expect(recipients).not.toContain("u-tm1");
+    const mgr = notifyUsers.mock.calls.find((c: any[]) => c[0].includes("u-tm3")) as any[];
+    expect(mgr[1].url).toBe(`/transport-manager/fuel?bill=${d.bill.id}`);
+  });
+  it("a minor flag (late-night, price) alerts nobody", async () => {
+    tables.fuel_prices[0].price_paise_per_l = 9000;
+    session.current = MANAGER;
+    const d = await (await call(postBill, "/api/fuel/bills", "POST", billBody())).json();
+    expect(d.bill.flags).toEqual(["PRICE_ABOVE_LIST"]);
+    expect(notifyUsers).not.toHaveBeenCalled();
+  });
+  it("lists and opens photos of the own campus only, read only", async () => {
+    seedBills();
+    session.current = MANAGER;
+    const list = await (await call(getManagerBills, "/api/transport-manager/fuel/bills?from=2027-02-01&to=2027-02-28")).json();
+    expect(list.canEdit).toBe(false);
+    expect(list.items.map((i: any) => i.id)).toEqual([BILL_C1]);
+    expect(list.items[0]).toMatchObject({ busNumber: 37, placeName: "Haldwani Road", flags: ["OVER_TANK"], capturedBy: { name: "Ravi", role: "driver" } });
+    expect((await call(getManagerBills, "/api/transport-manager/fuel/bills?busId=9")).status).toBe(404);
+    expect((await call(getManagerBills, "/api/transport-manager/fuel/bills?campusId=c2")).status).toBe(403);
+    const photo = await call(getManagerPhoto, "/x", "GET", undefined, { id: BILL_C1 });
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get("cache-control")).toBe("private, no-store");
+    expect((await call(getManagerPhoto, "/x", "GET", undefined, { id: BILL_C2 })).status).toBe(404);
+    session.current = MANAGER2;
+    expect((await (await call(getManagerBills, "/api/transport-manager/fuel/bills")).json()).items.map((i: any) => i.id)).toEqual([BILL_C2]);
+    expect((await call(getManagerPhoto, "/x", "GET", undefined, { id: BILL_C1 })).status).toBe(404);
+  });
+  it("sensor drops of the own campus only", async () => {
+    tables.fuel_events.push(
+      { id: "ev-d1", bus_id: 7, kind: "DROP", source: "LEVEL", at: "2027-02-06T05:00:00.000Z", litres: 20 },
+      { id: "ev-r1", bus_id: 7, kind: "REFUEL", source: "LEVEL", at: "2027-02-06T06:00:00.000Z", litres: 90 },
+      { id: "ev-d2", bus_id: 9, kind: "DROP", source: "LEVEL", at: "2027-02-06T05:00:00.000Z", litres: 30 }
+    );
+    session.current = MANAGER;
+    const d = await (await call(getManagerDrops, "/api/transport-manager/fuel/drops?from=2027-02-01&to=2027-02-28")).json();
+    expect(d.canEdit).toBe(false);
+    expect(d.events.map((e: any) => e.id)).toEqual(["ev-d1"]);
+  });
+  it("the manager routes refuse other roles in the handler too", async () => {
+    seedBills();
+    for (const s of [ADMIN, DRIVER, SUPER]) {
+      session.current = s;
+      expect((await call(getManagerBills, "/api/transport-manager/fuel/bills")).status).toBe(403);
+      expect((await call(getManagerPhoto, "/x", "GET", undefined, { id: BILL_C1 })).status).toBe(403);
+      expect((await call(getManagerDrops, "/api/transport-manager/fuel/drops")).status).toBe(403);
+    }
+  });
+  it("cannot review bills or set prices, pumps or budget (even if a request reaches the handler)", async () => {
+    seedBills();
+    session.current = MANAGER;
+    expect((await call(patchBill, "/x", "PATCH", { reviewed: true }, { id: BILL_C1 })).status).toBe(403);
+    expect(tables.fuel_bills.find((b) => b.id === BILL_C1).reviewed_at).toBeNull();
+    expect((await call(postPrice, "/api/transport-admin/fuel/prices", "POST", { campusId: "c1", fuelType: "DIESEL", pricePerLitreRupees: 90, effectiveFrom: "2027-02-10" })).status).toBe(403);
+    expect((await call(postPump, "/api/transport-admin/fuel/pumps", "POST", { name: "X", latitude: 29.2, longitude: 79.5 })).status).toBe(403);
+    expect((await call(deletePump, "/api/transport-admin/fuel/pumps?id=pump-1", "DELETE")).status).toBeGreaterThanOrEqual(400);
+    expect(tables.fuel_pumps[0].active).toBe(true);
+    expect((await call(putBudget, "/api/transport-admin/fuel/budget", "PUT", { budgetRupees: 1 })).status).toBe(403);
+    expect(tables.campuses[0].fuel_budget_paise_month).toBe(50_000_00);
+    // The admin desk reads stay closed to managers (CSV, expenses, pumps).
+    expect((await call(getCsv, "/api/transport-admin/fuel/bills.csv")).status).toBe(403);
+    expect((await call(getExpenses, "/api/transport-admin/fuel/expenses")).status).toBe(403);
+    expect((await call(getPumps, "/api/transport-admin/fuel/pumps")).status).toBe(403);
+    expect((await call(getBills, "/api/transport-admin/fuel/bills")).status).toBe(403);
+    expect((await call(getPhoto, "/x", "GET", undefined, { id: BILL_C1 })).status).toBe(403);
   });
 });

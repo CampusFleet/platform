@@ -100,8 +100,10 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/transport-manager/standby", roles: MANAGE },
   // Fuel: transport admin manages (own campus), super admin reads every campus (src/lib/fuel/access.ts).
   { prefix: "/api/transport-admin/fuel", roles: ["transport_admin", ...SUPER_ADMIN], write: ["transport_admin"] },
-  // Fuel bill capture: driver of the bus today or transport admin of its campus (checked in src/lib/fuel/bills-server.ts).
-  { prefix: "/api/fuel", roles: ["driver", "transport_admin"] },
+  // Fuel bill capture: driver of the bus today, transport admin or transport manager of its campus (src/lib/fuel/bills-server.ts).
+  { prefix: "/api/fuel", roles: ["driver", "transport_admin", "transport_manager"] },
+  // Transport manager's read-only fuel bills (list, photo) and sensor drops of the own campus (docs/FUEL_BILLS.md).
+  { prefix: "/api/transport-manager/fuel", roles: ["transport_manager"], write: [] },
   // Bus setup (cameras, seat marking, seat map, device ids): handlers decide who may change what.
   { prefix: "/api/transport-admin/buses", roles: ENGINEERING },
   { prefix: "/api/transport-admin/engineering", roles: ENGINEERING },

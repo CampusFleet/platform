@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   Video,
   QrCode,
+  Fuel,
 } from "lucide-react";
 import { SecurityThreatAlertBanner } from "@/components/transport-manager/SecurityThreatAlertBanner";
 
@@ -87,6 +88,16 @@ export default function TransportManagerLayout({ children }: { children: React.R
         { href: "/transport-manager/combine-buses", label: "Combine buses", shortLabel: "Combine", icon: GitMerge },
       ],
     },
+    fuel: {
+      title: "Fuel bills",
+      subtitle: "Refuels with photo and place",
+      items: [
+        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-manager/fuel", label: "Fuel bills", shortLabel: "Fuel", icon: Fuel },
+        { href: "/transport-manager/buses", label: "Bus monitor", shortLabel: "Buses", icon: Video },
+        { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
+      ],
+    },
     security: {
       title: "Security",
       subtitle: "Boarding alerts and Face ID",
@@ -128,6 +139,10 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.trips.items;
     currentTitle = subPortals.trips.title;
     currentSubtitle = subPortals.trips.subtitle;
+  } else if (pathname.startsWith("/transport-manager/fuel")) {
+    currentNavLinks = subPortals.fuel.items;
+    currentTitle = subPortals.fuel.title;
+    currentSubtitle = subPortals.fuel.subtitle;
   } else if (pathname.startsWith("/transport-manager/combine-buses")) {
     currentNavLinks = subPortals.combine.items;
     currentTitle = subPortals.combine.title;

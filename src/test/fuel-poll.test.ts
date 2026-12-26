@@ -18,6 +18,7 @@ vi.mock("@/lib/supabaseClient", () => {
     const api: any = {
       select: () => api,
       eq: (c: string, v: any) => (filters.push(["eq", c, v]), api),
+      in: () => api,
       gte: (c: string, v: any) => (filters.push(["gte", c, v]), api),
       lte: (c: string, v: any) => (filters.push(["lte", c, v]), api),
       order: () => api,
@@ -41,7 +42,7 @@ vi.mock("@/lib/supabaseClient", () => {
           return { data: [{ id: e.id }], error: null };
         },
       }),
-      then: (res: any) => res({ data: table === "users" ? [{ id: "ta1" }] : [], error: null }),
+      then: (res: any) => res({ data: table === "users" ? [{ id: "ta1", role: "transport_admin" }, { id: "tm1", role: "transport_manager" }] : [], error: null }),
     };
     return api;
   };
@@ -73,13 +74,14 @@ describe("recordFuel", () => {
     expect(await recordFuel(bus, status(null, { odometerKm: null, engineOn: null }), [], at(0))).toEqual({ stored: false, events: 0 });
     expect(inserts).toHaveLength(0);
   });
-  it("a theft drop is saved once and tells the campus's transport admins", async () => {
+  it("a theft drop is saved once and tells the campus's transport admins and transport managers", async () => {
     await recordFuel({ busId: 5, busNumber: 5 }, status(90), [], at(100));
     const r1 = await recordFuel({ busId: 5, busNumber: 5 }, status(70), [], at(103));
     const r2 = await recordFuel({ busId: 5, busNumber: 5 }, status(70), [], at(104));
     expect(r1.events).toBe(1);
     expect(r2.events).toBe(0);
-    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(2);
     expect(notify).toHaveBeenCalledWith(["ta1"], expect.objectContaining({ type: "FUEL_DROP", url: expect.stringMatching(/^\/transport-admin\/fuel\?tab=events&event=ev\d+$/), push: expect.objectContaining({ tag: "fuel-drop-5" }) }));
+    expect(notify).toHaveBeenCalledWith(["tm1"], expect.objectContaining({ type: "FUEL_DROP", url: expect.stringMatching(/^\/transport-manager\/fuel\?event=ev\d+$/), message: expect.not.stringContaining("mark the event reviewed") }));
   });
 });

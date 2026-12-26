@@ -215,9 +215,18 @@ describe("access rules", () => {
     const d = resolveApiAccess(path, method);
     return d.kind !== "session" || !d.roles || roleSatisfies(role, d.roles);
   };
-  it("/api/fuel/* is for the driver and the transport admin only", () => {
+  it("/api/fuel/* is for the driver, the transport admin and the transport manager only", () => {
     for (const role of ALL_ROLES) {
-      for (const [p, m] of [["/api/fuel/bills", "POST"], ["/api/fuel/bill-context", "GET"]] as const) expect(allowed(role, p, m), `${role} ${p}`).toBe(role === "driver" || role === "transport_admin");
+      for (const [p, m] of [["/api/fuel/bills", "POST"], ["/api/fuel/bill-context", "GET"]] as const)
+        expect(allowed(role, p, m), `${role} ${p}`).toBe(role === "driver" || role === "transport_admin" || role === "transport_manager");
+    }
+  });
+  it("/api/transport-manager/fuel/* is the transport manager's, read only", () => {
+    for (const role of ALL_ROLES) {
+      for (const p of ["/api/transport-manager/fuel/bills", "/api/transport-manager/fuel/bills/x/photo", "/api/transport-manager/fuel/drops"]) {
+        expect(allowed(role, p), `${role} ${p}`).toBe(role === "transport_manager");
+        for (const m of ["POST", "PATCH", "PUT", "DELETE"]) expect(allowed(role, p, m), `${role} ${m} ${p}`).toBe(false);
+      }
     }
   });
   it("bills, pumps, expenses: transport admin writes, super admin reads", () => {

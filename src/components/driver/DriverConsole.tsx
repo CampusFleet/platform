@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, BusFront, CheckCircle2, Clock, MapPin, Navigation, Play, ShieldAlert, Square, Wrench } from "lucide-react";
+import { AlertTriangle, BusFront, CheckCircle2, Clock, MapPin, Navigation, Play, ReceiptText, ShieldAlert, Square, Wrench } from "lucide-react";
 import { UnifiedAppHeader } from "@/components/common/UnifiedAppHeader";
 import { MobileBottomNav } from "@/components/common/MobileBottomNav";
 import { DriverGateCameraConsole } from "@/components/driver/DriverGateCameraConsole";
@@ -15,11 +15,13 @@ import { TodayRuns } from "@/components/conductor/TodayRuns";
 import { Alert, Badge, Button, Card, EmptyState, Sheet, Stat, cn, useConfirm, useToast } from "@/components/ui";
 import { linkButton } from "@/components/conductor/crewStyles";
 import { DRIVER_NAV_ITEMS } from "./DriverShell";
+import { AddFuelBillSheet } from "@/components/transport-admin/fuel/AddFuelBillSheet";
+import { driverFuelBillBus } from "@/lib/fuel/access";
 
 /**
  * Driver console. The trip (and so the bus) is whatever the transport manager assigned today;
  * the driver cannot pick a bus. Trip state goes through /api/crew/trip, GPS through
- * /api/telematics/live, incidents through /api/crew/sos.
+ * /api/telematics/live, incidents through /api/crew/sos, fuel bills (today's bus only) through /api/fuel/bills.
  */
 
 const ARRIVE_METERS = 150;
@@ -43,6 +45,7 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
+  const [fuelOpen, setFuelOpen] = useState(false);
   const { locks } = useAttendancePolicy();
   const trip: DutyTrip | null = duty?.trip || null;
   const stops = trip?.route?.stops || [];
@@ -208,6 +211,8 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
     <Badge tone="amber">Not started</Badge>
   );
   const canArrive = running && idx < stops.length - 1;
+  // "Add fuel bill" only for the bus of today's trip shown (the server checks crewsBusToday again).
+  const fuelBus = driverFuelBillBus(initialUser?.role, duty);
 
   return (
     <div className="min-h-[100dvh] w-full overflow-x-clip bg-background text-foreground pb-28">
@@ -312,6 +317,12 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
               <AlertTriangle aria-hidden className="w-5 h-5" /> SOS · Report a problem
             </Button>
 
+            {fuelBus && (
+              <Button variant="secondary" size="lg" block onClick={() => setFuelOpen(true)}>
+                <ReceiptText aria-hidden className="w-5 h-5" /> Add fuel bill
+              </Button>
+            )}
+
             {/* Stops */}
             {stops.length > 0 && (
               <Card>
@@ -394,6 +405,8 @@ export default function DriverConsole({ initialUser, initialDuty }: { initialUse
           ))}
         </div>
       </Sheet>
+
+      {fuelOpen && fuelBus && <AddFuelBillSheet buses={[fuelBus]} onClose={() => setFuelOpen(false)} onSaved={() => {}} />}
 
       <MobileBottomNav navItems={navItems as any} />
       {running && (

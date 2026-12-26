@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/jwt";
+import { fuelAccess } from "@/lib/fuel/access";
 import { readFuelBillPhoto } from "@/lib/fuel/bills-server";
 export const dynamic = "force-dynamic";
 const Id = z.string().uuid();
@@ -11,6 +12,8 @@ const Id = z.string().uuid();
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionFromRequest(req);
   if (!session) return NextResponse.json({ success: false, error: "Sign in again." }, { status: 401 });
+  // The fuel desk only; transport managers read bills through /api/transport-manager/fuel (one role, one portal).
+  if (!fuelAccess(session.role)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
   const id = Id.safeParse(params.id);
   if (!id.success) return NextResponse.json({ success: false, error: "No photo for this bill." }, { status: 404 });
   const r = await readFuelBillPhoto(session, id.data);

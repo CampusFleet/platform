@@ -9,8 +9,13 @@ import type { FuelEventRow } from "@/lib/fuel/server";
 import { FlagChips } from "./FuelFlagChips";
 import { FuelPointsMap, type FuelMapPoint } from "./FuelPointsMap";
 
-/** Refuels tab (docs/FUEL_BILLS.md): bills of the month with place, map, litres, ₹, ₹/L, mileage, who, flags, photo, Reviewed; sensor drops listed with them. */
-const API = "/api/transport-admin/fuel";
+/**
+ * Refuels tab (docs/FUEL_BILLS.md): bills of the month with place, map, litres, ₹, ₹/L, mileage, who, flags, photo,
+ * Reviewed; sensor drops listed with them. `readOnly` is the transport manager's copy (/transport-manager/fuel): data
+ * from /api/transport-manager/fuel, no Reviewed switch, no note editing, no CSV, drops not opened.
+ */
+const ADMIN_API = "/api/transport-admin/fuel";
+const MANAGER_API = "/api/transport-manager/fuel";
 const when = (iso: string) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const km = (v: number | null) => (v != null ? `${Math.round(v).toLocaleString("en-IN")} km` : "Not known");
 const roleName = (r: string) => ROLE_LABELS[r as AppRole] ?? r;
@@ -30,6 +35,7 @@ export function FuelRefuelsSection({
   focusId,
   reloadKey,
   onOpenEvent,
+  readOnly = false,
 }: {
   month: string;
   campusId: string;
@@ -37,8 +43,11 @@ export function FuelRefuelsSection({
   canEdit: boolean;
   focusId: string | null;
   reloadKey: number;
-  onOpenEvent: (id: string) => void;
+  onOpenEvent?: (id: string) => void;
+  readOnly?: boolean;
 }) {
+  const API = readOnly ? MANAGER_API : ADMIN_API;
+  const editable = canEdit && !readOnly;
   const [busId, setBusId] = useState("");
   const [flagged, setFlagged] = useState(false);
   const [bills, setBills] = useState<FuelBillItem[] | null>(null);
@@ -50,8 +59,8 @@ export function FuelRefuelsSection({
     setError(null);
     try {
       const q = new URLSearchParams({ from, to, ...(busId ? { busId } : {}), ...(flagged ? { flagged: "1" } : {}), ...(campusId ? { campusId } : {}) });
-      const dq = new URLSearchParams({ from, to, kind: "DROP", ...(busId ? { busId } : {}) });
-      const [b, d] = await Promise.all([fetch(`${API}/bills?${q}`, { cache: "no-store" }), fetch(`${API}/events?${dq}`, { cache: "no-store" })]);
+      const dq = new URLSearchParams({ from, to, ...(readOnly ? {} : { kind: "DROP" }), ...(busId ? { busId } : {}) });
+      const [b, d] = await Promise.all([fetch(`${API}/bills?${q}`, { cache: "no-store" }), fetch(`${API}/${readOnly ? "drops" : "events"}?${dq}`, { cache: "no-store" })]);
       const bj = await b.json().catch(() => ({}));
       if (!b.ok || !bj.success) throw new Error(bj.error || "Could not load the refuels.");
       const dj = await d.json().catch(() => ({}));
@@ -64,7 +73,7 @@ export function FuelRefuelsSection({
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [from, to, busId, flagged, campusId, focusId]);
+  }, [API, readOnly, from, to, busId, flagged, campusId, focusId]);
   useEffect(() => {
     void load();
   }, [load, reloadKey]);
@@ -91,16 +100,20 @@ export function FuelRefuelsSection({
           </Select>
         </Field>
         <Checkbox label="Flagged only" checked={flagged} onChange={(e) => setFlagged(e.target.checked)} />
-        <a href={csv} download className={buttonClasses({ variant: "secondary", className: "ml-auto" })}>
-          <Download aria-hidden className="w-4 h-4" /> CSV
-        </a>
+        {!readOnly && (
+          <a href={csv} download className={buttonClasses({ variant: "secondary", className: "ml-auto" })}>
+            <Download aria-hidden className="w-4 h-4" /> CSV
+          </a>
+        )}
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
       {bills == null && !error ? (
         <Skeleton className="h-40 w-full" />
       ) : entries.length === 0 ? (
         <EmptyState icon={<ReceiptText className="w-6 h-6" />} title="No fuel bills this month">
-          Bills appear here when the driver or you take a photo of the fuel bill at the pump.
+          {readOnly
+            ? "Bills appear here when the driver, the transport admin or you take a photo of the fuel bill at the pump."
+            : "Bills appear here when the driver or you take a photo of the fuel bill at the pump."}
         </EmptyState>
       ) : (
         <>
@@ -109,19 +122,19 @@ export function FuelRefuelsSection({
             {entries.map((e) =>
               e.kind === "bill" ? (
                 <li key={`b-${e.bill.id}`}>
-                  <BillCard bill={e.bill} focused={e.bill.id === focusId} onOpen={() => setOpen(e.bill)} />
+                  <BillCard bill={e.bill} focused={e.bill.id === focusId} readOnly={readOnly} onOpen={() => setOpen(e.bill)} />
                 </li>
               ) : (
                 <li key={`d-${e.event.id}`}>
-                  <button type="button" onClick={() => onOpenEvent(e.event.id)} className="w-full text-left rounded-2xl border border-border bg-card p-3 hover:bg-subtle min-h-[44px]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone="red">Fuel drop</Badge>
-                      <span className="font-semibold text-foreground">Bus {e.event.busNumber ?? e.event.busId}</span>
-                      <span className="text-sm text-muted-foreground">{when(e.event.at)}</span>
-                      <span className="ml-auto">{e.event.reviewedAt ? <Badge tone="green">Reviewed</Badge> : <Badge tone="amber">To review</Badge>}</span>
+                  {readOnly || !onOpenEvent ? (
+                    <div className={`rounded-2xl border bg-card p-3 ${e.event.id === focusId ? "border-primary" : "border-border"}`}>
+                      <DropBody event={e.event} readOnly={readOnly} />
                     </div>
-                    <p className="text-sm text-foreground mt-1">{e.event.litres != null ? `${e.event.litres.toFixed(1)} L left the tank (fuel sensor)` : "Fuel left the tank (fuel sensor)"}</p>
-                  </button>
+                  ) : (
+                    <button type="button" onClick={() => onOpenEvent(e.event.id)} className="w-full text-left rounded-2xl border border-border bg-card p-3 hover:bg-subtle min-h-[44px]">
+                      <DropBody event={e.event} readOnly={false} />
+                    </button>
+                  )}
                 </li>
               )
             )}
@@ -131,7 +144,10 @@ export function FuelRefuelsSection({
       {open && (
         <BillSheet
           bill={open}
-          canEdit={canEdit}
+          canEdit={editable}
+          readOnly={readOnly}
+          photoUrl={`${API}/bills/${open.id}/photo`}
+          patchUrl={`${ADMIN_API}/bills/${open.id}`}
           onClose={() => setOpen(null)}
           onSaved={(next) => {
             setOpen(next);
@@ -143,14 +159,27 @@ export function FuelRefuelsSection({
   );
 }
 
-function BillCard({ bill, focused, onOpen }: { bill: FuelBillItem; focused: boolean; onOpen: () => void }) {
+function DropBody({ event, readOnly }: { event: FuelEventRow; readOnly: boolean }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="red">Fuel drop</Badge>
+        <span className="font-semibold text-foreground">Bus {event.busNumber ?? event.busId}</span>
+        <span className="text-sm text-muted-foreground">{when(event.at)}</span>
+        <span className="ml-auto">{event.reviewedAt ? <Badge tone="green">Reviewed</Badge> : readOnly ? null : <Badge tone="amber">To review</Badge>}</span>
+      </div>
+      <p className="text-sm text-foreground mt-1">{event.litres != null ? `${event.litres.toFixed(1)} L left the tank (fuel sensor)` : "Fuel left the tank (fuel sensor)"}</p>
+    </>
+  );
+}
+function BillCard({ bill, focused, readOnly, onOpen }: { bill: FuelBillItem; focused: boolean; readOnly: boolean; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className={`w-full text-left rounded-2xl border bg-card p-3 hover:bg-subtle min-h-[44px] ${focused ? "border-primary" : "border-border"}`}>
       <div className="flex flex-wrap items-center gap-2 min-w-0">
         <Badge tone="blue">Refuel</Badge>
         <span className="font-semibold text-foreground">Bus {bill.busNumber ?? bill.busId}</span>
         <span className="text-sm text-muted-foreground">{when(bill.at)}</span>
-        <span className="ml-auto">{bill.reviewed ? <Badge tone="green">Reviewed</Badge> : <Badge tone="amber">To review</Badge>}</span>
+        <span className="ml-auto">{bill.reviewed ? <Badge tone="green">Reviewed</Badge> : readOnly ? null : <Badge tone="amber">To review</Badge>}</span>
       </div>
       <p className="text-sm text-foreground mt-1 break-words">
         {`${bill.litres} L · ${rupees(Math.round(bill.amountRupees * 100))} · ${rupees(Math.round(bill.pricePerL * 100), { decimals: true })}/L`}
@@ -175,7 +204,23 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function BillSheet({ bill, canEdit, onClose, onSaved }: { bill: FuelBillItem; canEdit: boolean; onClose: () => void; onSaved: (b: FuelBillItem) => void }) {
+function BillSheet({
+  bill,
+  canEdit,
+  readOnly,
+  photoUrl,
+  patchUrl,
+  onClose,
+  onSaved,
+}: {
+  bill: FuelBillItem;
+  canEdit: boolean;
+  readOnly: boolean;
+  photoUrl: string;
+  patchUrl: string;
+  onClose: () => void;
+  onSaved: (b: FuelBillItem) => void;
+}) {
   const toast = useToast();
   const [note, setNote] = useState(bill.note ?? "");
   const [busy, setBusy] = useState<"note" | "review" | null>(null);
@@ -185,7 +230,8 @@ function BillSheet({ bill, canEdit, onClose, onSaved }: { bill: FuelBillItem; ca
     setBusy(what);
     setError(null);
     try {
-      const res = await fetch(`${API}/bills/${bill.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      if (!canEdit) return;
+      const res = await fetch(patchUrl, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.success) throw new Error(d.error || "Could not save.");
       toast(what === "review" ? (body.reviewed ? "Marked reviewed." : "Marked not reviewed.") : "Note saved.");
@@ -214,7 +260,11 @@ function BillSheet({ bill, canEdit, onClose, onSaved }: { bill: FuelBillItem; ca
       <div className="space-y-3 min-w-0">
         {error && <Alert tone="danger">{error}</Alert>}
         <FlagChips flags={bill.flags} />
-        <Switch checked={bill.reviewed} disabled={!canEdit || busy === "review"} onChange={(next) => void patch({ reviewed: next }, "review")} label="Reviewed" description={bill.reviewedAt ? `${when(bill.reviewedAt)}${bill.reviewedByName ? ` by ${bill.reviewedByName}` : ""}` : "Not checked yet"} />
+        {readOnly ? (
+          bill.reviewed && <Badge tone="green">{`Reviewed${bill.reviewedAt ? ` ${when(bill.reviewedAt)}` : ""}${bill.reviewedByName ? ` by ${bill.reviewedByName}` : ""}`}</Badge>
+        ) : (
+          <Switch checked={bill.reviewed} disabled={!canEdit || busy === "review"} onChange={(next) => void patch({ reviewed: next }, "review")} label="Reviewed" description={bill.reviewedAt ? `${when(bill.reviewedAt)}${bill.reviewedByName ? ` by ${bill.reviewedByName}` : ""}` : "Not checked yet"} />
+        )}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
           <Row label="When">{when(bill.at)}</Row>
           <Row label="Place">{place(bill)}</Row>
@@ -238,12 +288,21 @@ function BillSheet({ bill, canEdit, onClose, onSaved }: { bill: FuelBillItem; ca
             <p className="text-sm text-muted-foreground">The photo could not load.</p>
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`${API}/bills/${bill.id}/photo`} alt={`Fuel bill of ${bus}`} onError={() => setPhotoError(true)} className="max-h-96 w-auto max-w-full rounded-xl border border-border" />
+            <img src={photoUrl} alt={`Fuel bill of ${bus}`} onError={() => setPhotoError(true)} className="max-h-96 w-auto max-w-full rounded-xl border border-border" />
           )}
         </div>
-        <Field label="Note">
-          <Textarea value={note} disabled={!canEdit} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-        </Field>
+        {readOnly ? (
+          bill.note && (
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Note</p>
+              <p className="text-sm text-foreground break-words">{bill.note}</p>
+            </div>
+          )
+        ) : (
+          <Field label="Note">
+            <Textarea value={note} disabled={!canEdit} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        )}
         {bill.flags.length === 0 && (
           <p className="text-sm text-muted-foreground inline-flex items-center gap-1.5">
             <Droplet aria-hidden className="w-4 h-4" /> No warnings on this bill.

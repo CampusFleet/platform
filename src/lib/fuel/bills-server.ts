@@ -1,7 +1,8 @@
 /**
  * Fuel bills, approved pumps, budget and month expenses (server-only; docs/FUEL_BILLS.md). Pure rules live in
- * bills.ts. Capture: driver of the bus today (crewsBusToday) or the transport admin of its campus. Lists, photo,
- * CSV and expenses: transport admin (own campus) and super admin (read). Every write is audited.
+ * bills.ts, roles in access.ts. Capture: driver of the bus today (crewsBusToday), or the transport admin / transport
+ * manager of its campus. Bill list and photo: transport admin and transport manager (own campus), super admin (read).
+ * CSV, pumps, budget, expenses and review: transport admin (super admin reads). Every write is audited.
  */
 import { createHash, randomUUID } from "crypto";
 import { del, get, put } from "@vercel/blob";
@@ -14,7 +15,7 @@ import { crewsBusToday } from "@/lib/gate/ingest";
 import { reverseGeocode } from "@/lib/geo/geocode";
 import { allowPerUser } from "@/lib/geo/rate-limit";
 import { notifyUsers } from "@/lib/notifications/notify";
-import { fuelAccess } from "./access";
+import { canCaptureFuelBill, FUEL_ALERT_ROLES, FUEL_CAPTURE_ROLES, fuelAccess, fuelAlertRecipients, fuelBillViewAccess, managerFuelBillUrl } from "./access";
 import { istDay, priceOn } from "./cost";
 import { decodeReceipt, loadFuelDays, loadPrices, scopedFuelBuses, selectAll, type FuelBus } from "./server";
 import {
@@ -62,10 +63,10 @@ const withTimeout = <T>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
   Promise.race([p.catch(() => fallback), new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
 
 // ── Who may capture for a bus ────────────────────────────────────────────────
-/** CAPTURE_ROLES: driver (bus he crews today) and transport admin (own campus). Middleware: `/api/fuel`. */
-export const CAPTURE_ROLES = ["driver", "transport_admin"] as const;
+/** CAPTURE_ROLES: driver (bus he crews today), transport admin and transport manager (own campus). Middleware: `/api/fuel`. */
+export const CAPTURE_ROLES = FUEL_CAPTURE_ROLES;
 async function captureAccess(session: Session, busId: number): Promise<{ ok: true; bus: FuelBus } | { ok: false; status: number; code?: BillErrorCode; error: string }> {
-  if (!(CAPTURE_ROLES as readonly string[]).includes(session.role)) return fail(403, "Only the driver of the bus or the transport admin adds fuel bills.");
+  if (!canCaptureFuelBill(session.role)) return fail(403, "Only the driver of the bus, the transport admin or the transport manager adds fuel bills.");
   const { data: b } = await db.from("buses").select(BUS_COLS).eq("id", busId).maybeSingle();
   if (!b) return refuse("NOT_YOUR_BUS");
   const bus = mapBus(b);
@@ -76,6 +77,13 @@ async function captureAccess(session: Session, busId: number): Promise<{ ok: tru
   const scope = await getCampusScope(session);
   if (!bus.campusId || !scopeAllows(scope, bus.campusId)) return { ok: false, status: 403, code: "NOT_YOUR_BUS", error: "This bus is not on your campus." };
   return { ok: true, bus };
+}
+
+/** Buses a transport admin or transport manager may add a bill for (own campus), for the web bus picker. */
+export async function fuelCaptureBuses(session: Session): Promise<{ id: number; busNumber: number }[]> {
+  if (!canCaptureFuelBill(session.role) || session.role === "driver") return [];
+  const buses = await scopedFuelBuses(await getCampusScope(session));
+  return buses.map((b) => ({ id: b.id, busNumber: b.busNumber }));
 }
 
 // ── Building blocks ──────────────────────────────────────────────────────────
@@ -160,17 +168,18 @@ async function sensorRefuelNear(busId: number, atMs: number): Promise<{ id: stri
 async function notifyFlagged(bus: FuelBus, billId: string, flags: FuelBillFlag[], text: { amountPaise: number; litres: number; place: string | null }, captorId: string) {
   const important = flags.filter((f) => NOTIFY_FLAGS.includes(f));
   if (!important.length || !bus.campusId) return;
-  const { data: admins } = await db.from("users").select("id").eq("role", "transport_admin").eq("campus_id", bus.campusId);
-  const ids = ((admins || []) as { id: string }[]).map((u) => u.id).filter((id) => id !== captorId);
-  if (!ids.length) return;
+  const { data: users } = await db.from("users").select("id, role").in("role", [...FUEL_ALERT_ROLES]).eq("campus_id", bus.campusId);
+  const { admins, managers } = fuelAlertRecipients((users || []) as { id: string; role: string }[], captorId);
   const amount = `₹${(text.amountPaise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-  await notifyUsers(ids, {
+  const what = `${important.map(flagLabel).join(" · ")}. ${amount} for ${Math.round(text.litres * 10) / 10} L${text.place ? ` at ${text.place}` : ""}.`;
+  const base = {
     title: `Bus ${bus.busNumber}: fuel bill to check`,
-    message: `${important.map(flagLabel).join(" · ")}. ${amount} for ${Math.round(text.litres * 10) / 10} L${text.place ? ` at ${text.place}` : ""}. Open the bill and mark it reviewed.`,
-    url: `/transport-admin/fuel?tab=refuels&bill=${billId}`,
     type: "FUEL_BILL_FLAG",
     push: { tag: `fuel-bill-${billId}`, data: { kind: "FUEL_BILL_FLAG", billId, busId: String(bus.id) } },
-  });
+  };
+  // Admins review the bill; managers only see it (their own fuel page).
+  if (admins.length) await notifyUsers(admins, { ...base, message: `${what} Open the bill and mark it reviewed.`, url: `/transport-admin/fuel?tab=refuels&bill=${billId}` });
+  if (managers.length) await notifyUsers(managers, { ...base, message: `${what} Open the bill to see the photo and place.`, url: managerFuelBillUrl(billId) });
 }
 const isPhotoConflict = (e: any) => e?.code === "23505" && /photo_sha256/.test(String(e?.message || "") + String(e?.details || ""));
 
@@ -312,9 +321,8 @@ export async function recheckBillSensor(eventId: string, sensorLitres: number | 
   await db.from("fuel_bills").update({ flags: next }).eq("id", bill.id);
 }
 
-// ── Read side (transport admin, super admin) ─────────────────────────────────
-async function readScope(session: Session, campusId?: string | null): Promise<{ access: "read" | "write"; scope: CampusScope } | null> {
-  const access = fuelAccess(session.role);
+// ── Read side (transport admin, super admin; bills also transport manager) ───
+async function readScope(session: Session, campusId?: string | null, access = fuelAccess(session.role)): Promise<{ access: "read" | "write"; scope: CampusScope } | null> {
   if (!access) return null;
   const scope = await getCampusScope(session);
   if (campusId && !scopeAllows(scope, campusId)) return null;
@@ -384,8 +392,9 @@ async function queryBills(buses: FuelBus[], q: { busId?: number; from?: string; 
   return selectAll<any>(build);
 }
 
+/** Bills of the caller's campuses: transport admin, super admin, transport manager (read only, own campus). */
 export async function listFuelBills(session: Session, q: FuelBillsQuery): Promise<BillResult<{ canEdit: boolean; items: FuelBillItem[] }>> {
-  const ctx = await readScope(session, q.campusId);
+  const ctx = await readScope(session, q.campusId, fuelBillViewAccess(session.role));
   if (!ctx) return fail(403, "Forbidden.");
   const buses = await scopedFuelBuses(ctx.scope, q.campusId);
   if (q.busId && !buses.some((b) => b.id === q.busId)) return fail(404, "Bus not found.");
@@ -416,7 +425,7 @@ async function billInScope(session: Session, id: string): Promise<{ row: any; bu
   return { row, bus: mapBus(b) };
 }
 export async function readFuelBillPhoto(session: Session, id: string): Promise<BillResult<Buffer>> {
-  if (!fuelAccess(session.role)) return fail(403, "Forbidden.");
+  if (!fuelBillViewAccess(session.role)) return fail(403, "Forbidden.");
   const found = await billInScope(session, id);
   if (!found?.row.photo_path) return fail(404, "No photo for this bill.");
   const res = await get(found.row.photo_path, { access: "private", useCache: false, token: evidenceToken() });

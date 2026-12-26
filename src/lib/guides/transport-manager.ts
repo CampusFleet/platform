@@ -13,7 +13,7 @@ import {
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 7,
+  version: 8,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -154,6 +154,34 @@ export const transportManagerGuide: Guide = {
       tryHref: "/transport-manager/campus-qr",
       tryLabel: "Open Campus check-in QR",
       tourId: TM_CAMPUS_QR_TOUR_ID,
+    },
+    {
+      id: "fuel-bill-add",
+      title: "Add a fuel bill",
+      summary: "Take a photo of the fuel bill for any bus of your campus, next to the bus.",
+      steps: [
+        "Open “Fuel bills” from the hub and tap “Add fuel bill”.",
+        "Choose the bus. Stand within 300 m of it and allow the camera and location.",
+        "Hold the bill flat and tap “Take photo”.",
+        "Type the “Litres” and the “Amount (₹)”. Type the odometer if asked.",
+        "Tap “Save bill”. Warnings show at once, and the transport admin gets serious ones.",
+      ],
+      tryHref: "/transport-manager/fuel",
+      tryLabel: "Open Fuel bills",
+    },
+    {
+      id: "fuel-bill-check",
+      title: "Check refuels and warnings",
+      summary: "See each refuel with the bill photo, the place, who took it and any warnings.",
+      steps: [
+        "Open “Fuel bills” and pick the “Month”. Use “Bus” or “Flagged only” to narrow the list.",
+        "The map shows where each bill photo was taken. Tap a refuel to see the photo.",
+        "Warnings such as “More than the tank holds” or “Photo used before” need a check.",
+        "“Fuel drop” rows are fuel that left the tank, seen by the fuel sensor.",
+        "The transport admin marks bills reviewed. You get alerts for drops and serious warnings.",
+      ],
+      tryHref: "/transport-manager/fuel",
+      tryLabel: "Open Fuel bills",
     },
     {
       id: "dispatch",

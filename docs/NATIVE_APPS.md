@@ -123,6 +123,7 @@ Status after the rebuild (Dec 2026, mobile branch `rebuild/integration`): **Done
 | /transport-manager/combine-buses | combine buses | Done |
 | /transport-manager/scan | scan | Done |
 | /transport-manager/campus-qr | campus-qr | Done (Jan 2027, new: rolling campus code from `GET /api/boarding/campus-token`, full screen, today's list from `GET /api/transport-manager/campus-check-ins` every 5 s, empty state; hub tile "Campus check-in QR") |
+| /transport-manager/fuel, /fuel-bill | fuel bills | Done (Jan 2027, new: read-only Refuels from `GET /api/transport-manager/fuel/bills` with bill photo and map link, no Reviewed; `?bill=<id>` from the push opens that bill first; "Add fuel bill" with the campus bus picker over `POST /api/fuel/bills`; hub tile "Fuel bills") |
 | /transport-manager/security | security | Done |
 | /transport-manager/face-metrics | face metrics | Done |
 | /transport-manager/settings, /help | profile, help | Done(help has the video card) |

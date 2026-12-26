@@ -7,7 +7,7 @@ import { writeAudit, actorFromSession } from "@/lib/audit/log";
 import { getCampusScope, scopeAllows, type CampusScope } from "@/lib/security/campus-scope";
 import { isSafeId } from "@/lib/security/safe-id";
 import { del, get, put } from "@vercel/blob";
-import { fuelAccess } from "./access";
+import { fuelAccess, fuelBillViewAccess, type FuelAccess } from "./access";
 import { istDay, priceOn, refuelCost, type FuelPrice } from "./cost";
 import { forecastRemainingPaise, median, NO_RUN, NO_ZONE, splitCostByRoute, splitRouteCostByZone, type DayRun } from "./daily";
 import { toPaise, type FuelBusInput, type FuelEventPatch, type FuelEventsQuery, type FuelPriceInput } from "./schemas";
@@ -74,8 +74,7 @@ async function scopedCampuses(scope: CampusScope): Promise<{ id: string; name: s
   const { data } = await q;
   return ((data || []) as any[]).map((c) => ({ id: String(c.id), name: String(c.name || c.id) }));
 }
-async function readContext(session: Session, campusId?: string | null) {
-  const access = fuelAccess(session.role);
+async function readContext(session: Session, campusId?: string | null, access: FuelAccess = fuelAccess(session.role)) {
   if (!access) return null;
   const scope = await getCampusScope(session);
   if (campusId && !scopeAllows(scope, campusId)) return null;
@@ -198,7 +197,15 @@ function mapEvent(r: any, bus: FuelBus | undefined, prices: FuelPrice[]): FuelEv
 const EVENT_SELECT = "id, bus_id, at, kind, litres, fuel_before, fuel_after, latitude, longitude, source, bill_paise, bill_receipt_url, note, reviewed_at, reviewed_by, reviewer:users!fuel_events_reviewed_by_fkey(full_name)";
 
 export async function listFuelEvents(session: Session, q: FuelEventsQuery): Promise<FuelResult<{ canEdit: boolean; events: FuelEventRow[] }>> {
-  const ctx = await readContext(session);
+  return listEvents(session, q, fuelAccess(session.role));
+}
+/** Sensor DROP events only, read only, for the bill viewers (transport manager of the campus too). */
+export async function listFuelDrops(session: Session, q: Omit<FuelEventsQuery, "kind">): Promise<FuelResult<{ canEdit: false; events: FuelEventRow[] }>> {
+  const r = await listEvents(session, { ...q, kind: "DROP" }, fuelBillViewAccess(session.role));
+  return r.ok ? { ok: true, data: { canEdit: false, events: r.data.events } } : r;
+}
+async function listEvents(session: Session, q: FuelEventsQuery, access: FuelAccess): Promise<FuelResult<{ canEdit: boolean; events: FuelEventRow[] }>> {
+  const ctx = await readContext(session, null, access);
   if (!ctx) return fail(403, "Forbidden.");
   const buses = await scopedFuelBuses(ctx.scope);
   const byId = new Map(buses.map((b) => [b.id, b]));

@@ -3,6 +3,7 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Fuel,
   Navigation,
   GitMerge,
   Radio,
@@ -74,6 +75,12 @@ export default function TransportManagerHubView() {
         description: "Merge lightly used buses at a stop, or join two routes, using today's attendance.",
         icon: GitMerge,
         href: "/transport-manager/combine-buses",
+      },
+      {
+        title: "Fuel bills",
+        description: "See refuels with photo and place, and add a bill for any bus.",
+        icon: Fuel,
+        href: "/transport-manager/fuel",
       }
     );
     return list;

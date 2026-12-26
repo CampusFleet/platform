@@ -6,8 +6,10 @@ import { billErrorMessage, billSavedText, locationLine, BILL_RULES } from "@/lib
 import { FlagChips } from "./FuelFlagChips";
 
 /**
- * "Add fuel bill" for the transport admin on the web (docs/FUEL_BILLS.md). Live camera only (getUserMedia, rear
- * camera; no file picker), high-accuracy GPS, then the form. POST /api/fuel/bills with source "web".
+ * "Add fuel bill" on the web (docs/FUEL_BILLS.md): transport admin (/transport-admin/fuel), transport manager
+ * (/transport-manager/fuel) with a bus picker of their campus, and the driver (/driver) locked to today's bus (one bus
+ * passed, so no picker). Live camera only (getUserMedia, rear camera; no file picker), high-accuracy GPS, then the
+ * form. POST /api/fuel/bills with source "web".
  */
 type Step = "camera" | "form" | "done";
 interface Ctx {

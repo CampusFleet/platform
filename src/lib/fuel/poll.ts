@@ -6,11 +6,12 @@
  *   Redis `fuel:state:<busId>` (3 days), so the poll does not read the database every minute. Without Redis it
  *   reads the bus's latest row instead (and level events across polls are not detected).
  * - fuel_events: REFUEL / DROP from track.ts detectFuelEvents, upserted on (bus_id, kind, at); an event of the
- *   same kind within 15 minutes is updated instead of added. A new DROP notifies the bus campus's transport admins.
+ *   same kind within 15 minutes is updated instead of added. A new DROP notifies the bus campus's transport admins and transport managers.
  */
 import { supabaseAdmin } from "@/lib/supabaseClient";
 import { cacheGet, cacheSet } from "@/lib/redis";
 import { notifyUsers } from "@/lib/notifications/notify";
+import { FUEL_ALERT_ROLES, fuelAlertRecipients, managerFuelEventUrl } from "./access";
 import { istClock } from "@/lib/mdvr/alarm-notify";
 import type { Cmsv6Status } from "@/lib/mdvr/cmsv6";
 import type { FreshAlarm } from "@/lib/mdvr/alarm-notify";
@@ -133,14 +134,11 @@ export function dropMessage(busNumber: number | null, e: Pick<DetectedFuelEvent,
 async function notifyDrop(bus: { busId: number; busNumber: number | null }, eventId: string, e: DetectedFuelEvent) {
   const { data: b } = await db.from("buses").select("campus_id").eq("id", bus.busId).maybeSingle();
   if (!b?.campus_id) return;
-  const { data: admins } = await db.from("users").select("id").eq("role", "transport_admin").eq("campus_id", b.campus_id);
-  const ids = ((admins || []) as { id: string }[]).map((u) => u.id);
-  if (!ids.length) return;
+  const { data: users } = await db.from("users").select("id, role").in("role", [...FUEL_ALERT_ROLES]).eq("campus_id", b.campus_id);
+  const { admins, managers } = fuelAlertRecipients((users || []) as { id: string; role: string }[]);
   const text = dropMessage(bus.busNumber, e);
-  await notifyUsers(ids, {
-    ...text,
-    url: fuelEventUrl(eventId),
-    type: "FUEL_DROP",
-    push: { tag: `fuel-drop-${bus.busId}`, data: { kind: "FUEL_DROP", eventId, busId: String(bus.busId) } },
-  });
+  const base = { type: "FUEL_DROP", push: { tag: `fuel-drop-${bus.busId}`, data: { kind: "FUEL_DROP", eventId, busId: String(bus.busId) } } };
+  if (admins.length) await notifyUsers(admins, { ...text, ...base, url: fuelEventUrl(eventId) });
+  // Managers of the campus see the drop on their fuel page; only the transport admin marks it reviewed.
+  if (managers.length) await notifyUsers(managers, { ...base, title: text.title, message: text.message.replace("Check the bus and mark the event reviewed.", "Check the bus."), url: managerFuelEventUrl(eventId) });
 }

@@ -8,7 +8,7 @@ import { DRIVER_CABIN_CAMERA_TOUR_ID, DRIVER_HOME_TOUR_ID } from "@/lib/tours/dr
  */
 export const driverGuide: Guide = {
   role: "driver",
-  version: 3,
+  version: 4,
   title: "How the driver console works",
   intro: "Your trip for today, the stops in order, and help when something goes wrong. Everything is on the Drive screen.",
   helpHref: HELP_HREF.driver,
@@ -101,6 +101,20 @@ export const driverGuide: Guide = {
       tryHref: "/driver",
       tryLabel: "Open Drive",
       tourId: DRIVER_HOME_TOUR_ID,
+    },
+    {
+      id: "driver-fuel-bill",
+      title: "Add a fuel bill",
+      summary: "Take a photo of the fuel bill at the pump for today's bus.",
+      steps: [
+        "Stand next to your bus at the pump. Tap “Add fuel bill” under the SOS button.",
+        "Allow the camera and location. Hold the bill flat and tap “Take photo”.",
+        "Type the “Litres” and the “Amount (₹)” from the bill. Type the odometer if asked.",
+        "Tap “Save bill”. It shows the price per litre and any warnings.",
+        "You can only add a bill for today's bus, and only within 300 m of it.",
+      ],
+      tryHref: "/driver",
+      tryLabel: "Open Drive",
     },
     {
       id: "driver-past-stop",

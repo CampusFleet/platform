@@ -13,6 +13,7 @@ import { COOLDOWN_S, EMPTY_STREAK, MOVING_KMH, STREAK, inEmptyCheckWindow, isOve
 import { minutesOf, pickScanBooking, shiftEndMin } from "@/lib/trips/auto-run";
 import { autoRunTrip } from "@/lib/trips/auto-run-server";
 import { isFaceIdOnForBus } from "@/lib/attendance/server-policy";
+import { addFlag } from "@/lib/trust/flags";
 
 /**
  * Recorder cameras doing work (server-only):
@@ -442,6 +443,7 @@ export async function scanStudentOnBus(studentId: string, phone: { latitude?: nu
       busId,
       tripId,
       studentId,
+      bookingId: booking.id != null ? String(booking.id) : null,
       channel: lastCh,
       reason: "SPOOF",
       facesDetected: lastFacesDetected,
@@ -478,6 +480,8 @@ async function logBusScanIncident(input: {
   busId: number;
   tripId: string;
   studentId: string | null;
+  /** The student's booking (trust incident dedupe per trip). */
+  bookingId?: string | null;
   channel: string | null;
   reason: "SPOOF" | "NO_MATCH" | "UNVERIFIED_RIDER";
   facesDetected: number;
@@ -524,6 +528,16 @@ async function logBusScanIncident(input: {
     }
   } catch (e) {
     console.warn("[bus-scan] incident log failed:", (e as Error).message);
+  }
+  // Trust incident FACE_SPOOF (docs/STUDENT_TRUST.md): only with a matched student. Best effort.
+  if (input.reason === "SPOOF" && input.studentId) {
+    await addFlag({
+      studentId: input.studentId,
+      kind: "FACE_SPOOF",
+      busId: input.busId,
+      bookingId: input.bookingId ?? null,
+      details: { source: input.source ?? "BUS_FACE_SCAN", channel: input.channel, facesDetected: input.facesDetected },
+    }).catch(() => null);
   }
 }
 

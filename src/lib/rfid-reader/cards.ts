@@ -130,7 +130,8 @@ export async function assignCard(session: Session, input: AssignInput): Promise<
   const campuses = await campusesOf(session);
   if (!student || (campuses && student.campus_id && !campuses.includes(student.campus_id))) return fail(404, "NOT_FOUND", "Student not found.");
 
-  const call = async (force: boolean) => db.rpc("assign_rfid_card", { p_student_id: student.id, p_card: card, p_force: force });
+  // p_card NULL = take the card away (assign_rfid_card); generated types cannot mark function arguments nullable.
+  const call = async (force: boolean) => db.rpc("assign_rfid_card", { p_student_id: student.id, p_card: card as string, p_force: force });
   let { data, error } = await call(false);
   if (error && isMissingFunction(error)) return assignWithoutRpc(session, student, card, input);
   if (error) return fail(500, "FAILED", "Could not save the card.");

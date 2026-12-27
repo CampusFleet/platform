@@ -13,7 +13,7 @@ import {
 /** "How it works" for the transport manager portal. Steps match the real screens under src/app/transport-manager. */
 export const transportManagerGuide: Guide = {
   role: "transport_manager",
-  version: 8,
+  version: 9,
   title: "Welcome to the transport manager console",
   intro: "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.",
   helpHref: HELP_HREF.transport_manager,
@@ -234,8 +234,32 @@ export const transportManagerGuide: Guide = {
       tryHref: "/transport-manager/combine-buses",
       tryLabel: "Open Combine buses",
     },
+    {
+      id: "student-trust",
+      title: "Call students who keep tripping the boarding checks",
+      summary: "Student trust lists students whose boarding checks went wrong, lowest score first. Only staff see it.",
+      steps: [
+        "Open Student trust. Only students with an incident in the last 90 days (your admin sets this) are listed.",
+        "Incidents: card tapped twice, wrong bus, fake GPS, door code scanned away from the bus, ID mismatch, face spoof.",
+        "Each starts at 100 and loses points per incident. Badges: Good (80+), Watch (50–79), Contact (under 50).",
+        "You get a notification when a student drops to Contact. Nothing happens to the student by itself.",
+        "Tap “Call” to phone the student. Tap the student to see every incident with bus and time.",
+        "After the call, tap “Contacted” on an incident: “Excused (give points back)” or “Confirmed” (they still count).",
+        "Write a “Note” with what the student said, then “Save”. The student never sees the score or incidents.",
+      ],
+      tryHref: "/transport-manager/student-trust",
+      tryLabel: "Open Student trust",
+    },
   ],
   faqs: [
+    {
+      q: "Can a student see their trust score?",
+      a: "No. Only transport managers and transport admins see it. A low score never blocks boarding; it only tells you to call.",
+    },
+    {
+      q: "A student's card was tapped twice by mistake.",
+      a: "Open the incident in Student trust, tap “Contacted”, choose “Excused” and add a note. The points come back at once.",
+    },
     {
       q: "A student said “Not coming today” in the roll call",
       a: "They are marked absent for that run only and their seat is freed. Other days and runs are not changed.",

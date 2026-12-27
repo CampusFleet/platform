@@ -116,6 +116,24 @@ describe("API rules follow the portals", () => {
       }
     }
   });
+  it("Student trust score is staff only: students and conductors never reach /api/trust/*", () => {
+    const paths: [string, string][] = [
+      ["/api/trust/students", "GET"],
+      ["/api/trust/students/s-1", "GET"],
+      ["/api/trust/flags/f-1/review", "POST"],
+      ["/api/transport-admin/trust-settings", "GET"],
+      ["/api/transport-admin/trust-settings", "PATCH"],
+    ];
+    for (const [path, m] of paths) {
+      for (const r of ["student", "conductor", "driver", "teacher"]) expect(apiAllowed(r, path, m)).toBe(false);
+    }
+    for (const r of ["transport_manager", "transport_admin", "super_admin"]) expect(apiAllowed(r, "/api/trust/students", "GET")).toBe(true);
+    expect(apiAllowed("super_admin", "/api/trust/flags/f-1/review", "POST")).toBe(false);
+    expect(apiAllowed("transport_manager", "/api/trust/flags/f-1/review", "POST")).toBe(true);
+    expect(apiAllowed("transport_manager", "/api/transport-admin/trust-settings", "GET")).toBe(true);
+    expect(apiAllowed("transport_manager", "/api/transport-admin/trust-settings", "PATCH")).toBe(false);
+    expect(apiAllowed("transport_admin", "/api/transport-admin/trust-settings", "PATCH")).toBe(true);
+  });
   it("RFID self-link is students only", () => {
     for (const m of ["GET", "POST", "DELETE"]) {
       expect(apiAllowed("student", "/api/students/rfid-link", m)).toBe(true);

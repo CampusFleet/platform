@@ -10,6 +10,7 @@ import { assignCard, recordUnknownCard, SELF_LINK_ACTION } from "./cards";
 import { consumeClaimForTap, finishClaim } from "./self-link";
 import { writeAudit } from "@/lib/audit/log";
 import { notifyUsers } from "@/lib/notifications/notify";
+import { addFlag } from "@/lib/trust/flags";
 import type { ReaderReport, ReaderReportResponse, TapOutcome } from "./shared/api-types";
 
 /**
@@ -24,6 +25,8 @@ export const TAP_MAX_FUTURE_MS = 2 * 60_000;
 export const TAPS_PER_REPORT = 20;
 /** Taps newer than this update the crew's "last tap" line (telematics:rfid:latest:<bus>). */
 const LIVE_TAP_MS = 2 * 60_000;
+/** A second tap this soon after the card's own boarding tap is a double tap, not a repeat (no trust incident). */
+export const REPEAT_TAP_GRACE_MS = 30_000;
 
 export const readerReportSchema = z.object({
   firmware: z
@@ -133,6 +136,30 @@ async function selfLink(uid: string, bus: { id: number; number: string; campusId
   return { id: s.id, userId: s.user_id, fullName: name, studentIdCode: s.student_id_code ?? null, suspended: Boolean(s.transport_access_suspended) };
 }
 
+/**
+ * Trust incident RFID_REPEAT_TAP (docs/STUDENT_TRUST.md): the card was used again on a trip it already boarded with
+ * RFID. Boarding by another method (GPS, QR) followed by one tap is not a repeat. Best effort: never throws.
+ */
+async function flagRepeatTap(holder: CardHolder, ride: RideNow, bus: { id: number; number: string; campusId: string | null }, uid: string, seatNumber: string | null, at: Date) {
+  try {
+    const { data } = await db.from("bus_reservations").select("boarded_at, unlocked_by").eq("id", ride.bookingId).maybeSingle();
+    if (data && data.unlocked_by && data.unlocked_by !== "RFID_VERIFIED") return;
+    const firstMs = data?.boarded_at ? Date.parse(data.boarded_at) : NaN;
+    if (Number.isFinite(firstMs) && at.getTime() - firstMs >= 0 && at.getTime() - firstMs < REPEAT_TAP_GRACE_MS) return;
+    await addFlag({
+      studentId: holder.id,
+      kind: "RFID_REPEAT_TAP",
+      busId: bus.id,
+      bookingId: ride.bookingId,
+      campusId: bus.campusId,
+      bump: true,
+      details: { firstTapAt: data?.boarded_at ?? null, tapAt: at.toISOString(), busNumber: bus.number, seatNumber, rfidCardId: uid },
+    });
+  } catch (e) {
+    console.warn("[rfid] repeat-tap flag failed:", (e as Error).message);
+  }
+}
+
 async function liveTap(busId: number, holder: CardHolder, uid: string, seatNumber: string | null, at: Date, alreadyBoarded: boolean, nowMs: number) {
   if (nowMs - at.getTime() > LIVE_TAP_MS) return;
   await cacheSet(
@@ -198,13 +225,24 @@ async function handleTap(
   if (!ride) return "NO_RIDE";
   if (Number(ride.busId) !== ctx.bus.id) {
     await recordWrongBus(holder, ride, ctx.bus, tap.uid, at);
+    await addFlag({
+      studentId: holder.id,
+      kind: "WRONG_BUS",
+      busId: ctx.bus.id,
+      bookingId: ride.bookingId,
+      campusId: ctx.bus.campusId,
+      bump: true,
+      details: { source: "rfid", tapAt: at.toISOString(), busNumber: ctx.bus.number, bookedBusNumber: ride.busNumber, rfidCardId: tap.uid },
+    }).catch(() => null);
     return "WRONG_BUS";
   }
   if (ride.status === "BOARDED") {
     await liveTap(ctx.bus.id, holder, tap.uid, ride.seatNumber, at, true, ctx.nowMs);
+    await flagRepeatTap(holder, ride, ctx.bus, tap.uid, ride.seatNumber, at);
     return "ALREADY";
   }
   const r = await markBoardedOnce({ kind: "rfid", studentId: holder.id, userId: holder.userId ?? "", ride, at });
   await liveTap(ctx.bus.id, holder, tap.uid, r.seatNumber, at, r.alreadyBoarded, ctx.nowMs);
+  if (r.alreadyBoarded) await flagRepeatTap(holder, ride, ctx.bus, tap.uid, r.seatNumber, at);
   return r.alreadyBoarded ? "ALREADY" : "BOARDED";
 }

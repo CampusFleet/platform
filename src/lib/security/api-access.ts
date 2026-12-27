@@ -108,6 +108,9 @@ const ROLE_RULES: RoleRule[] = [
   { prefix: "/api/fuel", roles: ["driver", "transport_admin", "transport_manager"] },
   // Transport manager's read-only fuel bills (list, photo) and sensor drops of the own campus (docs/FUEL_BILLS.md).
   { prefix: "/api/transport-manager/fuel", roles: ["transport_manager"], write: [] },
+  // Student trust score (docs/STUDENT_TRUST.md): staff only, never students; super admin reads every campus.
+  { prefix: "/api/trust", roles: ["transport_manager", "transport_admin", ...SUPER_ADMIN], write: ["transport_manager", "transport_admin"] },
+  { prefix: "/api/transport-admin/trust-settings", roles: ["transport_admin", "transport_manager"], write: ["transport_admin"] },
   // Bus setup (cameras, seat marking, seat map, device ids): handlers decide who may change what.
   { prefix: "/api/transport-admin/buses", roles: ENGINEERING },
   { prefix: "/api/transport-admin/engineering", roles: ENGINEERING },

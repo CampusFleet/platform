@@ -15,7 +15,7 @@ import {
 /** "How it works" for the transport admin desk. Steps match the real screens under src/app/transport-admin. */
 export const transportAdminGuide: Guide = {
   role: "transport_admin",
-  version: 8,
+  version: 9,
   title: "Welcome to the transport admin desk",
   intro: "Set up buses and routes, see bus fees, manage student access and accounts, and choose how students board.",
   helpHref: HELP_HREF.transport_admin,
@@ -292,6 +292,37 @@ export const transportAdminGuide: Guide = {
       tryLabel: "Open user accounts",
       tourId: TA_USERS_TOUR_ID,
     },
+    {
+      id: "student-trust",
+      title: "Call students who keep tripping the boarding checks",
+      summary: "Student trust lists students whose boarding checks went wrong, lowest score first. Only staff see it.",
+      steps: [
+        "Open Student trust. Only students with an incident in the window you set (90 days by default) are listed.",
+        "Incidents: card tapped twice, wrong bus, fake GPS, door code scanned away from the bus, ID mismatch, face spoof.",
+        "Each starts at 100 and loses points per incident. Badges: Good (80+), Watch (50–79), Contact (under 50).",
+        "You get a notification when a student drops to Contact. Nothing happens to the student by itself.",
+        "Tap “Call” to phone the student. Tap the student to see every incident with bus and time.",
+        "After the call, tap “Contacted” on an incident: “Excused (give points back)” or “Confirmed” (they still count).",
+        "Write a “Note” with what the student said, then “Save”. The student never sees the score or incidents.",
+      ],
+      tryHref: "/transport-admin/student-trust",
+      tryLabel: "Open Student trust",
+    },
+    {
+      id: "trust-settings",
+      title: "Set the student trust score",
+      summary: "Choose how long incidents count and how many points each one costs.",
+      steps: [
+        "Open Settings and find “Student trust score”, then “Points taken off per incident”.",
+        "“Window (days)” is how long incidents count. Default 90 days (7–365).",
+        "Points per incident by default: card tapped twice 5, wrong bus 5, fake GPS 15, door code far 15.",
+        "ID mismatch 20, face spoof 25. Each can be 0–100.",
+        "“Watch below” is 80 and “Contact below” 50 by default. Contact must be below Watch.",
+        "New points apply to new incidents only. A new window applies at once. “Reset to defaults” undoes changes.",
+      ],
+      tryHref: "/transport-admin/settings",
+      tryLabel: "Open Settings",
+    },
   ],
   faqs: [
     {
@@ -333,6 +364,10 @@ export const transportAdminGuide: Guide = {
     {
       q: "I switched off a boarding check by mistake.",
       a: "Switch it back on and tap “Save settings”. Until you save, nothing changes on the buses.",
+    },
+    {
+      q: "Can a student see their trust score?",
+      a: "No. Only transport managers and transport admins see it. A low score never blocks boarding; it only tells you to call.",
     },
     {
       q: "A student was suspended by mistake.",

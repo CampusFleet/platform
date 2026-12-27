@@ -14,8 +14,8 @@ method (no walk-on bookings). The static door poster and seat QR stickers are **
 | 4 | **Transport manager's campus QR** | always on | any student of the manager's campus | Rolling campus code. Marks the student on **their own** allocated bus for the shift now. Manager sees a live list. |
 | 5 | **Bus pass scan** | always on (never gated) | conductor, manager | Unchanged: `/api/boarding/scan` (`crewScanDecision` / `managerScanDecision`). |
 | 6 | **Bus card check** (no phone) | always on | conductor | The pass card shows photo, name, ID, assigned bus + seat, shift, live clock and a colour that changes every second and is the same on every card. The conductor compares 2+ cards side by side. |
-| + | **ESP32 door display** | `dynamicQr` (UI label "ESP32 door display") + `dynamicQrBusIds` (empty = all buses) | students of that bus | Separate hardware: each display has its own key, sealed to the board when an engineer sets it up (`/engineer/bus-displays`, `src/lib/bus-display`, secret `BUS_DISPLAY_SECRET`). Redeemed only while the check is on for that bus (`doorDisplayOnForBus`) and the bus has an active display. |
-| + | **RFID card** | `rfid` + `rfidBusIds` (empty = all buses) | students of that bus | Card reader at the bus door (ESP32 + RC522, set up over USB by the transport engineer; each reader has its own key). Marks only on RFID buses (`rfidOnForBus`) and only the card holder's booking for the shift at the tap time on this bus. A tap on another bus writes a `WRONG_BUS_TAP` record and marks nobody. Works without network: the reader keeps taps with their time and sends them later. |
+| + | **ESP32 door display** | `dynamicQr` (UI label "ESP32 door display") + `dynamicQrBusIds` (empty = all buses) | students of that bus | Separate hardware: each display has its own key, sealed to the board when an engineer sets it up (`/engineer/bus-displays`, `src/lib/bus-display`, secret `BUS_DISPLAY_SECRET`). Redeemed only while the check is on for that bus (`doorDisplayOnForBus`) and the bus has an active display. The phone must be near the bus: same rule and radius as GPS check-in (`gpsCheckInDecision`, `gpsRadiusM`); location missing → `LOCATION_NEEDED`; too far → `DOOR_TOO_FAR` ("You are not at Bus 37. Scan the door screen when you are at the bus."); Android fake GPS refused (`MOCK_LOCATION`). No live bus position → accepted without the location check. Code window ±2 steps (±4 s) around the display's clock. |
+| + | **RFID card** | `rfid` + `rfidBusIds` (empty = all buses) | students of that bus | The card is the chip inside the student's college ID card. Only 13.56 MHz cards (MIFARE / NTAG) work: the RC522 cannot read 125 kHz cards. Card reader at the bus door (ESP32 + RC522, set up over USB by the transport engineer; each reader has its own key). Marks only on RFID buses (`rfidOnForBus`) and only the card holder's booking for the shift at the tap time on this bus. A tap on another bus writes a `WRONG_BUS_TAP` record and marks nobody. A second tap of the same card on the same trip is not refused and not marked twice: the reader answers "Already used" (LED on, three short beeps), the conductor gets a warning card and checks the ID card ("ID card matches" / "Doesn't match"). Works without network: the reader keeps taps with their time and sends them later. |
 
 At least one switchable method (`gps`, `faceId`, `rfid`, `dynamicQr`) must stay on. Layers 3–6 are not settings.
 
@@ -29,10 +29,11 @@ Pilot, RFID and door display bus ids must belong to the campus; the shared defau
 without `rfidBusIds` or `dynamicQrBusIds` (app builds from before the lists) keeps the saved list. A GPS-only campus stores
 `attendance_mode = "ALL"` (no DB constraint change).
 
-## Rolling codes (server-minted, 2 s step, ±3 steps tolerance, single use per student per code kind)
+## Rolling codes (server-minted, 2 s step, single use per student per code kind)
+Tolerance: conductor and campus codes ±3 steps (±6 s, `CODE_TOLERANCE_STEPS`); door display codes ±2 steps (±4 s, `STUDENT_TOLERANCE_STEPS` in `src/lib/bus-display/clock.ts`).
 | Kind | Payload | Key | Message |
 |---|---|---|---|
-| ESP32 door display | `cf://b/<busId>?t=<block>&k=<token>` | the bus's active display key (one per display, sealed at setup; ±3 steps around that display's measured clock) | `CFLEET:<busId>:<block>` (unchanged) |
+| ESP32 door display | `cf://b/<busId>?t=<block>&k=<token>` | the bus's active display key (one per display, sealed at setup; ±2 steps around that display's measured clock) | `CFLEET:<busId>:<block>` (unchanged) |
 | Conductor | `cf://b/<busId>?t=<block>&k=<token>&s=c` | `BOARDING_QR_SECRET`, else HMAC(`JWT_SECRET`, `campusfleet-boarding-qr-v1`); bus key salt `CREW_SALT:<busId>` | `CFLEET-CREW:<busId>:<block>` |
 | Campus (manager) | `cf://c/<campusId>?t=<block>&k=<token>` | same boarding key; salt `CAMPUS_SALT:<campusId>` | `CFLEET-CAMPUS:<campusId>:<block>` |
 
@@ -41,12 +42,17 @@ old shared door key `BUS_ROLLING_SECRET_KEY` is no longer accepted for door code
 120 s; fail closed in production). Conductor codes keep the old `cf://b/` shape, so app builds already in use can
 redeem them; campus codes need the new app or the website.
 
+## Student trust score (staff only)
+Boarding-lock incidents (repeat RFID tap, wrong bus, fake GPS, door code scanned away from the bus, ID card mismatch,
+Face ID spoof) lower a per-student score so the transport manager or transport admin can call students who keep
+causing them. Students never see the score or their incidents. Nothing is automatic: a low score only sends a
+notification. Contract: [docs/STUDENT_TRUST.md](STUDENT_TRUST.md).
 ## API contract
 | Endpoint | Who | Request → response |
 |---|---|---|
 | `GET /api/students/boarding-options` | student | → `{ success, bus: { busNumber, shiftName, seatNumber, departs } \| null, methods: { gps, gpsRadiusM, faceIdOnMyBus, rfid, esp32 }, faceIdRequiredAtOnboarding }` (bus = shift now, else next today; never trip ids; `rfid` = RFID on for that bus, and with no bus only when RFID covers every bus) |
 | `POST /api/students/gps-check-in` | student | `{ latitude, longitude, accuracyM, mocked?, source: "app" \| "web" }` → `{ success, busNumber, seatNumber, shiftName, alreadyBoarded, distanceM }` or `{ success: false, code, message, distanceM? }` with code `NO_RIDE`, `BUS_GPS_OFFLINE`, `TOO_FAR`, `LOW_ACCURACY`, `MOCK_LOCATION`, `LOCATION_NEEDED`, `WAIT`, `SUSPENDED`, `METHOD_DISABLED` |
-| `POST /api/students/board-self-service` | student | `{ code, latitude?, longitude? }` (legacy `{ busId, rollingPayload \| rollingToken }` still accepted) → same success shape (+ `method`) or code `WRONG_BUS`, `WRONG_CAMPUS`, `EXPIRED`, `INVALID_CODE`, `RETIRED_CODE`, `NO_RIDE`, `ESP32_OFF`, `REPLAY`, `SUSPENDED` |
+| `POST /api/students/board-self-service` | student | `{ code, latitude?, longitude? }` (legacy `{ busId, rollingPayload \| rollingToken }` still accepted) → same success shape (+ `method`) or code `WRONG_BUS`, `WRONG_CAMPUS`, `EXPIRED`, `INVALID_CODE`, `RETIRED_CODE`, `NO_RIDE`, `ESP32_OFF`, `REPLAY`, `SUSPENDED`; door display codes also `LOCATION_NEEDED`, `MOCK_LOCATION`, `DOOR_TOO_FAR` (403) |
 | `GET /api/boarding/rolling-token?busId=` | conductor / driver crewing that bus today; transport manager for a bus of their campus | → `{ success, payload: { qrPayloadString, token, timeBlock, stepSeconds, busNumber }, remainingInStepSec }` (conductor kind) |
 | `GET /api/boarding/campus-token` | transport manager (own campus) | → same shape with `campusId`, `campusName` (campus kind) |
 | `GET /api/transport-manager/campus-check-ins` | transport manager | → `{ success, items: [{ name, studentIdCode, busNumber, seatNumber, at }] }` today, own campus, campus-QR check-ins only |

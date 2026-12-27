@@ -11,6 +11,7 @@ import {
   QrCode,
   ScanLine,
   Video,
+  ShieldCheck,
 } from "lucide-react";
 import type { HubModule } from "@/components/common/HubDashboardView";
 import { Badge, PageHeader } from "@/components/ui";
@@ -81,6 +82,12 @@ export default function TransportManagerHubView() {
         description: "See refuels with photo and place, and add a bill for any bus.",
         icon: Fuel,
         href: "/transport-manager/fuel",
+      },
+      {
+        title: "Student trust",
+        description: "Students with repeated boarding incidents (card tapped twice, fake GPS), lowest score first, with a Call button.",
+        icon: ShieldCheck,
+        href: "/transport-manager/student-trust",
       }
     );
     return list;

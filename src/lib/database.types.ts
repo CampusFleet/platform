@@ -2574,6 +2574,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"student_boarding_flags": {
+                  Row: {
+                    "booking_id": string | null,"bus_id": number | null,"campus_id": string | null,"created_at": string,"details": NonNullable<Json>,"id": string,"kind": string,"note": string | null,"points": number,"review_status": string,"reviewed_at": string | null,"reviewed_by": string | null,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id"?: string | null,"bus_id"?: number | null,"campus_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: string,"kind": string,"note"?: string | null,"points": number,"review_status"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"student_id": string
+                  }
+                  Update: {
+                    "booking_id"?: string | null,"bus_id"?: number | null,"campus_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: string,"kind"?: string,"note"?: string | null,"points"?: number,"review_status"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_boarding_flags_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_boarding_flags_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_boarding_flags_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_boarding_flags_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students_full"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"student_face_profiles": {
                   Row: {
                     "biometric_consent_given": boolean,"consent_timestamp": string,"enrolled_at": string,"face_embedding": string,"id": string,"is_active": boolean,"liveness_score": number,"metadata": Json | null,"quality_score": number,"student_id": string,"updated_at": string
@@ -2940,14 +2978,14 @@ isOneToOne: false
                   ]
                 },"transport_settings": {
                   Row: {
-                    "attendance_mode": string,"auto_assignment_enabled": boolean,"campus_id": string | null,"capacity_buffer_percent": number,"id": string,"max_ride_time_mins": number,"max_walk_distance_km": number,"min_fill_percent": number,"roll_call_minutes_before": number,"seat_selection_mode": string,"switch_auto_approve_below_pct": number,"updated_at": string | null,"updated_by": string | null,"validation_locks": NonNullable<Json>
+                    "attendance_mode": string,"auto_assignment_enabled": boolean,"campus_id": string | null,"capacity_buffer_percent": number,"id": string,"max_ride_time_mins": number,"max_walk_distance_km": number,"min_fill_percent": number,"roll_call_minutes_before": number,"seat_selection_mode": string,"switch_auto_approve_below_pct": number,"trust_score": Json | null,"updated_at": string | null,"updated_by": string | null,"validation_locks": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"campus_id"?: string | null,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"roll_call_minutes_before"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
+                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"campus_id"?: string | null,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"roll_call_minutes_before"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"trust_score"?: Json | null,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
                   }
                   Update: {
-                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"campus_id"?: string | null,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"roll_call_minutes_before"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
+                    "attendance_mode"?: string,"auto_assignment_enabled"?: boolean,"campus_id"?: string | null,"capacity_buffer_percent"?: number,"id"?: string,"max_ride_time_mins"?: number,"max_walk_distance_km"?: number,"min_fill_percent"?: number,"roll_call_minutes_before"?: number,"seat_selection_mode"?: string,"switch_auto_approve_below_pct"?: number,"trust_score"?: Json | null,"updated_at"?: string | null,"updated_by"?: string | null,"validation_locks"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -3597,10 +3635,14 @@ isOneToOne: false
 { Args: { "p_amount": number,"p_kind": string,"p_note": string,"p_payment": string,"p_refund": string,"p_reservation": string,"p_student_id": string }; Returns: undefined
                            },
 "activate_bus_display":
-{ Args: { "p_actor": string,"p_display_id": string }; Returns: { "bus_id": number,"display_id": string,"key_version": number,"replaced_display_id": string }[]
+{ Args: { "p_actor": string,"p_display_id": string }; Returns: {
+              "bus_id": number,"display_id": string,"key_version": number,"replaced_display_id": string
+            }[]
                            },
 "activate_rfid_reader":
-{ Args: { "p_actor": string,"p_bus_id": number,"p_firmware": string,"p_key_version": number,"p_mac": string }; Returns: { "device_id": string,"moved_from_bus": number | null,"replaced_macs": string | null }[]
+{ Args: { "p_actor": string,"p_bus_id": number,"p_firmware": string,"p_key_version": number,"p_mac": string }; Returns: {
+              "device_id": string,"moved_from_bus": number,"replaced_macs": string
+            }[]
                            },
 "add_gate_face_template":
 { Args: { "p_embedding": string,"p_model_version": string,"p_pad": number,"p_quality": number,"p_student_id": string }; Returns: boolean
@@ -3612,7 +3654,9 @@ isOneToOne: false
 { Args: { "p_actor": string,"p_actor_role": string,"p_new_stops"?: Json,"p_route": Json,"p_stop_updates"?: Json,"p_stops": Json }; Returns: Json
                            },
 "assign_rfid_card":
-{ Args: { "p_card": string | null,"p_force": boolean,"p_student_id": string }; Returns: { "holder_campus_id": string | null,"holder_id": string | null,"holder_name": string | null,"outcome": string,"previous_card": string | null }[]
+{ Args: { "p_card": string,"p_force": boolean,"p_student_id": string }; Returns: {
+              "holder_campus_id": string,"holder_id": string,"holder_name": string,"outcome": string,"previous_card": string
+            }[]
                            },
 "auto_book_paid_rides":
 { Args: { "p_now"?: string }; Returns: Json
@@ -3621,7 +3665,9 @@ isOneToOne: false
 { Args: { "p_action": string,"p_reason": string,"p_source": string,"p_trip_id": string }; Returns: Json
                            },
 "begin_bus_display_setup":
-{ Args: { "p_actor": string,"p_bus_id": number,"p_chip": string,"p_device_mac": string,"p_device_public_key": string,"p_firmware_version": string }; Returns: { "display_id": string,"key_version": number }[]
+{ Args: { "p_actor": string,"p_bus_id": number,"p_chip": string,"p_device_mac": string,"p_device_public_key": string,"p_firmware_version": string }; Returns: {
+              "display_id": string,"key_version": number
+            }[]
                            },
 "boarding_chart_tick":
 { Args: { "p_now"?: string }; Returns: Json
@@ -3781,7 +3827,9 @@ isOneToOne: false
 { Args: { "p_now"?: string }; Returns: number
                            },
 "remove_rfid_reader":
-{ Args: { "p_device_id": string }; Returns: { "removed_bus_id": number | null,"removed_mac": string }[]
+{ Args: { "p_device_id": string }; Returns: {
+              "removed_bus_id": number,"removed_mac": string
+            }[]
                            },
 "request_special_allocation":
 { Args: { "p_actor": string,"p_notes": string,"p_shift_id": string,"p_student_id": string,"p_trip_id": string }; Returns: Json

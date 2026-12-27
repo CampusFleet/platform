@@ -8,6 +8,7 @@ import { getSafePhotoUrl } from "@/lib/image-utils";
 import { useConductorContext, type EnrichedPassenger, type BusDepartureAlert } from "../ConductorContext";
 import { GateOccupancyCard } from "../GateOccupancyCard";
 import { RollCallCard } from "../RollCallCard";
+import { RfidWarnings } from "../RfidWarnings";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Sheet, Stat, Textarea, cn } from "@/components/ui";
 import { linkButton, THUMB_BAR, THUMB_BAR_INNER, THUMB_BAR_SPACER } from "../crewStyles";
 import { useAutoTour } from "@/components/tour/TourProvider";
@@ -144,6 +145,7 @@ export function ManifestTab({
 
   return (
     <div className="space-y-4">
+      {bus?.id ? <RfidWarnings busId={Number(bus.id)} /> : null}
       <PageHeader
         title="Passenger manifest"
         description={[bus?.busNumber ? `Bus ${bus.busNumber}` : "Bus not set", route?.name || "Route not set", shift?.name, shift?.startTime && `Departs ${shift.startTime}`].filter(Boolean).join(" · ")}

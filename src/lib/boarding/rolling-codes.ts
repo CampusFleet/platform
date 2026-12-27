@@ -168,7 +168,7 @@ export async function verifyCode(payload: string, studentId: string, nowMs: numb
   }
   if (p.shape !== "bus") return { ok: false, code: "INVALID_CODE" };
 
-  // ESP32 door display: the bus's active display key, ±3 steps around that display's measured clock.
+  // ESP32 door display: the bus's active display key, ±2 steps (STUDENT_TOLERANCE_STEPS) around that display's measured clock.
   const door = await matchDisplayCode(p.id, p.block, p.token, nowMs);
   if (door.kind === "expired") return { ok: false, code: "EXPIRED" };
   if (door.kind !== "valid") return { ok: false, code: "INVALID_CODE" };

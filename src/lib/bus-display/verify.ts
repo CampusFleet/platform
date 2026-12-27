@@ -7,7 +7,7 @@ import { STEP_MS, inStudentWindow, learnOffset, offsetFromBlock, stepsOff } from
 
 /**
  * Student scans of a door display (verifyCode in src/lib/boarding/rolling-codes.ts, kind "door").
- * A code matches when it is signed with the bus's ACTIVE display key and its block is within ±3 steps of the
+ * A code matches when it is signed with the bus's ACTIVE display key and its block is within ±2 steps of the
  * display's clock. Anything else is "none".
  */
 

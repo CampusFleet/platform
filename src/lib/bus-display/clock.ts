@@ -4,11 +4,11 @@
  *   - An engineer's setup or check measures the offset and sets the "anchor".
  *   - Each student scan nudges the offset toward what it saw, but never more than the drift a DS3231 can have since
  *     the anchor (2 s + 0.4 s per day). Students sending old codes on purpose cannot walk the window back.
- *   - Students are accepted within ±3 steps (±6 s) of the display's clock, as before.
+ *   - Students are accepted within ±2 steps (±4 s) of the display's clock (docs/STUDENT_TRUST.md).
  */
 
 export const STEP_MS = 2000;
-export const STUDENT_TOLERANCE_STEPS = 3;
+export const STUDENT_TOLERANCE_STEPS = 2;
 /** An engineer check further off than this needs a new setup (it sets the clock). */
 export const MAX_CHECK_OFFSET_MS = 60_000;
 export const LEARN_RATE = 0.1;

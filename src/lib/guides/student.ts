@@ -22,7 +22,7 @@ const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 9,
+  version: 10,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: HELP_HREF.student,
@@ -149,8 +149,8 @@ export const studentGuide: Guide = {
         const s = ["Be at your pickup stop before the time under “At your stop”."];
         if (ctx.locks.gps) s.push("At your bus, open Boarding and tap “Mark me on the bus”. Allow location.");
         if (ctx.locks.faceId) s.push("Face ID: look at the camera above the door as you get on (only on Face ID buses).");
-        if (ctx.locks.rfid) s.push("RFID: tap your campus card on the reader at the bus door.");
-        if (ctx.locks.dynamicQr) s.push("Bus door screen: tap “Open scanner” and scan the QR on the screen at your bus door.");
+        if (ctx.locks.rfid) s.push("RFID: tap your college ID card once on the reader at the bus door.");
+        if (ctx.locks.dynamicQr) s.push("Bus door screen: at your bus, tap “Open scanner” and scan the QR on the screen at the door. Allow location.");
         s.push("If that does not work, tap “Open scanner” and scan the conductor's live QR. It works only for your own bus.");
         s.push("Or tap “Show my bus pass”. The conductor scans it or checks it against other students' cards.");
         s.push("You see “You're on Bus …” with your seat, and My Commute shows “On board”.");
@@ -166,8 +166,9 @@ export const studentGuide: Guide = {
       tryLabel: "Open My Commute",
       steps: [
         "On My Commute or your bus pass, tap “Link RFID card”.",
-        "Within 2 minutes, tap your new card on the reader at your bus door.",
+        "Within 2 minutes, tap your college ID card on the reader at your bus door.",
         "The card links to you. A card someone else holds does not link.",
+        "Tap once each time you board. Never lend your ID card to anyone.",
         "Lost your card? Ask the transport engineer to unlink it, then link a new one.",
       ],
     },
@@ -301,6 +302,21 @@ export const studentGuide: Guide = {
       q: "“Mark me on the bus” says I'm too far",
       a: "Go to your own bus and try again. If the bus's GPS is not live, scan the conductor's QR instead.",
       when: (c) => c.locks.gps,
+    },
+    {
+      q: "The door screen says I'm not at the bus",
+      a: "Scan the door screen only when you are standing at your bus, with location allowed. Fake location apps do not work.",
+      when: (c) => c.locks.dynamicQr,
+    },
+    {
+      q: "The reader beeps three times when I tap my ID card",
+      a: "Your card was already used on this trip. Show your college ID card to the conductor.",
+      when: (c) => c.locks.rfid,
+    },
+    {
+      q: "My college ID card does not work on the reader",
+      a: "The reader works with chip ID cards (13.56 MHz). If yours does not link, ask the transport office.",
+      when: (c) => c.locks.rfid,
     },
     {
       q: "The scanner says door posters and seat stickers are retired",

@@ -46,7 +46,7 @@ export function conductorScanSteps(locks: ValidationLocksConfig): string[] {
  */
 export const conductorGuide: Guide = {
   role: "conductor",
-  version: 6,
+  version: 7,
   title: "How the conductor app works",
   intro: "Check passes at the door, keep the passenger list right, and call riders back before the bus leaves.",
   helpHref: HELP_HREF.conductor,
@@ -137,6 +137,22 @@ export const conductorGuide: Guide = {
       tryHref: "/conductor/manifest",
       tryLabel: "Open Manifest",
       tourId: CONDUCTOR_MANIFEST_TOUR_ID,
+    },
+    {
+      id: "conductor-rfid-warning",
+      title: "A card was tapped twice",
+      summary: "An amber card “Card already used on this trip” shows at the top of Manifest.",
+      steps: [
+        "The reader beeps three times when a college ID card is tapped again on the same trip.",
+        "The student is not marked twice. Manifest shows their photo, name, student ID, seat and both tap times.",
+        "Ask the student for their college ID card. Check the photo and name against the person.",
+        "Tap “ID card matches” if it is the card owner. The warning goes away.",
+        "Tap “Doesn't match” if it is someone else's card. It is recorded for the transport manager.",
+        "No photo on file? The card says “Check ID”: compare the name and student ID instead.",
+      ],
+      when: (c) => c.locks.rfid,
+      tryHref: "/conductor/manifest",
+      tryLabel: "Open Manifest",
     },
     {
       id: "conductor-seat-map",

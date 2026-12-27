@@ -101,6 +101,7 @@ export const IN_THE_BUS: string[] = [
 /** What the board's LED and buzzer mean (firmware main/feedback.c). */
 export const FEEDBACK_LEGEND: { pattern: string; meaning: string }[] = [
   { pattern: "LED on and two beeps", meaning: "On board: the student is marked on this bus." },
+  { pattern: "LED on and three short beeps", meaning: "Already used on this trip: the conductor checks the ID card." },
   { pattern: "Four fast blinks and a long beep", meaning: "Not marked: wrong bus, no booking now, unknown card, or RFID is off for this bus." },
   { pattern: "Two slow blinks", meaning: "No network: the tap is saved and sent when the Wi-Fi is back." },
   { pattern: "Double blink every 2 s", meaning: "Not set up yet: run the setup in the engineer portal." },

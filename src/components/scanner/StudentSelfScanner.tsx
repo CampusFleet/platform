@@ -14,15 +14,15 @@ const TITLE = "Scan a check-in QR";
 const HINT = "Scan the live QR on the conductor's or transport manager's phone, or on the bus door screen.";
 
 /** Location only if the student already allowed it (never a new permission prompt while scanning). */
-async function locationIfAllowed(): Promise<{ latitude: number; longitude: number } | null> {
+async function locationIfAllowed(): Promise<{ latitude: number; longitude: number; accuracyM: number | null } | null> {
   try {
     if (typeof navigator === "undefined" || !navigator.geolocation || !navigator.permissions?.query) return null;
     const p = await navigator.permissions.query({ name: "geolocation" as PermissionName });
     if (p.state !== "granted") return null;
     const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 3000, maximumAge: 30_000 })
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 5000, maximumAge: 15_000 })
     );
-    return { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+    return { latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracyM: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null };
   } catch {
     return null;
   }

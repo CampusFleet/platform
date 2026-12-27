@@ -20,6 +20,7 @@ export type CheckInErrorCode =
   | "RETIRED_CODE"
   | "ESP32_OFF"
   | "REPLAY"
+  | "DOOR_TOO_FAR"
   | "FAILED";
 
 /** "37" → "Bus 37"; "Bus 37" stays. */
@@ -73,6 +74,8 @@ export function checkInMessage(code: CheckInErrorCode, ctx: CheckInMessageContex
       return "The bus door screen is switched off on your campus. Scan the conductor's QR.";
     case "REPLAY":
       return "You already used this code. Wait for the next one.";
+    case "DOOR_TOO_FAR":
+      return `You are not at ${own}. Scan the door screen when you are at the bus.`;
     default:
       return "Could not check you in. Try again or ask your conductor.";
   }

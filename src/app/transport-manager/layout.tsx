@@ -17,6 +17,7 @@ import {
   Video,
   QrCode,
   Fuel,
+  ShieldCheck,
 } from "lucide-react";
 import { SecurityThreatAlertBanner } from "@/components/transport-manager/SecurityThreatAlertBanner";
 
@@ -105,7 +106,18 @@ export default function TransportManagerLayout({ children }: { children: React.R
         { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
         { href: "/transport-manager/security", label: "Security", shortLabel: "Security", icon: ShieldAlert },
         { href: "/transport-manager/face-metrics", label: "Face ID metrics", shortLabel: "Metrics", icon: BarChart3 },
+        { href: "/transport-manager/student-trust", label: "Student trust", shortLabel: "Trust", icon: ShieldCheck },
         { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
+      ],
+    },
+    trust: {
+      title: "Student trust",
+      subtitle: "Students to call about boarding incidents",
+      items: [
+        { href: "/transport-manager", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-manager/student-trust", label: "Student trust", shortLabel: "Trust", icon: ShieldCheck },
+        { href: "/transport-manager/live", label: "Live fleet", shortLabel: "Live", icon: Radio },
+        { href: "/transport-manager/scan", label: "Scan a pass", shortLabel: "Scan", icon: QrCode },
       ],
     },
   };
@@ -143,6 +155,10 @@ export default function TransportManagerLayout({ children }: { children: React.R
     currentNavLinks = subPortals.fuel.items;
     currentTitle = subPortals.fuel.title;
     currentSubtitle = subPortals.fuel.subtitle;
+  } else if (pathname.startsWith("/transport-manager/student-trust")) {
+    currentNavLinks = subPortals.trust.items;
+    currentTitle = subPortals.trust.title;
+    currentSubtitle = subPortals.trust.subtitle;
   } else if (pathname.startsWith("/transport-manager/combine-buses")) {
     currentNavLinks = subPortals.combine.items;
     currentTitle = subPortals.combine.title;

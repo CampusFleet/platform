@@ -9,6 +9,7 @@ const NOW = Date.parse("2026-12-26T02:30:00Z"); // 08:00 IST
 const db = {
   holders: {} as Record<string, { id: string; user_id: string | null; full_name: string; student_id_code: string | null; transport_access_suspended: boolean }[]>,
   upserts: [] as any[],
+  booking: null as { boarded_at: string | null; unlocked_by: string | null } | null,
 };
 
 vi.mock("@/lib/supabaseClient", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/supabaseClient", () => ({
       if (table === "buses") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: 44, bus_number: 37, campus_id: "c1" } }) }) }) };
       if (table === "students")
         return { select: () => ({ eq: (_c: string, uid: string) => ({ limit: async () => ({ data: db.holders[uid] ?? [] }) }) }) };
+      if (table === "bus_reservations") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.booking }) }) }) };
       if (table === "attendance_records")
         return {
           upsert: async (row: any) => {
@@ -48,6 +50,15 @@ vi.mock("@/lib/rfid-reader/cards", () => ({ SELF_LINK_ACTION: "RFID_CARD_SELF_LI
 vi.mock("@/lib/rfid-reader/self-link", () => ({ consumeClaimForTap: vi.fn(async () => null), finishClaim: vi.fn() }));
 vi.mock("@/lib/audit/log", () => ({ writeAudit: vi.fn(async () => true) }));
 vi.mock("@/lib/notifications/notify", () => ({ notifyUsers: vi.fn(async () => ({ inserted: 0 })) }));
+const flags: any[] = [];
+const flagFail = { on: false };
+vi.mock("@/lib/trust/flags", () => ({
+  addFlag: vi.fn(async (input: any) => {
+    flags.push(input);
+    if (flagFail.on) throw new Error("db down");
+    return { id: "f-1", created: true };
+  }),
+}));
 
 import { handleReaderReport, readerReportSchema } from "@/lib/rfid-reader/ingest";
 
@@ -58,6 +69,9 @@ const report = (taps: { seq: number; uid: string; at?: number }[]) => ({ firmwar
 beforeEach(() => {
   db.holders = { "2184F51D": [{ id: "st-1", user_id: "u-1", full_name: "Riya Negi", student_id_code: "GEHU-1042", transport_access_suspended: false }] };
   db.upserts = [];
+  db.booking = null;
+  flags.length = 0;
+  flagFail.on = false;
   touched.length = 0;
   marked.length = 0;
   unknown.length = 0;
@@ -87,6 +101,38 @@ describe("reader reports", () => {
     expect(r.results[0].outcome).toBe("ALREADY");
     expect(marked).toHaveLength(0);
   });
+  it("a repeat tap after an RFID boarding adds one RFID_REPEAT_TAP incident (bumped per trip)", async () => {
+    rides.set("st-1", { ...ride(44, "BOARDED"), seatNumber: "14" });
+    db.booking = { boarded_at: new Date(NOW - 2 * 60_000).toISOString(), unlocked_by: "RFID_VERIFIED" };
+    const r = await handleReaderReport(device, report([{ seq: 1, uid: "2184F51D" }]), {}, NOW);
+    expect(r.results[0].outcome).toBe("ALREADY");
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toMatchObject({
+      studentId: "st-1",
+      kind: "RFID_REPEAT_TAP",
+      busId: 44,
+      bookingId: "res-1",
+      bump: true,
+      details: { firstTapAt: new Date(NOW - 2 * 60_000).toISOString(), tapAt: new Date(NOW - 1000).toISOString(), busNumber: "37", seatNumber: "14", rfidCardId: "2184F51D" },
+    });
+  });
+  it("a failing incident write does not change the outcomes", async () => {
+    flagFail.on = true;
+    db.booking = { boarded_at: new Date(NOW - 2 * 60_000).toISOString(), unlocked_by: "RFID_VERIFIED" };
+    rides.set("st-1", ride(44, "BOARDED"));
+    expect((await handleReaderReport(device, report([{ seq: 1, uid: "2184F51D" }]), {}, NOW)).results[0].outcome).toBe("ALREADY");
+    rides.set("st-1", ride(45));
+    expect((await handleReaderReport(device, report([{ seq: 2, uid: "2184F51D" }]), {}, NOW)).results[0].outcome).toBe("WRONG_BUS");
+    expect(flags.map((f) => f.kind)).toEqual(["RFID_REPEAT_TAP", "WRONG_BUS"]);
+  });
+  it("no repeat-tap incident for a double tap within 30 s or a first tap after another check-in", async () => {
+    rides.set("st-1", ride(44, "BOARDED"));
+    db.booking = { boarded_at: new Date(NOW - 10_000).toISOString(), unlocked_by: "RFID_VERIFIED" };
+    await handleReaderReport(device, report([{ seq: 1, uid: "2184F51D" }]), {}, NOW);
+    db.booking = { boarded_at: new Date(NOW - 5 * 60_000).toISOString(), unlocked_by: "GPS_PROXIMITY" };
+    await handleReaderReport(device, report([{ seq: 2, uid: "2184F51D" }]), {}, NOW);
+    expect(flags).toHaveLength(0);
+  });
 
   it("booked on another bus → WRONG_BUS, kept as a WRONG_BUS_TAP record, not marked", async () => {
     rides.set("st-1", ride(45));
@@ -95,6 +141,7 @@ describe("reader reports", () => {
     expect(marked).toHaveLength(0);
     expect(db.upserts[0]).toMatchObject({ status: "WRONG_BUS_TAP", bus_id: 44, student_id: "st-1", lock_status: "LOCKED", rfid_card_id: "2184F51D" });
     expect(db.upserts[0].verified_by).toBe("RFID reader · Bus 37 (booked on Bus 45)");
+    expect(flags).toEqual([expect.objectContaining({ studentId: "st-1", kind: "WRONG_BUS", busId: 44, bookingId: "res-1", bump: true })]);
   });
 
   it("no booking now → NO_RIDE (no walk-on bookings)", async () => {

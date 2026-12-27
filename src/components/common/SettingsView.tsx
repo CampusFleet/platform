@@ -46,8 +46,9 @@ const EMPTY_PROFILE: ProfileFormState = {
 /**
  * Settings page shared by every portal. Sections live in ./settings/*.tsx; this file owns the
  * role detection, the profile form state and its save call.
+ * `children`: extra portal sections (e.g. the transport admin's "Student trust score"), shown before Appearance.
  */
-export function SettingsView() {
+export function SettingsView({ children }: { children?: React.ReactNode } = {}) {
   const pathname = usePathname();
   const toast = useToast();
   const [currentUser, setCurrentUser] = useState(store.getCurrentUser());
@@ -469,6 +470,7 @@ export function SettingsView() {
             </>
           )}
 
+          {children}
           <AppearanceSection />
           <NotificationsSection currentUser={currentUser} email={email} />
           <PrivacySection />

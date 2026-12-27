@@ -103,6 +103,15 @@ vi.mock("@/lib/attendance/server-policy", () => ({
   ),
   isFaceIdRequiredAtOnboarding: vi.fn(async () => policy.faceIdRequired),
 }));
+const trustFlags: any[] = [];
+const trust = { fail: false };
+vi.mock("@/lib/trust/flags", () => ({
+  addFlag: vi.fn(async (input: any) => {
+    trustFlags.push(input);
+    if (trust.fail) throw new Error("db down");
+    return { id: "f1", created: true };
+  }),
+}));
 const campus = { ofStudent: "c1" as string | null };
 vi.mock("@/lib/settings/campus-of", () => ({ campusOfStudent: vi.fn(async () => campus.ofStudent) }));
 const crew = { buses: new Set<number>() };
@@ -142,6 +151,8 @@ const NEAR = { latitude: 26.85027, longitude: 80.95, accuracyM: 20, source: "web
 
 beforeEach(() => {
   redisKeys.clear();
+  trustFlags.length = 0;
+  trust.fail = false;
   session.current = STUDENT;
   tables.students = [{ id: "st1", user_id: "u-stu", transport_access_suspended: false, full_name: "Asha Rao", student_id_code: "CS101", campus_id: "c1" }];
   tables.buses = [
@@ -229,6 +240,8 @@ describe("POST /api/students/gps-check-in", () => {
     expect(r.body).toMatchObject({ success: false, code });
     expect(r.body.message).toContain(text);
     expect(checkIn.markBoardedOnce).not.toHaveBeenCalled();
+    // Only a mocked location is a trust incident (FAKE_GPS).
+    expect(trustFlags.map((f) => f.kind)).toEqual(code === "MOCK_LOCATION" ? ["FAKE_GPS"] : []);
   });
 
   it("TOO_FAR names the distance and the bus", async () => {
@@ -263,10 +276,44 @@ describe("POST /api/students/board-self-service", () => {
     expect(checkIn.markBoardedOnce.mock.calls[0][0]).toMatchObject({ kind: "crew", studentId: "st1", latitude: 26.8, longitude: 80.9 });
   });
 
-  it("ESP32 door display (dynamicQr on) → door check-in", async () => {
-    const r = await call({ code: doorCode(7).qrPayloadString });
+  it("ESP32 door display (dynamicQr on), at the bus → door check-in", async () => {
+    const r = await call({ code: doorCode(7).qrPayloadString, latitude: NEAR.latitude, longitude: NEAR.longitude, accuracyM: 20 });
     expect(r.body).toMatchObject({ success: true, method: "door" });
     expect(checkIn.markBoardedOnce.mock.calls[0][0].kind).toBe("door");
+    expect(trustFlags).toHaveLength(0);
+  });
+  it("door scan without a location → LOCATION_NEEDED", async () => {
+    const r = await call({ code: doorCode(7).qrPayloadString });
+    expect(r.status).toBe(400);
+    expect(r.body).toMatchObject({ success: false, code: "LOCATION_NEEDED" });
+    expect(checkIn.markBoardedOnce).not.toHaveBeenCalled();
+  });
+  it("door scan away from the bus → DOOR_TOO_FAR + one DOOR_CODE_FAR incident", async () => {
+    const r = await call({ code: doorCode(7).qrPayloadString, latitude: 26.854, longitude: 80.95, accuracyM: 20 }); // ~445 m
+    expect(r.status).toBe(403);
+    expect(r.body).toMatchObject({ success: false, code: "DOOR_TOO_FAR", message: "You are not at Bus 37. Scan the door screen when you are at the bus." });
+    expect(r.body.distanceM).toBeGreaterThan(400);
+    expect(checkIn.markBoardedOnce).not.toHaveBeenCalled();
+    expect(trustFlags).toEqual([expect.objectContaining({ studentId: "st1", kind: "DOOR_CODE_FAR", busId: 7, bookingId: "bk1", details: expect.objectContaining({ distanceM: r.body.distanceM }) })]);
+  });
+  it("door scan with a mocked location → MOCK_LOCATION + one FAKE_GPS incident", async () => {
+    const r = await call({ code: doorCode(7).qrPayloadString, latitude: NEAR.latitude, longitude: NEAR.longitude, accuracyM: 20, mocked: true });
+    expect(r.status).toBe(403);
+    expect(r.body).toMatchObject({ success: false, code: "MOCK_LOCATION" });
+    expect(checkIn.markBoardedOnce).not.toHaveBeenCalled();
+    expect(trustFlags).toEqual([expect.objectContaining({ studentId: "st1", kind: "FAKE_GPS", bookingId: "bk1" })]);
+  });
+  it("door scan with no live bus position → accepted without the distance check", async () => {
+    busPosition.now.mockImplementation(async () => null);
+    const r = await call({ code: doorCode(7).qrPayloadString, latitude: 26.9, longitude: 81.2 });
+    expect(r.body).toMatchObject({ success: true, method: "door" });
+    expect(trustFlags).toHaveLength(0);
+  });
+  it("a failing incident write does not change the door refusal", async () => {
+    trust.fail = true;
+    const r = await call({ code: doorCode(7).qrPayloadString, latitude: 26.854, longitude: 80.95 });
+    expect(r.body).toMatchObject({ success: false, code: "DOOR_TOO_FAR" });
+    expect(trustFlags).toHaveLength(1);
   });
 
   it("campus QR of the student's campus → campus check-in on their own bus, with the campus name", async () => {

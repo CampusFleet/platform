@@ -170,10 +170,13 @@ describe("before the migration is applied", () => {
 });
 
 describe("clock rules", () => {
-  it("accepts ±3 steps around the display's clock", () => {
+  it("accepts ±2 steps around the display's clock", () => {
     const now = 1795000000000;
-    expect(clock.inStudentWindow(now / 2000 + 3, now, 0)).toBe(true);
-    expect(clock.inStudentWindow(now / 2000 + 4, now, 0)).toBe(false);
+    expect(clock.STUDENT_TOLERANCE_STEPS).toBe(2);
+    expect(clock.inStudentWindow(now / 2000 + 2, now, 0)).toBe(true);
+    expect(clock.inStudentWindow(now / 2000 - 2, now, 0)).toBe(true);
+    expect(clock.inStudentWindow(now / 2000 + 3, now, 0)).toBe(false);
+    expect(clock.inStudentWindow(now / 2000 - 3, now, 0)).toBe(false);
     expect(clock.inStudentWindow(now / 2000 + 10, now, 20_000)).toBe(true);
   });
 

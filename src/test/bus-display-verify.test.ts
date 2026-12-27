@@ -47,10 +47,12 @@ beforeEach(() => {
 });
 
 describe("matchDisplayCode", () => {
-  it("accepts the active display's code within ±3 steps of its clock", async () => {
+  it("accepts the active display's code within ±2 steps of its clock", async () => {
     expect(await matchDisplayCode("41", block(NOW), token(2, block(NOW)), NOW)).toMatchObject({ kind: "valid", busId: "41" });
-    expect(await matchDisplayCode("41", block(NOW) - 3, token(2, block(NOW) - 3), NOW)).toMatchObject({ kind: "valid" });
-    expect(await matchDisplayCode("41", block(NOW) - 4, token(2, block(NOW) - 4), NOW)).toMatchObject({ kind: "expired" });
+    expect(await matchDisplayCode("41", block(NOW) - 2, token(2, block(NOW) - 2), NOW)).toMatchObject({ kind: "valid" });
+    expect(await matchDisplayCode("41", block(NOW) + 2, token(2, block(NOW) + 2), NOW)).toMatchObject({ kind: "valid" });
+    expect(await matchDisplayCode("41", block(NOW) - 3, token(2, block(NOW) - 3), NOW)).toMatchObject({ kind: "expired" });
+    expect(await matchDisplayCode("41", block(NOW) + 3, token(2, block(NOW) + 3), NOW)).toMatchObject({ kind: "expired" });
   });
 
   it("follows the measured clock offset", async () => {

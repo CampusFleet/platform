@@ -7,6 +7,7 @@ import { busPositionNow } from "@/lib/telematics/bus-position";
 import { gpsCheckInRadiusM, isBoardingMethodOn, isDoorDisplayLiveForBus, isDoorDisplayOnForBus, isFaceIdOnForBus, isFaceIdRequiredAtOnboarding, isRfidLiveForBus } from "@/lib/attendance/server-policy";
 import { campusOfStudent } from "@/lib/settings/campus-of";
 import { checkInMessage, type CheckInErrorCode, type CheckInMessageContext } from "@/lib/boarding/check-in-copy";
+import { addFlag } from "@/lib/trust/flags";
 /**
  * Student self check-in services (server-only; spec docs/BOARDING_LAYERS.md "API contract"). Routes stay thin:
  * session → zod → one of these → response. Nothing returned here carries trip ids.
@@ -58,6 +59,7 @@ export const CHECK_IN_STATUS: Record<CheckInErrorCode, number> = {
   RETIRED_CODE: 410,
   ESP32_OFF: 403,
   REPLAY: 409,
+  DOOR_TOO_FAR: 403,
   FAILED: 500,
 };
 
@@ -127,15 +129,52 @@ export async function gpsCheckIn(student: StudentActor, userId: string, input: G
     bus,
     radiusM,
   });
-  if (!d.ok) return fail(d.code, { busNumber: ride.busNumber, distanceM: d.distanceM });
+  if (!d.ok) {
+    if (d.code === "MOCK_LOCATION") await flagFakeGps(student.id, ride, "gps");
+    return fail(d.code, { busNumber: ride.busNumber, distanceM: d.distanceM });
+  }
   const r = await markOnce("gps", student, userId, ride, { distanceM: d.distanceM, latitude: input.latitude, longitude: input.longitude });
   return r.ok ? { ...r, distanceM: d.distanceM } : r;
+}
+
+/** Trust incident FAKE_GPS (docs/STUDENT_TRUST.md). Best effort: the refusal stands either way. */
+async function flagFakeGps(studentId: string, ride: RideNow, source: "gps" | "door") {
+  await addFlag({ studentId, kind: "FAKE_GPS", busId: ride.busId, bookingId: ride.bookingId, details: { source, busNumber: ride.busNumber } }).catch(() => null);
 }
 
 export interface CodeCheckInInput {
   code: string;
   latitude?: number | null;
   longitude?: number | null;
+  /** Door scans: phone fix accuracy (m) and Android mock-location flag (docs/STUDENT_TRUST.md "Door display scan"). */
+  accuracyM?: number | null;
+  mocked?: boolean | null;
+}
+
+/**
+ * Door display scan location rule (docs/STUDENT_TRUST.md): the same decision as GPS check-in against the bus's live
+ * position. Mocked → MOCK_LOCATION + FAKE_GPS; too far → DOOR_TOO_FAR + DOOR_CODE_FAR; no live bus position → accept
+ * (a missing bus fix must not block students). A missing accuracy is not refused here (older app builds).
+ */
+async function doorLocationCheck(student: StudentActor, ride: RideNow, input: CodeCheckInInput): Promise<CheckInFail | null> {
+  if (input.mocked) {
+    await flagFakeGps(student.id, ride, "door");
+    return fail("MOCK_LOCATION");
+  }
+  const [bus, radiusM] = await Promise.all([busPositionNow(ride.busId), gpsCheckInRadiusM({ studentId: student.id })]);
+  const d = gpsCheckInDecision({
+    phone: { latitude: input.latitude!, longitude: input.longitude! },
+    accuracyM: input.accuracyM ?? 0,
+    mocked: false,
+    bus,
+    radiusM,
+  });
+  if (d.ok || d.code === "BUS_GPS_OFFLINE") return null;
+  if (d.code === "TOO_FAR") {
+    await addFlag({ studentId: student.id, kind: "DOOR_CODE_FAR", busId: ride.busId, bookingId: ride.bookingId, details: { distanceM: d.distanceM ?? null, busNumber: ride.busNumber } }).catch(() => null);
+    return fail("DOOR_TOO_FAR", { busNumber: ride.busNumber, distanceM: d.distanceM });
+  }
+  return fail(d.code, { busNumber: ride.busNumber, distanceM: d.distanceM });
 }
 
 async function busNumberOf(busId: string | number): Promise<string> {
@@ -171,10 +210,16 @@ export async function codeCheckIn(student: StudentActor, userId: string, input: 
   }
 
   const busId = v.busId!;
-  if (v.kind === "door" && !(await isDoorDisplayOnForBus(busId))) return fail("ESP32_OFF");
+  const door = v.kind === "door";
+  if (door && !(await isDoorDisplayOnForBus(busId))) return fail("ESP32_OFF");
+  if (door && (location.latitude == null || location.longitude == null)) return fail("LOCATION_NEEDED");
   const ride = await findRideNow(student.id);
   if (!ride) return fail("NO_RIDE");
   if (String(ride.busId) !== String(busId)) return fail("WRONG_BUS", { busNumber: ride.busNumber, qrBusNumber: await busNumberOf(busId) });
+  if (door) {
+    const refused = await doorLocationCheck(student, ride, input);
+    if (refused) return refused;
+  }
   return markOnce(v.kind, student, userId, ride, location);
 }
 

@@ -29,6 +29,7 @@ import {
   Clock,
   Banknote,
   Fuel,
+  ShieldCheck,
 } from "lucide-react";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
@@ -58,6 +59,16 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         { href: "/transport-admin/academics/students", label: "Student List", shortLabel: "Students", icon: GraduationCap },
         { href: "/transport-admin/academics/reservations", label: "Daily Bookings", shortLabel: "Bookings", icon: CalendarCheck },
         { href: "/transport-admin/classes", label: "Classes & Batches", shortLabel: "Classes", icon: BookOpen },
+        { href: "/transport-admin/student-trust", label: "Student trust", shortLabel: "Trust", icon: ShieldCheck },
+      ]
+    },
+    trust: {
+      title: "Student trust",
+      items: [
+        { href: "/transport-admin", label: "← Hub", shortLabel: "Hub", icon: Home },
+        { href: "/transport-admin/student-trust", label: "Student trust", shortLabel: "Trust", icon: ShieldCheck },
+        { href: "/transport-admin/academics/students", label: "Student List", shortLabel: "Students", icon: GraduationCap },
+        { href: "/transport-admin/settings", label: "Settings", shortLabel: "Settings", icon: Settings2 },
       ]
     },
     classes: {
@@ -199,6 +210,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   } else if (pathname.startsWith("/transport-admin/classes")) {
     currentNavLinks = subPortals.classes.items;
     currentTitle = subPortals.classes.title;
+  } else if (pathname.startsWith("/transport-admin/student-trust")) {
+    currentNavLinks = subPortals.trust.items;
+    currentTitle = subPortals.trust.title;
   } else if (pathname.startsWith("/transport-admin/academics")) {
     currentNavLinks = subPortals.academics.items;
     currentTitle = subPortals.academics.title;

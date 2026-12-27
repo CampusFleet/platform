@@ -18,6 +18,7 @@ import {
   Banknote,
   ArrowLeftRight,
   Fuel,
+  ShieldCheck,
 } from "lucide-react";
 import { HubDashboardView, HubModule } from "@/components/common/HubDashboardView";
 import { useAttendancePolicy } from "@/lib/attendance";
@@ -113,6 +114,12 @@ export default function TransportAdminHubView() {
         description: "Manage academic departments, student batches, sections, timetables, and class advisors.",
         icon: BookOpen,
         href: "/transport-admin/classes",
+      },
+      {
+        title: "Student trust",
+        description: "Students with repeated boarding incidents (card tapped twice, fake GPS), lowest score first, with a Call button.",
+        icon: ShieldCheck,
+        href: "/transport-admin/student-trust",
       },
       {
         title: "Fuel",

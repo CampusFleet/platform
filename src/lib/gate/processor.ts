@@ -5,6 +5,8 @@ import { readEvidence } from "@/lib/gate/evidence";
 import { decideSingleCamera, stopAtPosition, type Decision, type Door, type MotionHint, type StopGeo } from "@/lib/gate/decision";
 import { publishOpsEvent } from "@/lib/gate/ops-events";
 import { COMMUTER_ROLES, filterRecipientsByRole } from "@/lib/notifications/recipients";
+import { addFlag } from "@/lib/trust/flags";
+import { findRideNow } from "@/lib/boarding/check-in";
 
 /**
  * Processes queued gate captures (hybrid Face ID):
@@ -573,6 +575,7 @@ async function applyDecision(args: {
       .select("id")
       .single();
     if (row) await publishOpsEvent({ type: "INCIDENT", busId: c.bus_id, incidentId: row.id, incidentType: inc.type });
+    if (inc.type === "WRONG_BUS_BOARDING" && studentId) await flagWrongBusFace(studentId, c, busLabel, at);
   }
 
   if (decision.resolveIncidentId) {
@@ -582,6 +585,26 @@ async function applyDecision(args: {
       .eq("id", decision.resolveIncidentId)
       .neq("status", "RESOLVED");
     await publishOpsEvent({ type: "INCIDENT_RESOLVED", busId: c.bus_id, incidentId: decision.resolveIncidentId });
+  }
+}
+
+/**
+ * Trust incident WRONG_BUS (docs/STUDENT_TRUST.md) for a Face ID boarding on another bus than the booked one. The
+ * booking is the student's own ride at that time (same trip as an RFID wrong-bus tap → one incident). Never throws.
+ */
+async function flagWrongBusFace(studentId: string, c: CaptureRow, busLabel: string, at: string): Promise<void> {
+  try {
+    const ride = await findRideNow(studentId, new Date(at)).catch(() => null);
+    await addFlag({
+      studentId,
+      kind: "WRONG_BUS",
+      busId: c.bus_id,
+      bookingId: ride?.bookingId ?? null,
+      bump: true,
+      details: { source: "face", tapAt: at, busNumber: busLabel.replace(/^Bus /, ""), bookedBusNumber: ride?.busNumber ?? null, captureId: c.id },
+    });
+  } catch (e) {
+    console.warn("[gate] trust flag failed:", (e as Error)?.message);
   }
 }
 

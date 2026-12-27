@@ -14,15 +14,15 @@ export interface PinnedFirmware {
   files: { name: string; offset: number; size: number; sha256: string }[];
 }
 
-/** Release v1.0.0 (ESP-IDF v5.5.6, commit 623229c), from its manifest.json. */
+/** Release v1.1.0 (ESP-IDF v5.5.6, commit 1ae3489: "Already used" feedback for a repeat tap), from its manifest.json. */
 export const RFID_READER_FIRMWARE: PinnedFirmware | null = {
-  version: "1.0.0",
+  version: "1.1.0",
   chip: "ESP32",
   files: [
-    { name: "bootloader.bin", offset: 0x1000, size: 24160, sha256: "08b724a85516e8131e3dc021d458c7464492e4e02e0ebf33ac0a3e66fc7b7177" },
+    { name: "bootloader.bin", offset: 0x1000, size: 24160, sha256: "5513d586e29cb60c86b693cd2528da0af6c9e34da5d1867de228c9b5af83b95c" },
     { name: "partition-table.bin", offset: 0x8000, size: 3072, sha256: "f5db437a7a1877c678047b36c8fae1746368a5c45f0157de21753abb5615c75d" },
     { name: "ota_data_initial.bin", offset: 0x1d000, size: 8192, sha256: "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f" },
-    { name: "campusfleet-rfid-reader.bin", offset: 0x20000, size: 987968, sha256: "207ed1bfe8d9bfad91f4f170a7b3d4d58faa809ac7a52eaad6c0781224cedf7c" },
+    { name: "campusfleet-rfid-reader.bin", offset: 0x20000, size: 988032, sha256: "559315efc2dbf04781c2a13c2304b386be0d992b76780d9012c154a4e07b9104" },
   ],
 };
 

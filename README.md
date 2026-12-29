@@ -1,242 +1,190 @@
 # 🚌 CampusFleet — Autonomous Campus Transit Intelligence & Fleet Telematics Platform
 
-> **Production-Grade Full-Stack Transit Platform & IoT Telematics Ecosystem**  
-> Built with **Next.js 14 (App Router), TypeScript, Tailwind CSS, Supabase PostgreSQL, Upstash Redis, Razorpay, Leaflet GIS, and ESP32 IoT Microcontrollers**.  
-> Inspired by the seat allocation UX of **RedBus & AbhiBus**, the live radar experience of **Delhi Metro**, and the operational fleet intelligence of **Optibus & Samsara**.
+> **Campus bus transport for colleges: boarding attendance, live buses, fleet planning, fuel, fees and payments.**
+> Website: **Next.js 14, TypeScript, Tailwind CSS, Supabase Postgres, Upstash Redis, Razorpay, MapLibre**. Staff and student app: **Expo (React Native)**. Bus hardware: **ESP32 RFID readers and door displays (ESP-IDF)** and **Lagaam (CMSV6) recorders**.
 
 [![Production Deployment](https://img.shields.io/badge/Vercel-Live%20Demo-black?style=for-the-badge&logo=vercel)](https://campusfleet.vercel.app)
 [![Core Platform](https://img.shields.io/badge/GitHub-CampusFleet%2Fplatform-181717?style=for-the-badge&logo=github)](https://github.com/CampusFleet/platform)
-[![IoT Firmware](https://img.shields.io/badge/GitHub-CampusFleet%2Fesp32--rfid--terminal-0284C7?style=for-the-badge&logo=espressif)](https://github.com/CampusFleet/esp32-rfid-terminal)
-[![Tests Passing](https://img.shields.io/badge/Tests-180%20Passed-10B981?style=for-the-badge&logo=vitest)](https://github.com/CampusFleet/platform)
+[![RFID Reader Firmware](https://img.shields.io/badge/GitHub-CampusFleet%2Fcampusfleet--rfid--reader-0284C7?style=for-the-badge&logo=espressif)](https://github.com/CampusFleet/campusfleet-rfid-reader)
+[![Tests](https://img.shields.io/badge/Tests-1%2C711%20passing-10B981?style=for-the-badge&logo=vitest)](https://github.com/CampusFleet/platform)
 
-🌐 **Official Production URL**: [**https://campusfleet.vercel.app**](https://campusfleet.vercel.app)  
-* 🚀 **Main Live Web App**: [https://campusfleet.vercel.app](https://campusfleet.vercel.app)  
-* ⚡ **High-Availability Mirrors**: [https://ridx.vercel.app](https://ridx.vercel.app) • [https://campusfleet-live.vercel.app](https://campusfleet-live.vercel.app)  
-* 🔌 **Dedicated IoT Firmware Repo**: [https://github.com/CampusFleet/esp32-rfid-terminal](https://github.com/CampusFleet/esp32-rfid-terminal)
-* 🙂 **Face ID boarding** (private repos): [CampusFleet/face-service](https://github.com/CampusFleet/face-service) (templates and anti-spoofing) • [CampusFleet/face-gate-agent](https://github.com/CampusFleet/face-gate-agent) (bus door camera agent). Overview: [`docs/biometrics/README.md`](docs/biometrics/README.md)
+🌐 **Production**: [**https://campusfleet.vercel.app**](https://campusfleet.vercel.app)
+
+| Repo | What it is |
+|---|---|
+| [CampusFleet/platform](https://github.com/CampusFleet/platform) (this repo) | Website and API for every role |
+| [CampusFleet/campusfleet-mobile](https://github.com/CampusFleet/campusfleet-mobile) | Expo app for students, teachers and staff (Android APK built by GitHub Actions) |
+| [CampusFleet/campusfleet-rfid-reader](https://github.com/CampusFleet/campusfleet-rfid-reader) | ESP32 + RC522 bus card reader firmware (ESP-IDF v5.5) |
+| [CampusFleet/campusfleet-bus-display](https://github.com/CampusFleet/campusfleet-bus-display) | ESP32 bus door display firmware (rolling check-in QR) |
+| [CampusFleet/face-service](https://github.com/CampusFleet/face-service) (private) | Face templates and anti-spoofing for Face ID |
+| [CampusFleet/campusfleet-desktop](https://github.com/CampusFleet/campusfleet-desktop) | Desktop app |
 
 ---
 
 ## 📸 Application Interface & Visual Tour
 
-### 1. Unified Gateway & Role Portal Launchers
-![CampusFleet Gateway](./docs/screenshots/landing.png)
+Frames from the CampusFleet help videos (`campusfleet-videos`, rendered from the current screens). The same videos play inside the portals under Help.
 
-### 2. Student & Parent Live Transit Radar (`/portal`)
-![Student Portal](./docs/screenshots/student_portal.png)
+### 1. Student: My Commute: pass, wallet, plan, crew calls and SOS in one place (`/portal`)
+![My Commute](./docs/screenshots/student-my-commute.jpg)
 
-### 3. RedBus/AbhiBus-Inspired 2×2 Seat Selection & Auto-Allocation (`/portal`)
-![Seat Booking](./docs/screenshots/shift_booking.png)
+### 2. Student: Live bus with arrival time and stops
+![Live bus with arrival time and stops](./docs/screenshots/student-live-bus.jpg)
 
-### 4. Anti-Fraud Cryptographic Digital Boarding Pass (`/portal/qr`)
-![Digital Pass](./docs/screenshots/digital_pass.png)
+### 3. Student: GPS check-in: “Mark me on the bus” near your own bus (`/portal/qr`)
+![GPS check-in](./docs/screenshots/student-gps-check-in.jpg)
 
-### 5. Full-Screen Live GPS Radar & Metro Station Progression (`/portal`)
-![Live Tracker](./docs/screenshots/live_tracker.png)
+### 4. Student: Bus pass with photo, bus, seat and a colour that changes every second
+![Bus pass with photo, bus, seat and a colour that changes every second](./docs/screenshots/student-bus-pass.jpg)
 
-### 6. Combine Buses — Fleet Orchestration & Fuel Rescuer (`/transport-manager/combine-buses`)
-![Combine Buses Dashboard](./docs/screenshots/combine_buses.png)
+### 5. Student: Pay per trip with the wallet (`/portal/wallet`)
+![Pay per trip with the wallet](./docs/screenshots/student-wallet.jpg)
 
-### 7. Campus Community Group Chat with Live Interactive Polls (`/chat`)
-![Live Interactive Polls](./docs/screenshots/chat_polls.png)
+### 6. Teacher: Teacher desk: classes, gate passes and my bus (`/teacher`)
+![Teacher desk](./docs/screenshots/teacher-desk.jpg)
 
-### 8. RFID Smart Card Issuance & Hardware Pairing (`/engineer/rfid`)
-![RFID Smart Card Issuance](./docs/screenshots/rfid_issuance.png)
+### 7. Driver: Start a trip, stops, navigation and SOS (`/driver`)
+![Start a trip, stops, navigation and SOS](./docs/screenshots/driver-start-trip.jpg)
 
-### 9. Creative Cartoonish Blue Loading Stage with Live Telematics Pipeline
-![Creative Blue Loading Bus](./docs/screenshots/loading_bus.png)
+### 8. Conductor: Passenger manifest: board or absent, offline-safe (`/conductor`)
+![Passenger manifest](./docs/screenshots/conductor-manifest.jpg)
 
-### 10. Transport Admin Operations Control HUD & Analytics (`/admin`)
-![Admin Dashboard](./docs/screenshots/admin_dashboard.png)
+### 9. Conductor: “Card already used on this trip”: the conductor checks the ID card
+![“Card already used on this trip”](./docs/screenshots/conductor-repeat-tap.jpg)
 
-### 11. Conductor Manifest Desk & QR/RFID Attendance Scanner (`/conductor`)
-![Conductor Console](./docs/screenshots/conductor_manifest.png)
+### 10. Transport manager: Automatic merge of half-empty buses, with Undo (`/transport-manager`)
+![Automatic merge of half-empty buses, with Undo](./docs/screenshots/manager-live-merge.jpg)
 
-### 12. Driver In-Cabin Mobile Console (`/driver`)
-<p align="center">
-  <img src="./docs/screenshots/driver_console.png" width="420" alt="Driver Mobile Console" />
-</p>
+### 11. Transport manager: Student trust score, staff only (`/transport-manager/student-trust`)
+![Student trust score, staff only](./docs/screenshots/manager-student-trust.jpg)
+
+### 12. Transport admin: Bus routes board: drag buses onto routes, then publish (`/transport-admin`)
+![Bus routes board](./docs/screenshots/admin-bus-routes-board.jpg)
+
+### 13. Transport engineer: Transit settings: which boarding checks run on which buses (`/engineer/transit`)
+![Transit settings](./docs/screenshots/engineer-boarding-checks.jpg)
+
+### 14. Developer: Bus devices: install RFID readers and door displays over USB (`/developer/devices`)
+![Bus devices](./docs/screenshots/developer-bus-devices.jpg)
+
+### 15. Admin: Admin: payroll, maintenance, accounts, zones and audit log (`/admin`)
+![Admin](./docs/screenshots/admin-hub.jpg)
+
+### 16. Super admin: Inter-campus trips: schedule and auto-allocate buses (`/super-admin`)
+![Inter-campus trips](./docs/screenshots/super-admin-trip-allocate.jpg)
+
+### 17. How it works: Boarding attendance: 6 layers and the ESP32 door display
+![Boarding attendance](./docs/screenshots/attendance-layers.jpg)
+
+### 18. How it works: Boarding locks compared: strictness, student effort and cost per bus
+![Boarding locks compared](./docs/screenshots/lock-comparison.jpg)
+
+### 19. How it works: Fuel bills checked against the tank sensor, pumps and earlier photos
+![Fuel bills checked against the tank sensor, pumps and earlier photos](./docs/screenshots/fuel-bill-checks.jpg)
+
+### 20. How it works: Pay per trip: when a fare is held, charged or released
+![Pay per trip](./docs/screenshots/fees-ride-flow.jpg)
 
 ---
 
-## 🌟 Key Highlights & Latest Innovations
+## 🌟 What CampusFleet does
 
-### 1. Attendance-Reconciled Hybrid Fleet Orchestration (Approach C)
-* **Real-Time Attendance Reconciliation**: Reads morning shift boarding check-ins from `attendance_records` to immediately identify and prune absentee riders from the outgoing evening manifests.
-* **Intra-Corridor Bus Disassembly at Merge Stops**: If two buses on the same corridor are operating at low load factors, the engine combines riders onto a single carrier vehicle at an authorized interchange stop and stands down the redundant bus at the depot (`STANDBY_DISASSEMBLED`), saving 5–8 Liters of diesel per run.
-* **Clarke-Wright Multi-Corridor Route Stitching**: Merges low-occupancy adjacent routes ($\le 50\%$) by splicing active stops and bypassing empty ones, strictly bounded by maximum detour SLAs ($\le 15$ minutes).
-* **Dynamic Progressive Bus Dispatch**: Staggers depot departures as buses reach target threshold occupancies (e.g. $80\%$), preventing campus parking gridlocks.
-* **Strict Transit Hierarchy Rule**: Fully separates internal operational dispatches (`trip_id`, `trip_code`) from commuter interfaces. Students only see human-friendly labels: **Bus Number**, **Route Name**, and **Departure Time**.
+Details and decisions for every feature: [`docs/CODEMAP.md`](docs/CODEMAP.md). Pages and API routes: [`docs/ROUTES.md`](docs/ROUTES.md).
 
-### 2. Interactive Campus Group Chat & Live Polls (`/chat`)
-* **Dynamic Institutional Groups**: Chat channels are partitioned dynamically by campus (e.g. `campus-gehu-bhimtal`). Group creation and deletion are locked from end-users to ensure roster integrity.
-* **Live Interactive Polls**: Group members can create and vote on single/multi-choice polls with live percentage progress bars and real-time voter tallying.
-* **Sub-2ms Redis Cache-Aside**: Chat messages and polls are cached in Upstash Redis (`chat:msgs:${conversationId}`) with 60-second sliding TTLs and instant cache invalidation on new messages, votes, reactions, and edits.
-* **SVG Icon Standard**: Crisp Lucide React SVGs (`ThumbsUp`, `Heart`, `BusFront`) replacing OS-dependent emoji stickers for light and dark modes.
+### 1. Boarding attendance in layers ([`docs/BOARDING_LAYERS.md`](docs/BOARDING_LAYERS.md))
+* Every seat is booked and allocated before a run (boarding chart). A student can only check in on their own bus for the shift happening now.
+* **GPS check-in** (default): "Mark me on the bus" works only within the check-in distance of the bus's live position. Fake GPS is refused.
+* **Face ID** (pilot buses): the Lagaam cabin camera matches the student's face.
+* **Always-on backups**: the conductor's live QR (new code every 2 s), the transport manager's campus QR, a bus pass scan, and a bus card check without a phone.
+* **RFID card**, chip inside the college ID card (13.56 MHz): tap at the door. A second tap on the same trip warns the conductor ("Card already used on this trip"), who checks the ID card.
+* **ESP32 door display**: rolling QR at the door. The phone must be near the bus.
+* RFID readers and door displays are installed by the developer (`/developer/devices`) and switched on per bus by the transport engineer ([`docs/DEVICE_SETUP_SPLIT.md`](docs/DEVICE_SETUP_SPLIT.md)). Students see them only when both are done.
 
-### 3. Dedicated IoT Hardware Architecture (ESP32 + RC522 RFID)
-* **Isolated Hardware Repository**: Deployed to [CampusFleet/esp32-rfid-terminal](https://github.com/CampusFleet/esp32-rfid-terminal) with PlatformIO and Arduino IDE compatibility.
-* **Self-Identity via Hardware MAC**: Bus terminals read their physical factory MAC address on startup — no hardcoded bus IDs are baked into firmware.
-* **Sub-2ms Redis Heartbeat**: Terminals transmit lightweight heartbeats every 20 seconds, updating live status directly in memory with **0 SQL database load**.
-* **Visual LED Feedback**: Pulses the onboard status LED 3 times upon successful card validation.
+### 2. Student trust score, staff only ([`docs/STUDENT_TRUST.md`](docs/STUDENT_TRUST.md))
+* Lock incidents (repeat RFID tap, wrong bus, fake GPS, door code scanned away from the bus, ID mismatch, Face ID spoof) lower a score from 100 over 90 days.
+* The transport manager and admin see Good / Watch / Contact, call the student, and mark each incident Excused or Confirmed. The transport admin can change the points and window. Students never see the score.
 
-### 4. RedBus & AbhiBus-Inspired Seat Allocation Engine
-* **Physical 2×2 Chassis Seat Map**: Realistic bus chassis layouts (`2x2`, `2x3`, `3x2`, continuous rear bench).
-* **Atomic Distributed Seat Locking**: Redis `SETNX` + PostgreSQL `seat_attendance_transaction()` PL/pgSQL function prevents double-booking under high concurrency.
-* **Semester Subscription Integration**: Seat selection acts as a digital boarding pass linked to conductor manifests.
+### 3. Fleet planning
+* Boarding chart every 5 minutes until the cutoff, then the chart locks.
+* Automatic merge of half-empty buses with Undo, combined runs, and freed buses sent home, on standby, or to campus.
+* Live buses, arrival alerts and calls, missed-at-stop handling, and inter-campus trips with RSVP.
 
-### 5. 6 Graph Algorithms for Route Optimization (Zero External Library Imports)
-* **Dijkstra's Shortest Path** — Optimal path between stops ($O((V+E)\log V)$).
-* **Bellman-Ford Nearest Stops** — Discovers best nearby stops with connectivity bonuses.
-* **A\* Search** — Point-to-point pathfinding using Haversine heuristic distance.
-* **Floyd-Warshall All-Pairs** — Precomputes all-pairs shortest distances for dashboard analytics ($O(V^3)$, $O(1)$ query).
-* **Kruskal's MST** — Calculates minimum road infrastructure connecting campus hubs.
-* **Direct Express Engine** — Dynamically skips stops where zero active students alight.
+### 4. Fees and payments
+* **Semester pass** (fee by zone): Razorpay, the wallet, or both.
+* **Pay per trip** (fare by zone): the wallet holds the fare, charges it on boarding or no-show, and releases it on an early cancel or an unpaid ride at the cutoff. Bus switches and merged runs keep the same fare.
+* Wallet top-ups, refunds approved by the transport admin, and a wallet report.
 
-### 6. Anti-Fraud Security & Verification
-* **Rotating Cryptographic QR Nonces**: Digital passes regenerate HMAC tokens every 30 seconds to defeat static screenshots.
-* **Geofence GPS Validation**: Attendance scans require conductor and student GPS coordinates to be physically within $<150\text{m}$ of the stop.
-* **Passport Photo KYC Matching**: Conductor scanner displays verified student photos to prevent card/pass impersonation.
+### 5. Fuel ([`docs/FUEL_BILLS.md`](docs/FUEL_BILLS.md))
+* Bill photo taken live with the camera, with GPS, near the bus and an approved pump.
+* Checked against the Lagaam fuel sensor: bill and sensor differ, more than the tank holds, away from approved pumps, photo used before, and more.
+
+### 6. Maps at no cost ([`docs/MAPS.md`](docs/MAPS.md))
+* MapLibre + OpenFreeMap tiles, OSRM routing, Photon / Nominatim geocoding, and an offline map pack in the app.
 
 ---
 
 ## 🚀 Technology Stack
 
-### Frontend & Client
-| Technology | Purpose |
+| Part | Technology |
 |:---|:---|
-| **Next.js 14 (App Router)** | Full-stack framework with React Server Components (RSC) and SSR |
-| **React 18** | UI component rendering |
-| **TypeScript** | Strict compile-time type safety across all domain entities |
-| **Tailwind CSS** | Utility-first styling with responsive, accessible light/dark themes |
-| **Framer Motion** | Micro-animations and tactile 3D transitions |
-| **Leaflet & React-Leaflet** | Interactive GIS mapping with custom animated bus markers |
-| **Lucide React** | Modern SVG icons (zero OS-dependent emoji stickers) |
-| **jsQR & qrcode.react** | 60 FPS camera-based QR scanning and dynamic ticket rendering |
-
-### Backend, Database & Telematics
-| Technology | Purpose |
-|:---|:---|
-| **Supabase PostgreSQL** | Cloud-hosted relational database with Row Level Security (RLS) |
-| **Supabase Realtime** | WebSocket bus location broadcasting and instant dispatch updates |
-| **Upstash Redis** | Sub-2ms cache-aside layer, distributed seat locks, and live IoT heartbeats |
-| **Next.js API Routes** | 31 API route groups (85+ REST endpoints) |
-| **Razorpay** | Online payment gateway for semester transit passes and fee verification |
-| **jose (JWT)** | HS256 cryptographically signed tokens with HttpOnly secure cookies |
-| **MongoDB** | Real-time chat messages and interactive poll option persistence |
-
-### IoT Hardware & Microcontrollers
-| Technology | Purpose |
-|:---|:---|
-| **ESP32 Dev Module** | Wi-Fi / 4G Hotspot connected microcontrollers mounted on buses |
-| **MFRC522 (RC522)** | 13.56 MHz RFID contactless smart card reader via SPI bus |
-| **PlatformIO / Arduino** | Firmware toolchains for compilation, flashing, and OTA updates |
-
-### Quality Assurance & Infrastructure
-| Technology | Purpose |
-|:---|:---|
-| **Vitest** | 16 test suites (180 unit and integration tests passing) |
-| **Vercel** | Serverless edge deployment with automatic CI/CD pipelines |
-
----
-
-## 🗄️ Database Architecture (44 Tables + 9 Materialized Views)
-
-The production Supabase PostgreSQL database includes **44 base tables**, **9 views**, and **10 atomic PL/pgSQL functions**:
-
-### Core Schemas:
-* **Fleet Management**: `buses`, `routes`, `route_stops`, `stops`, `campuses`, `transit_zones`, `shifts`.
-* **Operations & Attendance**: `trips`, `bus_reservations`, `seat_attendance`, `attendance_records`, `attendance_reconciliation_runs`.
-* **Fleet Orchestration**: `bus_merge_points`, `bus_merge_suggestions`, `dispatch_configs`.
-* **People & Academic Hierarchy**: `users`, `students`, `staff`, `classes`, `academic_branches`, `academic_courses`.
-* **Financial & Billing**: `subscription_plans`, `subscriptions`, `payment_submissions`.
-* **Audit & Telematics**: `audit_logs`, `notifications`, `vehicle_issues`, `system_configs`.
+| Website and API | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, zod |
+| App | Expo SDK 58, React Native 0.88 |
+| Database | Supabase Postgres (migrations in `supabase/migrations`, types in `src/lib/database.types.ts`) |
+| Cache and live state | Upstash Redis (live bus positions, rate limits, short-lived claims) |
+| Payments | Razorpay (payment links, refunds, payouts) |
+| Maps | MapLibre GL, OpenFreeMap, OSRM |
+| Bus devices | Lagaam (CMSV6) recorders (GPS, cameras, fuel sensor); ESP32 + RC522 readers and ESP32 door displays set up over USB (esptool-js, Web Serial / Android USB) |
+| Face ID | Python face service (YuNet + AuraFace + MiniFASNet anti-spoofing) |
+| Help videos | Remotion, hosted on Vercel Blob |
+| Tests | Vitest (1,711 tests in 184 files), Jest in the app |
+| Hosting | Vercel today (the recommended production setup is AWS Lightsail Mumbai, Supabase Mumbai and an Oracle free server for Face ID and OSRM) |
 
 ---
 
 ## 📂 Project Organization
 
 ```text
-CampusFleet/
-├── platform/                                  # Main Next.js Full-Stack Web Platform (this repo)
-│   ├── src/
-│   │   ├── app/                               # Next.js 14 App Router routes
-│   │   │   ├── portal/                        # Student & Parent Cockpit (Radar, Pass, Payments)
-│   │   │   ├── driver/                        # Driver In-Cabin Console (GPS Telematics, Incidents)
-│   │   │   ├── conductor/                     # Conductor Console (Camera Scanner, Passenger Manifest)
-│   │   │   ├── transport-manager/             # Transport Manager (Combine Buses, Trips, Demand)
-│   │   │   ├── transport-admin/               # Transport Admin (Routes, Corridors, RFID, ESP32, Billing)
-│   │   │   ├── teacher/                       # Teacher Panel (Student Arrivals, Commute, Gate Passes)
-│   │   │   ├── chat/                          # Campus Group Chat & Live Polls
-│   │   │   └── api/                           # 31 REST API route groups
-│   │   ├── components/                        # Reusable modular UI components
-│   │   │   ├── common/BusLoadingScreen.tsx    # Creative Cartoonish Blue Loading Screen Bus
-│   │   │   ├── chat/ChatPortalView.tsx        # Chat thread with interactive poll widgets
-│   │   │   ├── transport-manager/             # Combine Buses & Fleet Orchestration Views
-│   │   │   └── ...
-│   │   └── lib/                               # Domain services, algorithms, and DB clients
-│   │       ├── route-optimizer.ts             # 6 Graph Algorithms + Clarke-Wright Heuristics
-│   │       ├── reservation-engine.ts          # Seat booking & concurrency controls
-│   │       ├── chat-mongodb.ts                # MongoDB + Upstash Redis cache-aside
-│   │       └── types.ts                       # Unified TypeScript entity interfaces
-│   └── docs/screenshots/                     # High-resolution application screenshots
-│
-└── esp32-rfid-terminal/                       # Dedicated IoT Firmware Repository
-    ├── src/main.cpp                           # C++ firmware with auto-MAC & 20s Redis heartbeat
-    ├── platformio.ini                         # PlatformIO configuration
-    └── README.md                              # Hardware wiring diagram (ESP32 ↔ RC522)
-
-face-service/                                  # Python face templates + anti-spoofing (separate repo)
-face-gate-agent/                               # Raspberry Pi bus door camera agent (separate repo)
+platform/
+├── src/app/              # Pages per role: portal (student), teacher, driver, conductor, transport-manager,
+│                         # transport-admin, engineer, developer, admin, super-admin, chat; api/ (REST routes)
+├── src/components/       # UI per portal, plus common/, ui/, maps/
+├── src/lib/              # Domain services: attendance, boarding, fleet, fares, fuel, trust, rfid-reader,
+│                         # bus-display, devices, mdvr, security, ...
+├── src/test/             # Vitest tests
+├── supabase/migrations/  # Database migrations (applied by hand in the Supabase SQL Editor)
+├── tools/                # check-migrations.sql, gen-db-types.sh, gen-route-index.mjs, ...
+└── docs/                 # CODEMAP, ROUTES and feature specs; screenshots/ (frames from the help videos)
 ```
 
 ---
 
 ## 🛠️ Quick Start & Local Setup
 
-### 1. Clone the Platform Repository
 ```bash
 git clone https://github.com/CampusFleet/platform.git
 cd platform
-```
-
-### 2. Install Dependencies
-```bash
 npm install
+cp .env.example .env.local   # Supabase, Upstash Redis, Razorpay and the other keys
+npx tsc --noEmit -p .        # type check
+npm test                     # all tests
+npm run dev                  # http://localhost:3000
 ```
 
-### 3. Configure Environment Variables
-```bash
-cp .env.example .env.local
-```
-Provide your Supabase URL, service role key, Razorpay credentials, and Upstash Redis tokens.
-
-### 4. Run the Full Test Suite
-```bash
-npm test
-```
-*Executes all 16 test suites covering route optimization, seat locking, payments, telematics, and rollover.*
-
-### 5. Start the Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) to access the CampusFleet Gateway.
+Database changes are not applied by the deploy. Run each new file in `supabase/migrations/` in the Supabase SQL Editor, then check with `tools/check-migrations.sql` and regenerate types with `tools/gen-db-types.sh`.
 
 ---
 
-## 🧪 Interactive Walkthrough & Viva Guide
+## 🧪 Walkthrough
 
-1. **Gateway (`/`)**: Select your role (Student, Driver, Conductor, Transport Admin, Transport Manager, Teacher).
-2. **Student Dashboard (`/portal`)**: View live assigned bus, Metro-style station progression, and ETA countdown.
-3. **RedBus 2×2 Seat Map**: Select an available seat with visual seat layout and atomic distributed concurrency locking.
-4. **Digital Pass (`/portal/qr`)**: View the rotating anti-fraud QR ticket with physical seat number.
-5. **Fee Payment (`/portal/payments`)**: Checkout semester pass through Razorpay sandbox or upload receipt.
-6. **Campus Chat & Polls (`/chat`)**: Join the verified campus group, create a poll, and cast a vote.
-7. **Driver Console (`/driver`)**: Start trip, broadcast live 15s GPS coordinates, and view route halts.
-8. **Conductor Scanner (`/conductor`)**: Verify student QR codes with real-time geofence validation and locked KYC photos.
-9. **Combine Buses (`/transport-manager/combine-buses`)**: Reconcile morning attendance actuals, view auto-detected bus disassemblies, stitch sparse routes, and execute 1-click Auto-Pilot.
-10. **Transport Admin (`/transport-admin`)**: Manage corridors on interactive Leaflet maps, pair ESP32 telematics MAC addresses, and issue student RFID cards.
+1. **Sign in (`/`)**: college email and a 6-digit code, or Continue with Google. Each role opens its own portal.
+2. **Student (`/portal`)**: My Commute, live bus, "Mark me on the bus", bus pass, plan and wallet, Link RFID card.
+3. **Driver (`/driver`)**: start the trip, stops, navigation, SOS, fuel bill.
+4. **Conductor (`/conductor`)**: manifest, live QR, pass scanner, bus card check, repeat-tap warnings.
+5. **Transport manager (`/transport-manager`)**: today's trips, live merges, campus QR, security, Student trust.
+6. **Transport admin (`/transport-admin`)**: buses, routes, shifts, fees and payments, fuel, trust settings.
+7. **Transport engineer (`/engineer`)**: boarding checks, cameras, data sources, RFID readers and door displays on or off.
+8. **Developer (`/developer`)**: error inbox and bus device setup.
+9. **Admin and super admin**: accounts, payroll, maintenance, zones, campuses, inter-campus trips, terms.
 
 ---
 
